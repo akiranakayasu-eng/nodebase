@@ -1,0 +1,10 @@
+{
+  "name": "nodebase",
+  "private": true,
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": { "typescript": "^5.6.3", "vitest": "^2.1.8" }
+}

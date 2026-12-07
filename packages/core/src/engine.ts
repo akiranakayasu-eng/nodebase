@@ -1,0 +1,86 @@
+import type { Graph, NodeData } from "./graph";
+import type { Registry, EvalCtx } from "./registry";
+
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export interface EngineOpts { dt: number; seed: number }
+
+export function createEngine(graph: Graph, registry: Registry, opts: EngineOpts) {
+  let time = 0;
+  let rng = mulberry32(opts.seed);
+  const nodes = new Map(graph.nodes.map((n) => [n.id, n]));
+  const order = topo(graph);
+  const outputs = new Map<string, Record<string, unknown>>();
+  const states = new Map<string, Record<string, unknown>>();
+  const dirty = new Set<string>(order); // first tick evaluates everything
+  const evalCount = new Map<string, number>();
+  const timeDependent = new Set<string>();
+  for (const id of order) {
+    const def = registry.nodeTypes.get(nodes.get(id)!.type);
+    if (def?.timeDependent) timeDependent.add(id);
+  }
+
+  function tick() {
+    for (const id of order) {
+      const n = nodes.get(id)!;
+      const def = registry.nodeTypes.get(n.type);
+      if (!def) continue; // missing node: kept, not evaluated
+      if (timeDependent.has(id)) dirty.add(id);
+      if (!dirty.has(id)) continue;
+      const inputs: Record<string, unknown> = {};
+      for (const p of def.inputs(n.params)) if (p.default !== undefined) inputs[p.name] = p.default;
+      for (const e of graph.edges) if (e.to[0] === id) inputs[e.to[1]] = outputs.get(e.from[0])?.[e.from[1]];
+      const out: Record<string, unknown> = {};
+      const state = states.get(id) ?? {};
+      states.set(id, state);
+      const ctx: EvalCtx = { inputs, outputs: out, state, params: n.params, time, dt: opts.dt, rng };
+      def.evaluate(ctx);
+      evalCount.set(id, (evalCount.get(id) ?? 0) + 1);
+      const prev = outputs.get(id);
+      outputs.set(id, out);
+      if (!prev || JSON.stringify(prev, replacer) !== JSON.stringify(out, replacer)) {
+        for (const e of graph.edges) if (e.from[0] === id) dirty.add(e.to[0]);
+      }
+      dirty.delete(id);
+    }
+    time += opts.dt;
+  }
+  return {
+    tick,
+    runSteps(n: number) { for (let i = 0; i < n; i++) tick(); },
+    reset(seed = opts.seed) { time = 0; rng = mulberry32(seed); outputs.clear(); states.clear(); evalCount.clear(); for (const id of order) dirty.add(id); },
+    setParam(id: string, key: string, v: unknown) { (nodes.get(id) as NodeData).params[key] = v; dirty.add(id); },
+    output(id: string, port: string) { return outputs.get(id)?.[port]; },
+    evalCount(id: string) { return evalCount.get(id) ?? 0; },
+    get time() { return time; },
+  };
+}
+
+const replacer = (_: string, v: unknown) => (v instanceof Float32Array ? Array.from(v) : v);
+
+function topo(g: Graph): string[] {
+  const indeg = new Map(g.nodes.map((n) => [n.id, 0]));
+  for (const e of g.edges) indeg.set(e.to[0], (indeg.get(e.to[0]) ?? 0) + 1);
+  const q = [...indeg].filter(([, d]) => d === 0).map(([id]) => id).sort();
+  const res: string[] = [];
+  while (q.length) {
+    const id = q.shift()!;
+    res.push(id);
+    for (const e of g.edges) if (e.from[0] === id) {
+      const d = indeg.get(e.to[0])! - 1;
+      indeg.set(e.to[0], d);
+      if (d === 0) q.push(e.to[0]);
+    }
+  }
+  if (res.length !== g.nodes.length) throw new Error("graph has a cycle");
+  return res;
+}

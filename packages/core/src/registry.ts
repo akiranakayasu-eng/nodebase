@@ -1,0 +1,46 @@
+import type { PortType } from "./types";
+export interface PortDef { name: string; type: PortType; default?: unknown }
+export interface ParamDef { name: string; default: unknown; min?: number; max?: number; unit?: string }
+export interface EvalCtx {
+  inputs: Record<string, unknown>;
+  outputs: Record<string, unknown>;
+  state: Record<string, unknown>;
+  params: Record<string, unknown>;
+  time: number;
+  dt: number;
+  rng: () => number;
+}
+export interface NodeTypeDef {
+  type: string;
+  inputs(params: Record<string, unknown>): PortDef[];
+  outputs(params: Record<string, unknown>): PortDef[];
+  params: ParamDef[];
+  /** true if the output depends on time (re-evaluated every tick) */
+  timeDependent?: boolean;
+  evaluate(ctx: EvalCtx): void;
+}
+export interface PortTypeDef { name: string }
+export interface IODef { id: string }
+export interface PanelDef { id: string }
+export interface PluginHost {
+  registerPortType(def: PortTypeDef): void;
+  registerNodeType(def: NodeTypeDef): void;
+  registerIO(def: IODef): void;
+  registerPanel(def: PanelDef): void;
+}
+export interface Plugin { id: string; version: string; register(host: PluginHost): void }
+
+export class Registry implements PluginHost {
+  nodeTypes = new Map<string, NodeTypeDef>();
+  portTypes = new Map<string, PortTypeDef>();
+  ios = new Map<string, IODef>();
+  panels = new Map<string, PanelDef>();
+  registerPortType(d: PortTypeDef) { this.portTypes.set(d.name, d); }
+  registerNodeType(d: NodeTypeDef) {
+    if (this.nodeTypes.has(d.type)) throw new Error(`duplicate node type ${d.type}`);
+    this.nodeTypes.set(d.type, d);
+  }
+  registerIO(d: IODef) { this.ios.set(d.id, d); }
+  registerPanel(d: PanelDef) { this.panels.set(d.id, d); }
+  use(p: Plugin) { p.register(this); }
+}
