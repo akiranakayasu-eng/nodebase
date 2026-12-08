@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { createHost, type Graph, type HostEvent } from "../src";
 const g: Graph = { schemaVersion: 1, plugins: [], groups: [], assets: [], nodes: [], edges: [] };
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const st = (globalThis as unknown as { setTimeout(f: () => void, ms: number): unknown }).setTimeout;
+const wait = (ms: number) => new Promise<void>((r) => st(() => r(), ms));
 const mk = (jobs: any) => { const calls: any[] = []; const h = createHost(g, { setParam: (...a) => calls.push(a), output: () => 7 }, jobs); const ev: HostEvent[] = []; h.api.on((e) => ev.push(e)); return { h, calls, ev }; };
 describe("host", () => {
   it("applies setParam and mode", () => {

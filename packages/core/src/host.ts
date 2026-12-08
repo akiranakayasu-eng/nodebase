@@ -1,6 +1,8 @@
 import type { Graph } from "./graph";
 import type { EngineMessage, HostEvent, PanelApi } from "./registry";
 
+const defer = (f: () => void) => (globalThis as unknown as { setTimeout(f: () => void, ms: number): unknown }).setTimeout(f, 0);
+
 export type JobFn = (args: unknown, emit: (progress: number, metrics?: Record<string, number>) => void, cancelled: () => boolean) => unknown | Promise<unknown>;
 
 export interface HostEngine { setParam(id: string, key: string, v: unknown): void; output(id: string, port: string): unknown }
@@ -28,14 +30,14 @@ export function createHost(graph: Graph, engine: HostEngine, jobs: Record<string
         const fn = jobs[msg.job];
         if (!fn) { emit({ type: "jobDone", job: msg.job, ok: false, result: `unknown job ${msg.job}` }); break; }
         stopped = false; cancelFlags.set(msg.job, false);
-        setTimeout(async () => {
+        defer(async () => {
           try {
             const result = await fn(msg.args, (progress, metrics) => emit({ type: "jobProgress", job: msg.job, progress, metrics }), () => cancelFlags.get(msg.job) === true);
             emit({ type: "jobDone", job: msg.job, ok: true, result });
           } catch (err) {
             emit({ type: "jobDone", job: msg.job, ok: false, result: String(err) });
           } finally { cancelFlags.delete(msg.job); }
-        }, 0);
+        });
         break;
       }
     }
