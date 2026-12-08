@@ -1,0 +1,50 @@
+import type { Graph } from "./graph";
+import type { EngineMessage, HostEvent, PanelApi } from "./registry";
+
+export type JobFn = (args: unknown, emit: (progress: number, metrics?: Record<string, number>) => void, cancelled: () => boolean) => unknown | Promise<unknown>;
+
+export interface HostEngine { setParam(id: string, key: string, v: unknown): void; output(id: string, port: string): unknown }
+
+/**
+ * Host: gives panels a PanelApi, applies EngineMessages and runs jobs.
+ * Jobs run asynchronously (next macrotask). A synchronous JobFn cannot be interrupted while it runs;
+ * it sees `cancelled()` only between its own steps, and events are delivered when it returns or awaits.
+ * Real-time cancel/progress for heavy jobs needs a Worker-based runner (follow-up).
+ */
+export function createHost(graph: Graph, engine: HostEngine, jobs: Record<string, JobFn>) {
+  const listeners = new Set<(e: HostEvent) => void>();
+  const cancelFlags = new Map<string, boolean>();
+  let mode: "sim" | "device" | "both" = "sim";
+  let stopped = false;
+  const emit = (e: HostEvent) => listeners.forEach((l) => l(e));
+
+  function send(msg: EngineMessage) {
+    switch (msg.type) {
+      case "setParam": engine.setParam(msg.node, msg.key, msg.value); emit({ type: "graphChanged" }); break;
+      case "setMode": mode = msg.mode; emit({ type: "mode", mode }); break;
+      case "stopAll": stopped = true; for (const k of cancelFlags.keys()) cancelFlags.set(k, true); break;
+      case "cancelJob": if (cancelFlags.has(msg.job)) cancelFlags.set(msg.job, true); break;
+      case "runJob": {
+        const fn = jobs[msg.job];
+        if (!fn) { emit({ type: "jobDone", job: msg.job, ok: false, result: `unknown job ${msg.job}` }); break; }
+        stopped = false; cancelFlags.set(msg.job, false);
+        setTimeout(async () => {
+          try {
+            const result = await fn(msg.args, (progress, metrics) => emit({ type: "jobProgress", job: msg.job, progress, metrics }), () => cancelFlags.get(msg.job) === true);
+            emit({ type: "jobDone", job: msg.job, ok: true, result });
+          } catch (err) {
+            emit({ type: "jobDone", job: msg.job, ok: false, result: String(err) });
+          } finally { cancelFlags.delete(msg.job); }
+        }, 0);
+        break;
+      }
+    }
+  }
+  const api: PanelApi = {
+    getGraph: () => graph,
+    getOutput: (n, p) => engine.output(n, p),
+    send,
+    on(l) { listeners.add(l); return () => listeners.delete(l); },
+  };
+  return { api, send, get mode() { return mode; }, get stopped() { return stopped; } };
+}
