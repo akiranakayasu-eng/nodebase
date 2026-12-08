@@ -23,28 +23,45 @@ function gauss(rng: () => number): number {
 
 export interface CemOpts { sizes: number[]; popSize?: number; eliteFrac?: number; iters?: number; episodes?: number; seed: number; envOpts?: JointEnvOpts; initStd?: number }
 
-/** Cross-entropy method on policy weights. Deterministic for a given seed. */
-export function trainCem(o: CemOpts): { weights: Float32Array; history: number[] } {
-  const pop = o.popSize ?? 32, iters = o.iters ?? 20, episodes = o.episodes ?? 3;
-  const nElite = Math.max(1, Math.round(pop * (o.eliteFrac ?? 0.25)));
-  const n = paramCount(o.sizes), rng = mulberry32(o.seed);
-  const mean = new Float64Array(n), std = new Float64Array(n).fill(o.initStd ?? 0.5);
-  const history: number[] = [];
-  for (let it = 0; it < iters; it++) {
+/** Cross-entropy method on policy weights, one iteration per step(). Deterministic for a given seed. */
+export class CemTrainer {
+  private readonly pop: number; private readonly episodes: number; private readonly nElite: number;
+  private readonly n: number; private readonly rng: () => number;
+  private readonly mean: Float64Array; private readonly std: Float64Array;
+  iteration = 0;
+  readonly history: number[] = [];
+  constructor(private readonly o: CemOpts) {
+    this.pop = o.popSize ?? 32; this.episodes = o.episodes ?? 3;
+    this.nElite = Math.max(1, Math.round(this.pop * (o.eliteFrac ?? 0.25)));
+    this.n = paramCount(o.sizes); this.rng = mulberry32(o.seed);
+    this.mean = new Float64Array(this.n); this.std = new Float64Array(this.n).fill(o.initStd ?? 0.5);
+  }
+  get weights(): Float32Array { return Float32Array.from(this.mean); }
+  /** Runs one iteration; returns the elite mean score. */
+  step(): number {
+    const { o, n, mean, std, rng } = this;
     const cands: { w: Float32Array; score: number }[] = [];
-    for (let p = 0; p < pop; p++) {
+    for (let p = 0; p < this.pop; p++) {
       const w = new Float32Array(n);
       for (let k = 0; k < n; k++) w[k] = mean[k] + std[k] * gauss(rng);
-      cands.push({ w, score: evaluate(o.sizes, w, { episodes, seed: o.seed * 1000 + it * 17, envOpts: o.envOpts }) });
+      cands.push({ w, score: evaluate(o.sizes, w, { episodes: this.episodes, seed: o.seed * 1000 + this.iteration * 17, envOpts: o.envOpts }) });
     }
     cands.sort((a, b) => b.score - a.score);
-    const elite = cands.slice(0, nElite);
-    history.push(elite.reduce((s, c) => s + c.score, 0) / nElite);
+    const elite = cands.slice(0, this.nElite);
+    const sc = elite.reduce((s, c) => s + c.score, 0) / this.nElite;
+    this.history.push(sc);
     for (let k = 0; k < n; k++) {
-      const m = elite.reduce((s, c) => s + c.w[k], 0) / nElite;
-      const v = elite.reduce((s, c) => s + (c.w[k] - m) ** 2, 0) / nElite;
+      const m = elite.reduce((s, c) => s + c.w[k], 0) / this.nElite;
+      const v = elite.reduce((s, c) => s + (c.w[k] - m) ** 2, 0) / this.nElite;
       mean[k] = m; std[k] = Math.max(Math.sqrt(v), 0.02);
     }
+    this.iteration++;
+    return sc;
   }
-  return { weights: Float32Array.from(mean), history };
+}
+
+export function trainCem(o: CemOpts): { weights: Float32Array; history: number[] } {
+  const t = new CemTrainer(o);
+  for (let it = 0; it < (o.iters ?? 20); it++) t.step();
+  return { weights: t.weights, history: t.history };
 }

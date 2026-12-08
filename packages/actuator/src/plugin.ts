@@ -3,6 +3,7 @@ import { defaultSmaParams, newSmaState, stepSma, type SmaState } from "./thermal
 import { jointTip } from "./joint";
 import { packChannels4 } from "./channels";
 import { legTip } from "./leg";
+import { trainPanel } from "./panels";
 import { mlpForward } from "./mlp";
 
 const asBundle = (v: unknown): Float32Array => (v instanceof Float32Array ? v : Float32Array.of((v as number) ?? 0));
@@ -118,5 +119,5 @@ const spider8: NodeTypeDef = {
 export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
-  register(host: PluginHost) { [sma, joint, pack10, policy, leg2, spider8].forEach((n) => host.registerNodeType(n)); },
+  register(host: PluginHost) { [sma, joint, pack10, policy, leg2, spider8].forEach((n) => host.registerNodeType(n)); host.registerPanel(trainPanel); },
 };
