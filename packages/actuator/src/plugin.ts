@@ -1,6 +1,9 @@
 import { broadcast, type NodeTypeDef, type Plugin, type PluginHost } from "../../core/src";
 import { defaultSmaParams, newSmaState, stepSma, type SmaState } from "./thermal";
 import { jointTip } from "./joint";
+import { packChannels4 } from "./channels";
+import { legTip } from "./leg";
+import { mlpForward } from "./mlp";
 
 const asBundle = (v: unknown): Float32Array => (v instanceof Float32Array ? v : Float32Array.of((v as number) ?? 0));
 const bun = (name: string, def?: unknown) => ({ name, type: "bundle" as const, default: def });
@@ -60,8 +63,60 @@ const pack10: NodeTypeDef = {
   },
 };
 
+const policy: NodeTypeDef = {
+  type: "actuator.policy",
+  inputs: () => [bun("obs", Float32Array.of(0))],
+  outputs: () => [bun("action")],
+  params: [{ name: "sizes", default: [7, 16, 3] }, { name: "weights", default: [] }],
+  evaluate(c) {
+    const sizes = c.params.sizes as number[];
+    const w = c.params.weights as number[];
+    c.outputs.action = mlpForward(sizes, w, asBundle(c.inputs.obs));
+  },
+};
+
+const leg2: NodeTypeDef = {
+  type: "actuator.leg2",
+  inputs: () => ["j1a", "j1b", "j1c", "j2a", "j2b", "j2c"].map((n) => bun(n, Float32Array.of(0))),
+  outputs: () => [bun("tipX"), bun("tipY")],
+  params: [{ name: "maxMm1", default: 20, min: 0, unit: "mm" }, { name: "maxMm2", default: 20, min: 0, unit: "mm" }],
+  evaluate(c) {
+    const ins = ["j1a", "j1b", "j1c", "j2a", "j2b", "j2c"].map((n) => asBundle(c.inputs[n]));
+    const n = Math.max(...ins.map((v) => v.length));
+    const at = (k: number, i: number) => (ins[k].length === 1 ? ins[k][0] : ins[k][i]);
+    const tx = new Float32Array(n), ty = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      [tx[i], ty[i]] = legTip([at(0, i), at(1, i), at(2, i)], [at(3, i), at(4, i), at(5, i)], c.params.maxMm1 as number, c.params.maxMm2 as number);
+    }
+    c.outputs.tipX = tx; c.outputs.tipY = ty;
+  },
+};
+
+const spider8: NodeTypeDef = {
+  type: "actuator.spider8",
+  inputs: () => [bun("wires", new Float32Array(48)), bun("led", Float32Array.of(0))],
+  outputs: () => [{ name: "slots", type: "slots" as const }, bun("tipX"), bun("tipY")],
+  params: [],
+  evaluate(c) {
+    const w = asBundle(c.inputs.wires), led = asBundle(c.inputs.led);
+    const slots = new Float32Array(64), tx = new Float32Array(8), ty = new Float32Array(8);
+    const wv = (i: number) => (i < w.length ? w[i] : 0);
+    for (let leg = 0; leg < 8; leg++) {
+      const v = [0, 1, 2, 3, 4, 5].map((k) => wv(leg * 6 + k));
+      for (let seg = 0; seg < 2; seg++) {
+        const k = leg * 2 + seg;
+        const l = led.length === 1 ? led[0] : led[k] ?? 0;
+        const o = packChannels4(v[seg * 3], v[seg * 3 + 1], v[seg * 3 + 2], l);
+        for (let j = 0; j < 4; j++) slots[k * 4 + j] = o[j];
+      }
+      [tx[leg], ty[leg]] = legTip([v[0] / 255, v[1] / 255, v[2] / 255], [v[3] / 255, v[4] / 255, v[5] / 255]);
+    }
+    c.outputs.slots = slots; c.outputs.tipX = tx; c.outputs.tipY = ty;
+  },
+};
+
 export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
-  register(host: PluginHost) { [sma, joint, pack10].forEach((n) => host.registerNodeType(n)); },
+  register(host: PluginHost) { [sma, joint, pack10, policy, leg2, spider8].forEach((n) => host.registerNodeType(n)); },
 };
