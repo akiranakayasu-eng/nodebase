@@ -80,3 +80,7 @@ All edits are commands (do/undo). Whole graphs are saved as `.nodebase.json`; pr
 
 ### 7. Tests
 Vitest in `packages/core`: type conversion, bundle broadcasting, evaluation order and dirty flags, seeded determinism, save/load round trip, missing-node preservation, and a performance benchmark (10,000 nodes, bundle of 3,000).
+
+## パネル契約 / Panel contract (v0, 2026-12-08)
+`registerPanel({ id, title, slot: "side"|"bottom"|"top", mount(container, api) → dispose })`。パネルはエンジンに直接触れず、`PanelApi`（`getGraph` / `getOutput` / `send(EngineMessage)` / `on(HostEvent)`）だけを使う。`EngineMessage`: setParam、setMode（sim/device/both）、stopAll、runJob、cancelJob。`HostEvent`: graphChanged、mode、jobProgress（progress 0〜1、metrics）、jobDone。型は packages/core/src/registry.ts。
+A panel never touches the engine directly; it uses only `PanelApi`. Message and event types are in packages/core/src/registry.ts.

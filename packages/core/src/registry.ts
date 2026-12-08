@@ -21,7 +21,33 @@ export interface NodeTypeDef {
 }
 export interface PortTypeDef { name: string }
 export interface IODef { id: string }
-export interface PanelDef { id: string }
+/** Messages a panel may send to the engine host. */
+export type EngineMessage =
+  | { type: "setParam"; node: string; key: string; value: unknown }
+  | { type: "setMode"; mode: "sim" | "device" | "both" }
+  | { type: "stopAll" }
+  | { type: "runJob"; job: string; args?: unknown }
+  | { type: "cancelJob"; job: string };
+/** Events the host pushes to panels. */
+export type HostEvent =
+  | { type: "graphChanged" }
+  | { type: "mode"; mode: "sim" | "device" | "both" }
+  | { type: "jobProgress"; job: string; progress: number; metrics?: Record<string, number> }
+  | { type: "jobDone"; job: string; ok: boolean; result?: unknown };
+/** What the host gives a panel. The panel never touches the engine directly. */
+export interface PanelApi {
+  getGraph(): import("./graph").Graph;
+  getOutput(node: string, port: string): unknown;
+  send(msg: EngineMessage): void;
+  on(listener: (e: HostEvent) => void): () => void;
+}
+/** A panel is mounted into a host-provided element and returns a dispose function. DOM-free types: `container` is unknown here; ui casts it to HTMLElement. */
+export interface PanelDef {
+  id: string;
+  title: string;
+  slot: "side" | "bottom" | "top";
+  mount(container: unknown, api: PanelApi): () => void;
+}
 export interface PluginHost {
   registerPortType(def: PortTypeDef): void;
   registerNodeType(def: NodeTypeDef): void;
