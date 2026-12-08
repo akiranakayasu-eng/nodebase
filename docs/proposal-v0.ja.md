@@ -50,6 +50,10 @@ physical AI と、それをもとにした動きのシミュレーション。�
 8. **実行場所**: 外部プロセスの呼び出しは Electron の Node 側（ブラウザ版では不可。アプリ限定のノードとして manifest に明示）。
 担当: 土台＝上の 1〜4・6・7、組版アプリ＝LaTeX・画像補正などのノード、文書エディタ、パネルの中身。
 
+## 方針の追加 5（共通 UI 土台との分担、12/8）
+Akira さんは共通 UI 土台の核を Rust 1 つにする案（B）を選んだ（資料: /mnt/project-files/ui-foundation/共通UI土台案v0.md）。Rust にするのは、パネル配置の木、操作の登録表（Operator）、キーマップ、パネル登録、プロパティ記述、共通の試験データ。呼び出しは WebAssembly が第一候補。
+nodebase の分担: **ノードキャンバスを「パネルの種類」として差し込む**。nodebase の実行エンジン（TypeScript）を Rust にするかは未決定。当面は TypeScript のまま進め、境目は次の 3 点に絞る: (1) パネル登録口に渡す「ノードキャンバスパネル」の定義（`registerPanel`）、(2) 操作の登録表に出すノード編集の操作名（add/remove/connect/undo…。`history` の各コマンドを 1 対 1 で対応させる）、(3) プロパティ記述（ノードの ParamDef と同じ形に揃える）。共通 UI の仕様書が出たら、この 3 点を合わせる。
+
 ## 現状（2026-12-07 確認）
 - 照明ノードアプリ（リポジトリ lighting-nodes）: 仕様 v0 の下書きと README だけで、コードはまだ無い。土台を先に作るので、載せ替えではなく最初から土台の上に作れる。
 - miseru-lighting（TypeScript、React、Vite）: src/engine（色・灯体・タイムライン）と src/server/sacn.ts・artnet.ts が再利用候補。
