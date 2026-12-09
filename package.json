@@ -1,10 +1,25 @@
 {
   "name": "nodebase",
   "private": true,
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/ui/tsconfig.json && tsc --noEmit -p apps/shell/tsconfig.json",
+    "build:shell": "npm run build -w @nodebase/shell"
   },
-  "devDependencies": { "typescript": "^5.6.3", "vitest": "^2.1.8" }
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.8",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^5.4.11",
+    "electron": "^33.2.0",
+    "@types/node": "^22.10.0"
+  }
 }

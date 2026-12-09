@@ -1,0 +1,21 @@
+import { createRoot } from "react-dom/client";
+import { Registry, type Graph } from "../../../packages/core/src";
+import { stdPlugin } from "../../../packages/std/src";
+import { actuatorPlugin, actuatorJobs } from "../../../packages/actuator/src";
+import { App } from "../../../packages/ui/src";
+
+// The shell is an app = a list of plugins. Add or remove plugins here.
+const registry = new Registry();
+registry.use(stdPlugin);
+registry.use(actuatorPlugin);
+
+const graph: Graph = {
+  schemaVersion: 1, plugins: [{ id: "std", version: "0.0.1" }], groups: [], assets: [],
+  nodes: [
+    { id: "n", type: "std.const", pos: [40, 60], params: { value: 0, length: 8 } },
+    { id: "s", type: "std.sine", pos: [260, 60], params: { freq: 0.5, spread: 1 } },
+    { id: "c", type: "std.clamp", pos: [480, 60], params: { min: 0, max: 1 } },
+  ],
+  edges: [{ from: ["n", "out"], to: ["s", "in"] }, { from: ["s", "out"], to: ["c", "in"] }],
+};
+createRoot(document.getElementById("root")!).render(<App graph={graph} registry={registry} jobs={actuatorJobs as never} />);
