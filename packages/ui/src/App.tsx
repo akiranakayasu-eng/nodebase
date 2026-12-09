@@ -4,6 +4,7 @@ import { clear, type Selection } from "../../ui-model/src";
 import { NodeCanvas } from "./NodeCanvas";
 import { Inspector } from "./Inspector";
 import { TopBar } from "./TopBar";
+import { AddNodeMenu } from "./AddNodeMenu";
 import { themes, type ThemeName } from "./theme";
 
 export interface AppProps {
@@ -27,6 +28,7 @@ export function App({ graph, registry, jobs = {}, engine, theme = "dark" }: AppP
     };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, [history, selection]);
+  const [addAt, setAddAt] = useState<{ world: { x: number; y: number }; screen: { x: number; y: number } } | null>(null);
   const box = useRef<HTMLDivElement>(null); const [size, setSize] = useState({ w: 800, h: 600 });
   useEffect(() => { const ro = new ResizeObserver(() => { const r = box.current!.getBoundingClientRect(); setSize({ w: r.width, h: r.height }); }); ro.observe(box.current!); return () => ro.disconnect(); }, []);
   const sideRefs = useRef(new Map<string, HTMLDivElement>());
@@ -41,8 +43,9 @@ export function App({ graph, registry, jobs = {}, engine, theme = "dark" }: AppP
     <div style={{ ...style, display: "flex", flexDirection: "column", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif" } as React.CSSProperties}>
       <TopBar host={host} mode={mode} />
       <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
-        <div ref={box} style={{ flex: 1, minWidth: 0 }}>
-          <NodeCanvas graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} />
+        <div ref={box} style={{ flex: 1, minWidth: 0, position: "relative" }}>
+          <NodeCanvas graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onAddRequest={(world, screen) => setAddAt({ world, screen })} />
+          {addAt && <AddNodeMenu graph={graph} registry={registry} history={history} at={addAt.world} screen={addAt.screen} onClose={() => setAddAt(null)} onChange={force} />}
         </div>
         <div style={{ width: 320, borderLeft: "1px solid var(--nb-line)", overflow: "auto", background: "var(--nb-panel)" }}>
           <Inspector graph={graph} registry={registry} history={history} selectedId={[...selection][0]} onChange={force} />

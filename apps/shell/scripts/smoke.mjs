@@ -18,6 +18,12 @@ await p.mouse.move(box.x + 30, box.y + 10); await p.mouse.down(); await p.mouse.
 await p.mouse.move(500, 400); await p.mouse.wheel(0, -300);
 await p.getByText("実機").click(); await p.getByText("全停止").click();
 await p.screenshot({ path: "smoke-2.png" });
+// add a node: double-click on empty canvas, search, Enter
+const before = await p.locator("[data-node]").count();
+await p.mouse.dblclick(900, 600);
+await p.getByPlaceholder("検索").fill("std.add"); await p.keyboard.press("Enter");
+const after = await p.locator("[data-node]").count();
+if (after !== before + 1) { console.log("add-node failed", before, after); process.exit(1); }
 // training panel: start -> progress text changes -> cancel -> start enabled again
 await p.getByText("▶ 学習開始").click();
 await p.waitForFunction(() => !document.body.innerText.includes("未開始 / idle"), null, { timeout: 30000 });

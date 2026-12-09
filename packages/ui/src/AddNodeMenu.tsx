@@ -1,0 +1,32 @@
+import { useMemo, useState } from "react";
+import type { Graph, Registry } from "../../core/src";
+import type { History } from "./NodeCanvas";
+
+export function nextId(graph: Graph, type: string): string {
+  const base = type.split(".").pop() ?? "node";
+  let i = 1; while (graph.nodes.some((n) => n.id === `${base}${i}`)) i++;
+  return `${base}${i}`;
+}
+
+/** Search box listing every registered node type (plugins add to this list). */
+export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onChange }: {
+  graph: Graph; registry: Registry; history: History; at: { x: number; y: number }; screen: { x: number; y: number }; onClose(): void; onChange(): void;
+}) {
+  const [q, setQ] = useState("");
+  const types = useMemo(() => [...registry.nodeTypes.keys()].sort().filter((t) => t.toLowerCase().includes(q.toLowerCase())), [registry, q]);
+  const add = (type: string) => {
+    const def = registry.nodeTypes.get(type)!;
+    const params = Object.fromEntries(def.params.map((p) => [p.name, p.default]));
+    history.addNode({ id: nextId(graph, type), type, pos: [at.x, at.y], params });
+    onChange(); onClose();
+  };
+  return (
+    <div role="dialog" aria-label="ノードを追加 / Add node" style={{ position: "absolute", left: screen.x, top: screen.y + 44, width: 260, maxHeight: 320, overflow: "auto", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 8, zIndex: 10 }}>
+      <input autoFocus placeholder="検索 / Search" value={q} onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Escape") onClose(); if (e.key === "Enter" && types[0]) add(types[0]); }}
+        style={{ width: "100%", boxSizing: "border-box", padding: 8, background: "var(--nb-bg)", color: "var(--nb-fg)", border: "none", borderBottom: "1px solid var(--nb-line)" }} />
+      {types.map((t) => <button key={t} onClick={() => add(t)} style={{ display: "block", width: "100%", textAlign: "left", padding: "6px 10px", background: "none", border: "none", color: "var(--nb-fg)", cursor: "pointer" }}>{t}</button>)}
+      {types.length === 0 && <div style={{ padding: 10, color: "var(--nb-muted)" }}>なし / none</div>}
+    </div>
+  );
+}

@@ -11,6 +11,8 @@ export interface NodeCanvasProps {
   /** called after any graph edit so the host can re-render / save */
   onChange(): void;
   width: number; height: number;
+  /** double-click on empty canvas: ask the host to open the add-node menu at this world position */
+  onAddRequest?(world: { x: number; y: number }, screen: { x: number; y: number }): void;
 }
 
 export function toUi(graph: Graph, registry: Registry): { nodes: UiNode[]; edges: UiEdge[]; types: Map<string, { ins: string[]; outs: string[] }> } {
@@ -98,7 +100,7 @@ export function NodeCanvas(p: NodeCanvasProps) {
   const byId = new Map(ui.nodes.map((n) => [n.id, n]));
 
   return (
-    <svg ref={svg} width={p.width} height={p.height} onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
+    <svg ref={svg} width={p.width} height={p.height} onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onDoubleClick={(e) => { const w = world(e); if (!hitNode(ui.nodes, w) && !hitPort(ui.nodes, w)) p.onAddRequest?.(w, local(e)); }}
       style={{ background: "var(--nb-bg)", touchAction: "none", display: "block" }} data-testid="node-canvas">
       <g transform={`translate(${vp.x},${vp.y}) scale(${vp.zoom})`}>
         {ui.edges.map((e, i) => { const a = byId.get(e.from[0])!; const b = byId.get(e.to[0])!;
