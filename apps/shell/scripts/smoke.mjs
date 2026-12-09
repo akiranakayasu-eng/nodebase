@@ -1,0 +1,23 @@
+// Open the built renderer in Chromium, check that the editor shows nodes, and save screenshots.
+import { chromium } from "playwright";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+const root = path.resolve("dist/renderer");
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
+const srv = createServer(async (q, r) => { try { const f = path.join(root, q.url === "/" ? "index.html" : q.url.split("?")[0]); r.setHeader("content-type", types[path.extname(f)] ?? "application/octet-stream"); r.end(await readFile(f)); } catch { r.statusCode = 404; r.end(); } }).listen(0);
+const port = srv.address().port;
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+const errors = []; p.on("pageerror", (e) => errors.push(String(e))); p.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+await p.goto(`http://localhost:${port}/`); await p.waitForSelector("[data-testid=node-canvas]");
+const nodes = await p.locator("[data-node]").count();
+await p.screenshot({ path: "smoke-1.png" });
+// select a node and drag it; wheel zoom; press 全停止
+const first = p.locator("[data-node]").first(); const box = await first.boundingBox();
+await p.mouse.move(box.x + 30, box.y + 10); await p.mouse.down(); await p.mouse.move(box.x + 130, box.y + 110, { steps: 5 }); await p.mouse.up();
+await p.mouse.move(500, 400); await p.mouse.wheel(0, -300);
+await p.getByText("実機").click(); await p.getByText("全停止").click();
+await p.screenshot({ path: "smoke-2.png" });
+console.log(JSON.stringify({ nodes, errors }));
+await b.close(); srv.close();
+if (nodes < 3 || errors.length) process.exit(1);

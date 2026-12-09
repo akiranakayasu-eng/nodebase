@@ -14,3 +14,9 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run build:shell
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/smoke.mjs
+        working-directory: apps/shell
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: smoke-screenshots, path: apps/shell/smoke-*.png }
