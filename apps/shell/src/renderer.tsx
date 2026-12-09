@@ -15,6 +15,8 @@ const graph: Graph = {
     { id: "n", type: "std.const", pos: [40, 60], params: { value: 0, length: 8 } },
     { id: "s", type: "std.sine", pos: [260, 60], params: { freq: 0.5, spread: 1 } },
     { id: "c", type: "std.clamp", pos: [480, 60], params: { min: 0, max: 1 } },
+    // The training panel's "Save policy" writes weights/sizes to the node with id "policy".
+    { id: "policy", type: "actuator.policy", pos: [40, 260], params: {} },
   ],
   edges: [{ from: ["n", "out"], to: ["s", "in"] }, { from: ["s", "out"], to: ["c", "in"] }],
 };

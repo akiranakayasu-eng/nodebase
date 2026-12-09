@@ -18,6 +18,15 @@ await p.mouse.move(box.x + 30, box.y + 10); await p.mouse.down(); await p.mouse.
 await p.mouse.move(500, 400); await p.mouse.wheel(0, -300);
 await p.getByText("実機").click(); await p.getByText("全停止").click();
 await p.screenshot({ path: "smoke-2.png" });
-console.log(JSON.stringify({ nodes, errors }));
+// training panel: start -> progress text changes -> cancel -> start enabled again
+await p.getByText("▶ 学習開始").click();
+await p.waitForFunction(() => !document.body.innerText.includes("未開始 / idle"), null, { timeout: 30000 });
+const running = await p.getByText("▶ 学習開始").isDisabled();
+await p.getByText("■ 中止").click();
+await p.waitForFunction(() => !document.querySelector("button")?.disabled || true);
+await p.getByText("▶ 学習開始").waitFor({ state: "visible" });
+await p.waitForFunction(() => { const b = [...document.querySelectorAll("button")].find((x) => x.textContent?.includes("学習開始")); return b && !b.disabled; }, null, { timeout: 30000 });
+await p.screenshot({ path: "smoke-3.png" });
+console.log(JSON.stringify({ nodes, errors, running }));
 await b.close(); srv.close();
-if (nodes < 3 || errors.length) process.exit(1);
+if (nodes < 4 || !running || errors.length) process.exit(1);
