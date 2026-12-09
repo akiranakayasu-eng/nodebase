@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { Registry, type Graph } from "../../../packages/core/src";
+import { Registry, createWorkerRunner, type Graph } from "../../../packages/core/src";
 import { stdPlugin } from "../../../packages/std/src";
 import { actuatorPlugin, actuatorJobs } from "../../../packages/actuator/src";
 import { App } from "../../../packages/ui/src";
@@ -18,4 +18,7 @@ const graph: Graph = {
   ],
   edges: [{ from: ["n", "out"], to: ["s", "in"] }, { from: ["s", "out"], to: ["c", "in"] }],
 };
-createRoot(document.getElementById("root")!).render(<App graph={graph} registry={registry} jobs={actuatorJobs as never} />);
+// Training runs in a Web Worker so progress streams and Cancel terminates it.
+const runJobInWorker = createWorkerRunner(() => new Worker(new URL("./actuator.worker.ts", import.meta.url), { type: "module" }) as never);
+const jobs = Object.fromEntries(Object.keys(actuatorJobs).map((id) => [id, runJobInWorker(id)]));
+createRoot(document.getElementById("root")!).render(<App graph={graph} registry={registry} jobs={jobs as never} />);
