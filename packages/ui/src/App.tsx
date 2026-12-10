@@ -5,6 +5,7 @@ import { NodeCanvas } from "./NodeCanvas";
 import { Inspector } from "./Inspector";
 import { TopBar } from "./TopBar";
 import { AddNodeMenu } from "./AddNodeMenu";
+import { openFromFile, replaceGraph, saveToFile } from "./fileio";
 import { themes, type ThemeName } from "./theme";
 
 export interface AppProps {
@@ -18,7 +19,8 @@ export function App({ graph, registry, jobs = {}, engine, theme = "dark" }: AppP
   const [, force] = useReducer((n: number) => n + 1, 0);
   const [selection, setSelection] = useState<Selection>(clear());
   const [mode, setMode] = useState<"sim" | "device" | "both">("sim");
-  const history = useMemo(() => createHistory(graph), [graph]);
+  const [rev, setRev] = useState(0);
+  const history = useMemo(() => createHistory(graph), [graph, rev]);
   const host = useMemo(() => createHost(graph, engine ?? { setParam: () => {}, output: () => undefined }, jobs), [graph, engine, jobs]);
   useEffect(() => host.api.on((e: HostEvent) => { if (e.type === "mode") setMode(e.mode); }), [host]);
   useEffect(() => {
@@ -41,7 +43,7 @@ export function App({ graph, registry, jobs = {}, engine, theme = "dark" }: AppP
   const style = Object.entries(themes[theme]).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
   return (
     <div style={{ ...style, display: "flex", flexDirection: "column", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif" } as React.CSSProperties}>
-      <TopBar host={host} mode={mode} />
+      <TopBar host={host} mode={mode} onSave={() => void saveToFile(graph)} onOpen={async () => { const g = await openFromFile(); if (g) { replaceGraph(graph, g); setSelection(clear()); setRev((n) => n + 1); } }} />
       <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
         <div ref={box} style={{ flex: 1, minWidth: 0, position: "relative" }}>
           <NodeCanvas graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onAddRequest={(world, screen) => setAddAt({ world, screen })} />
