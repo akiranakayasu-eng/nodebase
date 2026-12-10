@@ -7,3 +7,7 @@ SMA ソフトアクチュエータ（触手 1 関節）の熱モデルとノー�
 
 ## English
 Thermal model and nodes for the SMA soft actuator (one tentacle joint): `actuator.sma` (first-order response with PIC-style overheat protection), `actuator.joint` (tip deflection from wires A/B/C), `actuator.pack10` (10-channel packing; layout is provisional).
+
+## 実機に近い学習 / Training closer to hardware
+`JointEnv` / `trainCem` / 学習ジョブの `envOpts` で、個体差（`randomize`、時定数と変位ゲインのばらつき）、8bit 量子化（`quantize`）、遅れ（`delayFrames`、ネットワークとノードの遅延）を入れられる。既定は理想環境。実測値（BMF150 の曲げ量・熱）が得られたら係数を合わせる。
+`envOpts` adds per-wire variation (`randomize`), 8-bit quantization (`quantize`) and latency (`delayFrames`); defaults are the ideal env. Tune the coefficients once BMF150 measurements exist.

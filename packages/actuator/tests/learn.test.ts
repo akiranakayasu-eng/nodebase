@@ -42,3 +42,24 @@ describe("policy node", () => {
     expect(a.length).toBe(3); expect(Array.from(a).every((v) => v >= 0 && v <= 1)).toBe(true);
   });
 });
+
+describe("realistic env options", () => {
+  const run = (o: object, seed = 1) => { const e = new JointEnv(o); e.reset(seed); let rs = 0, d = false; while (!d) { const r = e.step(Float32Array.of(0.6, 0.3, 0.1)); rs += r.reward; d = r.done; } return rs; };
+  it("defaults are the ideal env (unchanged)", () => { expect(run({})).toBe(run({ randomize: 0, quantize: false, delayFrames: 0 })); });
+  it("randomize is deterministic per seed but differs from ideal and across seeds", () => {
+    const a = run({ randomize: 0.2 }), b = run({ randomize: 0.2 });
+    expect(a).toBe(b); expect(a === run({})).toBe(false); expect(a === run({ randomize: 0.2 }, 2)).toBe(false);
+  });
+  it("delay and quantization change the response", () => {
+    expect(run({ delayFrames: 3 }) === run({})).toBe(false);
+    expect(run({ quantize: true }) === run({})).toBe(false);
+  });
+  it("a policy trained with realism still beats random policies under realism", () => {
+    const env = { randomize: 0.15, quantize: true, delayFrames: 2 };
+    const sizes = [7, 16, 3];
+    const t = trainCem({ sizes, popSize: 24, iters: 12, episodes: 2, seed: 4, envOpts: env });
+    const r = mulberry32(77); let rand = 0;
+    for (let i = 0; i < 20; i++) { const w = Float32Array.from({ length: paramCount(sizes) }, () => (r() * 2 - 1) * 0.5); rand += evaluate(sizes, w, { episodes: 2, seed: 9, envOpts: env }); }
+    expect(evaluate(sizes, t.weights, { episodes: 2, seed: 9, envOpts: env })).toBeGreaterThan(rand / 20);
+  });
+});
