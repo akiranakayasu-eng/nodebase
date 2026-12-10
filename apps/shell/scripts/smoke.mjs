@@ -25,7 +25,7 @@ await p.getByPlaceholder("検索").fill("std.add"); await p.keyboard.press("Ente
 const after = await p.locator("[data-node]").count();
 if (after !== before + 1) { console.log("add-node failed", before, after); process.exit(1); }
 // save then open (browser fallback: download / file chooser)
-const [dl] = await Promise.all([p.waitForEvent("download"), p.getByText("保存 / Save").click()]);
+const [dl] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "保存 / Save", exact: true }).click()]);
 const saved = await (await import("node:fs/promises")).readFile(await dl.path(), "utf8");
 if (!saved.includes('"schemaVersion"') || !saved.includes("std.add")) { console.log("save failed"); process.exit(1); }
 // training panel: start -> progress text changes -> cancel -> start enabled again
