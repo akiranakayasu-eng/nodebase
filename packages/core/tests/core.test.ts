@@ -80,3 +80,13 @@ describe("graph", () => {
     expect(back.nodes.find((n) => n.id === "zz")?.type).toBe("other.thing");
   });
 });
+describe("engine errors", () => {
+  it("a throwing node does not stop the others and its error is reported", () => {
+    const r = new Registry();
+    r.registerNodeType({ type: "t.bad", inputs: () => [], outputs: () => [], params: [], timeDependent: true, evaluate: () => { throw new Error("boom"); } });
+    r.registerNodeType(nodes[0]);
+    const g: Graph = { schemaVersion: 1, plugins: [], groups: [], assets: [], edges: [], nodes: [{ id: "b", type: "t.bad", pos: [0, 0], params: {} }, { id: "c", type: "test.const", pos: [0, 0], params: { value: 4 } }] };
+    const e = createEngine(g, r, { dt: 1, seed: 1 }); e.runSteps(2);
+    expect(e.output("c", "out")).toBe(4); expect(e.errors().get("b")).toBe("boom");
+  });
+});

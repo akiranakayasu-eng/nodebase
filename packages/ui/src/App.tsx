@@ -67,7 +67,7 @@ export function App({ graph, registry, jobs = {}, engine, theme = "dark" }: AppP
           <Inspector graph={graph} registry={registry} history={history} selectedId={[...selection][0]} onChange={force} />
           <div style={{ padding: "8px 12px", fontWeight: 700, borderTop: "1px solid var(--nb-line)" }}>デバッグ / Debug</div>
           {error && <div data-testid="engine-error" style={{ color: "var(--nb-warn)", padding: 8 }}>{error}</div>}
-          <DebugPanel graph={graph} registry={registry} output={(id, port) => engRef.current?.output(id, port)} info={info} log={log} />
+          <DebugPanel graph={graph} registry={registry} output={(id, port) => engRef.current?.output(id, port)} info={info} log={log} errors={engRef.current?.errors()} />
           {panels.filter((p) => p.slot === "side").map((p) => <div key={p.id}><div style={{ padding: "8px 12px", fontWeight: 700, borderTop: "1px solid var(--nb-line)" }}>{p.title}</div><div ref={(el) => { if (el) sideRefs.current.set(p.id, el); }} /></div>)}
         </div>
       </div>

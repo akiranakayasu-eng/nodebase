@@ -23,6 +23,7 @@ export function createEngine(graph: Graph, registry: Registry, opts: EngineOpts)
   const states = new Map<string, Record<string, unknown>>();
   const dirty = new Set<string>(order); // first tick evaluates everything
   const evalCount = new Map<string, number>();
+  const errors = new Map<string, string>(); // node id -> last evaluate() error (the node keeps its previous output)
   const timeDependent = new Set<string>();
   for (const id of order) {
     const def = registry.nodeTypes.get(nodes.get(id)!.type);
@@ -43,7 +44,7 @@ export function createEngine(graph: Graph, registry: Registry, opts: EngineOpts)
       const state = states.get(id) ?? {};
       states.set(id, state);
       const ctx: EvalCtx = { inputs, outputs: out, state, params: n.params, time, dt: opts.dt, rng };
-      def.evaluate(ctx);
+      try { def.evaluate(ctx); errors.delete(id); } catch (err) { errors.set(id, String((err as Error)?.message ?? err)); dirty.delete(id); continue; }
       evalCount.set(id, (evalCount.get(id) ?? 0) + 1);
       const prev = outputs.get(id);
       outputs.set(id, out);
@@ -61,6 +62,7 @@ export function createEngine(graph: Graph, registry: Registry, opts: EngineOpts)
     setParam(id: string, key: string, v: unknown) { (nodes.get(id) as NodeData).params[key] = v; dirty.add(id); },
     output(id: string, port: string) { return outputs.get(id)?.[port]; },
     evalCount(id: string) { return evalCount.get(id) ?? 0; },
+    errors() { return new Map(errors); },
     get time() { return time; },
   };
 }
