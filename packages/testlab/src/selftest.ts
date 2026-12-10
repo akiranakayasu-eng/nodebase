@@ -34,7 +34,7 @@ export const checks: Check[] = [
       const r = await p as { cancelled?: boolean }; assert(r.cancelled === true && state.t === 1, "cancel must terminate"); } },
   { name: "性能: 3000 チャンネル × 1 万ノード規模", run() { const reg = mkRegistry(); const nodes: Graph["nodes"] = [{ id: "src", type: "dummy.lfo", pos: [0, 0], params: { length: 3000 } }]; const edges: Graph["edges"] = [];
       for (let i = 0; i < 2000; i++) { nodes.push({ id: `m${i}`, type: "std.clamp", pos: [0, 0], params: {} }); edges.push({ from: [i === 0 ? "src" : `m${i - 1}`, "out"], to: [`m${i}`, "in"] }); }
-      const e = createEngine({ schemaVersion: 1, plugins: [], groups: [], assets: [], nodes, edges }, reg, { dt: 1 / 44, seed: 1 }); const t0 = Date.now(); e.runSteps(3); const ms = (Date.now() - t0) / 3; return `1 tick ≈ ${ms.toFixed(1)} ms（ノード 2001、束 3000）`; } },
+      const e = createEngine({ schemaVersion: 1, plugins: [], groups: [], assets: [], nodes, edges }, reg, { dt: 1 / 44, seed: 1 }); const t0 = Date.now(); e.runSteps(3); const ms = (Date.now() - t0) / 3; assert(ms < 100, `1 tick ${ms.toFixed(1)} ms は遅すぎる（目標 23 ms、許容 100 ms）`); return `1 tick ≈ ${ms.toFixed(1)} ms（ノード 2001、束 3000。目標 23 ms）`; } },
 ];
 
 export async function runSelfTest(): Promise<CheckResult[]> {

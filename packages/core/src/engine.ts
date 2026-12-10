@@ -1,4 +1,4 @@
-import type { Graph, NodeData } from "./graph";
+import type { EdgeData, Graph, NodeData } from "./graph";
 import type { Registry, EvalCtx } from "./registry";
 
 export function mulberry32(seed: number): () => number {
@@ -24,6 +24,9 @@ export function createEngine(graph: Graph, registry: Registry, opts: EngineOpts)
   const dirty = new Set<string>(order); // first tick evaluates everything
   const evalCount = new Map<string, number>();
   const errors = new Map<string, string>(); // node id -> last evaluate() error (the node keeps its previous output)
+  // adjacency built once (was an O(edges) scan per node per tick)
+  const incoming = new Map<string, EdgeData[]>(); const outgoing = new Map<string, EdgeData[]>();
+  for (const e of graph.edges) { (incoming.get(e.to[0]) ?? incoming.set(e.to[0], []).get(e.to[0])!).push(e); (outgoing.get(e.from[0]) ?? outgoing.set(e.from[0], []).get(e.from[0])!).push(e); }
   const timeDependent = new Set<string>();
   for (const id of order) {
     const def = registry.nodeTypes.get(nodes.get(id)!.type);
@@ -39,7 +42,7 @@ export function createEngine(graph: Graph, registry: Registry, opts: EngineOpts)
       if (!dirty.has(id)) continue;
       const inputs: Record<string, unknown> = {};
       for (const p of def.inputs(n.params)) if (p.default !== undefined) inputs[p.name] = p.default;
-      for (const e of graph.edges) if (e.to[0] === id) inputs[e.to[1]] = outputs.get(e.from[0])?.[e.from[1]];
+      for (const e of incoming.get(id) ?? []) inputs[e.to[1]] = outputs.get(e.from[0])?.[e.from[1]];
       const out: Record<string, unknown> = {};
       const state = states.get(id) ?? {};
       states.set(id, state);
@@ -48,8 +51,8 @@ export function createEngine(graph: Graph, registry: Registry, opts: EngineOpts)
       evalCount.set(id, (evalCount.get(id) ?? 0) + 1);
       const prev = outputs.get(id);
       outputs.set(id, out);
-      if (!prev || JSON.stringify(prev, replacer) !== JSON.stringify(out, replacer)) {
-        for (const e of graph.edges) if (e.from[0] === id) dirty.add(e.to[0]);
+      if (!prev || !sameOutputs(prev, out)) {
+        for (const e of outgoing.get(id) ?? []) dirty.add(e.to[0]);
       }
       dirty.delete(id);
     }
@@ -67,7 +70,16 @@ export function createEngine(graph: Graph, registry: Registry, opts: EngineOpts)
   };
 }
 
-const replacer = (_: string, v: unknown) => (v instanceof Float32Array ? Array.from(v) : v);
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a instanceof Float32Array && b instanceof Float32Array) { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
+  if (typeof a === "object" && typeof b === "object" && a && b) { try { return JSON.stringify(a) === JSON.stringify(b); } catch { return false; } }
+  return false;
+}
+function sameOutputs(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  const ka = Object.keys(a), kb = Object.keys(b); if (ka.length !== kb.length) return false;
+  for (const k of ka) if (!sameValue(a[k], b[k])) return false; return true;
+}
 
 function topo(g: Graph): string[] {
   const indeg = new Map(g.nodes.map((n) => [n.id, 0]));

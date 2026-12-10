@@ -4,7 +4,7 @@ import { jointTip } from "./joint";
 import { packChannels4 } from "./channels";
 import { legTip } from "./leg";
 import { trainPanel } from "./panels";
-import { mlpForward } from "./mlp";
+import { mlpForward, paramCount } from "./mlp";
 
 const asBundle = (v: unknown): Float32Array => (v instanceof Float32Array ? v : Float32Array.of((v as number) ?? 0));
 const bun = (name: string, def?: unknown) => ({ name, type: "bundle" as const, default: def });
@@ -72,6 +72,9 @@ const policy: NodeTypeDef = {
   evaluate(c) {
     const sizes = c.params.sizes as number[];
     const w = c.params.weights as number[];
+    // Untrained policy (no weights yet): output zeros instead of throwing.
+    const need = paramCount(sizes);
+    if (!w || w.length !== need) { c.outputs.action = new Float32Array(sizes[sizes.length - 1]); return; }
     c.outputs.action = mlpForward(sizes, w, asBundle(c.inputs.obs));
   },
 };
