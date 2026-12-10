@@ -20,7 +20,7 @@ await p.getByText("実機").click(); await p.getByText("全停止").click();
 await p.screenshot({ path: "smoke-2.png" });
 // add a node: double-click on empty canvas, search, Enter
 const before = await p.locator("[data-node]").count();
-await p.mouse.dblclick(900, 600);
+await p.mouse.dblclick(620, 700);
 await p.getByPlaceholder("検索").fill("std.add"); await p.keyboard.press("Enter");
 const after = await p.locator("[data-node]").count();
 if (after !== before + 1) { console.log("add-node failed", before, after); process.exit(1); }
@@ -28,6 +28,17 @@ if (after !== before + 1) { console.log("add-node failed", before, after); proce
 const [dl] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "保存 / Save", exact: true }).click()]);
 const saved = await (await import("node:fs/promises")).readFile(await dl.path(), "utf8");
 if (!saved.includes('"schemaVersion"') || !saved.includes("std.add")) { console.log("save failed"); process.exit(1); }
+// debug panel: ticks advance; live values appear
+const t1 = Number((await p.getByTestId("debug-ticks").innerText()).match(/tick (\d+)/)[1]); await p.waitForTimeout(600);
+const t2 = Number((await p.getByTestId("debug-ticks").innerText()).match(/tick (\d+)/)[1]);
+if (!(t2 > t1)) { console.log("engine not ticking", t1, t2); process.exit(1); }
+const probe = await p.locator("[data-debug-node=probeMix]").innerText(); if (!/length: 16\.000/.test(probe)) { console.log("probe", probe); process.exit(1); }
+// self-test panel: run all checks
+await p.getByText("全機能テストを実行").click();
+await p.waitForFunction(() => /成功 \d+ \/ 失敗 \d+/.test(document.querySelector("[data-testid=selftest-summary]")?.textContent ?? ""), null, { timeout: 60000 });
+const summary = await p.getByTestId("selftest-summary").innerText(); const list = await p.getByTestId("selftest-list").innerText();
+console.log(summary); if (!/失敗 0/.test(summary)) { console.log(list); process.exit(1); }
+await p.screenshot({ path: "smoke-4-selftest.png" });
 // training panel: start -> progress text changes -> cancel -> start enabled again
 await p.getByText("▶ 学習開始").click();
 await p.waitForFunction(() => !document.body.innerText.includes("未開始 / idle"), null, { timeout: 30000 });

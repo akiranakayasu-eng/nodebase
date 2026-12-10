@@ -13,10 +13,10 @@ export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onC
   graph: Graph; registry: Registry; history: History; at: { x: number; y: number }; screen: { x: number; y: number }; onClose(): void; onChange(): void;
 }) {
   const [q, setQ] = useState("");
-  const types = useMemo(() => [...registry.nodeTypes.keys()].sort().filter((t) => t.toLowerCase().includes(q.toLowerCase())), [registry, q]);
+  const types = useMemo(() => [...registry.nodeTypes.keys(), ...(graph.groups as { id: string }[]).map((g) => `group:${g.id}`)].sort().filter((t) => t.toLowerCase().includes(q.toLowerCase())), [registry, q]);
   const add = (type: string) => {
-    const def = registry.nodeTypes.get(type)!;
-    const params = Object.fromEntries(def.params.map((p) => [p.name, p.default]));
+    const def = registry.nodeTypes.get(type);
+    const params = def ? Object.fromEntries(def.params.map((p) => [p.name, p.default])) : {};
     history.addNode({ id: nextId(graph, type), type, pos: [at.x, at.y], params });
     onChange(); onClose();
   };

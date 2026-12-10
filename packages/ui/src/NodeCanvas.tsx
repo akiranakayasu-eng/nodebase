@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import type { Graph, Registry } from "../../core/src";
+import { groupPorts, type Graph, type Registry } from "../../core/src";
 import type { createHistory } from "../../core/src";
 import { clear, edgeCurve, hitEdge, hitNode, hitPort, inputPos, marquee, nodeSize, outputPos, pan, screenToWorld, select, zoomAt, HEADER_H, NODE_WIDTH, PORT_R, type Selection, type UiEdge, type UiNode, type Viewport } from "../../ui-model/src";
 import { portColor } from "./theme";
@@ -19,8 +19,9 @@ export function toUi(graph: Graph, registry: Registry): { nodes: UiNode[]; edges
   const nodes: UiNode[] = []; const types = new Map<string, { ins: string[]; outs: string[] }>();
   for (const n of graph.nodes) {
     const def = registry.nodeTypes.get(n.type);
-    const ins = def ? def.inputs(n.params).map((p) => p.name) : [];
-    const outs = def ? def.outputs(n.params).map((p) => p.name) : [];
+    const gp = groupPorts(graph, n.type);
+    const ins = def ? def.inputs(n.params).map((p) => p.name) : gp ? gp.inputs : [];
+    const outs = def ? def.outputs(n.params).map((p) => p.name) : gp ? gp.outputs : [];
     types.set(n.id, { ins, outs });
     nodes.push({ id: n.id, pos: n.pos, inputs: ins, outputs: outs });
   }
@@ -107,7 +108,7 @@ export function NodeCanvas(p: NodeCanvasProps) {
           return <path key={i} d={curve(outputPos(a, e.from[1]), inputPos(b, e.to[1]))} fill="none" stroke="var(--nb-accent)" strokeWidth={2} />; })}
         {drag?.kind === "wire" && (() => { const a = byId.get(drag.fromNode)!; const i = ui.types.get(drag.fromNode)!.outs.indexOf(drag.fromPort);
           return <path d={curve(outputPos(a, i), drag.cur)} fill="none" stroke="var(--nb-muted)" strokeWidth={2} strokeDasharray="4 3" />; })()}
-        {ui.nodes.map((n) => { const { h } = nodeSize(n); const sel = p.selection.has(n.id); const missing = !p.registry.nodeTypes.has(p.graph.nodes.find((x) => x.id === n.id)!.type);
+        {ui.nodes.map((n) => { const { h } = nodeSize(n); const sel = p.selection.has(n.id); const ntype = p.graph.nodes.find((x) => x.id === n.id)!.type; const missing = !p.registry.nodeTypes.has(ntype) && !groupPorts(p.graph, ntype);
           return (
             <g key={n.id} transform={`translate(${n.pos[0]},${n.pos[1]})`} data-node={n.id}>
               <rect width={NODE_WIDTH} height={h} rx={6} fill="var(--nb-panel)" stroke={missing ? "var(--nb-warn)" : sel ? "var(--nb-accent)" : "var(--nb-line)"} strokeWidth={sel ? 3 : 1.5} />
