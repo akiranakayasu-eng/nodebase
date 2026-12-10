@@ -6,6 +6,8 @@ import { NodeCanvas } from "./NodeCanvas";
 import { Inspector } from "./Inspector";
 import { TopBar } from "./TopBar";
 import { AddNodeMenu } from "./AddNodeMenu";
+import { Library } from "./Library";
+import { Scope, SCOPE_LEN } from "./Scope";
 import { openFromFile, replaceGraph, saveToFile } from "./fileio";
 import { themes, type ThemeName } from "./theme";
 
@@ -16,7 +18,7 @@ export interface AppProps {
 }
 
 /** Whole editor: top bar, node canvas, inspector, and the registered panels (slot "side"/"bottom"). */
-export function App({ graph, registry, jobs = {}, engine, theme = "dark" }: AppProps) {
+export function App({ graph, registry, jobs = {}, engine, theme = "light" }: AppProps) {
   const [, force] = useReducer((n: number) => n + 1, 0);
   const [selection, setSelection] = useState<Selection>(clear());
   const [mode, setMode] = useState<"sim" | "device" | "both">("sim");
@@ -30,9 +32,15 @@ export function App({ graph, registry, jobs = {}, engine, theme = "dark" }: AppP
   const stat = useRef({ ticks: 0, last: 0, sum: 0 });
   const [error, setError] = useState<string | null>(null);
   useMemo(() => { try { engRef.current = createEngine(expandGroups(graph), registry, { dt: 1 / 44, seed: 1 }); setError(null); } catch (e) { engRef.current = null; setTimeout(() => setError(String(e)), 0); } }, [key, registry]);
-  const tickOnce = () => { const e = engRef.current; if (!e) return; const t0 = performance.now(); e.tick(); const ms = performance.now() - t0; const s = stat.current; s.ticks++; s.last = ms; s.sum += ms; };
+  const scopeRef = useRef<{ id?: string; port?: string; buf: number[] }>({ buf: [] });
+  const tickOnce = () => { const e = engRef.current; if (!e) return; const t0 = performance.now(); e.tick(); const ms = performance.now() - t0; const s = stat.current; s.ticks++; s.last = ms; s.sum += ms;
+    const sc = scopeRef.current; if (sc.id && sc.port) { const v = e.output(sc.id, sc.port); let m = 0; if (v instanceof Float32Array) { for (const x of v) m += x; m /= Math.max(1, v.length); } else if (typeof v === "number") m = v; sc.buf.push(m); if (sc.buf.length > SCOPE_LEN) sc.buf.shift(); } };
   useEffect(() => { if (!running) return; const h = setInterval(tickOnce, 1000 / 44); return () => clearInterval(h); }, [running, key]);
   useEffect(() => { const h = setInterval(() => { const s = stat.current; setInfo({ ticks: s.ticks, lastMs: s.last, avgMs: s.ticks ? s.sum / s.ticks : 0, running, nodeCount: graph.nodes.length }); }, 100); return () => clearInterval(h); }, [running, graph]);
+  const selId = [...selection][0];
+  const selNode = graph.nodes.find((n) => n.id === selId);
+  const selOut = selNode ? registry.nodeTypes.get(selNode.type)?.outputs(selNode.params)[0]?.name : undefined;
+  if (scopeRef.current.id !== selId || scopeRef.current.port !== selOut) scopeRef.current = { id: selId, port: selOut, buf: [] };
   const [log, setLog] = useState<HostEvent[]>([]);
   const host = useMemo(() => createHost(graph, engine ?? { setParam: (id, k, v) => { const n = graph.nodes.find((x) => x.id === id); if (n) n.params[k] = v; force(); }, output: (id, port) => engRef.current?.output(id, port) }, jobs), [graph, engine, jobs]);
   useEffect(() => host.api.on((e) => setLog((l) => [...l.slice(-99), e])), [host]);
@@ -55,22 +63,26 @@ export function App({ graph, registry, jobs = {}, engine, theme = "dark" }: AppP
   }, [registry, host]);
   const panels = [...registry.panels.values()];
   const style = Object.entries(themes[theme]).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  const card = { background: "var(--nb-panel)", borderRadius: 12, border: "1px solid var(--nb-line)", overflow: "hidden", minHeight: 0 } as React.CSSProperties;
+  const sec = (t: string) => <div style={{ padding: "8px 12px", fontWeight: 700, borderTop: "1px solid var(--nb-line)" }}>{t}</div>;
   return (
-    <div style={{ ...style, display: "flex", flexDirection: "column", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif" } as React.CSSProperties}>
-      <TopBar host={host} mode={mode} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph)} onOpen={async () => { const g = await openFromFile(); if (g) { replaceGraph(graph, g); setSelection(clear()); setRev((n) => n + 1); } }} />
-      <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
-        <div ref={box} style={{ flex: 1, minWidth: 0, position: "relative" }}>
+    <div style={{ ...style, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif" } as React.CSSProperties}>
+      <div style={card}><TopBar host={host} mode={mode} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph)} onOpen={async () => { const g = await openFromFile(); if (g) { replaceGraph(graph, g); setSelection(clear()); setRev((n) => n + 1); } }} /></div>
+      <div style={{ display: "flex", gap: 8, flex: 1, minHeight: 0 }}>
+        <div style={{ ...card, width: 220 }}><Library graph={graph} registry={registry} history={history} onChange={force} /></div>
+        <div ref={box} style={{ ...card, flex: 1, minWidth: 0, position: "relative" }}>
           <NodeCanvas graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onAddRequest={(world, screen) => setAddAt({ world, screen })} />
           {addAt && <AddNodeMenu graph={graph} registry={registry} history={history} at={addAt.world} screen={addAt.screen} onClose={() => setAddAt(null)} onChange={force} />}
         </div>
-        <div style={{ width: 320, borderLeft: "1px solid var(--nb-line)", overflow: "auto", background: "var(--nb-panel)" }}>
-          <Inspector graph={graph} registry={registry} history={history} selectedId={[...selection][0]} onChange={force} />
-          <div style={{ padding: "8px 12px", fontWeight: 700, borderTop: "1px solid var(--nb-line)" }}>デバッグ / Debug</div>
+        <div style={{ ...card, width: 320, overflow: "auto" }}>
+          <Inspector graph={graph} registry={registry} history={history} selectedId={selId} onChange={force} />
+          {sec("デバッグ / Debug")}
           {error && <div data-testid="engine-error" style={{ color: "var(--nb-warn)", padding: 8 }}>{error}</div>}
           <DebugPanel graph={graph} registry={registry} output={(id, port) => engRef.current?.output(id, port)} info={info} log={log} errors={engRef.current?.errors()} />
-          {panels.filter((p) => p.slot === "side").map((p) => <div key={p.id}><div style={{ padding: "8px 12px", fontWeight: 700, borderTop: "1px solid var(--nb-line)" }}>{p.title}</div><div ref={(el) => { if (el) sideRefs.current.set(p.id, el); }} /></div>)}
+          {panels.filter((p) => p.slot === "side").map((p) => <div key={p.id}>{sec(p.title)}<div ref={(el) => { if (el) sideRefs.current.set(p.id, el); }} /></div>)}
         </div>
       </div>
+      <div style={{ ...card, flexShrink: 0 }}><Scope values={scopeRef.current.buf} label={selId && selOut ? `${selId}.${selOut}` : ""} info={info} /></div>
     </div>
   );
 }

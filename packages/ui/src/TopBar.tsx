@@ -8,7 +8,7 @@ export function TopBar({ host, mode, onSave, onOpen, running, onToggle, onStep }
   return (
     <div style={{ display: "flex", gap: 8, alignItems: "center", padding: 8, background: "var(--nb-panel)", borderBottom: "1px solid var(--nb-line)" }}>
       {modes.map((m) => <button key={m.id} aria-pressed={mode === m.id} onClick={() => host.send({ type: "setMode", mode: m.id })}
-        style={{ padding: "6px 12px", color: "var(--nb-fg)", background: mode === m.id ? "var(--nb-accent)" : "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{m.label}</button>)}
+        style={{ padding: "6px 12px", color: mode === m.id ? "var(--nb-on-accent)" : "var(--nb-fg)", background: mode === m.id ? "var(--nb-accent)" : "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{m.label}</button>)}
       {onToggle && <button style={btn} onClick={onToggle}>{running ? "⏸ 一時停止 / Pause" : "▶ 実行 / Run"}</button>}
       {onStep && <button style={btn} onClick={onStep}>⏭ 1 ステップ / Step</button>}
       <div style={{ flex: 1 }} />

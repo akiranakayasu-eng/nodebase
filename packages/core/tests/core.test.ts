@@ -90,3 +90,11 @@ describe("engine errors", () => {
     expect(e.output("c", "out")).toBe(4); expect(e.errors().get("b")).toBe("boom");
   });
 });
+describe("param defaults", () => {
+  it("fills missing params from the node type", () => {
+    const r = new Registry(); r.registerNodeType(nodes[0]);
+    const g: Graph = { schemaVersion: 1, plugins: [], groups: [], assets: [], edges: [], nodes: [{ id: "c", type: "test.const", pos: [0, 0], params: {} }] };
+    const e = createEngine(g, r, { dt: 1, seed: 1 }); e.tick();
+    expect(e.output("c", "out")).toBe(0);
+  });
+});

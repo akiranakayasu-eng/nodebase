@@ -28,6 +28,14 @@ if (after !== before + 1) { console.log("add-node failed", before, after); proce
 const [dl] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "保存 / Save", exact: true }).click()]);
 const saved = await (await import("node:fs/promises")).readFile(await dl.path(), "utf8");
 if (!saved.includes('"schemaVersion"') || !saved.includes("std.add")) { console.log("save failed"); process.exit(1); }
+// 4-panel layout present; selecting a node draws a scope
+for (const id of ["library", "node-canvas", "debug-panel", "scope"]) if (await p.getByTestId(id).count() !== 1) { console.log("missing panel", id); process.exit(1); }
+await p.locator("[data-node=lfo]").click({ position: { x: 40, y: 10 } }); await p.waitForTimeout(500);
+const scopeLabel = await p.getByTestId("scope-time").innerText(); if (!scopeLabel.includes("lfo.out")) { console.log("scope", scopeLabel); process.exit(1); }
+await p.screenshot({ path: "smoke-3-layout.png" });
+// library click adds a node
+const nb = await p.locator("[data-node]").count(); await p.getByTestId("library").getByRole("button", { name: "clamp" }).first().click();
+if (await p.locator("[data-node]").count() !== nb + 1) { console.log("library add failed"); process.exit(1); }
 // debug panel: ticks advance; live values appear
 const t1 = Number((await p.getByTestId("debug-ticks").innerText()).match(/tick (\d+)/)[1]); await p.waitForTimeout(600);
 const t2 = Number((await p.getByTestId("debug-ticks").innerText()).match(/tick (\d+)/)[1]);

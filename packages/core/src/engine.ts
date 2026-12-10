@@ -41,12 +41,13 @@ export function createEngine(graph: Graph, registry: Registry, opts: EngineOpts)
       if (timeDependent.has(id)) dirty.add(id);
       if (!dirty.has(id)) continue;
       const inputs: Record<string, unknown> = {};
-      for (const p of def.inputs(n.params)) if (p.default !== undefined) inputs[p.name] = p.default;
+      const params = withDefaults(def.params, n.params); // missing params fall back to the node type's defaults
+      for (const p of def.inputs(params)) if (p.default !== undefined) inputs[p.name] = p.default;
       for (const e of incoming.get(id) ?? []) inputs[e.to[1]] = outputs.get(e.from[0])?.[e.from[1]];
       const out: Record<string, unknown> = {};
       const state = states.get(id) ?? {};
       states.set(id, state);
-      const ctx: EvalCtx = { inputs, outputs: out, state, params: n.params, time, dt: opts.dt, rng };
+      const ctx: EvalCtx = { inputs, outputs: out, state, params, time, dt: opts.dt, rng };
       try { def.evaluate(ctx); errors.delete(id); } catch (err) { errors.set(id, String((err as Error)?.message ?? err)); dirty.delete(id); continue; }
       evalCount.set(id, (evalCount.get(id) ?? 0) + 1);
       const prev = outputs.get(id);
@@ -70,6 +71,11 @@ export function createEngine(graph: Graph, registry: Registry, opts: EngineOpts)
   };
 }
 
+function withDefaults(defs: { name: string; default: unknown }[], given: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...given };
+  for (const d of defs) if (!(d.name in out)) out[d.name] = d.default;
+  return out;
+}
 function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (a instanceof Float32Array && b instanceof Float32Array) { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }

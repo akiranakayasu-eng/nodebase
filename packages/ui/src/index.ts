@@ -6,3 +6,5 @@ export * from "./App";
 export * from "./AddNodeMenu";
 export * from "./fileio";
 export * from "./DebugPanel";
+export * from "./Library";
+export * from "./Scope";
