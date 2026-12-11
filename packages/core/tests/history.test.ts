@@ -39,3 +39,20 @@ describe("history", () => {
     expect(h.size).toBe(200);
   });
 });
+
+import { describe as d2, it as i2, expect as e2 } from "vitest";
+import { createHistory as ch2, expandGroups as eg2 } from "../src";
+d2("groupNodes", () => {
+  i2("folds a selection into a group, keeps boundary edges, and undoes", () => {
+    const g: any = { schemaVersion: 1, plugins: [], assets: [], groups: [],
+      nodes: [{ id: "a", type: "std.const", pos: [0, 0], params: {} }, { id: "b", type: "std.add", pos: [10, 0], params: {} }, { id: "c", type: "std.mul", pos: [20, 0], params: {} }],
+      edges: [{ from: ["a", "out"], to: ["b", "a"] }, { from: ["b", "out"], to: ["c", "a"] }] };
+    const h = ch2(g);
+    e2(h.groupNodes(["b"], "G", "gi")).toBe("gi");
+    e2(g.nodes.map((n: any) => n.id).sort()).toEqual(["a", "c", "gi"]);
+    e2(g.edges.length).toBe(2);
+    e2(eg2(g).nodes.some((n: any) => n.id === "gi/b")).toBe(true);
+    h.undo();
+    e2(g.nodes.length).toBe(3); e2(g.edges.length).toBe(2); e2(g.groups.length).toBe(0);
+  });
+});

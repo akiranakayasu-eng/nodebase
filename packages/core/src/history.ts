@@ -1,4 +1,6 @@
 import type { EdgeData, Graph, NodeData } from "./graph";
+import type { GroupDef } from "./groups";
+import { GROUP_PREFIX } from "./groups";
 
 interface Cmd { label: string; key?: string; t: number; do(): void; undo(): void }
 
@@ -68,6 +70,34 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
       const n = node(id); if (!n) return;
       const old: [number, number] = [...n.pos];
       push({ label: "moveNode", key: `m:${id}`, t: now(), do: () => { n.pos = pos; }, undo: () => { n.pos = old; } });
+    },
+    /**
+     * Fold the selected nodes into a new group definition and put one instance node in their place.
+     * Edges crossing the boundary become group inputs/outputs; undo restores nodes, edges and removes the definition.
+     * Returns the instance id, or undefined when nothing can be grouped (fewer than 1 node, unknown ids).
+     */
+    groupNodes(ids: string[], groupId: string, instanceId: string): string | undefined {
+      const set = new Set(ids);
+      const inner = graph.nodes.filter((n) => set.has(n.id));
+      if (inner.length === 0 || graph.groups.some((g) => (g as GroupDef).id === groupId) || node(instanceId)) return undefined;
+      const innerEdges = graph.edges.filter((e) => set.has(e.from[0]) && set.has(e.to[0]));
+      const inEdges = graph.edges.filter((e) => !set.has(e.from[0]) && set.has(e.to[0]));
+      const outEdges = graph.edges.filter((e) => set.has(e.from[0]) && !set.has(e.to[0]));
+      const inputs: GroupDef["inputs"] = []; const outputs: GroupDef["outputs"] = [];
+      for (const e of inEdges) { const name = `${e.to[0]}.${e.to[1]}`; if (!inputs.some((i) => i.name === name)) inputs.push({ name, node: e.to[0], port: e.to[1] }); }
+      for (const e of outEdges) { const name = `${e.from[0]}.${e.from[1]}`; if (!outputs.some((o) => o.name === name)) outputs.push({ name, node: e.from[0], port: e.from[1] }); }
+      const def: GroupDef = { id: groupId, nodes: inner.map((n) => ({ ...n, params: { ...n.params }, pos: [...n.pos] as [number, number] })), edges: innerEdges.map((e) => ({ from: [...e.from] as [string, string], to: [...e.to] as [string, string] })), inputs, outputs };
+      const cx = inner.reduce((a, n) => a + n.pos[0], 0) / inner.length, cy = inner.reduce((a, n) => a + n.pos[1], 0) / inner.length;
+      const inst: NodeData = { id: instanceId, type: GROUP_PREFIX + groupId, pos: [cx, cy], params: {} };
+      const newEdges = [
+        ...inEdges.map((e) => ({ from: e.from, to: [instanceId, `${e.to[0]}.${e.to[1]}`] as [string, string] })),
+        ...outEdges.map((e) => ({ from: [instanceId, `${e.from[0]}.${e.from[1]}`] as [string, string], to: e.to })),
+      ];
+      const oldNodes = graph.nodes.slice(); const oldEdges = graph.edges.slice();
+      push({ label: "groupNodes", t: now(),
+        do: () => { graph.nodes = oldNodes.filter((n) => !set.has(n.id)).concat(inst); graph.edges = oldEdges.filter((e) => !set.has(e.from[0]) && !set.has(e.to[0])).concat(newEdges); (graph.groups as GroupDef[]).push(def); },
+        undo: () => { graph.nodes = oldNodes.slice(); graph.edges = oldEdges.slice(); (graph.groups as GroupDef[]).splice((graph.groups as GroupDef[]).indexOf(def), 1); } });
+      return instanceId;
     },
     undo() { const c = done.pop(); if (c) { c.undo(); undone.push(c); } },
     redo() { const c = undone.pop(); if (c) { c.do(); done.push(c); } },

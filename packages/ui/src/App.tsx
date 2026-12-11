@@ -59,6 +59,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return; // typing must not delete nodes or undo the graph
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) history.redo(); else history.undo(); force(); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "g" && selection.size > 0) { e.preventDefault(); const n = graph.groups.length + 1; const inst = history.groupNodes([...selection], `g${Date.now().toString(36)}`, `grp${Date.now().toString(36)}`); if (inst) setSelection(new Set([inst]) as typeof selection); void n; force(); }
       if (e.key === "Delete" || e.key === "Backspace") { for (const id of selection) history.removeNode(id); setSelection(clear()); force(); }
     };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
