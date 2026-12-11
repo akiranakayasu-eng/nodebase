@@ -17,6 +17,10 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node scripts/smoke.mjs
         working-directory: apps/shell
+      - run: node scripts/sweep.mjs
+        working-directory: apps/shell
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: smoke-screenshots, path: apps/shell/smoke-*.png }
+        with: { name: smoke-screenshots, path: |
+            apps/shell/smoke-*.png
+            apps/shell/sweep-*.png }
