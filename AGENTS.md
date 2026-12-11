@@ -1,5 +1,35 @@
 # AGENTS.md (nodebase)
+
+[日本語](#日本語) | [English](#english)
+
+## 日本語
 - 日本語・英語どちらでも可。公開向け文書は和英併記。
 - 触ってよいのは Issue に書かれたファイルだけ。他のディレクトリは変更しない。
-- コマンド: `npm ci`、`npm test`、`npm run typecheck`（packages/core ができたあとに有効）。
+- コマンド: `npm ci`、`npm test`、`npm run typecheck`、`tools/check-base-neutral.sh`。
 - 合格条件は Issue に書かれたテストが通ること。
+
+### 絶対ルール: 基盤とアプリの境界（2026-12-11 Akira さん決定、例外なし）
+nodebase と ui-core は、今後つくる各アプリに**パッケージとして組み込む**基盤。
+1. アプリごとの違いは**プラグイン**（ノード、パラメータ欄、画面部品）で足す。基盤（core / ui-model / ui / std）に**アプリ名・アプリ固有の処理を入れない**。`tools/check-base-neutral.sh`（CI）が禁止語と、基盤からアプリ側パッケージへの import を検査する。
+2. 開発途中に基盤を改良したくなったら、**基盤パッケージ自体を直す**。版番号を上げ、アプリは版を固定して取り込む。互換が切れる変更は保存形式の移行（`schemaVersion` と `migrate`）つき。アプリの中に基盤の複製や上書き修正を作らない。
+3. アプリ固有のパラメータ設定は**アプリ側で別に保持**する。グラフは基盤の形式、アプリ設定は別の欄 `app.<appId>`。基盤は中身を知らなくても保存・読み込みする。例: `docs/app-settings-example.md`。
+4. 試験: 見た目・操作の試験は基盤側、プラグインの試験はアプリ側。
+5. 検査を回避するための言い換え・難読化・検査や禁止語の削除はしない。`tools/base-neutral-known.txt` は既知の負債の一覧で、減らすだけ。増やさない。
+- 作業前にこの節を読み返し、他のスレッドや Codex に指示するときはこの節を引用する。
+- 仕様: `docs/integration-spec-v0.md`。
+
+## English
+- Japanese or English is fine. Public-facing docs are bilingual.
+- Touch only the files named in the Issue; change no other directory.
+- Commands: `npm ci`, `npm test`, `npm run typecheck`, `tools/check-base-neutral.sh`.
+- Acceptance: the tests named in the Issue pass.
+
+### Hard rule: base vs. apps (Akira, 2026-12-11, no exceptions)
+nodebase and ui-core are bases that every future app **embeds as a package**.
+1. App differences are added through **plugins** (nodes, parameter fields, UI parts). The base (core / ui-model / ui / std) never contains an **app name or app-specific logic**. `tools/check-base-neutral.sh` (CI) checks forbidden words and imports from the base into app packages.
+2. When the base needs improving mid-project, **fix the base package itself**: bump the version; apps pin a version. Breaking changes ship a migration (`schemaVersion` + `migrate`). Never copy or patch the base inside an app.
+3. App-specific parameter settings are **kept by the app, separately**: the graph uses the base format, app settings go in a separate field `app.<appId>`; the base saves/loads it without understanding it. Example: `docs/app-settings-example.md`.
+4. Tests: look-and-feel and interaction tests live in the base; plugin tests live in the app.
+5. Never evade the check by renaming, obfuscating, or deleting the check or words. `tools/base-neutral-known.txt` lists known debts and may only shrink.
+- Re-read this section before working, and quote it when instructing other threads or Codex.
+- Spec: `docs/integration-spec-v0.md`.
