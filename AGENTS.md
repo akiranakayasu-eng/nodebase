@@ -33,3 +33,7 @@ nodebase and ui-core are bases that every future app **embeds as a package**.
 5. Never evade the check by renaming, obfuscating, or deleting the check or words. `tools/base-neutral-known.txt` lists known debts and may only shrink.
 - Re-read this section before working, and quote it when instructing other threads or Codex.
 - Spec: `docs/integration-spec-v0.md`.
+
+## Pro・実機での確認は画面を出さない / Do not steal the foreground (2026-12-11 Akira)
+- 日本語: 起動・動作確認は CI の実 Chromium（ヘッドレス）と、窓を出さない起動（Electron の `show:false`／オフスクリーン、または仮想ディスプレイ）で行う。Pro の前面には出さない。入れ替え直後の自動確認も窓なしでできる範囲で済ませる。前面に出すのは、Akira さんが目で見る必要がある確認の直前だけで、出す前に 1 行で伝える。理由: 確認のたびに前面に出ると Akira さんの作業の邪魔になる。
+- English: Run launch and behaviour checks headless (CI's real Chromium; Electron with `show:false`/offscreen, or a virtual display). Never bring the app to the foreground on the Pro for routine checks, including right after a swap. Bring it forward only just before a check that needs Akira's eyes, and say so in one line first. Reason: popping windows up disturbs Akira's work.
