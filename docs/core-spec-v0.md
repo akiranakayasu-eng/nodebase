@@ -6,7 +6,7 @@
 
 ### 1. パッケージ構成
 - `packages/core`: グラフ形式、ノード定義 API、型、実行エンジン、Undo、保存。DOM・Node に依存しない純粋な TypeScript。
-- `packages/io`: 入出力アダプタ（sACN、Art-Net、DMX USB Pro、OSC、MIDI、シリアル、WebSocket）。Node 側。
+- 入出力アダプタ（OSC、MIDI、シリアル、WebSocket、各アプリの出力方式など）は基盤に含めない。`registerIO` で足す別プラグイン（例 `plugins/io-*`、アプリ側）として作る。基盤は `IODef` の形だけを定める。例: 照明アプリは sACN・Art-Net・DMX を自分の側のプラグインで持つ。
 - `packages/ui`: ノードキャンバス、インスペクタ（React）。
 - `packages/std`: 標準ノード（計算、波形、ボイド、ノイズ、FFT など）。
 - `apps/shell`: Electron の殻。プラグインを読み込んで 1 つのアプリにする。
@@ -61,10 +61,10 @@ interface NodeTypeDef {
 ## English
 
 ### 1. Packages
-`packages/core` (graph format, node-definition API, types, engine, undo, persistence; pure TypeScript with no DOM/Node dependency), `packages/io` (I/O adapters: sACN, Art-Net, DMX USB Pro, OSC, MIDI, serial, WebSocket), `packages/ui` (React node canvas and inspector), `packages/std` (standard nodes), `apps/shell` (Electron shell that loads plugins).
+`packages/core` (graph format, node-definition API, types, engine, undo, persistence; pure TypeScript with no DOM/Node dependency), I/O adapters (OSC, MIDI, serial, WebSocket, an app's own output protocols) are not part of the base: they are separate plugins registered via `registerIO` and live on the app side; the base only defines the `IODef` shape (e.g. a lighting app ships its own sACN/Art-Net/DMX plugin). `packages/ui` (React node canvas and inspector), `packages/std` (standard nodes), `apps/shell` (Electron shell that loads plugins).
 
 ### 2. Types
-`number`, `vec2`, `vec3`, `color`, `bool`, `trigger`, `string`, `curve`, `bundle<T>` (N-channel bundle backed by Float32Array), `slots` (DMX slot array). A single conversion table lives in core. Scalars are bundles of length 1; bundles of different lengths broadcast (length 1 expands to N).
+`number`, `vec2`, `vec3`, `color`, `bool`, `trigger`, `string`, `curve`, `bundle<T>` (N-channel bundle backed by Float32Array), `slots` (fixed-length integer slot array; apps map it to their protocol). A single conversion table lives in core. Scalars are bundles of length 1; bundles of different lengths broadcast (length 1 expands to N).
 
 ### 3. Graph JSON (`schemaVersion: 1`)
 See the JSON example above. Keys are in a stable order for readable diffs; old versions are upgraded with `migrate`; unregistered node types are kept as `missing` nodes and never dropped on save.

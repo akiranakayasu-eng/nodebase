@@ -13,6 +13,8 @@ registry.use(testlabPlugin);
 
 // The test app starts with a graph that touches every feature (dummy sources, groups, probes, policy).
 const graph: Graph = demoGraph();
+// App-side addition (not in the neutral test lab): the actuator policy node.
+graph.nodes.push({ id: "policy", type: "actuator.policy", pos: [740, 520], params: {} });
 // Training runs in a Web Worker so progress streams and Cancel terminates it.
 const runJobInWorker = createWorkerRunner(() => new Worker(new URL("./actuator.worker.ts", import.meta.url), { type: "module" }) as never);
 const jobs = Object.fromEntries(Object.keys(actuatorJobs).map((id) => [id, runJobInWorker(id)]));

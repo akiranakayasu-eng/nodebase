@@ -11,7 +11,7 @@ export const waveGroup: GroupDef = {
   inputs: [{ name: "in", node: "s", port: "in" }], outputs: [{ name: "out", node: "c", port: "out" }],
 };
 
-/** A graph that touches every feature: dummy sources, std nodes, a group (duplicated with overrides), probes, and the actuator policy node. */
+/** A graph that touches every feature: dummy sources, std nodes, a group (duplicated with overrides), and probes. App-specific nodes are added by the app that embeds this graph. */
 export function demoGraph(): Graph {
   return {
     schemaVersion: 1, plugins: [{ id: "std", version: "0.0.1" }, { id: "testlab", version: "0.0.1" }], assets: [], groups: [waveGroup],
@@ -29,7 +29,6 @@ export function demoGraph(): Graph {
       N("probeW1", "debug.probe", [740, 200], {}),
       N("probeW2", "debug.probe", [740, 360], {}),
       N("probeDelay", "debug.probe", [500, 380], {}),
-      N("policy", "actuator.policy", [740, 520], {}),
     ],
     edges: [
       { from: ["param", "out"], to: ["mix", "a"] }, { from: ["lfo", "out"], to: ["mix", "b"] }, { from: ["steps", "out"], to: ["mix", "t"] },
