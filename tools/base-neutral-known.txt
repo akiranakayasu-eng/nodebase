@@ -1,0 +1,5 @@
+# 境界の既知の負債（減らすだけ・増やさない）/ known boundary debts (shrink only)
+# 移す先: シェルはプラグイン一覧を設定で受ける、アプリ別の worker・デモはアプリ側へ。
+apps/shell/src/actuator.worker.ts
+apps/shell/src/renderer.tsx
+packages/testlab/src/demo.ts
