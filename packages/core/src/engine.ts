@@ -43,7 +43,7 @@ export function createEngine(graph: Graph, registry: Registry, opts: EngineOpts)
       const inputs: Record<string, unknown> = {};
       const params = withDefaults(def.params, n.params); // missing params fall back to the node type's defaults
       for (const p of def.inputs(params)) if (p.default !== undefined) inputs[p.name] = p.default;
-      for (const e of incoming.get(id) ?? []) inputs[e.to[1]] = outputs.get(e.from[0])?.[e.from[1]];
+      for (const e of incoming.get(id) ?? []) { const v = outputs.get(e.from[0])?.[e.from[1]]; if (v !== undefined) inputs[e.to[1]] = v; } // a source with no output yet (error, missing plugin) leaves the port default
       const out: Record<string, unknown> = {};
       const state = states.get(id) ?? {};
       states.set(id, state);
@@ -64,6 +64,8 @@ export function createEngine(graph: Graph, registry: Registry, opts: EngineOpts)
     runSteps(n: number) { for (let i = 0; i < n; i++) tick(); },
     reset(seed = opts.seed) { time = 0; rng = mulberry32(seed); outputs.clear(); states.clear(); evalCount.clear(); for (const id of order) dirty.add(id); },
     setParam(id: string, key: string, v: unknown) { (nodes.get(id) as NodeData).params[key] = v; dirty.add(id); },
+    /** The node's params were edited in place: re-evaluate it (state and time are kept). */
+    touch(id: string) { if (nodes.has(id)) dirty.add(id); },
     output(id: string, port: string) { return outputs.get(id)?.[port]; },
     evalCount(id: string) { return evalCount.get(id) ?? 0; },
     errors() { return new Map(errors); },
@@ -89,17 +91,17 @@ function sameOutputs(a: Record<string, unknown>, b: Record<string, unknown>): bo
 
 function topo(g: Graph): string[] {
   const indeg = new Map(g.nodes.map((n) => [n.id, 0]));
-  for (const e of g.edges) indeg.set(e.to[0], (indeg.get(e.to[0]) ?? 0) + 1);
+  const out = new Map<string, string[]>();
+  for (const e of g.edges) {
+    if (!indeg.has(e.from[0]) || !indeg.has(e.to[0])) throw new Error(`edge refers to an unknown node: ${e.from[0]} -> ${e.to[0]}`);
+    indeg.set(e.to[0], indeg.get(e.to[0])! + 1);
+    (out.get(e.from[0]) ?? out.set(e.from[0], []).get(e.from[0])!).push(e.to[0]);
+  }
   const q = [...indeg].filter(([, d]) => d === 0).map(([id]) => id).sort();
   const res: string[] = [];
-  while (q.length) {
-    const id = q.shift()!;
-    res.push(id);
-    for (const e of g.edges) if (e.from[0] === id) {
-      const d = indeg.get(e.to[0])! - 1;
-      indeg.set(e.to[0], d);
-      if (d === 0) q.push(e.to[0]);
-    }
+  for (let h = 0; h < q.length; h++) {
+    const id = q[h]; res.push(id);
+    for (const to of out.get(id) ?? []) { const d = indeg.get(to)! - 1; indeg.set(to, d); if (d === 0) q.push(to); }
   }
   if (res.length !== g.nodes.length) throw new Error("graph has a cycle");
   return res;
