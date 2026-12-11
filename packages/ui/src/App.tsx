@@ -18,7 +18,8 @@ export interface AppProps {
 }
 
 /** Whole editor: top bar, node canvas, inspector, and the registered panels (slot "side"/"bottom"). */
-export function App({ graph, registry, jobs = {}, engine, theme = "light" }: AppProps) {
+export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "dark" }: AppProps) {
+  const [theme, setTheme] = useState<ThemeName>(themeProp);
   const [, force] = useReducer((n: number) => n + 1, 0);
   const [selection, setSelection] = useState<Selection>(clear());
   const [mode, setMode] = useState<"sim" | "device" | "both">("sim");
@@ -32,9 +33,9 @@ export function App({ graph, registry, jobs = {}, engine, theme = "light" }: App
   const stat = useRef({ ticks: 0, last: 0, sum: 0 });
   const [error, setError] = useState<string | null>(null);
   useMemo(() => { try { engRef.current = createEngine(expandGroups(graph), registry, { dt: 1 / 44, seed: 1 }); setError(null); } catch (e) { engRef.current = null; setTimeout(() => setError(String(e)), 0); } }, [key, registry]);
-  const scopeRef = useRef<{ id?: string; port?: string; buf: number[] }>({ buf: [] });
+  const scopeRef = useRef<{ id?: string; port?: string; buf: number[][] }>({ buf: [] });
   const tickOnce = () => { const e = engRef.current; if (!e) return; const t0 = performance.now(); e.tick(); const ms = performance.now() - t0; const s = stat.current; s.ticks++; s.last = ms; s.sum += ms;
-    const sc = scopeRef.current; if (sc.id && sc.port) { const v = e.output(sc.id, sc.port); let m = 0; if (v instanceof Float32Array) { for (const x of v) m += x; m /= Math.max(1, v.length); } else if (typeof v === "number") m = v; sc.buf.push(m); if (sc.buf.length > SCOPE_LEN) sc.buf.shift(); } };
+    const sc = scopeRef.current; if (sc.id && sc.port) { const v = e.output(sc.id, sc.port); const row = v instanceof Float32Array ? Array.from(v.slice(0, 8)) : typeof v === "number" ? [v] : [0]; sc.buf.push(row); if (sc.buf.length > SCOPE_LEN) sc.buf.shift(); } };
   useEffect(() => { if (!running) return; const h = setInterval(tickOnce, 1000 / 44); return () => clearInterval(h); }, [running, key]);
   useEffect(() => { const h = setInterval(() => { const s = stat.current; setInfo({ ticks: s.ticks, lastMs: s.last, avgMs: s.ticks ? s.sum / s.ticks : 0, running, nodeCount: graph.nodes.length }); }, 100); return () => clearInterval(h); }, [running, graph]);
   const selId = [...selection][0];
@@ -67,7 +68,8 @@ export function App({ graph, registry, jobs = {}, engine, theme = "light" }: App
   const sec = (t: string) => <div style={{ padding: "8px 12px", fontWeight: 700, borderTop: "1px solid var(--nb-line)" }}>{t}</div>;
   return (
     <div style={{ ...style, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif" } as React.CSSProperties}>
-      <div style={card}><TopBar host={host} mode={mode} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph)} onOpen={async () => { const g = await openFromFile(); if (g) { replaceGraph(graph, g); setSelection(clear()); setRev((n) => n + 1); } }} /></div>
+      <style>{`.nb-side{padding:8px 12px;display:flex;flex-direction:column;gap:6px;font-size:13px}.nb-side button{padding:6px 12px;border-radius:8px;border:1px solid var(--nb-line);background:var(--nb-bg);color:var(--nb-fg);cursor:pointer;text-align:left}.nb-side button:hover:not(:disabled){border-color:var(--nb-accent)}.nb-side button:disabled{opacity:.45;cursor:default}.nb-side svg{color:var(--nb-accent);background:var(--nb-bg);border-radius:8px}`}</style>
+      <div style={card}><TopBar host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph)} onOpen={async () => { const g = await openFromFile(); if (g) { replaceGraph(graph, g); setSelection(clear()); setRev((n) => n + 1); } }} /></div>
       <div style={{ display: "flex", gap: 8, flex: 1, minHeight: 0 }}>
         <div style={{ ...card, width: 220 }}><Library graph={graph} registry={registry} history={history} onChange={force} /></div>
         <div ref={box} style={{ ...card, flex: 1, minWidth: 0, position: "relative" }}>
@@ -79,7 +81,7 @@ export function App({ graph, registry, jobs = {}, engine, theme = "light" }: App
           {sec("デバッグ / Debug")}
           {error && <div data-testid="engine-error" style={{ color: "var(--nb-warn)", padding: 8 }}>{error}</div>}
           <DebugPanel graph={graph} registry={registry} output={(id, port) => engRef.current?.output(id, port)} info={info} log={log} errors={engRef.current?.errors()} />
-          {panels.filter((p) => p.slot === "side").map((p) => <div key={p.id}>{sec(p.title)}<div ref={(el) => { if (el) sideRefs.current.set(p.id, el); }} /></div>)}
+          {panels.filter((p) => p.slot === "side").map((p) => <div key={p.id}>{sec(p.title)}<div className="nb-side" ref={(el) => { if (el) sideRefs.current.set(p.id, el); }} /></div>)}
         </div>
       </div>
       <div style={{ ...card, flexShrink: 0 }}><Scope values={scopeRef.current.buf} label={selId && selOut ? `${selId}.${selOut}` : ""} info={info} /></div>

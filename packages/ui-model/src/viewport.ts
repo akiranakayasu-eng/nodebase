@@ -16,3 +16,12 @@ export function zoomAt(vp: Viewport, screenPoint: Point, delta: number): Viewpor
 }
 /** Middle-button drag pan. */
 export const pan = (vp: Viewport, dx: number, dy: number): Viewport => ({ ...vp, x: vp.x + dx, y: vp.y + dy });
+
+/** Viewport that shows all given boxes with a margin (zoom limited to MAX 1.5 so small graphs are not blown up). */
+export function fitView(boxes: { x: number; y: number; w: number; h: number }[], width: number, height: number, margin = 40): Viewport {
+  if (boxes.length === 0 || width <= 0 || height <= 0) return { x: 40, y: 40, zoom: 1 };
+  const x0 = Math.min(...boxes.map((b) => b.x)), y0 = Math.min(...boxes.map((b) => b.y));
+  const x1 = Math.max(...boxes.map((b) => b.x + b.w)), y1 = Math.max(...boxes.map((b) => b.y + b.h));
+  const zoom = clampZoom(Math.min(1.5, (width - 2 * margin) / Math.max(1, x1 - x0), (height - 2 * margin) / Math.max(1, y1 - y0)));
+  return { zoom, x: (width - (x1 - x0) * zoom) / 2 - x0 * zoom, y: (height - (y1 - y0) * zoom) / 2 - y0 * zoom };
+}

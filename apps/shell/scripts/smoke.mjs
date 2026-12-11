@@ -20,7 +20,7 @@ await p.getByText("実機").click(); await p.getByText("全停止").click();
 await p.screenshot({ path: "smoke-2.png" });
 // add a node: double-click on empty canvas, search, Enter
 const before = await p.locator("[data-node]").count();
-const cb = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.dblclick(cb.x + 40 + 330, cb.y + 40 + 335);
+const cb = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.dblclick(cb.x + 15, cb.y + cb.height - 15);
 await p.getByPlaceholder("検索 / Search", { exact: true }).fill("std.add"); await p.keyboard.press("Enter");
 const after = await p.locator("[data-node]").count();
 if (after !== before + 1) { console.log("add-node failed", before, after); process.exit(1); }

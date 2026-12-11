@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { groupPorts, type Graph, type Registry } from "../../core/src";
 import type { createHistory } from "../../core/src";
-import { clear, edgeCurve, hitEdge, hitNode, hitPort, inputPos, marquee, nodeSize, outputPos, pan, screenToWorld, select, zoomAt, HEADER_H, NODE_WIDTH, PORT_R, type Selection, type UiEdge, type UiNode, type Viewport } from "../../ui-model/src";
+import { clear, edgeCurve, fitView, hitEdge, hitNode, hitPort, inputPos, marquee, nodeSize, outputPos, pan, screenToWorld, select, zoomAt, HEADER_H, NODE_WIDTH, PORT_R, type Selection, type UiEdge, type UiNode, type Viewport } from "../../ui-model/src";
 import { portColor } from "./theme";
 
 export type History = ReturnType<typeof createHistory>;
@@ -44,8 +44,11 @@ export function NodeCanvas(p: NodeCanvasProps) {
   const [vp, setVp] = useState<Viewport>({ x: 40, y: 40, zoom: 1 });
   const [drag, setDrag] = useState<Drag | null>(null);
   const svg = useRef<SVGSVGElement>(null);
+  const fitted = useRef(false);
   const ui = useMemo(() => toUi(p.graph, p.registry), [p.graph, p.registry, p.graph.nodes.length, p.graph.edges.length, JSON.stringify(p.graph.nodes.map((n) => n.pos))]);
 
+  const doFit = () => setVp(fitView(ui.nodes.map((n) => ({ x: n.pos[0], y: n.pos[1], ...nodeSize(n) })), p.width, p.height));
+  useEffect(() => { if (!fitted.current && p.width > 100 && p.height > 100 && ui.nodes.length) { fitted.current = true; doFit(); } }, [p.width, p.height, ui.nodes.length]);
   const local = (e: { clientX: number; clientY: number }) => {
     const r = svg.current!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -101,6 +104,8 @@ export function NodeCanvas(p: NodeCanvasProps) {
   const byId = new Map(ui.nodes.map((n) => [n.id, n]));
 
   return (
+    <div style={{ position: "relative", width: p.width, height: p.height }}>
+    <button onClick={doFit} title="全体表示 / Fit" style={{ position: "absolute", right: 10, top: 10, zIndex: 5, padding: "4px 10px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>⤢ 全体表示</button>
     <svg ref={svg} width={p.width} height={p.height} onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onDoubleClick={(e) => { const w = world(e); if (!hitNode(ui.nodes, w) && !hitPort(ui.nodes, w)) p.onAddRequest?.(w, local(e)); }}
       style={{ background: "var(--nb-bg)", touchAction: "none", display: "block" }} data-testid="node-canvas">
       <g transform={`translate(${vp.x},${vp.y}) scale(${vp.zoom})`}>
@@ -119,5 +124,6 @@ export function NodeCanvas(p: NodeCanvasProps) {
         {drag?.kind === "marquee" && <rect x={Math.min(drag.start.x, drag.cur.x)} y={Math.min(drag.start.y, drag.cur.y)} width={Math.abs(drag.cur.x - drag.start.x)} height={Math.abs(drag.cur.y - drag.start.y)} fill="var(--nb-accent)" fillOpacity={0.15} stroke="var(--nb-accent)" />}
       </g>
     </svg>
+    </div>
   );
 }

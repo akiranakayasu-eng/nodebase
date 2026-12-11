@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { screenToWorld, worldToScreen, zoomAt, pan, MIN_ZOOM, MAX_ZOOM, marquee, select, clear, hitNode, hitPort, hitEdge, inputPos, outputPos, nodeSize, type UiNode } from "../src";
+import { fitView, screenToWorld, worldToScreen, zoomAt, pan, MIN_ZOOM, MAX_ZOOM, marquee, select, clear, hitNode, hitPort, hitEdge, inputPos, outputPos, nodeSize, type UiNode } from "../src";
 const close = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(1e-6);
 const A: UiNode = { id: "a", pos: [0, 0], inputs: [], outputs: ["out"] };
 const B: UiNode = { id: "b", pos: [300, 40], inputs: ["in"], outputs: [] };
@@ -39,5 +39,14 @@ describe("selection and hit", () => {
     const mid = { x: (o.x + i.x) / 2, y: (o.y + i.y) / 2 };
     expect(hitEdge([A, B], [e], mid)).toBe(e);
     expect(hitEdge([A, B], [e], { x: mid.x, y: mid.y + 100 })).toBeUndefined();
+  });
+});
+
+describe("fitView", () => {
+  it("fits all boxes inside the view", () => {
+    const boxes = [{ x: 0, y: 0, w: 160, h: 60 }, { x: 1600, y: 900, w: 160, h: 60 }];
+    const vp = fitView(boxes, 800, 500);
+    for (const b of boxes) { const a = worldToScreen(vp, { x: b.x, y: b.y }); const c = worldToScreen(vp, { x: b.x + b.w, y: b.y + b.h }); expect(a.x).toBeGreaterThanOrEqual(0); expect(a.y).toBeGreaterThanOrEqual(0); expect(c.x).toBeLessThanOrEqual(800); expect(c.y).toBeLessThanOrEqual(500); }
+    expect(fitView([], 800, 500)).toEqual({ x: 40, y: 40, zoom: 1 });
   });
 });
