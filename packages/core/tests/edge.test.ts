@@ -91,3 +91,12 @@ describe("history.connect rules", () => {
     h.redo(); expect(g.nodes.length).toBe(2); expect(g.edges.length).toBe(0);
   });
 });
+
+import { loadGraph as lg3, saveGraph as sg3 } from "../src";
+describe("app field", () => {
+  it("round-trips app settings it does not understand", () => {
+    const g = lg3(JSON.stringify({ schemaVersion: 1, nodes: [], edges: [], app: { foo: { x: [1, 2], v: 3 }, bar: "z" } }));
+    const g2 = lg3(sg3(g));
+    expect(g2.app).toEqual({ foo: { x: [1, 2], v: 3 }, bar: "z" });
+  });
+});

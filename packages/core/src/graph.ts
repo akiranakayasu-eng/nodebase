@@ -7,6 +7,8 @@ export interface Graph {
   edges: EdgeData[];
   groups: unknown[];
   assets: unknown[];
+  /** App-specific settings, `{ "<appId>": any JSON }`. The base never interprets it; it round-trips unchanged. */
+  app?: Record<string, unknown>;
 }
 export const SCHEMA_VERSION = 1;
 
@@ -31,7 +33,7 @@ export function migrate(raw: any): Graph {
     if (!ids.has(e.from[0]) || !ids.has(e.to[0])) throw new Error(`invalid graph: edge #${i} refers to an unknown node`);
     return { from: [e.from[0], e.from[1]], to: [e.to[0], e.to[1]] };
   });
-  return { schemaVersion: SCHEMA_VERSION, plugins: arr("plugins"), nodes, edges, groups: arr("groups"), assets: arr("assets") };
+  return { schemaVersion: SCHEMA_VERSION, plugins: arr("plugins"), nodes, edges, groups: arr("groups"), assets: arr("assets"), ...(raw.app && typeof raw.app === "object" && !Array.isArray(raw.app) ? { app: raw.app } : {}) };
 }
 
 const sortKeys = (o: Record<string, unknown>) => Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]]));
@@ -44,6 +46,7 @@ export function saveGraph(g: Graph): string {
     edges: [...g.edges].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
     groups: g.groups,
     assets: g.assets,
+    ...(g.app ? { app: g.app } : {}),
   };
   return JSON.stringify(out, null, 2);
 }

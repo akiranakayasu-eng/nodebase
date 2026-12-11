@@ -4,7 +4,7 @@ interface FileApi { save(text: string): Promise<boolean>; open(): Promise<string
 const api = () => (globalThis as unknown as { nodebaseFile?: FileApi }).nodebaseFile;
 
 /** Replace the contents of `graph` in place (the editor holds a reference to it). */
-export function replaceGraph(graph: Graph, next: Graph) { Object.assign(graph, next); }
+export function replaceGraph(graph: Graph, next: Graph) { delete graph.app; Object.assign(graph, next); }
 
 export async function saveToFile(graph: Graph): Promise<boolean> {
   const text = saveGraph(graph);

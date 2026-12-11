@@ -27,7 +27,7 @@
 - 基盤を直すと、取り込んでいる各アプリの CI が基盤の版上げで走る。
 
 ### 実装の状況（v0 時点）
-- 1、2 の版管理・禁止語検査、3 の `app` 欄は未実装。次に実装する（`loadGraph` が `app` を保持、禁止語 grep を CI に追加、migrate の枠）。
+- 実装済み: 3 の `app` 欄（往復試験つき）、1 の禁止語検査（tools/check-base-neutral.sh、CI）。未実装: 版固定の手順書と migrate の実例（schemaVersion 2 が要るとき）。
 
 ## English
 
@@ -54,4 +54,4 @@ Policy (2026-12-11, Akira): once nodebase is done, apps embed it as a package an
 - A base release triggers each adopting app's CI when it bumps the pinned version.
 
 ### Status (v0)
-- Forbidden-name check, version/migrate scaffolding and the `app` field are not implemented yet; next up (`loadGraph` preserving `app`, grep check in CI, migrate skeleton).
+- Done: `app` field (round-trip test) and forbidden-name check (tools/check-base-neutral.sh, CI). Not yet: pinning guide and a real migrate example (when schemaVersion 2 is needed).
