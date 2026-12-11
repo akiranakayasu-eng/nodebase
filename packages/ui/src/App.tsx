@@ -55,15 +55,16 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const host = useMemo(() => createHost(graph, engine ?? { setParam: (id, k, v) => { const n = graph.nodes.find((x) => x.id === id); if (n) n.params[k] = v; force(); }, output: (id, port) => engRef.current?.output(id, port) }, jobs), [graph, engine, jobs]);
   useEffect(() => host.api.on((e) => setLog((l) => [...l.slice(-99), e])), [host]);
   useEffect(() => host.api.on((e: HostEvent) => { if (e.type === "mode") setMode(e.mode); }), [host]);
+  const doGroup = () => { if (selection.size === 0) return; const t = Date.now().toString(36); const inst = history.groupNodes([...selection], `g${t}`, `grp${t}`); if (inst) setSelection(new Set([inst]) as typeof selection); force(); };
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return; // typing must not delete nodes or undo the graph
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) history.redo(); else history.undo(); force(); }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "g" && selection.size > 0) { e.preventDefault(); const n = graph.groups.length + 1; const inst = history.groupNodes([...selection], `g${Date.now().toString(36)}`, `grp${Date.now().toString(36)}`); if (inst) setSelection(new Set([inst]) as typeof selection); void n; force(); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "g" && selection.size > 0) { e.preventDefault(); doGroup(); }
       if (e.key === "Delete" || e.key === "Backspace") { for (const id of selection) history.removeNode(id); setSelection(clear()); force(); }
     };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
-  }, [history, selection]);
+  }, [history, selection, graph]);
   const [addAt, setAddAt] = useState<{ world: { x: number; y: number }; screen: { x: number; y: number } } | null>(null);
   const box = useRef<HTMLDivElement>(null); const [size, setSize] = useState({ w: 0, h: 0 }); // unknown until measured, so the initial fit uses the real size
   // inner size: the card has a border, so getBoundingClientRect would clip 2px of the canvas
@@ -82,7 +83,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
     <div style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif" } as React.CSSProperties}>
       <style>{`.nb-side{padding:8px 12px;display:flex;flex-direction:column;gap:6px;font-size:13px}.nb-side button{padding:6px 12px;border-radius:8px;border:1px solid var(--nb-line);background:var(--nb-bg);color:var(--nb-fg);cursor:pointer;text-align:left}.nb-side button:hover:not(:disabled){border-color:var(--nb-accent)}.nb-side button:disabled{opacity:.45;cursor:default}.nb-side svg{color:var(--nb-accent);background:var(--nb-bg);border-radius:8px}`}</style>
       {openError && <div data-testid="open-error" role="alert" style={{ ...card, padding: "8px 12px", color: "var(--nb-warn)", flexShrink: 0 }}>ファイルを開けませんでした / Could not open the file: {openError} <button onClick={() => setOpenError(null)} style={{ marginLeft: 8, background: "none", border: "1px solid var(--nb-line)", color: "var(--nb-fg)", borderRadius: 6, cursor: "pointer" }}>×</button></div>}
-      <div style={card}><TopBar host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph)} onOpen={async () => { try { const g = await openFromFile(); if (g) { replaceGraph(graph, g); setSelection(clear()); setRev((n) => n + 1); setOpenError(null); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} /></div>
+      <div style={card}><TopBar onGroup={doGroup} canGroup={selection.size > 0} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph)} onOpen={async () => { try { const g = await openFromFile(); if (g) { replaceGraph(graph, g); setSelection(clear()); setRev((n) => n + 1); setOpenError(null); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} /></div>
       <div style={{ display: "flex", gap: 8, flex: 1, minHeight: 0 }}>
         <div style={{ ...card, width: 220 }}><Library graph={graph} registry={registry} history={history} onChange={force} /></div>
         <div ref={box} style={{ ...card, flex: 1, minWidth: 0, position: "relative" }}>
