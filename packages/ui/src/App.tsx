@@ -55,6 +55,8 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const host = useMemo(() => createHost(graph, engine ?? { setParam: (id, k, v) => { const n = graph.nodes.find((x) => x.id === id); if (n) n.params[k] = v; force(); }, output: (id, port) => engRef.current?.output(id, port) }, jobs), [graph, engine, jobs]);
   useEffect(() => host.api.on((e) => setLog((l) => [...l.slice(-99), e])), [host]);
   useEffect(() => host.api.on((e: HostEvent) => { if (e.type === "mode") setMode(e.mode); }), [host]);
+  // Stop All also halts the engine; "Run" resumes it.
+  useEffect(() => host.api.on((e: HostEvent) => { if (e.type === "stopped") setRunning(false); }), [host]);
   const doGroup = () => { if (selection.size === 0) return; const t = Date.now().toString(36); const inst = history.groupNodes([...selection], `g${t}`, `grp${t}`); if (inst) setSelection(new Set([inst]) as typeof selection); force(); };
   useEffect(() => {
     const k = (e: KeyboardEvent) => {

@@ -30,6 +30,7 @@ export type EngineMessage =
   | { type: "cancelJob"; job: string };
 /** Events the host pushes to panels. */
 export type HostEvent =
+  | { type: "stopped" }
   | { type: "graphChanged" }
   | { type: "mode"; mode: "sim" | "device" | "both" }
   | { type: "jobProgress"; job: string; progress: number; metrics?: Record<string, number> }

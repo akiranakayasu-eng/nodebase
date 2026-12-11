@@ -18,6 +18,7 @@ Add every issue reported by Akira or found on the real device as one line and tu
 | 12/11 | 壊れたファイルを開くと例外（画面に何も出ない） | loadGraph が検証せず UI も握りつぶさない | edge.test「loadGraph rejects」、check.mjs「broken-files」 |
 | 12/11 | キャンバスが枠線ぶん 2px 広く右端が切れる | getBoundingClientRect で測っていた | check.mjs 表の「horizontal overflow」 |
 | 12/11 | ダークで「全停止」の文字が読みにくい（白×珊瑚 3.1:1） | 文字色が固定の白 | check.mjs 表の「low contrast」（4.5:1） |
+| 12/11 | 「全停止」を押しても動き続ける | 学習ジョブを止めるだけで、エンジンを止めていなかった | core テスト、ui-check.mjs「Stop all」 |
 
 ## 毎回見る基本の条件（スイープが自動で見る）
 - 幅 900 / 1024 / 1180 / 1280 / 1440 / 1600 / 1920 で、ページがはみ出さない、全ノードがキャンバスに収まる。

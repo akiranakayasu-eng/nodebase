@@ -24,7 +24,7 @@ export function createHost(graph: Graph, engine: HostEngine, jobs: Record<string
     switch (msg.type) {
       case "setParam": engine.setParam(msg.node, msg.key, msg.value); emit({ type: "graphChanged" }); break;
       case "setMode": mode = msg.mode; emit({ type: "mode", mode }); break;
-      case "stopAll": stopped = true; for (const k of cancelFlags.keys()) cancelFlags.set(k, true); break;
+      case "stopAll": stopped = true; for (const k of cancelFlags.keys()) cancelFlags.set(k, true); emit({ type: "stopped" }); break;
       case "cancelJob": if (cancelFlags.has(msg.job)) cancelFlags.set(msg.job, true); break;
       case "runJob": {
         const fn = jobs[msg.job];

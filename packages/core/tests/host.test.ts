@@ -26,5 +26,6 @@ describe("host", () => {
     const { h, ev } = mk({ j: async (_a: unknown, _e: any, c: () => boolean) => { while (!c()) await wait(2); return 1; } });
     h.send({ type: "runJob", job: "j" }); await wait(10); h.send({ type: "stopAll" }); await wait(20);
     expect(h.stopped).toBe(true); expect(ev.some((e) => e.type === "jobDone")).toBe(true);
+    expect(ev.some((e) => e.type === "stopped")).toBe(true); // the editor halts its engine on this
   });
 });

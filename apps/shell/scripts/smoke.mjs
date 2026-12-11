@@ -17,6 +17,7 @@ const first = p.locator("[data-node]").first(); const box = await first.bounding
 await p.mouse.move(box.x + 30, box.y + 10); await p.mouse.down(); await p.mouse.move(box.x + 130, box.y + 110, { steps: 5 }); await p.mouse.up();
 await p.mouse.move(500, 400); await p.mouse.wheel(0, -300);
 await p.getByText("実機").click(); await p.getByText("全停止").click();
+await p.getByRole("button", { name: "▶ 実行 / Run", exact: true }).click(); // Stop all halts the engine; resume for the checks below
 await p.screenshot({ path: "smoke-2.png" });
 // add a node: double-click on empty canvas, search, Enter
 const before = await p.locator("[data-node]").count();

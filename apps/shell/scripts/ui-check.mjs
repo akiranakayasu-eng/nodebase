@@ -53,6 +53,15 @@ for (const type of types) {
   if (!added) { fail(`add ${type}: no node appeared`); continue; }
   await checkSelected(added, `added ${type}`);
 }
+// 4. Stop All halts the engine, and Run resumes it
+await load();
+const tick = async () => Number((await p.getByTestId("debug-ticks").innerText()).match(/tick (\d+)/)[1]);
+await p.getByRole("button", { name: /全停止/ }).click(); await p.waitForTimeout(300);
+const t1 = await tick(); await p.waitForTimeout(600); const t2 = await tick();
+if (t2 !== t1) fail(`Stop all: the engine keeps running (tick ${t1} -> ${t2})`);
+await p.getByRole("button", { name: "▶ 実行 / Run", exact: true }).click({ timeout: 3000 }).catch(() => fail("Stop all: no Run button to resume"));
+await p.waitForTimeout(600);
+if (!((await tick()) > t2)) fail("Stop all: Run does not resume the engine");
 await b.close(); srv.close();
 console.log(`checked ${demo.length} demo nodes and ${types.length} node types: ${fails.length} problem(s)`);
 for (const f of fails) console.log("- " + f);
