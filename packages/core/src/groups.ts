@@ -16,7 +16,17 @@ export const GROUP_PREFIX = "group:";
  * so one definition can be duplicated into many differently-set copies.
  * Nested groups are expanded recursively; cycles in definitions throw.
  */
-export function expandGroups(graph: Graph): Graph {
+export type GroupOutputMap = Map<string, Record<string, [string, string]>>;
+
+/** Like expandGroups, plus where each top-level instance's named outputs live in the flat graph (for debug/scope). */
+export function expandGroupsEx(graph: Graph): { graph: Graph; outputs: GroupOutputMap } {
+  const outputs: GroupOutputMap = new Map();
+  const g = expandImpl(graph, outputs);
+  return { graph: g, outputs };
+}
+export function expandGroups(graph: Graph): Graph { return expandImpl(graph); }
+
+function expandImpl(graph: Graph, outMap?: GroupOutputMap): Graph {
   const defs = new Map((graph.groups as GroupDef[]).map((g) => [g.id, g]));
   const resolved = new Map<string, GroupDef>();
   /** Flatten a definition (its nested groups too) so its inputs/outputs point at plain nodes. */
@@ -35,6 +45,7 @@ export function expandGroups(graph: Graph): Graph {
       if (!n.type.startsWith(GROUP_PREFIX)) { outNodes.push(n); continue; }
       const def = resolve(n.type.slice(GROUP_PREFIX.length), stack);
       if (!def) { outNodes.push({ ...n, missing: true }); continue; }
+      if (outMap && stack.length === 0) outMap.set(n.id, Object.fromEntries(def.outputs.map((o) => [o.name, [`${n.id}/${o.node}`, o.port] as [string, string]])));
       const innerNodes = def.nodes.map((m) => {
         const params = { ...m.params };
         for (const [k, v] of Object.entries(n.params)) { const i = k.indexOf("."); if (i > 0 && k.slice(0, i) === m.id) params[k.slice(i + 1)] = v; }

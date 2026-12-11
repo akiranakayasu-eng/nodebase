@@ -38,6 +38,8 @@ await p.locator("[data-node=w2]").click({ position: { x: 40, y: 10 } });
 const insp = await p.locator("body").innerText();
 if (insp.includes("Missing plugin")) { console.log("group flagged as missing plugin"); process.exit(1); }
 if (!insp.includes("s.freq")) { console.log("group override params not shown"); process.exit(1); }
+const gs = await p.getByTestId("scope-time").innerText(); if (!gs.includes("w2.out")) { console.log("scope for group", gs); process.exit(1); }
+const gd = await p.locator("[data-debug-node=w2]").innerText(); if (!/out: \[16\]/.test(gd)) { console.log("debug for group", gd); process.exit(1); }
 // library click adds a node
 const nb = await p.locator("[data-node]").count(); await p.getByTestId("library").getByRole("button", { name: "clamp" }).first().click();
 if (await p.locator("[data-node]").count() !== nb + 1) { console.log("library add failed"); process.exit(1); }

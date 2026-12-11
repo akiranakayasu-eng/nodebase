@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createEngine, expandGroups, Registry, type Graph, type GroupDef, type NodeTypeDef } from "../src";
+import { createEngine, expandGroups, expandGroupsEx, Registry, type Graph, type GroupDef, type NodeTypeDef } from "../src";
 
 const num = [{ name: "out", type: "number" as const }];
 const types: NodeTypeDef[] = [
@@ -41,5 +41,11 @@ describe("groups", () => {
     const loop: GroupDef = { id: "loop", nodes: [{ id: "a", type: "group:loop", pos: [0, 0], params: {} }], edges: [], inputs: [], outputs: [] };
     expect(() => expandGroups(g([N("l", "group:loop")], [], [loop]))).toThrow(/cycle/);
     expect(expandGroups(g([N("u", "group:nope")], [], [])).nodes[0].missing).toBe(true);
+  });
+  it("reports where a group's named outputs live", () => {
+    const { outputs, graph } = expandGroupsEx(g([N("c", "t.const", { value: 1 }), N("p", "group:plus5")], [{ from: ["c", "out"], to: ["p", "in"] }]));
+    expect(outputs.get("p")).toEqual({ out: ["p/s", "out"] });
+    const e = createEngine(graph, reg(), { dt: 1, seed: 1 }); e.tick();
+    const [id, port] = outputs.get("p")!.out; expect(e.output(id, port)).toBe(6);
   });
 });

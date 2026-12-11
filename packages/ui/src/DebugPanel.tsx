@@ -1,4 +1,4 @@
-import type { Graph, HostEvent, Registry } from "../../core/src";
+import { groupPorts, type Graph, type HostEvent, type Registry } from "../../core/src";
 
 export interface DebugInfo { ticks: number; lastMs: number; avgMs: number; running: boolean; nodeCount: number }
 const fmt = (v: unknown): string => {
@@ -13,7 +13,7 @@ export function DebugPanel({ graph, registry, output, info, log, errors }: { gra
     <div data-testid="debug-panel" style={{ fontFamily: "ui-monospace, monospace", fontSize: 12, color: "var(--nb-fg)", padding: 8 }}>
       <div data-testid="debug-ticks">tick {info.ticks} ／ {info.lastMs.toFixed(2)} ms（平均 {info.avgMs.toFixed(2)}）／ {info.running ? "実行中" : "停止"} ／ ノード {info.nodeCount}</div>
       <div style={{ marginTop: 6, color: "var(--nb-muted)" }}>出力 / outputs</div>
-      {graph.nodes.map((n) => { const def = registry.nodeTypes.get(n.type); const outs = def ? def.outputs(n.params) : [];
+      {graph.nodes.map((n) => { const def = registry.nodeTypes.get(n.type); const outs = def ? def.outputs(n.params) : (groupPorts(graph, n.type)?.outputs ?? []).map((name) => ({ name }));
         return <div key={n.id} data-debug-node={n.id} style={{ borderTop: "1px solid var(--nb-line)", padding: "2px 0" }}>
           <b>{n.id}</b> <span style={{ color: "var(--nb-muted)" }}>{n.type}</span>
           {errors?.get(n.id) && <div data-testid="node-error" style={{ color: "var(--nb-warn)" }}>⚠ {errors.get(n.id)}</div>}
