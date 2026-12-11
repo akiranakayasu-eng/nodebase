@@ -1,6 +1,6 @@
 # 回帰項目 / Regression checklist
 
-Akira さんが指摘した不具合や、実機（Pro）の確認で見つかったことを、**1 行 1 項目で足し、自動の確認に置き換える**。変更のたびに全部通す（差分だけで終えない）。CI の場所: `.github/workflows/ci.yml`（テスト・型・ビルド・スモーク・スイープ）。
+Akira さんが指摘した不具合や、実機（Pro）の確認で見つかったことを、**1 行 1 項目で足し、自動の確認に置き換える**。変更のたびに全部通す（差分だけで終えない）。CI の場所: `.github/workflows/ci.yml`（テスト・型・ビルド・スモーク・スイープ・check.mjs）。
 Add every issue reported by Akira or found on the real device as one line and turn it into an automated check. Run all of them on every change.
 
 | 日付 | 指摘・発見 | 原因 | 自動の確認（置き場所） |
@@ -12,11 +12,18 @@ Add every issue reported by Akira or found on the real device as one line and tu
 | 12/11 | ダークでタイトルバー・スクロールバーが明るい | OS 側のテーマ未連動 | Pro の実機確認リスト（下） |
 | 12/11 | グループが「Missing plugin」と出る | 登録ノードしか見ていなかった | スモークとスイープ（"Missing plugin" が出ない）、groups テスト |
 | 12/11 | グループを選ぶとスコープ・デバッグが空 | 出力が内側のノードにあった | スモーク（w2.out のスコープとデバッグ）、groups テスト |
+| 12/11 | 入力欄の Backspace/Delete で選択中のノードが消える | キー処理が入力欄を除外していなかった | check.mjs「typing-safety」 |
+| 12/11 | パラメータを編集するとエンジン（時間・状態）が作り直される | 再構築のキーに params を含めていた | check.mjs「param-edit」、core テスト touch() |
+| 12/11 | 同じ接続の重複・循環・使用中の入力への二重接続ができる | connect が検査しない | edge.test「history.connect rules」、check.mjs「connect」 |
+| 12/11 | 壊れたファイルを開くと例外（画面に何も出ない） | loadGraph が検証せず UI も握りつぶさない | edge.test「loadGraph rejects」、check.mjs「broken-files」 |
+| 12/11 | キャンバスが枠線ぶん 2px 広く右端が切れる | getBoundingClientRect で測っていた | check.mjs 表の「horizontal overflow」 |
+| 12/11 | ダークで「全停止」の文字が読みにくい（白×珊瑚 3.1:1） | 文字色が固定の白 | check.mjs 表の「low contrast」（4.5:1） |
 
 ## 毎回見る基本の条件（スイープが自動で見る）
 - 幅 900 / 1024 / 1180 / 1280 / 1440 / 1600 / 1920 で、ページがはみ出さない、全ノードがキャンバスに収まる。
 - デモの全ノードを 1 つずつ選び、画面に "Missing plugin"・"NaN"・"undefined"・"[object Object]" が出ない、エンジンのエラーが出ない。
 - ブラウザの console にエラーが出ない。
+- check.mjs が、ダーク/ライト × 幅 7 段 × 高さ 3 段で、はみ出し・文字の切れ・コントラスト 4.5:1・背景色・スクロールバーの配色・全体表示ボタンとノードの重なりを見る。
 
 ## 実機でしか確かめられないこと（Pro の確認リスト）
 1. ウィンドウの題名が nodebase、タイトルバーとスクロールバーがダークで、「☀ ライト」で明るくなる。
