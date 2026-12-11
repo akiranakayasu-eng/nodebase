@@ -33,3 +33,4 @@ Add every issue reported by Akira or found on the real device as one line and tu
 
 ## チェック役（別スレッド）
 作った側とは別のスレッドで、コードと回帰項目だけを渡して確認する（成果物と出典の場所だけ渡し、作った側の結論は渡さない）。モデルは Sonnet 5.5。方向が固まった区切りで 1 回。
+| 全停止（Akira 12/11） | 全停止を押してもシミュレーションが止まらなかった（ジョブだけ止めていた） | smoke.mjs: 全停止後に tick が増えない → 実行で再開 |

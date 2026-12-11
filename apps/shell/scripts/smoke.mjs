@@ -17,6 +17,11 @@ const first = p.locator("[data-node]").first(); const box = await first.bounding
 await p.mouse.move(box.x + 30, box.y + 10); await p.mouse.down(); await p.mouse.move(box.x + 130, box.y + 110, { steps: 5 }); await p.mouse.up();
 await p.mouse.move(500, 400); await p.mouse.wheel(0, -300);
 await p.getByText("実機").click(); await p.getByText("全停止").click();
+// 全停止 must really stop the engine (Akira 12/11): ticks stay frozen, then Run resumes
+{ const tk = async () => Number((await p.getByTestId("debug-ticks").innerText()).match(/tick (\d+)/)[1]);
+  await p.waitForTimeout(300); const a = await tk(); await p.waitForTimeout(600); const b = await tk();
+  if (b !== a) { console.log("全停止 did not stop the engine", a, b); process.exit(1); }
+  await p.getByText("実行 / Run").click(); }
 await p.screenshot({ path: "smoke-2.png" });
 // add a node: double-click on empty canvas, search, Enter
 const before = await p.locator("[data-node]").count();
