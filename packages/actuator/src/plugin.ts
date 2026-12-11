@@ -3,6 +3,7 @@ import { defaultSmaParams, newSmaState, stepSma, type SmaState } from "./thermal
 import { jointTip } from "./joint";
 import { packChannels4 } from "./channels";
 import { legTip } from "./leg";
+import { gridPositions, rippleValue } from "./layout";
 import { trainPanel } from "./panels";
 import { mlpForward, paramCount } from "./mlp";
 
@@ -119,8 +120,44 @@ const spider8: NodeTypeDef = {
   },
 };
 
+const grid: NodeTypeDef = {
+  type: "actuator.grid",
+  inputs: () => [],
+  outputs: () => [bun("x"), bun("y")],
+  params: [{ name: "cols", default: 16, min: 1 }, { name: "rows", default: 16, min: 1 }],
+  evaluate(c) {
+    const g = gridPositions(Math.max(1, Math.floor(c.params.cols as number)), Math.max(1, Math.floor(c.params.rows as number)));
+    c.outputs.x = g.x; c.outputs.y = g.y;
+  },
+};
+
+const ripple: NodeTypeDef = {
+  type: "actuator.ripple",
+  inputs: () => [bun("x", Float32Array.of(0.5)), bun("y", Float32Array.of(0.5)), bun("cx", Float32Array.of(0.5)), bun("cy", Float32Array.of(0.5)), bun("trig", Float32Array.of(0))],
+  outputs: () => [bun("drive")],
+  params: [{ name: "speed", default: 0.5, min: 0, unit: "1/s" }, { name: "width", default: 0.12, min: 0.001 }, { name: "decay", default: 0.8, min: 0, unit: "1/s" }],
+  timeDependent: true,
+  evaluate(c) {
+    const trig = asBundle(c.inputs.trig)[0] ?? 0;
+    const st = c.state as { t0?: number; prev?: number };
+    if (st.t0 === undefined) st.t0 = 0;
+    if (trig > 0.5 && (st.prev ?? 0) <= 0.5) st.t0 = c.time;
+    st.prev = trig;
+    const xs = asBundle(c.inputs.x), ys = asBundle(c.inputs.y);
+    const cx = asBundle(c.inputs.cx)[0] ?? 0.5, cy = asBundle(c.inputs.cy)[0] ?? 0.5;
+    const n = Math.max(xs.length, ys.length);
+    const age = c.time - st.t0;
+    const out = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const d = Math.hypot((xs.length === 1 ? xs[0] : xs[i]) - cx, (ys.length === 1 ? ys[0] : ys[i]) - cy);
+      out[i] = rippleValue(d, age, c.params.speed as number, c.params.width as number, c.params.decay as number);
+    }
+    c.outputs.drive = out;
+  },
+};
+
 export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
-  register(host: PluginHost) { [sma, joint, pack10, policy, leg2, spider8].forEach((n) => host.registerNodeType(n)); host.registerPanel(trainPanel); },
+  register(host: PluginHost) { [sma, joint, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType(n)); host.registerPanel(trainPanel); },
 };
