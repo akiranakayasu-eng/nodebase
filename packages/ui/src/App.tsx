@@ -28,13 +28,17 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const [rev, setRev] = useState(0);
   const history = useMemo(() => createHistory(graph), [graph, rev]);
   // Live engine: rebuilt when the graph structure or parameters change; ticks at 44 Hz while running.
-  const key = JSON.stringify([graph.nodes.map((n) => [n.id, n.type, n.params]), graph.edges, graph.groups]);
+  // Parameter edits of plain nodes do NOT rebuild the engine (that would reset time and every node's state); they just re-evaluate that node.
+  const key = JSON.stringify([rev, graph.nodes.map((n) => [n.id, n.type, n.type.startsWith("group:") ? n.params : null]), graph.edges, graph.groups]);
   const engRef = useRef<ReturnType<typeof createEngine> | null>(null);
   const [running, setRunning] = useState(true);
   const [info, setInfo] = useState<DebugInfo>({ ticks: 0, lastMs: 0, avgMs: 0, running: true, nodeCount: 0 });
   const stat = useRef({ ticks: 0, last: 0, sum: 0 });
   const [error, setError] = useState<string | null>(null);
+  const [openError, setOpenError] = useState<string | null>(null);
   useMemo(() => { try { engRef.current = createEngine(expandGroups(graph), registry, { dt: 1 / 44, seed: 1 }); setError(null); } catch (e) { engRef.current = null; setTimeout(() => setError(String(e)), 0); } }, [key, registry]);
+  const seenParams = useRef(new Map<string, string>());
+  for (const n of graph.nodes) { const j = JSON.stringify(n.params); if (seenParams.current.get(n.id) !== j) { seenParams.current.set(n.id, j); engRef.current?.touch(n.id); } }
   const groupMap = useMemo(() => expandGroupsEx(graph).outputs, [key]);
   /** Output of a node as seen by the engine (a group instance's output lives on an inner node). */
   const outOf = (id: string, port: string) => { const m = groupMap.get(id)?.[port]; return engRef.current?.output(m ? m[0] : id, m ? m[1] : port); };
@@ -53,6 +57,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   useEffect(() => host.api.on((e: HostEvent) => { if (e.type === "mode") setMode(e.mode); }), [host]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return; // typing must not delete nodes or undo the graph
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) history.redo(); else history.undo(); force(); }
       if (e.key === "Delete" || e.key === "Backspace") { for (const id of selection) history.removeNode(id); setSelection(clear()); force(); }
     };
@@ -60,7 +65,8 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   }, [history, selection]);
   const [addAt, setAddAt] = useState<{ world: { x: number; y: number }; screen: { x: number; y: number } } | null>(null);
   const box = useRef<HTMLDivElement>(null); const [size, setSize] = useState({ w: 0, h: 0 }); // unknown until measured, so the initial fit uses the real size
-  useEffect(() => { const ro = new ResizeObserver(() => { const r = box.current!.getBoundingClientRect(); setSize({ w: r.width, h: r.height }); }); ro.observe(box.current!); return () => ro.disconnect(); }, []);
+  // inner size: the card has a border, so getBoundingClientRect would clip 2px of the canvas
+  useEffect(() => { const ro = new ResizeObserver(() => { const el = box.current!; setSize({ w: el.clientWidth, h: el.clientHeight }); }); ro.observe(box.current!); return () => ro.disconnect(); }, []);
   const sideRefs = useRef(new Map<string, HTMLDivElement>());
   useEffect(() => {
     const disposers: (() => void)[] = [];
@@ -74,7 +80,8 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   return (
     <div style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif" } as React.CSSProperties}>
       <style>{`.nb-side{padding:8px 12px;display:flex;flex-direction:column;gap:6px;font-size:13px}.nb-side button{padding:6px 12px;border-radius:8px;border:1px solid var(--nb-line);background:var(--nb-bg);color:var(--nb-fg);cursor:pointer;text-align:left}.nb-side button:hover:not(:disabled){border-color:var(--nb-accent)}.nb-side button:disabled{opacity:.45;cursor:default}.nb-side svg{color:var(--nb-accent);background:var(--nb-bg);border-radius:8px}`}</style>
-      <div style={card}><TopBar host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph)} onOpen={async () => { const g = await openFromFile(); if (g) { replaceGraph(graph, g); setSelection(clear()); setRev((n) => n + 1); } }} /></div>
+      {openError && <div data-testid="open-error" role="alert" style={{ ...card, padding: "8px 12px", color: "var(--nb-warn)", flexShrink: 0 }}>ファイルを開けませんでした / Could not open the file: {openError} <button onClick={() => setOpenError(null)} style={{ marginLeft: 8, background: "none", border: "1px solid var(--nb-line)", color: "var(--nb-fg)", borderRadius: 6, cursor: "pointer" }}>×</button></div>}
+      <div style={card}><TopBar host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph)} onOpen={async () => { try { const g = await openFromFile(); if (g) { replaceGraph(graph, g); setSelection(clear()); setRev((n) => n + 1); setOpenError(null); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} /></div>
       <div style={{ display: "flex", gap: 8, flex: 1, minHeight: 0 }}>
         <div style={{ ...card, width: 220 }}><Library graph={graph} registry={registry} history={history} onChange={force} /></div>
         <div ref={box} style={{ ...card, flex: 1, minWidth: 0, position: "relative" }}>

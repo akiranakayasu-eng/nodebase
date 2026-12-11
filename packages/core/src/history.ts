@@ -40,7 +40,18 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
           graph.edges = graph.edges.filter((e) => !removed.includes(e)); },
         undo: () => { graph.nodes.splice(idx, 0, n); graph.edges.push(...removed); } });
     },
-    connect(e: EdgeData) { push({ label: "connect", t: now(), do: () => { graph.edges.push(e); }, undo: () => { graph.edges.splice(graph.edges.indexOf(e), 1); } }); },
+    /**
+     * Connect an output to an input. Returns false (and changes nothing) for a self-loop, an exact duplicate or a connection
+     * that would make a cycle. An input takes one source: connecting to an occupied input replaces the old edge (undo restores it).
+     */
+    connect(e: EdgeData): boolean {
+      if (e.from[0] === e.to[0] || graph.edges.some((x) => same(x, e))) return false;
+      const seen = new Set<string>(); const stack = [e.to[0]];
+      while (stack.length) { const id = stack.pop()!; if (id === e.from[0]) return false; if (seen.has(id)) continue; seen.add(id); for (const x of graph.edges) if (x.from[0] === id) stack.push(x.to[0]); }
+      const replaced = graph.edges.filter((x) => x.to[0] === e.to[0] && x.to[1] === e.to[1]);
+      push({ label: "connect", t: now(), do: () => { graph.edges = graph.edges.filter((x) => !replaced.includes(x)); graph.edges.push(e); }, undo: () => { graph.edges.splice(graph.edges.indexOf(e), 1); graph.edges.push(...replaced); } });
+      return true;
+    },
     disconnect(e: EdgeData) {
       const found = graph.edges.find((x) => same(x, e)); if (!found) return;
       let idx = -1;

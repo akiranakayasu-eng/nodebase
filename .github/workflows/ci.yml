@@ -21,6 +21,8 @@ jobs:
         working-directory: apps/shell
       - run: node scripts/ui-check.mjs
         working-directory: apps/shell
+      - run: node scripts/check.mjs
+        working-directory: apps/shell
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -28,3 +30,4 @@ jobs:
           path: |
             apps/shell/smoke-*.png
             apps/shell/sweep-*.png
+            apps/shell/check-*.png

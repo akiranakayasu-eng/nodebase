@@ -15,7 +15,7 @@ export function TopBar({ host, mode, onSave, onOpen, running, onToggle, onStep, 
       {onTheme && <button style={btn} onClick={onTheme} title="ライト／ダーク / Light-Dark">{theme === "dark" ? "☀ ライト" : "☾ ダーク"}</button>}
       {onOpen && <button style={btn} onClick={onOpen}>開く / Open</button>}
       {onSave && <button style={btn} onClick={onSave}>保存 / Save</button>}
-      <button onClick={() => host.send({ type: "stopAll" })} style={{ padding: "6px 16px", fontWeight: 700, color: "#fff", background: "var(--nb-warn)", border: "none", borderRadius: 6, cursor: "pointer" }}>■ 全停止 / Stop all</button>
+      <button onClick={() => host.send({ type: "stopAll" })} style={{ padding: "6px 16px", fontWeight: 700, color: "var(--nb-on-warn)", background: "var(--nb-warn)", border: "none", borderRadius: 6, cursor: "pointer" }}>■ 全停止 / Stop all</button>
     </div>
   );
 }
