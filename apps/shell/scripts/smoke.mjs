@@ -33,6 +33,11 @@ for (const id of ["library", "node-canvas", "debug-panel", "scope"]) if (await p
 await p.locator("[data-node=lfo]").click({ position: { x: 40, y: 10 } }); await p.waitForTimeout(500);
 const scopeLabel = await p.getByTestId("scope-time").innerText(); if (!scopeLabel.includes("lfo.out")) { console.log("scope", scopeLabel); process.exit(1); }
 await p.screenshot({ path: "smoke-3-layout.png" });
+// group instance is not 'missing plugin'; its inner parameters are editable overrides
+await p.locator("[data-node=w2]").click({ position: { x: 40, y: 10 } });
+const insp = await p.locator("body").innerText();
+if (insp.includes("Missing plugin")) { console.log("group flagged as missing plugin"); process.exit(1); }
+if (!insp.includes("s.freq")) { console.log("group override params not shown"); process.exit(1); }
 // library click adds a node
 const nb = await p.locator("[data-node]").count(); await p.getByTestId("library").getByRole("button", { name: "clamp" }).first().click();
 if (await p.locator("[data-node]").count() !== nb + 1) { console.log("library add failed"); process.exit(1); }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Graph, Registry } from "../../core/src";
+import { GROUP_PREFIX, type Graph, type GroupDef, type Registry } from "../../core/src";
 import type { History } from "./NodeCanvas";
 
 /** Numeric values are click-to-edit (Akira's UI rule). */
@@ -14,10 +14,22 @@ export function Inspector({ graph, registry, history, selectedId, onChange }: { 
   const node = graph.nodes.find((n) => n.id === selectedId);
   if (!node) return <div style={{ padding: 12, color: "var(--nb-muted)" }}>ノードを選ぶとパラメータが出ます / Select a node</div>;
   const def = registry.nodeTypes.get(node.type);
+  const group = node.type.startsWith(GROUP_PREFIX) ? (graph.groups as GroupDef[]).find((g) => g.id === node.type.slice(GROUP_PREFIX.length)) : undefined;
   return (
     <div style={{ padding: 12, color: "var(--nb-fg)" }}>
       <div style={{ fontWeight: 700, marginBottom: 8 }}>{node.type} <span style={{ color: "var(--nb-muted)" }}>{node.id}</span></div>
-      {!def && <div style={{ color: "var(--nb-warn)" }}>未登録のノード種類（プラグインが無い）/ Missing plugin</div>}
+      {group && <div style={{ color: "var(--nb-muted)", marginBottom: 6 }}>グループ「{group.id}」のインスタンス。内側のノードのパラメータをこのインスタンスだけ上書きできます / Group instance: override inner parameters for this copy only</div>}
+      {group && group.nodes.flatMap((inner) => {
+        const idef = registry.nodeTypes.get(inner.type);
+        return (idef?.params ?? []).filter((pd) => typeof (inner.params[pd.name] ?? pd.default) === "number").map((pd) => {
+          const key = `${inner.id}.${pd.name}`; const v = (node.params[key] ?? inner.params[pd.name] ?? pd.default) as number;
+          return <div key={key} style={{ display: "flex", justifyContent: "space-between", padding: "4px 0" }}>
+            <span>{inner.id}.{pd.name}{key in node.params ? " ●" : ""}</span>
+            <NumberField value={v} onCommit={(x) => { history.setParam(node.id, key, x); onChange(); }} />
+            <button title="グループの値に戻す / reset to group value" onClick={() => { delete node.params[key]; onChange(); }} style={{ background: "none", border: "none", color: "var(--nb-muted)", cursor: "pointer" }}>↺</button>
+          </div>; });
+      })}
+      {!def && !group && <div style={{ color: "var(--nb-warn)" }}>未登録のノード種類（プラグインが無い）/ Missing plugin</div>}
       {def?.params.map((pd) => { const v = node.params[pd.name] ?? pd.default;
         return <div key={pd.name} style={{ display: "flex", justifyContent: "space-between", padding: "4px 0" }}>
           <span>{pd.name}{pd.unit ? ` (${pd.unit})` : ""}</span>
