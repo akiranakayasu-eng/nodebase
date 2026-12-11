@@ -18,6 +18,7 @@ Add every issue reported by Akira or found on the real device as one line and tu
 | 12/11 | 壊れたファイルを開くと例外（画面に何も出ない） | loadGraph が検証せず UI も握りつぶさない | edge.test「loadGraph rejects」、check.mjs「broken-files」 |
 | 12/11 | キャンバスが枠線ぶん 2px 広く右端が切れる | getBoundingClientRect で測っていた | check.mjs 表の「horizontal overflow」 |
 | 12/11 | ダークで「全停止」の文字が読みにくい（白×珊瑚 3.1:1） | 文字色が固定の白 | check.mjs 表の「low contrast」（4.5:1） |
+| 全停止（Akira 12/11） | 全停止を押してもシミュレーションが止まらなかった（ジョブだけ止めていた） | smoke.mjs: 全停止後に tick が増えない → 実行で再開 |
 
 ## 毎回見る基本の条件（スイープが自動で見る）
 - 幅 900 / 1024 / 1180 / 1280 / 1440 / 1600 / 1920 で、ページがはみ出さない、全ノードがキャンバスに収まる。
@@ -33,4 +34,3 @@ Add every issue reported by Akira or found on the real device as one line and tu
 
 ## チェック役（別スレッド）
 作った側とは別のスレッドで、コードと回帰項目だけを渡して確認する（成果物と出典の場所だけ渡し、作った側の結論は渡さない）。モデルは Sonnet 5.5。方向が固まった区切りで 1 回。
-| 全停止（Akira 12/11） | 全停止を押してもシミュレーションが止まらなかった（ジョブだけ止めていた） | smoke.mjs: 全停止後に tick が増えない → 実行で再開 |

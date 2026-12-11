@@ -21,7 +21,7 @@ await p.getByText("実機").click(); await p.getByText("全停止").click();
 { const tk = async () => Number((await p.getByTestId("debug-ticks").innerText()).match(/tick (\d+)/)[1]);
   await p.waitForTimeout(300); const a = await tk(); await p.waitForTimeout(600); const b = await tk();
   if (b !== a) { console.log("全停止 did not stop the engine", a, b); process.exit(1); }
-  await p.getByText("実行 / Run").click(); }
+  await p.getByRole("button", { name: "▶ 実行 / Run", exact: true }).click(); }
 await p.screenshot({ path: "smoke-2.png" });
 // add a node: double-click on empty canvas, search, Enter
 const before = await p.locator("[data-node]").count();
