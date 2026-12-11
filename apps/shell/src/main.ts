@@ -1,13 +1,16 @@
-import { app, BrowserWindow, dialog, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme } from "electron";
 import path from "node:path";
 import fs from "node:fs/promises";
 
 const filters = [{ name: "nodebase", extensions: ["nodebase.json", "json"] }];
 
 function createWindow() {
-  const win = new BrowserWindow({ width: 1280, height: 800, title: "nodebase", webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "preload.cjs") } });
+  const win = new BrowserWindow({ width: 1280, height: 800, title: "nodebase", backgroundColor: "#0d0f11", webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "preload.cjs") } });
   void win.loadFile(path.join(__dirname, "renderer", "index.html"));
 }
+// The OS title bar follows the in-app theme (dark by default).
+nativeTheme.themeSource = "dark";
+ipcMain.on("nb:theme", (_e, theme: string) => { nativeTheme.themeSource = theme === "light" ? "light" : "dark"; });
 ipcMain.handle("nb:save", async (_e, text: string) => {
   const r = await dialog.showSaveDialog({ defaultPath: "graph.nodebase.json", filters });
   if (r.canceled || !r.filePath) return false;
