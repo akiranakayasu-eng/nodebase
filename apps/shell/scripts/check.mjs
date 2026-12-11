@@ -175,7 +175,7 @@ await guard("save-open", async () => {
   await click(p, "c2"); await keys(p, "Delete"); await pickFile(p, s1);
   if (await nodeCount(p) !== 5) fail(`open after save: expected 5 nodes, got ${await nodeCount(p)}`);
   const s2 = await save(); if (s2 !== s1) fail("save → open → save is not identical");
-  await click(p, "ghost"); const t = await p.locator("body").innerText(); if (!t.includes("Missing plugin")) fail("unregistered node does not say Missing plugin"); if (!(await p.locator('[data-node="ghost"]').innerText()).includes("⚠")) fail("unregistered node has no ⚠ mark");
+  await click(p, "ghost"); const t = await p.locator("body").innerText(); if (!t.includes("Missing plugin")) fail("unregistered node does not say Missing plugin"); if (!(await p.locator('[data-node="ghost"]').textContent()).includes("⚠")) fail("unregistered node has no ⚠ mark");
   await p.close();
 });
 await guard("broken-files", async () => {

@@ -65,7 +65,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   }, [history, selection]);
   const [addAt, setAddAt] = useState<{ world: { x: number; y: number }; screen: { x: number; y: number } } | null>(null);
   const box = useRef<HTMLDivElement>(null); const [size, setSize] = useState({ w: 0, h: 0 }); // unknown until measured, so the initial fit uses the real size
-  useEffect(() => { const ro = new ResizeObserver(() => { const r = box.current!.getBoundingClientRect(); setSize({ w: r.width, h: r.height }); }); ro.observe(box.current!); return () => ro.disconnect(); }, []);
+  useEffect(() => { const ro = new ResizeObserver(() => { const el = box.current!; setSize({ w: el.clientWidth, h: el.clientHeight }); // inner size: the card has a border, so getBoundingClientRect would clip 2px of the canvas }); ro.observe(box.current!); return () => ro.disconnect(); }, []);
   const sideRefs = useRef(new Map<string, HTMLDivElement>());
   useEffect(() => {
     const disposers: (() => void)[] = [];
