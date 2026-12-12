@@ -19,17 +19,19 @@ export function ratioFromDrag(pos, start, size) {
 }
 
 /**
- * createRenderer({ core, registry, panels, root, document? }) -> { layout, setLayout(l), destroy() }
+ * createRenderer({ core, registry, panels, root, layout, context?, onChange? }) -> { layout, setLayout(l), destroy() }
  * - registry: ui-core PanelDef list; panels: Map kind -> { title, mount }.
  * - onChange(layout, op) is called after each user operation the core accepted.
  */
 export function createRenderer({ core, registry, panels, root, onChange = () => {}, layout: initial, context = {} }) {
   const doc = root.ownerDocument;
   let layout = initial;
-  // Panel contents stay mounted while their (area path, kind) stays in the layout: dividers, tab
+  // Panel contents stay mounted while their tab stays in the layout (tab id in version 2): dividers, tab
   // switches and menus never remount them, so a panel keeps its own view state (zoom, scroll).
-  // Contents are remounted only when their area path changes (split, close, join, swap, moveTab).
   const live = new Map(); // key -> { body, dispose }
+  const tabButtons = new Map(); // area path -> buttons from the current draw
+  let draggedTab;
+  let dropMarker;
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
   function apply(op) {
@@ -38,8 +40,14 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     layout = next; draw(); onChange(layout, op); return true;
   }
 
-  function content(path, kind) {
-    const key = path + '|' + kind;
+  // Version 2 tabs are { id, kind }: contents are keyed by the tab id, so they survive splits and moves.
+  // Plain kind names (version 1) still work: contents are then keyed by (area path, kind).
+  const kindOf = (t) => (typeof t === 'string' ? t : t.kind);
+  const keyOf = (t, path) => (typeof t === 'string' ? path + '|' + t : t.id);
+
+  function content(path, tab) {
+    const kind = kindOf(tab);
+    const key = keyOf(tab, path);
     let m = live.get(key);
     if (!m) {
       const body = el('div', 'uw-content');
@@ -50,37 +58,183 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     return m;
   }
 
-  function drawArea(a, path, wanted) {
+  const title = (kind) => panels.get(kind)?.title ?? kind;
+  const option = (label, value) => Object.assign(el('option', '', label), { value });
+
+  function clearDropMarker() {
+    if (dropMarker) delete dropMarker.dataset.drop;
+    dropMarker = undefined;
+  }
+
+  function endDrag() {
+    clearDropMarker();
+    draggedTab = undefined;
+  }
+
+  function allowTabDrop(target, path, position) {
+    target.ondragover = (ev) => {
+      if (!draggedTab) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      ev.dataTransfer.dropEffect = 'move';
+      const { side } = position(ev);
+      clearDropMarker();
+      dropMarker = target;
+      target.dataset.drop = side;
+    };
+    target.ondragleave = (ev) => {
+      if (dropMarker === target && !target.contains(ev.relatedTarget)) clearDropMarker();
+    };
+    target.ondrop = (ev) => {
+      if (!draggedTab) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const { path: from, index: tab } = draggedTab;
+      const { index: slot } = position(ev);
+      // The core takes an insertion index after removal from the source area.
+      const index = from === path && tab < slot ? slot - 1 : slot;
+      endDrag();
+      if (from !== path || index !== tab) apply({ type: 'moveTab', from, tab, to: path, index });
+    };
+  }
+
+  function drawTabs(a, path) {
+    const tabs = el('div', 'uw-tab-list');
+    tabs.setAttribute('role', 'tablist');
+    tabs.setAttribute('aria-label', 'Panel tabs');
+    const buttons = a.tabs.map((tab, i) => {
+      const kind = kindOf(tab);
+      const active = i === a.active;
+      const t = el('button', 'uw-tab' + (active ? ' active' : ''), title(kind));
+      t.type = 'button';
+      t.title = kind;
+      t.setAttribute('role', 'tab');
+      t.setAttribute('aria-selected', String(active));
+      t.tabIndex = active ? 0 : -1;
+      const activate = (index) => {
+        if (apply({ type: 'activate', area: path, index })) {
+          tabButtons.get(path)?.[index]?.focus();
+        }
+      };
+      t.onclick = () => activate(i);
+      t.onkeydown = (ev) => {
+        if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+        let index;
+        switch (ev.key) {
+          case 'ArrowLeft': index = (i + a.tabs.length - 1) % a.tabs.length; break;
+          case 'ArrowRight': index = (i + 1) % a.tabs.length; break;
+          case 'Home': index = 0; break;
+          case 'End': index = a.tabs.length - 1; break;
+          default: return;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        activate(index);
+      };
+      t.draggable = true;
+      t.ondragstart = (ev) => {
+        draggedTab = { path, index: i };
+        ev.dataTransfer.effectAllowed = 'move';
+        ev.dataTransfer.setData('application/x-ui-web-tab', String(i));
+      };
+      t.ondragend = endDrag;
+      allowTabDrop(t, path, (ev) => {
+        const { left, width } = t.getBoundingClientRect();
+        const trailingHalf = ev.clientX >= left + width / 2;
+        return { side: trailingHalf ? 'after' : 'before', index: trailingHalf ? i + 1 : i };
+      });
+      return t;
+    });
+    tabButtons.set(path, buttons);
+    tabs.append(...buttons);
+    allowTabDrop(tabs, path, () => ({ side: 'after', index: a.tabs.length }));
+    return tabs;
+  }
+
+  function drawControls(a, path, paths, kinds) {
+    const controls = el('div', 'uw-controls');
+    const button = (cls, label, op, text = label) => {
+      const b = el('button', cls, text);
+      b.type = 'button';
+      b.title = label;
+      b.setAttribute('aria-label', label);
+      b.onclick = () => apply(op);
+      return b;
+    };
+    const select = (cls, label, onSelect) => {
+      const menu = el('select', cls);
+      menu.setAttribute('aria-label', label);
+      menu.append(option(label, ''));
+      menu.onchange = () => {
+        const value = menu.value;
+        menu.value = '';
+        if (value) onSelect(value);
+      };
+      return menu;
+    };
+    const add = select('uw-add', 'Split', (value) => {
+      const axis = value[0], kind = value.slice(1);
+      apply({ type: 'split', area: path, axis, ratio: 0.5, kind });
+    });
+    for (const [axis, label] of [['h', 'Split right'], ['v', 'Split below']]) {
+      const group = el('optgroup');
+      group.label = label;
+      for (const kind of kinds) group.append(option(title(kind), axis + kind));
+      add.append(group);
+    }
+    add.disabled = kinds.length === 0;
+    controls.append(add);
+    const sibling = path.slice(0, -1) + (path.endsWith('a') ? 'b' : 'a');
+    if (path && paths.includes(sibling)) {
+      controls.append(button('uw-join', 'Join with adjacent area', { type: 'join', keep: path, remove: sibling }, 'Join'));
+    }
+    if (paths.length > 1) {
+      const swap = select('uw-swap', 'Swap', (other) => apply({ type: 'swap', a: path, b: other }));
+      paths.forEach((other, i) => {
+        if (other === path) return;
+        const area = nodeAt(layout.root, other);
+        swap.append(option(`Area ${i + 1} — ${title(kindOf(area.tabs[area.active]))}`, other));
+      });
+      controls.append(swap);
+    }
+    const collapse = button('uw-collapse', a.collapsed ? 'Expand' : 'Collapse', { type: 'setCollapsed', area: path, collapsed: !a.collapsed });
+    collapse.setAttribute('aria-expanded', String(!a.collapsed));
+    controls.append(collapse, button('uw-close', 'Close area', { type: 'close', area: path }, '\u00d7'));
+    return controls;
+  }
+
+  function drawArea(a, path, wanted, paths, kinds) {
     const box = el('div', 'uw-area'); box.dataset.path = path;
     const bar = el('div', 'uw-tabs');
-    a.tabs.forEach((kind, i) => {
-      const t = el('button', 'uw-tab' + (i === a.active ? ' active' : ''), panels.get(kind)?.title ?? kind);
-      t.type = 'button'; t.title = kind;
-      t.onclick = () => apply({ type: 'activate', area: path, index: i });
-      bar.append(t);
-    });
-    const menu = el('select', 'uw-add'); // adds a panel kind in a split to the right (only kinds whose poll is true)
-    menu.append(Object.assign(el('option', '', '+'), { value: '' }));
-    for (const kind of core.kinds(registry, context)) menu.append(Object.assign(el('option', '', panels.get(kind)?.title ?? kind), { value: kind }));
-    menu.onchange = () => { if (menu.value) apply({ type: 'split', area: path, axis: 'h', ratio: 0.5, kind: menu.value }); };
-    const close = el('button', 'uw-close', '\u00d7'); close.type = 'button'; close.title = 'close';
-    close.onclick = () => apply({ type: 'close', area: path });
-    bar.append(menu, close);
+    bar.append(drawTabs(a, path), drawControls(a, path, paths, kinds));
     const body = el('div', 'uw-body');
-    a.tabs.forEach((kind, i) => {
-      wanted.add(path + '|' + kind);
-      if (i === a.active && !a.collapsed) { const m = content(path, kind); m.body.style.display = ''; body.append(m.body); }
-      else if (live.has(path + '|' + kind)) { const m = live.get(path + '|' + kind); m.body.style.display = 'none'; body.append(m.body); }
-    });
+    const active = a.tabs[a.active];
+    const activeKey = active === undefined ? null : keyOf(active, path);
+    body.hidden = a.collapsed;
+    body.setAttribute('role', 'tabpanel');
+    body.setAttribute('aria-label', title(kindOf(active)));
+    const seen = new Set();
+    for (const tab of a.tabs) {
+      const key = keyOf(tab, path);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      wanted.add(key);
+      const visible = key === activeKey && !a.collapsed;
+      const mounted = visible ? content(path, tab) : live.get(key);
+      if (!mounted) continue;
+      mounted.body.style.display = visible ? '' : 'none';
+      body.append(mounted.body);
+    }
     box.append(bar, body);
     return box;
   }
 
-  function drawNode(n, path, wanted) {
-    if (!n.axis) return drawArea(n, path, wanted);
+  function drawNode(n, path, wanted, paths, kinds) {
+    if (!n.axis) return drawArea(n, path, wanted, paths, kinds);
     const wrap = el('div', 'uw-split ' + (n.axis === 'h' ? 'row' : 'col'));
     wrap.style.display = 'flex'; wrap.style.flexDirection = n.axis === 'h' ? 'row' : 'column';
-    const a = drawNode(n.a, path + 'a', wanted), b = drawNode(n.b, path + 'b', wanted);
+    const a = drawNode(n.a, path + 'a', wanted, paths, kinds);
+    const b = drawNode(n.b, path + 'b', wanted, paths, kinds);
     a.style.flex = `${n.ratio} 1 0`; b.style.flex = `${1 - n.ratio} 1 0`;
     const bar = el('div', 'uw-divider ' + n.axis); bar.dataset.path = path;
     bar.onpointerdown = (ev) => {
@@ -98,13 +252,21 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   }
 
   function draw() {
+    endDrag();
+    tabButtons.clear();
     const wanted = new Set();
-    const tree = drawNode(layout.root, '', wanted);
+    const tree = drawNode(layout.root, '', wanted, areaPaths(layout.root), core.kinds(registry, context));
     for (const [key, m] of live) if (!wanted.has(key)) { m.dispose(); live.delete(key); }
     root.textContent = '';
     root.append(tree);
   }
-  function destroy() { for (const m of live.values()) m.dispose(); live.clear(); root.textContent = ''; }
+  function destroy() {
+    endDrag();
+    tabButtons.clear();
+    for (const m of live.values()) m.dispose();
+    live.clear();
+    root.textContent = '';
+  }
   draw();
   return { get layout() { return layout; }, setLayout(l) { layout = l; draw(); }, destroy };
 }

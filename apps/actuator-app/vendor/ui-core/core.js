@@ -43,6 +43,17 @@ export async function loadCore(wasmBytes) {
     prop: (req) => call('ui_prop', req).result,
     expr: (req) => call('ui_expr', req).result,
     keymap: (req) => { const r = call('ui_keymap', req); return { action: r.action, conflict: r.conflict }; },
+    /** One Undo for the whole app: steps carry an owner; push/undo/redo return what the host must pass to owners. */
+    historyNew: (capacity = 64) => call('ui_history_new', { capacity }).id,
+    historyPush: (id, step) => call('ui_history_push', { id, ...step }).dropped,
+    historyUndo: (id) => call('ui_history_undo', { id }),
+    historyRedo: (id) => call('ui_history_redo', { id }),
+    historyFail: (id, dir) => call('ui_history_fail', { id, dir }),
+    historyRemoveOwner: (id, owner) => call('ui_history_remove_owner', { id, owner }),
+    historyState: (id) => call('ui_history_state', { id }),
+    historyFree: (id) => { call('ui_history_free', { id }); },
+    operatorAvailable: (req) => call('ui_operator_available', req).ids,
+    operatorFinish: (req) => call('ui_operator_finish', req),
     history: (req) => { const r = call('ui_history', req); return { steps: r.steps, cursor: r.cursor }; },
   };
 }

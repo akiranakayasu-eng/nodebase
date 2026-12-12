@@ -1,1 +1,1 @@
-ui-core 21ce587 = 0.1.1 (wasm: CI run 48926148085). 改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading
+ui-core d2e0dbb = 0.3.0 (wasm: CI run 48952079444). 改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading

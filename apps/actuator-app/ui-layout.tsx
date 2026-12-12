@@ -11,13 +11,14 @@ import { loadCore } from "./vendor/ui-core/core.js";
 // @ts-expect-error
 import { createRenderer } from "./vendor/ui-core/render.js";
 import wasmUrl from "./vendor/ui-core/ui_core.wasm?url";
+import "./vendor/ui-core/ui-web.css";
 
 export const APP_ID = "actuator-lab";
 const SLOTS = ["library", "canvas", "inspector", "scope"] as const;
 const TITLES: Record<(typeof SLOTS)[number], string> = { library: "Library", canvas: "Canvas", inspector: "Inspector", scope: "Scope" };
-const area = (tab: string) => ({ tabs: [tab], active: 0, collapsed: false });
+const area = (tab: string) => ({ tabs: [{ id: `t-${tab}`, kind: tab }], active: 0, collapsed: false });
 /** Standard arrangement: [library | canvas | inspector] over scope. */
-export const standard = { version: 1, root: { axis: "v", ratio: 0.78, a: { axis: "h", ratio: 0.8, a: { axis: "h", ratio: 0.22, a: area("library"), b: area("canvas") }, b: area("inspector") }, b: area("scope") } };
+export const standard = { version: 2, root: { axis: "v", ratio: 0.78, a: { axis: "h", ratio: 0.8, a: { axis: "h", ratio: 0.22, a: area("library"), b: area("canvas") }, b: area("inspector") }, b: area("scope") } };
 
 export function makeLayout(graph: Graph): (slots: AppSlots) => ReactNode {
   return function UiCoreLayout(slots: AppSlots) { return <Host graph={graph} slots={slots} />; };
@@ -50,10 +51,6 @@ function Host({ graph, slots }: { graph: Graph; slots: AppSlots }) {
   </>;
 }
 
-const CSS = `[data-testid=uicore-root]>*{flex:1;min-width:0;min-height:0}
-.uw-area{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1;border:1px solid var(--nb-line);border-radius:10px;margin:3px;overflow:hidden;background:var(--nb-panel)}
-.uw-split{flex:1;min-width:0;min-height:0}.uw-divider{background:transparent}.uw-divider.h{width:6px;cursor:col-resize}.uw-divider.v{height:6px;cursor:row-resize}
-.uw-tabs{display:flex;gap:4px;padding:3px 6px;border-bottom:1px solid var(--nb-line);min-width:0}
-.uw-tab{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.uw-add{width:30px;padding:0!important;flex:0 0 auto}.uw-close{width:24px;padding:0!important;flex:0 0 auto}
-.uw-tab,.uw-close,.uw-add{background:transparent;color:var(--nb-fg);border:1px solid var(--nb-line);border-radius:6px;padding:1px 8px;font:inherit;font-size:12px}
-.uw-tab.active{border-color:var(--nb-accent)}.uw-body{flex:1;min-height:0;position:relative;overflow:hidden}`;
+// ui-core's own stylesheet does the layout; we only map its colour variables to nodebase's theme.
+const CSS = `[data-testid=uicore-root]{--uw-surface:var(--nb-panel);--uw-text:var(--nb-fg);--uw-border:var(--nb-line);--uw-accent:var(--nb-accent);--uw-toolbar:var(--nb-bg);color-scheme:inherit}
+[data-testid=uicore-root]>*{flex:1;min-width:0;min-height:0}.uw-content{position:relative;height:100%}`;

@@ -23,17 +23,17 @@ describe("bridge nodebase -> ui-core", () => {
   });
   it("layout is stored in app.<appId>.layout and survives save/load without nodebase reading it", () => {
     const g = loadGraph(JSON.stringify({ schemaVersion: 2, nodes: [], edges: [], app: { other: { keep: 1 } } }));
-    const layout = { version: 1, root: { tabs: ["canvas"], active: 0, collapsed: false } };
+    const layout = { version: 2, root: { tabs: [{ id: "t1", kind: "canvas" }], active: 0, collapsed: false } };
     saveLayout(g, "lab", layout);
     const back = loadGraph(saveGraph(g));
     expect(loadLayout(back, "lab")).toEqual(layout); expect(back.app!.other).toEqual({ keep: 1 });
-    saveLayout(back, "lab", { version: 1, root: { tabs: ["debug"], active: 0, collapsed: false } }); expect((back.app!.lab as any).layout.root.tabs).toEqual(["debug"]);
+    saveLayout(back, "lab", { version: 2, root: { tabs: [{ id: "t2", kind: "debug" }], active: 0, collapsed: false } }); expect((back.app!.lab as any).layout.root.tabs[0].kind).toBe("debug");
   });
   it("standard layout follows the slots and has the shape ui-core requires (collapsed on every area)", () => {
     const m = new Map<string, PanelDef>([["canvas", mk("canvas")], ["debug", { ...mk("debug"), slot: "bottom" }], ["insp", mk("insp")]]);
     const l = standardLayout(m, "canvas") as any;
-    expect(l.version).toBe(1); expect(l.root.axis).toBe("h"); expect(l.root.b.tabs).toEqual(["insp"]);
-    expect(l.root.a.b.tabs).toEqual(["debug"]); expect(l.root.a.a).toEqual({ tabs: ["canvas"], active: 0, collapsed: false });
+    expect(l.version).toBe(2); expect(l.root.axis).toBe("h"); expect(l.root.b.tabs).toEqual([{ id: "t-insp", kind: "insp" }]);
+    expect(l.root.a.b.tabs).toEqual([{ id: "t-debug", kind: "debug" }]); expect(l.root.a.a).toEqual({ tabs: [{ id: "t-canvas", kind: "canvas" }], active: 0, collapsed: false });
     const areas = (n: any): any[] => (n.axis ? [...areas(n.a), ...areas(n.b)] : [n]); expect(areas(l.root).every((a) => typeof a.collapsed === "boolean")).toBe(true);
   });
   it("kinds follow ui-core's naming rule", () => {

@@ -12,6 +12,7 @@ import { loadCore } from "../vendor/ui-core/core.js";
 // @ts-expect-error
 import { createRenderer } from "../vendor/ui-core/render.js";
 import wasmUrl from "../vendor/ui-core/ui_core.wasm?url";
+import "../vendor/ui-core/ui-web.css";
 
 const APP_ID = "demo";
 const registry = new Registry(); registry.use(stdPlugin); registry.use(testlabPlugin);

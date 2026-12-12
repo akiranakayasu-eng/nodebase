@@ -33,10 +33,14 @@ const saved = await p.evaluate(() => window.__demo.graph.app?.demo?.layout?.root
 // reload: layout survives; unknown/broken layout resets to the standard one through the core
 await p.reload(); await p.waitForSelector("[data-node]");
 const r2 = await p.evaluate(() => window.__demo.api.layout.root.ratio); if (Math.abs(r2 - saved) > 1e-6) fail(`layout not restored ${r2} vs ${saved}`);
-await p.evaluate(() => localStorage.setItem("nodebase-demo-layout", JSON.stringify({ version: 1, root: { tabs: ["nope"], active: 0, collapsed: false } })));
+await p.evaluate(() => localStorage.setItem("nodebase-demo-layout", JSON.stringify({ version: 2, root: { tabs: "broken", active: 0, collapsed: false } })));
 await p.reload(); await p.waitForSelector("[data-node]");
 if ((await p.locator(".uw-tab").count()) !== 2) fail("broken layout was not reset to the standard layout");
 // a layout from a NEWER version is not overwritten by the standard one
+// a tab of an unknown kind is KEPT (not reset), so a missing plugin never costs the whole layout
+await p.evaluate(() => localStorage.setItem("nodebase-demo-layout", JSON.stringify({ version: 2, root: { axis: "h", ratio: 0.5, a: { tabs: [{ id: "t1", kind: "canvas" }], active: 0, collapsed: false }, b: { tabs: [{ id: "t2", kind: "from-a-missing-plugin" }], active: 0, collapsed: false } } })));
+await p.reload(); await p.waitForSelector("[data-node]");
+if (!(await p.locator(".uw-tab").allInnerTexts()).includes("from-a-missing-plugin")) fail("unknown kind tab was not kept");
 const newer = JSON.stringify({ version: 99, root: { tabs: ["canvas"], active: 0, collapsed: false } });
 await p.evaluate((v) => localStorage.setItem("nodebase-demo-layout", v), newer);
 await p.reload(); await p.waitForSelector("[data-node]");
