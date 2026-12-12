@@ -53,6 +53,7 @@ function Host({ graph, slots }: { graph: Graph; slots: AppSlots }) {
 const CSS = `[data-testid=uicore-root]>*{flex:1;min-width:0;min-height:0}
 .uw-area{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1;border:1px solid var(--nb-line);border-radius:10px;margin:3px;overflow:hidden;background:var(--nb-panel)}
 .uw-split{flex:1;min-width:0;min-height:0}.uw-divider{background:transparent}.uw-divider.h{width:6px;cursor:col-resize}.uw-divider.v{height:6px;cursor:row-resize}
-.uw-tabs{display:flex;gap:4px;padding:3px 6px;border-bottom:1px solid var(--nb-line)}
+.uw-tabs{display:flex;gap:4px;padding:3px 6px;border-bottom:1px solid var(--nb-line);min-width:0}
+.uw-tab{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.uw-add{width:30px;padding:0!important;flex:0 0 auto}.uw-close{width:24px;padding:0!important;flex:0 0 auto}
 .uw-tab,.uw-close,.uw-add{background:transparent;color:var(--nb-fg);border:1px solid var(--nb-line);border-radius:6px;padding:1px 8px;font:inherit;font-size:12px}
 .uw-tab.active{border-color:var(--nb-accent)}.uw-body{flex:1;min-height:0;position:relative;overflow:hidden}`;
