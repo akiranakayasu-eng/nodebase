@@ -128,9 +128,10 @@ export function RfCanvas(p: RfCanvasProps) {
     <div style={{ position: "relative", width: p.width, height: p.height }} data-testid="node-canvas"
       onDoubleClick={(e) => { if (!(e.target as HTMLElement).classList.contains("react-flow__pane")) return; const r = e.currentTarget.getBoundingClientRect();
         const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (w) p.onAddRequest?.(w, { x: e.clientX - r.left, y: e.clientY - r.top }); }}>
+      <style>{`.react-flow__attribution{background:var(--nb-panel)!important;opacity:.9}.react-flow__attribution a{color:var(--nb-fg)!important}`}</style>
       <button onClick={() => { auto.current = true; inst.current?.fitView({ padding: 0.1 }); }} title="全体表示 / Fit" style={{ position: "absolute", right: 10, top: 10, zIndex: 5, padding: "4px 10px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>⤢ 全体表示</button>
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
-        onInit={(i) => { inst.current = i; }}
+        onInit={(i) => { inst.current = i; if (auto.current) requestAnimationFrame(() => i.fitView({ padding: 0.1 })); }}
         onNodesChange={onNodesChange} onConnect={onConnect} onBeforeDelete={onBeforeDelete}
         deleteKeyCode={["Backspace", "Delete"]} selectionOnDrag panOnDrag={[1]} multiSelectionKeyCode="Shift" zoomOnDoubleClick={false}
         defaultViewport={dv} fitView={!p.initialView} minZoom={0.1} maxZoom={4}
