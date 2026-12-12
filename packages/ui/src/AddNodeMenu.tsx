@@ -18,26 +18,52 @@ export function nextId(graph: Graph, type: string): string {
 }
 
 /** Search box listing every registered node type (plugins add to this list). */
+const RECENT_KEY = "nodebase-recent-types";
+const recent = (): string[] => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]"); } catch { return []; } };
+const remember = (t: string) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify([t, ...recent().filter((x) => x !== t)].slice(0, 5))); } catch { /* private mode */ } };
+
 export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onChange }: {
   graph: Graph; registry: Registry; history: History; at: { x: number; y: number }; screen: { x: number; y: number }; onClose(): void; onChange(): void;
 }) {
-  const [q, setQ] = useState("");
-  const types = useMemo(() => [...registry.nodeTypes.keys(), ...(graph.groups as { id: string }[]).map((g) => `group:${g.id}`)].sort().filter((t) => t.toLowerCase().includes(q.toLowerCase())), [registry, q]);
+  const [q, setQ] = useState(""); const [hi, setHi] = useState(0);
+  const all = useMemo(() => [...registry.nodeTypes.keys(), ...(graph.groups as { id: string }[]).map((g) => `group:${g.id}`)].sort(), [registry, graph.groups.length]);
+  // flat list in display order: "recent" first (only while not searching), then one block per category (the part before the first dot)
+  const rows = useMemo(() => {
+    const f = all.filter((t) => t.toLowerCase().includes(q.toLowerCase()));
+    const out: { head?: string; type?: string }[] = [];
+    if (!q) { const r = recent().filter((t) => all.includes(t)); if (r.length) { out.push({ head: "最近使った / Recent" }); r.forEach((type) => out.push({ type })); } }
+    const cats = new Map<string, string[]>(); for (const t of f) { const k = t.includes(":") ? "group" : t.split(".")[0]; (cats.get(k) ?? cats.set(k, []).get(k)!).push(t); }
+    for (const [k, list] of cats) { out.push({ head: k }); list.forEach((type) => out.push({ type })); }
+    return out;
+  }, [all, q]);
+  const items = rows.filter((r) => r.type).map((r) => r.type!);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { const d = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) onClose(); }; document.addEventListener("pointerdown", d, true); return () => document.removeEventListener("pointerdown", d, true); }, [onClose]);
+  useEffect(() => { setHi(0); }, [q]);
+  useEffect(() => { box.current?.querySelector("[data-hi=true]")?.scrollIntoView({ block: "nearest" }); }, [hi]);
   const add = (type: string) => {
     const def = registry.nodeTypes.get(type);
     const params = def ? Object.fromEntries(def.params.map((p) => [p.name, p.default])) : {};
     history.addNode({ id: nextId(graph, type), type, pos: freePos(graph, at.x, at.y), params });
-    onChange(); onClose();
+    remember(type); onChange(); onClose();
   };
+  let n = -1;
   return (
     <div ref={box} role="dialog" aria-label="ノードを追加 / Add node" style={{ position: "absolute", left: screen.x, top: screen.y + 44, width: 260, maxHeight: 320, overflow: "auto", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 8, zIndex: 10 }}>
       <input autoFocus placeholder="検索 / Search" value={q} onChange={(e) => setQ(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Escape") onClose(); if (e.key === "Enter" && types[0]) add(types[0]); }}
-        style={{ width: "100%", boxSizing: "border-box", padding: 8, background: "var(--nb-bg)", color: "var(--nb-fg)", border: "none", borderBottom: "1px solid var(--nb-line)" }} />
-      {types.map((t) => <button key={t} onClick={() => add(t)} style={{ display: "block", width: "100%", textAlign: "left", padding: "6px 10px", background: "none", border: "none", color: "var(--nb-fg)", cursor: "pointer" }}>{t}</button>)}
-      {types.length === 0 && <div style={{ padding: 10, color: "var(--nb-muted)" }}>なし / none</div>}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onClose();
+          else if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(items.length - 1, h + 1)); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(0, h - 1)); }
+          else if (e.key === "Enter" && items[hi]) add(items[hi]);
+        }}
+        style={{ width: "100%", boxSizing: "border-box", padding: 8, background: "var(--nb-bg)", color: "var(--nb-fg)", border: "none", borderBottom: "1px solid var(--nb-line)", position: "sticky", top: 0 }} />
+      {rows.map((r, i) => {
+        if (r.head) return <div key={"h" + i} style={{ padding: "6px 10px 2px", fontSize: 11, textTransform: "uppercase", color: "var(--nb-muted)" }}>{r.head}</div>;
+        n++; const sel = n === hi; const t = r.type!;
+        return <button key={t + i} data-hi={sel} onMouseEnter={() => setHi(items.indexOf(t))} onClick={() => add(t)} style={{ display: "block", width: "100%", textAlign: "left", padding: "6px 10px", background: sel ? "var(--nb-accent)" : "none", border: "none", color: sel ? "var(--nb-on-accent)" : "var(--nb-fg)", cursor: "pointer" }}>{t}</button>;
+      })}
+      {items.length === 0 && <div style={{ padding: 10, color: "var(--nb-muted)" }}>なし / none</div>}
     </div>
   );
 }

@@ -197,6 +197,30 @@ await guard("narrow-topbar", async () => {
   await p.close();
 });
 
+await guard("copy-paste-duplicate-menu-keys", async () => {
+  const p = await open(1440, 900); await loadTG(p); const n0 = await nodeCount(p); const e0 = await edgeCount(p);
+  // select two connected nodes, copy, paste: two new nodes and the line between them; one Undo removes all
+  await click(p, "a"); await p.keyboard.down("Shift"); await clickBody(p, "c1"); await p.keyboard.up("Shift");
+  const sel = await selCount(p); if (sel !== 2) fail(`could not select two nodes (${sel})`);
+  await keys(p, "Control+c"); await keys(p, "Control+v"); await p.waitForTimeout(150);
+  if (await nodeCount(p) !== n0 + 2) fail(`paste added ${await nodeCount(p) - n0} nodes, expected 2`);
+  if (await selCount(p) !== 2) fail("the pasted nodes are not the selection");
+  await keys(p, "Control+z"); if (await nodeCount(p) !== n0) fail("one Undo did not remove the whole paste");
+  await keys(p, "Control+Shift+z"); if (await nodeCount(p) !== n0 + 2) fail("Redo did not bring the paste back");
+  await keys(p, "Control+d"); await p.waitForTimeout(150); if (await nodeCount(p) !== n0 + 4) fail(`Ctrl+D: ${n0 + 2} → ${await nodeCount(p)}, expected +2`);
+  if (await edgeCount(p) < e0 + 2) fail(`pasted/duplicated nodes lost their line (${e0} → ${await edgeCount(p)})`);
+  // add menu: categories, arrows, Enter on the highlighted row
+  const cv = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.click(cv.x + cv.width - 60, cv.y + cv.height - 40);
+  await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor();
+  const heads = await p.getByRole("dialog").locator("div").allInnerTexts(); if (!heads.some((h) => /ACTUATOR|STD|DEBUG|DUMMY/i.test(h))) fail("add menu shows no categories");
+  const before = await nodeCount(p); await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
+  if (await nodeCount(p) !== before + 1) fail("ArrowDown ×2 + Enter did not add one node");
+  const added = (await p.locator("[data-node]").evaluateAll((els) => els.map((e) => e.getAttribute("data-node")))).length; void added;
+  await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor();
+  if (!(await p.getByRole("dialog").getByText("最近使った / Recent").count())) fail("the add menu does not list recently used types");
+  await p.keyboard.press("Escape"); await p.close();
+});
+
 await b.close(); srv.close();
 fails.push(...[...new Set(errors)].slice(0, 10).map((e) => `console/page error ${e}`));
 console.log(JSON.stringify({ failCount: fails.length }));

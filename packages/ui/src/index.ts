@@ -9,3 +9,4 @@ export * from "./fileio";
 export * from "./DebugPanel";
 export * from "./Library";
 export * from "./Scope";
+export * from "./clipboard";

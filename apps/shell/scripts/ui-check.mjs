@@ -44,10 +44,10 @@ for (const id of demo) await checkSelected(id, `demo node ${id}`);
 // 3. adding each node type from the add menu
 const openMenu = async () => { await p.mouse.dblclick(view.x + 40, view.y + view.height - 110); await p.getByRole("dialog").waitFor(); };
 await load(); await openMenu();
-const types = await p.getByRole("dialog").locator("button").allInnerTexts();
+const types = [...new Set(await p.getByRole("dialog").locator("button").allInnerTexts())];
 for (const type of types) {
   await load(); const before = await ids(); await openMenu();
-  await p.getByRole("dialog").getByRole("button", { name: type, exact: true }).click();
+  await p.getByRole("dialog").getByRole("button", { name: type, exact: true }).last().click();
   await p.waitForTimeout(300);
   const added = (await ids()).find((i) => !before.includes(i));
   if (!added) { fail(`add ${type}: no node appeared`); continue; }
