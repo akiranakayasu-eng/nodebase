@@ -188,6 +188,15 @@ await guard("select-all-and-notices", async () => {
   await p.close();
 });
 
+await guard("narrow-topbar", async () => {
+  const p = await open(830, 690);
+  const hs = await p.locator(".nb-topbar button").evaluateAll((els) => els.map((e) => [e.innerText.replace(/\n/g, "|"), Math.round(e.getBoundingClientRect().height)]));
+  for (const [t, h] of hs) if (h > 48) fail(`top bar button "${t}" wraps its label at 830px (height ${h})`);
+  const bar = await p.locator(".nb-topbar").evaluate((e) => e.getBoundingClientRect().height); if (bar > 120) fail(`top bar is ${Math.round(bar)}px tall at 830px`);
+  const buf = await p.screenshot({ type: "jpeg", quality: 72 }); console.log("SHOTB64 narrow " + buf.toString("base64"));
+  await p.close();
+});
+
 await b.close(); srv.close();
 fails.push(...[...new Set(errors)].slice(0, 10).map((e) => `console/page error ${e}`));
 console.log(JSON.stringify({ failCount: fails.length }));
