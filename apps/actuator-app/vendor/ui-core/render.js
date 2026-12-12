@@ -209,6 +209,15 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     pickRow.append(kindPick);
     controls.append(pickRow);
 
+    // Change the open panel's kind in place (Blender's editor-type switch); the tab id is kept.
+    if (kinds.length > 0 && a.tabs.length > 0) {
+      const r = row('\u21bb');
+      const sw = picker('uw-kind', 'このパネルの種類を変える', 'Change panel type…', (kind) => apply({ type: 'setKind', area: path, index: a.active, kind }));
+      for (const kind of kinds) sw.append(option(title(kind), kind));
+      r.append(sw);
+      controls.append(r);
+    }
+
     const sibling = path.slice(0, -1) + (path.endsWith('a') ? 'b' : 'a');
     if (path && paths.includes(sibling)) {
       controls.append(action('uw-join', '\u29c9', '隣と結合', 'Join with neighbour', { type: 'join', keep: path, remove: sibling }).r);
