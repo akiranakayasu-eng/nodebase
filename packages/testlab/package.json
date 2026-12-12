@@ -1,1 +1,1 @@
-{ "name": "@nodebase/testlab", "version": "0.1.0", "type": "module", "main": "src/index.ts" }
+{ "name": "@nodebase/testlab", "license": "MIT OR Apache-2.0", "version": "0.1.0", "type": "module", "main": "src/index.ts" }
