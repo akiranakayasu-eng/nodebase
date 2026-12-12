@@ -5,7 +5,10 @@ import type { History } from "./NodeCanvas";
 /** A position near (x, y) where a new node does not sit on top of an existing one (node boxes are about 190 x 130). */
 export function freePos(graph: Graph, x: number, y: number): [number, number] {
   const hit = (px: number, py: number) => graph.nodes.some((n) => Math.abs(n.pos[0] - px) < 190 && Math.abs(n.pos[1] - py) < 130);
-  for (let i = 0; i < 200; i++) { const px = x + Math.floor(i / 8) * 40, py = y + (i % 8) * 140; if (!hit(px, py)) return [px, py]; }
+  // nearest free spot first (all directions), so the node stays where the user is looking
+  const cand: [number, number][] = []; for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) cand.push([i * 50, j * 40]);
+  cand.sort((p, q) => Math.hypot(p[0], p[1]) - Math.hypot(q[0], q[1]));
+  for (const [dx, dy] of cand) if (!hit(x + dx, y + dy)) return [x + dx, y + dy];
   return [x, y];
 }
 export function nextId(graph: Graph, type: string): string {

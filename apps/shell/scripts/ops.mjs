@@ -129,6 +129,11 @@ await guard("layout-reset-and-menu", async () => {
   for (const k of ["Library", "Canvas", "Inspector", "Scope"]) if (std.filter((t) => t === k).length !== 1) fail(`start layout has ${std.filter((t) => t === k).length} x ${k}, expected 1 (tabs: ${std.join(",")})`);
   const visibleSplit = await p.locator(".uw-area .uw-add:visible").count(); if (visibleSplit) fail(`${visibleSplit} Split/Join/Swap controls are shown without opening the ⋯ menu`);
   if ((await p.locator(".uw-more-btn").count()) < 4) fail("each area should have one ⋯ menu button");
+  for (let i = 0; i < 4; i++) { await p.locator(".uw-more-btn").nth(i).click(); await p.waitForTimeout(100);
+    const r = await p.locator(".uw-more[open] .uw-controls").evaluate((e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: innerWidth, h: innerHeight }; });
+    if (r.l < 0 || r.t < 0 || r.r > r.w || r.b > r.h) fail(`⋯ menu of area ${i} is cut off by the window (${[r.l, r.t, r.r, r.b].map(Math.round)} in ${r.w}x${r.h})`);
+    if (i === 0) { const buf = await p.screenshot({ type: "jpeg", quality: 72 }); console.log("SHOTB64 libmenu " + buf.toString("base64")); }
+    await p.keyboard.press("Escape"); await p.waitForTimeout(80); }
   await p.locator(".uw-more-btn").first().click(); await p.waitForTimeout(100);
   if (!(await p.locator(".uw-more[open] .uw-split-h").count())) fail("⋯ menu did not open with 「右にパネルを追加」 inside");
   if ((await p.locator(".uw-more[open]").count()) !== 1) fail("more than one ⋯ menu open");
