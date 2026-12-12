@@ -20,11 +20,11 @@ export function toHostPanels(panels: Map<string, PanelDef>, apiFor: (kind: strin
   return new Map([...panels.values()].map((p) => [kindOf(p.id), { title: p.title, mount: (container, ctx) => p.mount(container, apiFor(ctx.kind, ctx.area)) }]));
 }
 
-/** The layout tree lives in the app's own field: graph.app[appId].layout. nodebase never interprets it. */
-export function saveLayout(graph: Graph, appId: string, layout: unknown): void {
+/** The layout tree lives in the app's own field: app[appId].layout (on a Project, or on a v2 Graph). nodebase never interprets it. */
+export function saveLayout(graph: { app?: Record<string, unknown> }, appId: string, layout: unknown): void {
   graph.app = { ...(graph.app ?? {}), [appId]: { ...((graph.app?.[appId] as object) ?? {}), layout } };
 }
-export function loadLayout(graph: Graph, appId: string): unknown | undefined {
+export function loadLayout(graph: { app?: Record<string, unknown> }, appId: string): unknown | undefined {
   return (graph.app?.[appId] as { layout?: unknown } | undefined)?.layout;
 }
 
