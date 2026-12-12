@@ -10,8 +10,8 @@ hits=$(grep -rniE "$BAD" $BASE --include='*.ts' --include='*.tsx' --include='*.j
 if [ -n "$hits" ]; then echo "$hits"; echo "NG: app-specific words in the base"; fail=1; fi
 imp=$(grep -rnE "from ['\"][^'\"]*(packages/(actuator|lighting|syncplayer|paperforge)|@nodebase/(actuator|lighting|syncplayer|paperforge))" $BASE --include='*.ts' --include='*.tsx' --exclude-dir=node_modules)
 if [ -n "$imp" ]; then echo "$imp"; echo "NG: the base imports an app package"; fail=1; fi
-# 既知の違反（シェル・試験場にアプリが直書きされている）。ここに無い新しい箇所は失敗。
-found=$(grep -rliE "$BAD" apps packages/testlab --include='*.ts' --include='*.tsx' --include='*.mjs' --exclude-dir=node_modules | sort)
+# 既知の違反。アプリ側の置き場 apps/*-app/ は対象外（そこがアプリ側）。ここに無い新しい箇所は失敗。
+found=$(grep -rliE "$BAD" apps packages/testlab --include='*.ts' --include='*.tsx' --include='*.mjs' --exclude-dir=node_modules --exclude-dir='*-app' | sort)
 known=$(grep -vE '^\s*(#|$)' tools/base-neutral-known.txt | sort)
 new=$(printf '%s\n' "$found" | grep -vxF -f tools/base-neutral-known.txt)
 if [ -n "$new" ]; then echo "$new"; echo "NG: new app-specific code outside plugins (apps/, testlab)"; fail=1; fi

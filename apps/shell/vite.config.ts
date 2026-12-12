@@ -1,3 +1,9 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-export default defineConfig({ plugins: [react()], base: "./", build: { outDir: "dist/renderer", emptyOutDir: true } });
+import { readFileSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+const here = dirname(fileURLToPath(import.meta.url));
+// Which app to embed is data, not code: package.json "nodebaseApp" (override with NODEBASE_APP).
+const appPath = resolve(here, process.env.NODEBASE_APP ?? JSON.parse(readFileSync(resolve(here, "package.json"), "utf8")).nodebaseApp);
+export default defineConfig({ plugins: [react()], base: "./", resolve: { alias: { "@app": appPath } }, build: { outDir: "dist/renderer", emptyOutDir: true } });
