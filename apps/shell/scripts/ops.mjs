@@ -54,7 +54,7 @@ await guard("select", async () => {
   if (await selCount(p) !== 0) fail(`click on empty canvas should clear the selection (${await selCount(p)})`);
   // marquee: drag across the left column
   const a = await centre(p, "a"), t = await centre(p, "ctr");
-  await p.mouse.move(Math.min(a.b.x, t.b.x) - 30, a.b.y - 30); await p.mouse.down(); await p.mouse.move(Math.max(a.b.x + a.b.width, t.b.x + t.b.width) + 20, t.b.y + t.b.height + 20, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(150);
+  const sx = Math.max(cv.x + 6, Math.min(a.b.x, t.b.x) - 30), sy = Math.max(cv.y + 60, a.b.y - 30); await p.mouse.move(sx, sy); await p.mouse.down(); await p.mouse.move(Math.max(a.b.x + a.b.width, t.b.x + t.b.width) + 20, t.b.y + t.b.height + 20, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(150);
   if (await selCount(p) < 2) fail(`marquee should select the nodes inside (${await selCount(p)})`);
   await p.close();
 });
@@ -93,7 +93,7 @@ await guard("move-add-group", async () => {
   const n0 = await nodeCount(p); const cv = await p.getByTestId("node-canvas").boundingBox();
   await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor(); await p.getByPlaceholder("検索 / Search", { exact: true }).fill("std.add"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
   if (await nodeCount(p) !== n0 + 1) fail(`add from the menu: ${n0} → ${await nodeCount(p)}`);
-  await keys(p, "Control+z"); if (await nodeCount(p) !== n0) fail("undo of add did not remove the node");
+  await keys(p, "Control+z"); if (await nodeCount(p) !== n0) { const d = await p.evaluate(() => ({ dialog: document.querySelectorAll('[role=dialog]').length, active: document.activeElement?.tagName + "." + (document.activeElement?.className ?? "") })); await p.waitForTimeout(500); fail(`undo of add did not remove the node (nodes ${await nodeCount(p)}, ${JSON.stringify(d)})`); }
   await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift"); await keys(p, "Control+g");
   if (await nodeCount(p) !== n0 - 1) fail(`Ctrl+G group: ${n0} → ${await nodeCount(p)}`);
   await keys(p, "Control+z"); if (await nodeCount(p) !== n0) fail("undo of grouping did not restore the nodes");
@@ -115,7 +115,7 @@ await guard("view", async () => {
 
 await guard("theme-and-buttons", async () => {
   const p = await open(1440, 900); await loadTG(p);
-  await p.getByText("☀ ライト").click(); await p.waitForTimeout(150); if (await p.getByText("🌙 ダーク").count() !== 1) fail("theme toggle did not switch to light");
+  await p.getByText("☀ ライト").click(); await p.waitForTimeout(150); if (await p.getByText("☾ ダーク").count() !== 1) fail("theme toggle did not switch to light");
   await p.getByText("全停止").click(); await p.waitForTimeout(300);
   const t = async () => Number((await p.getByTestId("debug-ticks").innerText()).match(/tick (\d+)/)[1]); const a = await t(); await p.waitForTimeout(400); if (await t() !== a) fail("全停止 did not stop the engine");
   await p.getByRole("button", { name: "▶ 実行 / Run", exact: true }).click(); await p.waitForTimeout(400); if (await t() <= a) fail("Run did not resume the engine");
