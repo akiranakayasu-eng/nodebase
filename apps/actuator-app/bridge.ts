@@ -7,12 +7,12 @@ import type { PanelDef, PanelApi, Graph } from "../../packages/core/src";
 /** ui-core kinds are lowercase letters, digits, hyphen, dot and underscore, starting with a letter or digit. */
 export const kindOf = (id: string): string => id.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[^a-z0-9]+/, "");
 
-export interface UiCorePanelDef { kind: string; title: string; minSize: { w: number; h: number }; minInstances: number; maxInstances: number | null; regions: string[]; poll: null }
+export interface UiCorePanelDef { icon?: string; kind: string; title: string; minSize: { w: number; h: number }; minInstances: number; maxInstances: number | null; regions: string[]; poll: null }
 export interface HostPanel { title: string; mount(container: unknown, ctx: { kind: string; area: string }): () => void }
 
 /** ui-core registration list. `overrides` lets the app decide minSize / instance limits per kind (default: 1 instance, 160x120). */
 export function toUiCoreRegistry(panels: Map<string, PanelDef>, overrides: Record<string, Partial<UiCorePanelDef>> = {}): UiCorePanelDef[] {
-  return [...panels.values()].map((p) => ({ kind: kindOf(p.id), title: p.title, minSize: { w: 160, h: 120 }, minInstances: 0, maxInstances: 1, regions: ["body"], poll: null, ...overrides[kindOf(p.id)] ?? overrides[p.id] }));
+  return [...panels.values()].map((p) => ({ kind: kindOf(p.id), title: p.title, minSize: p.minSize ?? { w: 160, h: 120 }, minInstances: p.minInstances ?? 0, maxInstances: p.maxInstances === undefined ? 1 : p.maxInstances, regions: p.regions ?? ["body"], poll: p.poll ?? null, ...(p.icon ? { icon: p.icon } : {}), ...overrides[kindOf(p.id)] ?? overrides[p.id] }));
 }
 
 /** Host panel table: kind -> { title, mount }. Each mount gets its own PanelApi from `apiFor`; the previous instance is disposed first by the renderer. */

@@ -10,7 +10,7 @@ interface DomHost extends DomEl { ownerDocument: { createElement(tag: string): D
 
 /** Self-test panel: runs every feature check and lists ✓/✗ with details. */
 export const selfTestPanel: PanelDef = {
-  id: "testlab.selftest", title: "セルフテスト / Self-test", slot: "side",
+  id: "testlab.selftest", title: "セルフテスト / Self-test", slot: "side", maxInstances: 1, minSize: { w: 220, h: 120 },
   mount(container) {
     const host = container as DomHost; const doc = host.ownerDocument;
     const mk = (tag: string, text?: string) => { const e = doc.createElement(tag); if (text !== undefined) e.textContent = text; host.appendChild(e); return e; };

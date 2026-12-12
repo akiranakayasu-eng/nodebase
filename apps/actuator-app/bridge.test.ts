@@ -41,4 +41,9 @@ describe("bridge nodebase -> ui-core", () => {
     const reg = toUiCoreRegistry(new Map([["a.b", mk("a.b")]])); expect(reg[0].kind).toBe("a.b");
     expect(toHostPanels(new Map([["a.b", mk("a.b")]]), () => api).has("a.b")).toBe(true);
   });
+  it("a PanelDef in the new shape (no slot) maps its own limits, icon and poll", () => {
+    const d: PanelDef = { id: "scope", title: "Scope", icon: "wave", minSize: { w: 200, h: 90 }, maxInstances: null, minInstances: 0, poll: "has_graph", mount: () => () => {} };
+    const r = toUiCoreRegistry(new Map([["scope", d]]))[0];
+    expect(r).toMatchObject({ kind: "scope", icon: "wave", minSize: { w: 200, h: 90 }, maxInstances: null, poll: "has_graph" });
+  });
 });

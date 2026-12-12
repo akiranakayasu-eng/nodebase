@@ -7,3 +7,4 @@ export * from "./host";
 export * from "./worker-runner";
 export * from "./groups";
 export * from "./tracks";
+export * from "./project";

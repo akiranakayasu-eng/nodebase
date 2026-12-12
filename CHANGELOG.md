@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 (2026-12-12) — core: breaking
+- 日本語: `PanelDef` を ui-core の登録に合わせた（`icon`・`minSize`・`regions`・`minInstances`・`maxInstances`・`poll`）。`slot` は旧形式として 0.2 の間だけ受け付け、0.3 で削除。`mount(container, api, instance?)` の第 3 引数に `PanelInstance`（graphId と状態）。保存形式は v3（`Project`: `graphs`・`docs`・`app`）。v0〜v2 のファイルは読み込み時に `graphs.main` へ自動移行。 / English: `PanelDef` now matches ui-core's registration (`icon`, `minSize`, `regions`, `minInstances`, `maxInstances`, `poll`). `slot` is accepted only during 0.2 and removed in 0.3. `mount(container, api, instance?)` gets a `PanelInstance` (graphId + state). File format v3 (`Project`: `graphs`, `docs`, `app`); v0-v2 files migrate to `graphs.main` on load.
+- 移行 / Migration: プラグインは `slot` を消し、必要なら `maxInstances` などを足す。ファイルは `loadProject` で読む（単一グラフは `loadGraph` のまま使える）。/ Plugins drop `slot` and add limits as needed; read files with `loadProject` (`loadGraph` still reads one graph).
+
 ## 未リリース / Unreleased
 - 日本語: ライセンスを MIT または Apache-2.0 に決め、LICENSE-MIT・LICENSE-APACHE を追加（package.json に license 欄）。 / English: licensed under MIT or Apache-2.0; added LICENSE-MIT and LICENSE-APACHE (license field in package.json).
 

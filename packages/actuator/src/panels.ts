@@ -53,7 +53,7 @@ interface DomHost extends DomEl { ownerDocument: { createElement(tag: string): D
 export const trainPanel: PanelDef = {
   id: "actuator.train",
   title: "学習 / Training",
-  slot: "side",
+  slot: "side", maxInstances: 1, minSize: { w: 220, h: 120 },
   mount(container, api) {
     const host = container as DomHost, doc = host.ownerDocument;
     const mk = (tag: string, text?: string) => { const e = doc.createElement(tag); if (text !== undefined) e.textContent = text; host.appendChild(e); return e; };
