@@ -50,6 +50,7 @@ const inPage = () => {
     if (e.closest("svg") && e.tagName !== "svg") continue;
     // clipped text (own text nodes only)
     const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()); if (!own || r.width === 0) continue;
+    { let fx = false; for (let a = e; a; a = a.parentElement) if (getComputedStyle(a).position === "fixed") { fx = true; break; } if (fx) continue; } // a fixed-position menu is not clipped by its area; ops.mjs checks it stays inside the window
     for (let a = e.parentElement; a && a.id !== "root"; a = a.parentElement) { const ac = getComputedStyle(a); if (ac.overflowX === "visible" && ac.overflowY === "visible") continue;
       const ar = a.getBoundingClientRect(); const vy = /(auto|scroll)/.test(ac.overflowY);
       if (r.left < ar.left - 1 || r.right > ar.right + 1 || (!vy && (r.top < ar.top - 1 || r.bottom > ar.bottom + 1))) out.clipped.push(`${desc(e)} in ${desc(a)} r=${[r.left,r.top,r.right,r.bottom].map(Math.round)} a=${[ar.left,ar.top,ar.right,ar.bottom].map(Math.round)}`); break; }
