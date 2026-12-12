@@ -72,12 +72,13 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const [boxEl, setBoxEl] = useState<HTMLDivElement | null>(null); const [size, setSize] = useState({ w: 0, h: 0 }); // unknown until measured, so the initial fit uses the real size
   // inner size: the card has a border, so getBoundingClientRect would clip 2px of the canvas
   useEffect(() => { if (!boxEl) return; const ro = new ResizeObserver(() => setSize({ w: boxEl.clientWidth, h: boxEl.clientHeight })); ro.observe(boxEl); return () => ro.disconnect(); }, [boxEl]);
-  const sideRefs = useRef(new Map<string, HTMLDivElement>());
-  useEffect(() => {
-    const disposers: (() => void)[] = [];
-    for (const p of registry.panels.values()) { const el = sideRefs.current.get(p.id); if (el) disposers.push(p.mount(el, host.api)); }
-    return () => disposers.forEach((d) => d());
-  }, [registry, host]);
+  // Registered side panels mount when their container appears (a host layout may create containers later) and are disposed with the host.
+  const mounted = useRef(new Map<string, { el: HTMLElement; dispose(): void }>());
+  const attachSide = (id: string, el: HTMLElement | null) => {
+    if (!el) return; const cur = mounted.current.get(id); if (cur?.el === el) return;
+    cur?.dispose(); const p = registry.panels.get(id); if (p) mounted.current.set(id, { el, dispose: p.mount(el, host.api) });
+  };
+  useEffect(() => () => { mounted.current.forEach((m) => m.dispose()); mounted.current.clear(); }, [registry, host]);
   const panels = [...registry.panels.values()];
   const style = Object.entries(themes[theme]).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
   const card = { background: "var(--nb-panel)", borderRadius: 12, border: "1px solid var(--nb-line)", overflow: "hidden", minHeight: 0 } as React.CSSProperties;
@@ -93,7 +94,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
       {sec("デバッグ / Debug")}
       {error && <div data-testid="engine-error" style={{ color: "var(--nb-warn)", padding: 8 }}>{error}</div>}
       <DebugPanel graph={graph} registry={registry} output={outOf} info={info} log={log} errors={engRef.current?.errors()} />
-      {panels.filter((p) => p.slot === "side").map((p) => <div key={p.id}>{sec(p.title)}<div className="nb-side" ref={(el) => { if (el) sideRefs.current.set(p.id, el); }} /></div>)}
+      {panels.filter((p) => p.slot === "side").map((p) => <div key={p.id}>{sec(p.title)}<div className="nb-side" ref={(el) => attachSide(p.id, el)} /></div>)}
     </div>,
     scope: <Scope values={scopeRef.current.buf} label={selId && selOut ? `${selId}.${selOut}` : ""} info={info} />,
   };
