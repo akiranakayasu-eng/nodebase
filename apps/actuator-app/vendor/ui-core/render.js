@@ -200,7 +200,13 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     const collapse = button('uw-collapse', a.collapsed ? 'Expand' : 'Collapse', { type: 'setCollapsed', area: path, collapsed: !a.collapsed });
     collapse.setAttribute('aria-expanded', String(!a.collapsed));
     controls.append(collapse, button('uw-close', 'Close area', { type: 'close', area: path }, '\u00d7'));
-    return controls;
+    // One "\u22ef" menu keeps the tab row on one line, also in narrow side panels.
+    const more = el('details', 'uw-more');
+    const summary = el('summary', 'uw-more-btn', '\u22ef');
+    summary.title = 'Area actions';
+    summary.setAttribute('aria-label', 'Area actions');
+    more.append(summary, controls);
+    return more;
   }
 
   function drawArea(a, path, wanted, paths, kinds) {

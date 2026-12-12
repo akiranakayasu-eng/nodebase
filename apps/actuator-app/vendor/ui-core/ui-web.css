@@ -15,7 +15,7 @@
 
 .uw-tabs {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.25rem;
   padding: 0.25rem;
@@ -37,9 +37,41 @@
   padding: 0.25rem;
 }
 
-.uw-controls {
-  flex-wrap: wrap;
-  max-inline-size: 100%;
+.uw-more {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.uw-more-btn {
+  list-style: none;
+  cursor: pointer;
+  min-inline-size: 1.75rem;
+  min-block-size: 1.75rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--uw-border, light-dark(#657183, #8791a0));
+  border-radius: 0.25rem;
+  background: var(--uw-surface, light-dark(#fff, #171a20));
+}
+
+.uw-more-btn::-webkit-details-marker {
+  display: none;
+}
+
+/* the actions open as a small popover under the \u22ef button */
+.uw-more > .uw-controls {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: calc(100% + 0.25rem);
+  z-index: 10;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0.375rem;
+  min-inline-size: 9rem;
+  background: var(--uw-toolbar, light-dark(#eef1f5, #232832));
+  border: 1px solid var(--uw-border, light-dark(#657183, #8791a0));
+  border-radius: 0.25rem;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
 }
 
 .uw-tab,

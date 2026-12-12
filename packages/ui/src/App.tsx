@@ -17,6 +17,8 @@ export interface AppProps {
   theme?: ThemeName;
   /** Optional host layout. Receives the four main parts as ReactNodes (library, canvas, inspector, scope) and arranges them; the default is the built-in 4-panel layout. */
   layout?: (slots: AppSlots) => ReactNode;
+  /** Optional extra controls shown in the top bar (the host app decides what). */
+  toolbarExtra?: ReactNode;
   /** Optional: how the host makes a document's history (e.g. with `onStep`, so the host can keep ONE undo sequence for several documents). */
   historyFor?: (graph: Graph, owner: string) => ReturnType<typeof createHistory>;
   /** Optional: the host's one Undo/Redo (replaces this editor's own Ctrl+Z handling). */
@@ -25,7 +27,7 @@ export interface AppProps {
 export interface AppSlots { library: ReactNode; canvas: ReactNode; inspector: ReactNode; scope: ReactNode }
 
 /** Whole editor: top bar, node canvas, inspector, and the registered panels (slot "side"/"bottom"). */
-export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, historyFor, undoRedo }: AppProps) {
+export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, historyFor, undoRedo }: AppProps) {
   const [theme, setTheme] = useState<ThemeName>(themeProp);
   // Tell the desktop shell (if any) so the window title bar matches.
   useEffect(() => { (globalThis as unknown as { nodebaseWindow?: { setTheme(t: string): void } }).nodebaseWindow?.setTheme(theme); }, [theme]);
@@ -106,7 +108,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
     <div style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif" } as React.CSSProperties}>
       <style>{`.nb-side{padding:8px 12px;display:flex;flex-direction:column;gap:6px;font-size:13px}.nb-side button{padding:6px 12px;border-radius:8px;border:1px solid var(--nb-line);background:var(--nb-bg);color:var(--nb-fg);cursor:pointer;text-align:left}.nb-side button:hover:not(:disabled){border-color:var(--nb-accent)}.nb-side button:disabled{opacity:.45;cursor:default}.nb-side svg{color:var(--nb-accent);background:var(--nb-bg);border-radius:8px}`}</style>
       {openError && <div data-testid="open-error" role="alert" style={{ ...card, padding: "8px 12px", color: "var(--nb-warn)", flexShrink: 0 }}>ファイルを開けませんでした / Could not open the file: {openError} <button onClick={() => setOpenError(null)} style={{ marginLeft: 8, background: "none", border: "1px solid var(--nb-line)", color: "var(--nb-fg)", borderRadius: 6, cursor: "pointer" }}>×</button></div>}
-      <div style={card}><TopBar onStopAll={() => setRunning(false)} onGroup={doGroup} canGroup={selection.size > 0} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph)} onOpen={async () => { try { const g = await openFromFile(); if (g) { replaceGraph(graph, g); setSelection(clear()); setRev((n) => n + 1); setOpenError(null); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} /></div>
+      <div style={card}><TopBar extra={toolbarExtra} onStopAll={() => setRunning(false)} onGroup={doGroup} canGroup={selection.size > 0} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph)} onOpen={async () => { try { const g = await openFromFile(); if (g) { replaceGraph(graph, g); setSelection(clear()); setRev((n) => n + 1); setOpenError(null); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} /></div>
       {layout ? <div style={{ flex: 1, minHeight: 0, position: "relative" }}>{layout(slots)}</div> : <>
         <div style={{ display: "flex", gap: 8, flex: 1, minHeight: 0 }}>
           <div style={{ ...card, width: 220 }}>{slots.library}</div>

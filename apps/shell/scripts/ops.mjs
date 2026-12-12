@@ -122,6 +122,22 @@ await guard("theme-and-buttons", async () => {
   await p.close();
 });
 
+await guard("layout-reset-and-menu", async () => {
+  const p = await open(1440, 900);
+  const tabs = async () => (await p.locator(".uw-tab").allInnerTexts()).map((t) => t.trim());
+  const std = await tabs();
+  for (const k of ["Library", "Canvas", "Inspector", "Scope"]) if (std.filter((t) => t === k).length !== 1) fail(`start layout has ${std.filter((t) => t === k).length} x ${k}, expected 1 (tabs: ${std.join(",")})`);
+  const visibleSplit = await p.locator(".uw-area .uw-add:visible").count(); if (visibleSplit) fail(`${visibleSplit} Split/Join/Swap controls are shown without opening the ⋯ menu`);
+  if ((await p.locator(".uw-more-btn").count()) < 4) fail("each area should have one ⋯ menu button");
+  await p.locator(".uw-more-btn").first().click(); await p.waitForTimeout(100);
+  const sel = p.locator(".uw-more[open] .uw-add").first(); if (!(await sel.count())) fail("⋯ menu did not open with Split inside");
+  await sel.selectOption({ index: 1 }).catch(() => {}); await p.waitForTimeout(200);
+  await p.getByTestId("reset-layout").click(); await p.waitForTimeout(300);
+  const after = await tabs(); if (JSON.stringify(after) !== JSON.stringify(std)) fail(`reset did not restore the standard layout: ${after.join(",")} vs ${std.join(",")}`);
+  await p.screenshot({ path: "/tmp/layout-std.png" });
+  await p.close();
+});
+
 await b.close(); srv.close();
 fails.push(...[...new Set(errors)].slice(0, 10).map((e) => `console/page error ${e}`));
 console.log(JSON.stringify({ failCount: fails.length }));

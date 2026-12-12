@@ -13,12 +13,18 @@ import { createRenderer } from "./vendor/ui-core/render.js";
 import wasmUrl from "./vendor/ui-core/ui_core.wasm?url";
 import "./vendor/ui-core/ui-web.css";
 
+export const RESET_EVENT = "nb-reset-layout";
 export const APP_ID = "actuator-lab";
 const SLOTS = ["library", "canvas", "inspector", "scope"] as const;
 const TITLES: Record<(typeof SLOTS)[number], string> = { library: "Library", canvas: "Canvas", inspector: "Inspector", scope: "Scope" };
 const area = (tab: string) => ({ tabs: [{ id: `t-${tab}`, kind: tab }], active: 0, collapsed: false });
 /** Standard arrangement: [library | canvas | inspector] over scope. */
 export const standard = { version: 2, root: { axis: "v", ratio: 0.78, a: { axis: "h", ratio: 0.8, a: { axis: "h", ratio: 0.22, a: area("library"), b: area("canvas") }, b: area("inspector") }, b: area("scope") } };
+
+/** Top-bar button that puts the standard four-part arrangement back. */
+export function ResetLayoutButton() {
+  return <button data-testid="reset-layout" aria-label="配置をリセット / Reset layout" title="配置をリセット / Reset layout" onClick={() => window.dispatchEvent(new Event(RESET_EVENT))} style={{ padding: "6px 10px", color: "var(--nb-fg)", background: "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>⊞ 配置リセット</button>;
+}
 
 export function makeLayout(graph: Graph, core: UiCore): (slots: AppSlots) => ReactNode {
   return function UiCoreLayout(slots: AppSlots) { return <Host graph={graph} core={core} slots={slots} />; };
@@ -34,17 +40,20 @@ function Host({ graph, core, slots }: { graph: Graph; core: UiCore; slots: AppSl
   const [failed, setFailed] = useState<string | null>(null);
   const panels = useMemo(() => new Map<string, PanelDef>(SLOTS.map((k) => [k, { id: k, title: TITLES[k], slot: "side", mount: (c) => { setBoxes((b) => ({ ...b, [k]: c as HTMLElement })); return () => setBoxes((b) => { const n = { ...b }; if (n[k] === c) delete n[k]; return n; }); } }])), []);
   useEffect(() => {
-    let dead = false; let r: { destroy(): void } | undefined;
+    let dead = false; let r: { destroy(): void; setLayout(l: unknown): void } | undefined; let tooNew = false;
+    const reset = () => { if (!r) return; const s = core.loadLayout({ input: standard, registry: toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 } }), standard }).layout; tooNew = false; r.setLayout(s); saveLayout(graph, APP_ID, s); };
+    window.addEventListener(RESET_EVENT, reset);
     (async () => {
       try {
         const reg = toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 } });
         const loaded = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? standard, registry: reg, standard });
         if (dead || !root.current) return;
         // A layout saved by a newer ui-core is shown as the standard one and never overwritten.
-        r = createRenderer({ core, registry: reg, panels: toHostPanels(panels, () => ({}) as never), root: root.current, layout: loaded.layout, onChange: (l: unknown) => { if (!loaded.tooNew) saveLayout(graph, APP_ID, l); } });
+        tooNew = !!loaded.tooNew;
+        r = createRenderer({ core, registry: reg, panels: toHostPanels(panels, () => ({}) as never), root: root.current, layout: loaded.layout, onChange: (l: unknown) => { if (!tooNew) saveLayout(graph, APP_ID, l); } });
       } catch (e) { setFailed(String(e)); }
     })();
-    return () => { dead = true; r?.destroy(); };
+    return () => { dead = true; window.removeEventListener(RESET_EVENT, reset); r?.destroy(); };
   }, [graph, core, panels]);
   return <>
     <style>{CSS}</style>

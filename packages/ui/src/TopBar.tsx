@@ -3,7 +3,7 @@ type Host = ReturnType<typeof createHost>;
 const modes: { id: "sim" | "device" | "both"; label: string }[] = [{ id: "sim", label: "シミュレーション" }, { id: "device", label: "実機" }, { id: "both", label: "両方" }];
 
 /** Top bar: simulation/device/both switch and an always-visible Stop All. */
-export function TopBar({ host, mode, onSave, onOpen, running, onToggle, onStep, theme, onTheme, onGroup, canGroup, onStopAll }: { onStopAll?(): void; onGroup?(): void; canGroup?: boolean; theme?: string; onTheme?(): void; host: Host; mode: "sim" | "device" | "both"; onSave?(): void; onOpen?(): void; running?: boolean; onToggle?(): void; onStep?(): void }) {
+export function TopBar({ extra, host, mode, onSave, onOpen, running, onToggle, onStep, theme, onTheme, onGroup, canGroup, onStopAll }: { extra?: React.ReactNode; onStopAll?(): void; onGroup?(): void; canGroup?: boolean; theme?: string; onTheme?(): void; host: Host; mode: "sim" | "device" | "both"; onSave?(): void; onOpen?(): void; running?: boolean; onToggle?(): void; onStep?(): void }) {
   const btn = { padding: "6px 12px", color: "var(--nb-fg)", background: "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" } as const;
   return (
     <div style={{ display: "flex", gap: 8, alignItems: "center", padding: 8, background: "var(--nb-panel)", borderBottom: "1px solid var(--nb-line)" }}>
@@ -12,6 +12,7 @@ export function TopBar({ host, mode, onSave, onOpen, running, onToggle, onStep, 
       {onToggle && <button style={btn} onClick={onToggle}>{running ? "⏸ 一時停止 / Pause" : "▶ 実行 / Run"}</button>}
       {onStep && <button style={btn} onClick={onStep}>⏭ 1 ステップ / Step</button>}
       <div style={{ flex: 1 }} />
+      {extra}
       {onTheme && <button style={btn} onClick={onTheme} title="ライト／ダーク / Light-Dark">{theme === "dark" ? "☀ ライト" : "☾ ダーク"}</button>}
       {onOpen && <button style={btn} onClick={onOpen}>開く / Open</button>}
       {onSave && <button style={btn} onClick={onSave}>保存 / Save</button>}
