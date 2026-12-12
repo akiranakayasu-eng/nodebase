@@ -16,7 +16,9 @@ import wasmUrl from "./vendor/ui-core/ui_core.wasm?url";
 const APP_ID = "demo";
 const registry = new Registry(); registry.use(stdPlugin); registry.use(testlabPlugin);
 const graph = demoGraph(); const history = createHistory(graph);
-let selection = clear(); let view: { x: number; y: number; zoom: number } | undefined; // kept here so re-mounting the panel keeps pan/zoom const subs = new Set<() => void>(); const bump = () => subs.forEach((f) => f());
+let selection = clear(); let view: { x: number; y: number; zoom: number } | undefined;
+// ^ kept here so re-mounting the panel keeps pan/zoom
+ const subs = new Set<() => void>(); const bump = () => subs.forEach((f) => f());
 function useBump() { const [, set] = useState(0); useEffect(() => { const f = () => set((n) => n + 1); subs.add(f); return () => { subs.delete(f); }; }, []); }
 
 function CanvasPanel() {
