@@ -15,7 +15,7 @@ await p.screenshot({ path: "smoke-1.png" });
 // select a node and drag it; wheel zoom; press 全停止
 const first = p.locator("[data-node]").first(); const box = await first.boundingBox();
 await p.mouse.move(box.x + 30, box.y + 10); await p.mouse.down(); await p.mouse.move(box.x + 130, box.y + 110, { steps: 5 }); await p.mouse.up();
-await p.mouse.move(500, 400); await p.mouse.wheel(0, -300);
+await p.mouse.move(500, 400); await p.mouse.wheel(0, -300); await p.getByTitle("全体表示 / Fit").click(); await p.waitForTimeout(300);
 await p.getByText("実機").click(); await p.getByText("全停止").click();
 // 全停止 must really stop the engine (Akira 12/11): ticks stay frozen, then Run resumes
 { const tk = async () => Number((await p.getByTestId("debug-ticks").innerText()).match(/tick (\d+)/)[1]);
