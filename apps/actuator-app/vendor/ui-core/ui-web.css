@@ -108,7 +108,7 @@
 .uw-tab {
   position: relative;
   flex: 0 1 auto;
-  min-inline-size: 3.5rem; /* narrow areas: tab labels shrink with an ellipsis before the row scrolls */
+  min-inline-size: 2rem; /* narrow areas: tab labels shrink with an ellipsis before the row scrolls */
   overflow: hidden;
   text-overflow: ellipsis;
   align-self: stretch;

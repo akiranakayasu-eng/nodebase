@@ -1,1 +1,1 @@
-ui-core b256c64 0.5.0 (wasm: CI run 48988088889 = fe2c7ec、以降 wasm 変更なし). 改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading
+ui-core 856b682 0.5.0 (wasm: CI run 48988088889 = fe2c7ec、以降 wasm 変更なし). 改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading
