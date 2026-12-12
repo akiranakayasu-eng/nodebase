@@ -1,4 +1,6 @@
-export interface NodeData { id: string; type: string; pos: [number, number]; params: Record<string, unknown>; missing?: boolean }
+export interface NodeData { id: string; type: string; pos: [number, number]; params: Record<string, unknown>; missing?: boolean;
+  /** Optional automation: param name -> keys `[time(s), value]` sorted by time. */
+  tracks?: Record<string, [number, number][]> }
 export interface EdgeData { from: [string, string]; to: [string, string] }
 export interface Graph {
   schemaVersion: number;
@@ -25,7 +27,16 @@ export function migrate(raw: any): Graph {
     ids.add(n.id);
     const pos = Array.isArray(n.pos) && n.pos.length === 2 && n.pos.every((x: unknown) => Number.isFinite(x)) ? [n.pos[0], n.pos[1]] as [number, number] : [0, 0] as [number, number];
     const params = n.params && typeof n.params === "object" && !Array.isArray(n.params) ? n.params : {};
-    return { ...n, pos, params };
+    let tracks: Record<string, [number, number][]> | undefined;
+    if (n.tracks !== undefined) {
+      if (!n.tracks || typeof n.tracks !== "object" || Array.isArray(n.tracks)) throw new Error(`invalid graph: node "${n.id}" tracks must be an object`);
+      tracks = {};
+      for (const [k, ks] of Object.entries(n.tracks as Record<string, unknown>)) {
+        if (!Array.isArray(ks) || !ks.every((x) => Array.isArray(x) && x.length === 2 && Number.isFinite(x[0]) && Number.isFinite(x[1]))) throw new Error(`invalid graph: node "${n.id}" track "${k}" needs [time, value] keys`);
+        tracks[k] = (ks as [number, number][]).map((x) => [x[0], x[1]] as [number, number]).sort((a, b) => a[0] - b[0]);
+      }
+    }
+    return { ...n, pos, params, ...(tracks ? { tracks } : {}) };
   });
   const edges: EdgeData[] = arr("edges").map((e, i) => {
     const ok = (x: any) => Array.isArray(x) && x.length === 2 && typeof x[0] === "string" && typeof x[1] === "string";

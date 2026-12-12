@@ -19,6 +19,7 @@ Add every issue reported by Akira or found on the real device as one line and tu
 | 12/11 | キャンバスが枠線ぶん 2px 広く右端が切れる | getBoundingClientRect で測っていた | check.mjs 表の「horizontal overflow」 |
 | 12/11 | ダークで「全停止」の文字が読みにくい（白×珊瑚 3.1:1） | 文字色が固定の白 | check.mjs 表の「low contrast」（4.5:1） |
 | 全停止（Akira 12/11） | 全停止を押してもシミュレーションが止まらなかった（ジョブだけ止めていた） | smoke.mjs: 全停止後に tick が増えない → 実行で再開 |
+| タイムライン（キー） | キーを打つ・並べ替え・補間・Undo が壊れる | edge.test.ts の tracks、smoke.mjs のキー追加と削除 |
 
 ## 毎回見る基本の条件（スイープが自動で見る）
 - 幅 900 / 1024 / 1180 / 1280 / 1440 / 1600 / 1920 で、ページがはみ出さない、全ノードがキャンバスに収まる。

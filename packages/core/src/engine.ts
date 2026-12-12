@@ -34,6 +34,10 @@ export function createEngine(graph: Graph, registry: Registry, opts: EngineOpts)
   }
 
   function tick() {
+    for (const id of order) { // automation: keyed params follow the (virtual) time
+      const n = nodes.get(id)!; if (!n.tracks) continue;
+      for (const [k, keys] of Object.entries(n.tracks)) { const v = sampleTrack(keys, time); if (v !== undefined && n.params[k] !== v) { n.params[k] = v; dirty.add(id); } }
+    }
     for (const id of order) {
       const n = nodes.get(id)!;
       const def = registry.nodeTypes.get(n.type);

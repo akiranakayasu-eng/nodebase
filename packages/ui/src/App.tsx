@@ -91,7 +91,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
           {addAt && <AddNodeMenu graph={graph} registry={registry} history={history} at={addAt.world} screen={addAt.screen} onClose={() => setAddAt(null)} onChange={force} />}
         </div>
         <div style={{ ...card, width: 320, overflow: "auto" }}>
-          <Inspector graph={graph} registry={registry} history={history} selectedId={selId} onChange={force} />
+          <Inspector getTime={() => engRef.current?.time ?? 0} graph={graph} registry={registry} history={history} selectedId={selId} onChange={force} />
           {sec("デバッグ / Debug")}
           {error && <div data-testid="engine-error" style={{ color: "var(--nb-warn)", padding: 8 }}>{error}</div>}
           <DebugPanel graph={graph} registry={registry} output={outOf} info={info} log={log} errors={engRef.current?.errors()} />

@@ -100,3 +100,19 @@ describe("app field", () => {
     expect(g2.app).toEqual({ foo: { x: [1, 2], v: 3 }, bar: "z" });
   });
 });
+
+import { sampleTrack as st4 } from "../src";
+describe("tracks", () => {
+  it("interpolates, holds, and drives a param over virtual time", () => {
+    expect(st4([[0, 0], [2, 10]], 1)).toBe(5); expect(st4([[1, 3]], 0)).toBe(3); expect(st4([[1, 3], [2, 4]], 9)).toBe(4); expect(st4([], 1)).toBeUndefined();
+    const reg = new Registry();
+    reg.registerNodeType({ type: "t.id", inputs: () => [], outputs: () => [{ name: "out", type: "number" } as never], params: [{ name: "v", type: "number", default: 0 } as never], evaluate: (c: any) => { c.outputs.out = c.params.v; } } as NodeTypeDef);
+    const g = lg3(JSON.stringify({ schemaVersion: 1, nodes: [{ id: "a", type: "t.id", pos: [0, 0], params: {}, tracks: { v: [[1, 0], [0, 10]] } }], edges: [] }));
+    expect(g.nodes[0].tracks!.v[0][0]).toBe(0); // sorted on load
+    const e = createEngine(g, reg, { dt: 0.5, seed: 1 });
+    e.runSteps(1); expect(e.output("a", "out")).toBe(10);
+    e.runSteps(1); expect(e.output("a", "out")).toBe(5);
+    const h = createHistory(g); h.setKey("a", "v", [2, 1]); expect(g.nodes[0].tracks!.v.length).toBe(3); h.undo(); expect(g.nodes[0].tracks!.v.length).toBe(2);
+    h.removeKey("a", "v", 0); expect(g.nodes[0].tracks!.v.length).toBe(1); h.undo(); expect(g.nodes[0].tracks!.v.length).toBe(2);
+  });
+});

@@ -38,6 +38,10 @@ for (const id of ["library", "node-canvas", "debug-panel", "scope"]) if (await p
 await p.locator("[data-node=lfo]").click({ position: { x: 40, y: 10 } }); await p.waitForTimeout(500);
 const scopeLabel = await p.getByTestId("scope-time").innerText(); if (!scopeLabel.includes("lfo.out")) { console.log("scope", scopeLabel); process.exit(1); }
 await p.screenshot({ path: "smoke-3-layout.png" });
+// timeline: a key on lfo's first numeric param shows up in the key list and can be deleted
+{ const first = p.locator('[data-testid^="key-"]').first(); await first.click(); await first.click();
+  const n1 = await p.getByTestId("keys").count(); if (n1 < 1) { console.log("no key list after adding a key"); process.exit(1); }
+  await p.getByTitle("キーを消す / delete key").first().click(); await p.waitForTimeout(100); }
 // group instance is not 'missing plugin'; its inner parameters are editable overrides
 await p.locator("[data-node=w2]").click({ position: { x: 40, y: 10 } });
 const insp = await p.locator("body").innerText();

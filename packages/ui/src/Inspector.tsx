@@ -10,7 +10,7 @@ function NumberField({ value, onCommit }: { value: number; onCommit(v: number): 
   return <input autoFocus value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") setEditing(false); }} style={{ width: 80 }} />;
 }
 
-export function Inspector({ graph, registry, history, selectedId, onChange }: { graph: Graph; registry: Registry; history: History; selectedId?: string; onChange(): void }) {
+export function Inspector({ graph, registry, history, selectedId, onChange, getTime }: { getTime?(): number; graph: Graph; registry: Registry; history: History; selectedId?: string; onChange(): void }) {
   const node = graph.nodes.find((n) => n.id === selectedId);
   if (!node) return <div style={{ padding: 12, color: "var(--nb-muted)" }}>ノードを選ぶとパラメータが出ます / Select a node</div>;
   const def = registry.nodeTypes.get(node.type);
@@ -34,8 +34,14 @@ export function Inspector({ graph, registry, history, selectedId, onChange }: { 
         return <div key={pd.name} style={{ display: "flex", justifyContent: "space-between", padding: "4px 0" }}>
           <span>{pd.name}{pd.unit ? ` (${pd.unit})` : ""}</span>
           {typeof v === "number" ? <NumberField value={v} onCommit={(x) => { history.setParam(node.id, pd.name, x); onChange(); }} /> : <span>{String(v)}</span>}
+          {typeof v === "number" && <button title="いまの時間にキーを打つ / add a key at the current time" data-testid={`key-${pd.name}`} onClick={() => { history.setKey(node.id, pd.name, [Math.round((getTime?.() ?? 0) * 100) / 100, v]); onChange(); }} style={{ background: "none", border: "none", color: node.tracks?.[pd.name] ? "var(--nb-accent)" : "var(--nb-muted)", cursor: "pointer" }}>◆</button>}
           <button title="既定値に戻す / reset" onClick={() => { history.setParam(node.id, pd.name, pd.default); onChange(); }} style={{ background: "none", border: "none", color: "var(--nb-muted)", cursor: "pointer" }}>↺</button>
         </div>; })}
+      {node.tracks && Object.entries(node.tracks).map(([param, keys]) => <div key={param} data-testid="keys" style={{ marginTop: 8, fontSize: 12 }}>
+        <b>◆ {param}</b>（キー {keys.length} / keys）
+        {keys.map(([t, val], i) => <div key={i} style={{ display: "flex", justifyContent: "space-between" }}><span>{t.toFixed(2)} s</span><span>{val}</span>
+          <button title="キーを消す / delete key" onClick={() => { history.removeKey(node.id, param, i); onChange(); }} style={{ background: "none", border: "none", color: "var(--nb-muted)", cursor: "pointer" }}>×</button></div>)}
+      </div>)}
     </div>
   );
 }

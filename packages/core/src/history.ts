@@ -1,6 +1,7 @@
 import type { EdgeData, Graph, NodeData } from "./graph";
 import type { GroupDef } from "./groups";
 import { GROUP_PREFIX } from "./groups";
+import { withKey, type Key } from "./tracks";
 
 interface Cmd { label: string; key?: string; t: number; do(): void; undo(): void }
 
@@ -65,6 +66,20 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
       push({ label: "setParam", key: `p:${id}:${key}`, t: now(),
         do: () => { n.params[key] = value; },
         undo: () => { if (had) n.params[key] = old; else delete n.params[key]; } });
+    },
+    /** Put a key on a parameter track (replaces a key at the same time). */
+    setKey(id: string, param: string, k: Key) {
+      const n = node(id); if (!n) return;
+      const had = n.tracks?.[param]; const hadTracks = !!n.tracks;
+      push({ label: "setKey", t: now(), do: () => { n.tracks = { ...(n.tracks ?? {}), [param]: withKey(had ?? [], k) }; },
+        undo: () => { if (!hadTracks) delete n.tracks; else { const t = { ...n.tracks! }; if (had) t[param] = had; else delete t[param]; n.tracks = t; } } });
+    },
+    /** Remove one key (by index) from a track; an empty track disappears. */
+    removeKey(id: string, param: string, index: number) {
+      const n = node(id); const keys = n?.tracks?.[param]; if (!n || !keys || !keys[index]) return;
+      const before = n.tracks!;
+      push({ label: "removeKey", t: now(), do: () => { const next = keys.filter((_, i) => i !== index); const t = { ...before }; if (next.length) t[param] = next; else delete t[param]; if (Object.keys(t).length) n.tracks = t; else delete n.tracks; },
+        undo: () => { n.tracks = before; } });
     },
     moveNode(id: string, pos: [number, number]) {
       const n = node(id); if (!n) return;
