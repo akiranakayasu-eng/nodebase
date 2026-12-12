@@ -4,6 +4,8 @@
 
 ## 日本語
 
+> 2026-12-12 追記（案 A）: nodebase は ui-core の**契約の型だけ**に依存し、ui-core の核を呼ばない。ui-core は nodebase を知らない。両者をつなぐ橋はアプリ側（`apps/*-app/bridge.ts`）。基盤本体が互いを import しない、という境界は変わらない。
+
 方針（2026-12-11 Akira さん）: nodebase 完成後は、基盤をパッケージとして今後のアプリに組み込み、アプリごとの仕様はプラグインで足す。基盤の改良は基盤パッケージ自体を直すのが基本。アプリ固有のパラメータ設定はアプリ側で別に持つ。
 
 ### 1. 拡張の入口と、基盤にアプリ名を入れないこと
@@ -30,6 +32,8 @@
 - 実装済み: 3 の `app` 欄（往復試験つき）、1 の禁止語検査（tools/check-base-neutral.sh、CI）。未実装: 版固定の手順書と migrate の実例（schemaVersion 2 が要るとき）。
 
 ## English
+
+> Added 2026-12-12 (option A): nodebase depends only on ui-core's **contract types** and never calls the ui-core core; ui-core does not know nodebase. The bridge between them is app-side (`apps/*-app/bridge.ts`). The rule that the base packages do not import each other is unchanged.
 
 Policy (2026-12-11, Akira): once nodebase is done, apps embed it as a package and add app-specific behaviour through plugins. Improvements to the base are made in the base package itself. App-specific parameter settings are kept separately by each app.
 

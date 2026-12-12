@@ -23,6 +23,10 @@ Add every issue reported by Akira or found on the real device as one line and tu
 | 配置の作り直しで視点が戻る（Sonnet 確認 2） | 分割線やタブの操作でキャンバスのズーム・位置が初期に戻る | demo/check.mjs: ズーム後に分割線を動かしても大きさが変わらない |
 | 壊れた保存データ（確認 8） | plugins/groups/assets の壊れた中身、app が配列、自己ループ、重複辺で例外・保存失敗 | migrate.test.ts の「broken files」 |
 | 橋の配置の形（確認 7） | collapsed が無い配置は ui-core が壊れた形として標準に戻す | bridge.test.ts の standardLayout |
+| 2 枚のエディタ（設計書 S4） | 別のグラフを開いた 2 枚が混ざる／Inspector が選んだ側に追従しない | demo/check.mjs: 2 枚・グラフ分離・Inspector 追従 |
+| Undo 1 本の持ち主（設計書 S4） | 2 文書の編集が作った順に戻らない／持ち主以外が戻る | demo/check.mjs（one.undo の順序）、history.test.ts（onStep・dropOldest） |
+| 未知の kind の保存（設計書 S4） | 足りないプラグインのタブで配置全体が標準に戻る・保存で消える | demo/check.mjs: 未知 kind のタブが残る |
+| 保存形式 v3 | 複数グラフ・docs・app が往復で崩れる／v2 が main に移らない | project.test.ts |
 
 ## 毎回見る基本の条件（スイープが自動で見る）
 - 幅 900 / 1024 / 1180 / 1280 / 1440 / 1600 / 1920 で、ページがはみ出さない、全ノードがキャンバスに収まる。
