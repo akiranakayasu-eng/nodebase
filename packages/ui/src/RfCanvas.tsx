@@ -129,6 +129,7 @@ export function RfCanvas(p: RfCanvasProps) {
   const onConnect = useCallback((c: Connection) => {
     if (!c.source || !c.target || !c.sourceHandle || !c.targetHandle) return;
     if (pr.current.history.connect({ from: [c.source, c.sourceHandle], to: [c.target, c.targetHandle] })) pr.current.onChange();
+    else pr.current.onNotice?.("つなげません（同じノード、つながり済み、または輪になる）/ Cannot connect (same node, already connected, or a loop)");
   }, []);
   // All deletions are done by us through history; React Flow is told not to delete anything itself (one Delete = what the history records).
   const onBeforeDelete = useCallback(async ({ nodes: ns, edges: es }: { nodes: Node[]; edges: Edge[] }) => {
@@ -154,7 +155,7 @@ export function RfCanvas(p: RfCanvasProps) {
       <button onClick={() => { auto.current = true; inst.current?.fitView(FIT); }} title="全体表示 / Fit" style={{ position: "absolute", right: 10, top: 10, zIndex: 5, padding: "4px 10px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>⤢ 全体表示</button>
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
         onInit={(i) => { inst.current = i; if (auto.current) requestAnimationFrame(() => i.fitView(FIT)); }}
-        onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect} onBeforeDelete={onBeforeDelete}
+        onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect} onConnectEnd={(_, st) => { if (!st.isValid && st.fromHandle) pr.current.onNotice?.("線は、出力の丸から入力の丸へつなぎます / Connect an output dot to an input dot"); }} onBeforeDelete={onBeforeDelete}
         deleteKeyCode={["Backspace", "Delete"]} selectionOnDrag panOnDrag={[1]} multiSelectionKeyCode="Shift" zoomOnDoubleClick={false}
         defaultViewport={dv} fitView={!p.initialView} fitViewOptions={FIT} minZoom={0.1} maxZoom={4}
         onMoveStart={(e) => { if (e) auto.current = false; }} onMove={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })} onMoveEnd={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })}

@@ -177,6 +177,17 @@ await guard("undo-redo-buttons-drag-guide", async () => {
   await p.close();
 });
 
+await guard("select-all-and-notices", async () => {
+  const p = await open(1440, 900); await loadTG(p); const total = await nodeCount(p);
+  await p.getByTestId("node-canvas").click({ position: { x: 20, y: 300 } }); await keys(p, "Control+a");
+  if (await selCount(p) !== total) fail(`Ctrl+A selected ${await selCount(p)} of ${total} nodes`);
+  // connecting from an output dot to empty space tells the user how lines work
+  const o = p.locator(".react-flow__handle.source").first(); const ob = await o.boundingBox(); const cv = await p.getByTestId("node-canvas").boundingBox();
+  await p.mouse.move(ob.x + ob.width / 2, ob.y + ob.height / 2); await p.mouse.down(); await p.mouse.move(cv.x + 30, cv.y + cv.height - 20, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(200);
+  if (!(await p.getByTestId("notice").count())) fail("dropping a line on empty space showed no message");
+  await p.close();
+});
+
 await b.close(); srv.close();
 fails.push(...[...new Set(errors)].slice(0, 10).map((e) => `console/page error ${e}`));
 console.log(JSON.stringify({ failCount: fails.length }));
