@@ -4,6 +4,7 @@
 //  - nodes/edges are derived from `graph` on every render; every edit goes through `history` (one Undo stack)
 //  - selection is owned by the host (`selection` / `onSelection`); viewport is owned by React Flow only (host just observes it)
 // 基盤は汎用の描画部品だけ。アプリ名は入れない（プラグインで色・ポート色・枠を足す）。
+import { nextId, freePos } from "./AddNodeMenu";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReactFlow, Handle, Position, type Node, type Edge, type NodeChange, type EdgeChange, type Connection, type NodeProps, type ReactFlowInstance } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -134,6 +135,11 @@ export function RfCanvas(p: RfCanvasProps) {
   const dv = p.initialView ?? { x: 40, y: 40, zoom: 1 };
   return (
     <div style={{ position: "relative", width: p.width, height: p.height }} data-testid="node-canvas"
+      onDragOver={(e) => { if (e.dataTransfer.types.includes("application/x-nodebase-type")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }}
+      onDrop={(e) => { const type = e.dataTransfer.getData("application/x-nodebase-type"); if (!type) return; e.preventDefault();
+        const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (!w) return; const { graph, registry, history, onChange } = pr.current;
+        const def = registry.nodeTypes.get(type); const params = def ? Object.fromEntries(def.params.map((q) => [q.name, q.default])) : {};
+        history.addNode({ id: nextId(graph, type), type, pos: freePos(graph, w.x, w.y), params }); onChange(); }}
       onDoubleClick={(e) => { if (!(e.target as HTMLElement).classList.contains("react-flow__pane")) return; const r = e.currentTarget.getBoundingClientRect();
         const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (w) p.onAddRequest?.(w, { x: e.clientX - r.left, y: e.clientY - r.top }); }}>
       <style>{`.react-flow__attribution{background:var(--nb-panel)!important;opacity:.9}.react-flow__attribution a{color:var(--nb-fg)!important}.react-flow__edge.selected .react-flow__edge-path{stroke:var(--nb-fg)!important;stroke-width:3.5}.react-flow__edge-interaction{stroke-width:20}`}</style>

@@ -17,7 +17,7 @@ const fails = []; const fail = (m) => { fails.push(m); console.log("FAIL", m); }
 let section = "";
 const errors = [];
 async function open(w, h, theme = "dark") {
-  const p = await b.newPage({ viewport: { width: w, height: h } });
+  const p = await b.newPage({ viewport: { width: w, height: h } }); if (!process.env.NB_GUIDE) await p.addInitScript(() => localStorage.setItem("nodebase-guide-done", "1"));
   p.setDefaultTimeout(6000);
   p.on("pageerror", (e) => errors.push(`[${section}] ${e}`)); p.on("console", (m) => { if (m.type() === "error") errors.push(`[${section}] ${m.text()}`); });
   await p.goto(url); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(400);

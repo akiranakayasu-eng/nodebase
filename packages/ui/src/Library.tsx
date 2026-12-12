@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { Graph, Registry } from "../../core/src";
 import type { History } from "./NodeCanvas";
-import { nextId } from "./AddNodeMenu";
+import { nextId, freePos } from "./AddNodeMenu";
 
 /** Left panel: searchable list of every node type (plugins add to it). Click to add to the canvas. */
 export function Library({ graph, registry, history, onChange }: { graph: Graph; registry: Registry; history: History; onChange(): void }) {
@@ -13,8 +13,7 @@ export function Library({ graph, registry, history, onChange }: { graph: Graph; 
   const add = (type: string) => {
     const def = registry.nodeTypes.get(type);
     const params = def ? Object.fromEntries(def.params.map((p) => [p.name, p.default])) : {};
-    const n = graph.nodes.length;
-    history.addNode({ id: nextId(graph, type), type, pos: [60 + (n % 6) * 30, 60 + (n % 8) * 30], params }); onChange();
+    history.addNode({ id: nextId(graph, type), type, pos: freePos(graph, 60, 60), params }); onChange();
   };
   return (
     <div data-testid="library" style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
@@ -23,7 +22,7 @@ export function Library({ graph, registry, history, onChange }: { graph: Graph; 
       <div style={{ overflow: "auto", flex: 1 }}>
         {[...byPlugin].map(([k, list]) => <div key={k}>
           <div style={{ padding: "6px 12px", fontSize: 11, textTransform: "uppercase", color: "var(--nb-muted)" }}>{k}</div>
-          {list.map((t) => <button key={t} onClick={() => add(t)} title={`${t} を追加 / add`} style={{ display: "block", width: "100%", textAlign: "left", padding: "5px 12px", background: "none", border: "none", color: "var(--nb-fg)", cursor: "pointer" }}>{t.split(/[.:]/).slice(1).join(".") || t}</button>)}
+          {list.map((t) => <button key={t} draggable onDragStart={(e) => { e.dataTransfer.setData("application/x-nodebase-type", t); e.dataTransfer.effectAllowed = "copy"; }} onClick={() => add(t)} title={`${t} を追加（クリック）／キャンバスへドラッグ / click to add, drag onto the canvas`} style={{ display: "block", width: "100%", textAlign: "left", padding: "5px 12px", background: "none", border: "none", color: "var(--nb-fg)", cursor: "pointer" }}>{t.split(/[.:]/).slice(1).join(".") || t}</button>)}
         </div>)}
       </div>
     </div>

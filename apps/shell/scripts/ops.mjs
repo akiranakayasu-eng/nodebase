@@ -14,7 +14,7 @@ const fails = []; const fail = (m) => { fails.push(m); console.log("FAIL", m); }
 let section = "";
 const errors = [];
 async function open(w, h, theme = "dark") {
-  const p = await b.newPage({ viewport: { width: w, height: h } });
+  const p = await b.newPage({ viewport: { width: w, height: h } }); if (!process.env.NB_GUIDE) await p.addInitScript(() => localStorage.setItem("nodebase-guide-done", "1"));
   p.setDefaultTimeout(6000);
   p.on("pageerror", (e) => errors.push(`[${section}] ${e}`)); p.on("console", (m) => { if (m.type() === "error") errors.push(`[${section}] ${m.text()}`); });
   await p.goto(url); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(400);
@@ -144,6 +144,30 @@ await guard("layout-reset-and-menu", async () => {
   const after = await tabs(); if (JSON.stringify(after) !== JSON.stringify(std)) fail(`reset did not restore the standard layout: ${after.join(",")} vs ${std.join(",")}`);
   const shot = async (name) => { const buf = await p.screenshot({ type: "jpeg", quality: 72 }); console.log(`SHOTB64 ${name} ` + buf.toString("base64")); };
   await shot("std"); await p.locator(".uw-more-btn").nth(2).click(); await p.waitForTimeout(150); await shot("menu");
+  await p.close();
+});
+
+await guard("undo-redo-buttons-drag-guide", async () => {
+  // fresh visitor: the start guide is shown and can be closed
+  process.env.NB_GUIDE = "1"; const g = await open(1440, 900); delete process.env.NB_GUIDE;
+  if (!(await g.getByTestId("start-guide").count())) fail("first visit: the 「ここから始める」 guide is not shown");
+  await g.getByRole("button", { name: "閉じる / Close" }).click(); if (await g.getByTestId("start-guide").count()) fail("the guide did not close"); await g.close();
+  const p = await open(1440, 900); await loadTG(p); const n0 = await nodeCount(p);
+  // add two nodes from the Library by click: they must not sit on top of each other or of existing nodes
+  const item = p.getByTestId("library").getByRole("button").first();
+  await item.click(); await item.click(); await p.waitForTimeout(200);
+  if (await nodeCount(p) !== n0 + 2) fail(`Library click add: ${n0} → ${await nodeCount(p)}`);
+  const boxes = await p.locator("[data-node]").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }));
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) { const a = boxes[i], c = boxes[j]; if (a[0] < c[2] - 4 && c[0] < a[2] - 4 && a[1] < c[3] - 4 && c[1] < a[3] - 4) fail(`nodes ${i} and ${j} overlap after adding from the Library`); }
+  // the undo / redo buttons
+  await p.getByRole("button", { name: "元に戻す / Undo" }).click(); await p.waitForTimeout(150); if (await nodeCount(p) !== n0 + 1) fail("Undo button did not remove the last added node");
+  await p.getByRole("button", { name: "やり直す / Redo" }).click(); await p.waitForTimeout(150); if (await nodeCount(p) !== n0 + 2) fail("Redo button did not bring the node back");
+  // drag from the Library onto the canvas
+  const cv = await p.getByTestId("node-canvas").boundingBox(); const dt = await p.evaluateHandle(() => new DataTransfer());
+  await item.dispatchEvent("dragstart", { dataTransfer: dt });
+  await p.getByTestId("node-canvas").dispatchEvent("dragover", { dataTransfer: dt, clientX: cv.x + 120, clientY: cv.y + cv.height - 90 });
+  await p.getByTestId("node-canvas").dispatchEvent("drop", { dataTransfer: dt, clientX: cv.x + 120, clientY: cv.y + cv.height - 90 }); await p.waitForTimeout(250);
+  if (await nodeCount(p) !== n0 + 3) fail(`drag from the Library onto the canvas: ${n0 + 2} → ${await nodeCount(p)}`);
   await p.close();
 });
 

@@ -2,6 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Graph, Registry } from "../../core/src";
 import type { History } from "./NodeCanvas";
 
+/** A position near (x, y) where a new node does not sit on top of an existing one (node boxes are about 190 x 130). */
+export function freePos(graph: Graph, x: number, y: number): [number, number] {
+  const hit = (px: number, py: number) => graph.nodes.some((n) => Math.abs(n.pos[0] - px) < 190 && Math.abs(n.pos[1] - py) < 130);
+  for (let i = 0; i < 200; i++) { const px = x + Math.floor(i / 8) * 40, py = y + (i % 8) * 140; if (!hit(px, py)) return [px, py]; }
+  return [x, y];
+}
 export function nextId(graph: Graph, type: string): string {
   const base = type.split(".").pop() ?? "node";
   let i = 1; while (graph.nodes.some((n) => n.id === `${base}${i}`)) i++;
@@ -19,7 +25,7 @@ export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onC
   const add = (type: string) => {
     const def = registry.nodeTypes.get(type);
     const params = def ? Object.fromEntries(def.params.map((p) => [p.name, p.default])) : {};
-    history.addNode({ id: nextId(graph, type), type, pos: [at.x, at.y], params });
+    history.addNode({ id: nextId(graph, type), type, pos: freePos(graph, at.x, at.y), params });
     onChange(); onClose();
   };
   return (

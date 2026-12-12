@@ -9,7 +9,7 @@ const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
 const srv = createServer(async (q, r) => { try { const f = path.join(root, q.url === "/" ? "index.html" : q.url.split("?")[0]); r.setHeader("content-type", mime[path.extname(f)] ?? "application/octet-stream"); r.end(await readFile(f)); } catch { r.statusCode = 404; r.end(); } }).listen(0);
 const url = `http://localhost:${srv.address().port}/`;
 const b = await chromium.launch(process.env.CHROME_CHANNEL ? { channel: process.env.CHROME_CHANNEL } : {});
-const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+const p = await b.newPage({ viewport: { width: 1280, height: 800 } }); if (!process.env.NB_GUIDE) await p.addInitScript(() => localStorage.setItem("nodebase-guide-done", "1"));
 const fails = []; const fail = (what) => { if (!fails.includes(what)) fails.push(what); };
 p.on("pageerror", (e) => fail(`page error: ${e}`));
 p.on("console", (m) => { if (m.type() === "error" && !m.text().includes("favicon") && !m.text().includes("404")) fail(`console error: ${m.text()}`); });
