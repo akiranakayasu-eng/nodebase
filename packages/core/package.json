@@ -1,1 +1,1 @@
-{ "name": "@nodebase/core", "version": "0.0.1", "type": "module", "main": "src/index.ts" }
+{ "name": "@nodebase/core", "version": "0.1.0", "type": "module", "main": "src/index.ts" }

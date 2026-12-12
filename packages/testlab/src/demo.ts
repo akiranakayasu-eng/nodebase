@@ -14,7 +14,7 @@ export const waveGroup: GroupDef = {
 /** A graph that touches every feature: dummy sources, std nodes, a group (duplicated with overrides), and probes. App-specific nodes are added by the app that embeds this graph. */
 export function demoGraph(): Graph {
   return {
-    schemaVersion: 1, plugins: [{ id: "std", version: "0.0.1" }, { id: "testlab", version: "0.0.1" }], assets: [], groups: [waveGroup],
+    schemaVersion: 2, plugins: [{ id: "std", version: "0.0.1" }, { id: "testlab", version: "0.0.1" }], assets: [], groups: [waveGroup],
     nodes: [
       N("param", "dummy.param", [20, 20], { value: 0.5, length: 16 }),
       N("lfo", "dummy.lfo", [20, 160], { freq: 0.5, length: 16, spread: 1 }),

@@ -12,13 +12,25 @@ export interface Graph {
   /** App-specific settings, `{ "<appId>": any JSON }`. The base never interprets it; it round-trips unchanged. */
   app?: Record<string, unknown>;
 }
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
+
+/**
+ * Format migrations: MIGRATIONS[n] turns a version-n file into version n+1 (on the raw JSON, before validation).
+ * v1 -> v2: `app` becomes an object (app-specific settings live there) and `plugins` entries get a string version.
+ * Add the next step here when the format changes incompatibly, bump SCHEMA_VERSION, add a fixture under tests/fixtures.
+ */
+export const MIGRATIONS: Record<number, (raw: any) => any> = {
+  0: (raw) => ({ ...raw, schemaVersion: 1 }),
+  1: (raw) => ({ ...raw, schemaVersion: 2, app: raw.app && typeof raw.app === "object" && !Array.isArray(raw.app) ? raw.app : {},
+    plugins: (Array.isArray(raw.plugins) ? raw.plugins : []).map((p: any) => ({ ...p, version: typeof p?.version === "string" ? p.version : String(p?.version ?? "0.0.0") })) }),
+};
 
 export function migrate(raw: any): Graph {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("invalid graph: not an object");
-  const v = raw.schemaVersion ?? 0;
+  let v = raw.schemaVersion ?? 0;
   if (typeof v !== "number") throw new Error("invalid graph: schemaVersion is not a number");
   if (v > SCHEMA_VERSION) throw new Error(`graph schemaVersion ${v} is newer than supported ${SCHEMA_VERSION}`);
+  while (v < SCHEMA_VERSION) { const m = MIGRATIONS[v]; if (!m) throw new Error(`no migration from schemaVersion ${v}`); raw = m(raw); v = raw.schemaVersion; }
   const arr = (k: string): any[] => { const a = raw[k] ?? []; if (!Array.isArray(a)) throw new Error(`invalid graph: ${k} is not an array`); return a; };
   const ids = new Set<string>();
   const nodes: NodeData[] = arr("nodes").map((n, i) => {

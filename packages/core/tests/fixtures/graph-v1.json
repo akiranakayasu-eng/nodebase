@@ -1,0 +1,1 @@
+{ "schemaVersion": 1, "plugins": [{ "id": "std", "version": 1 }], "nodes": [{ "id": "a", "type": "std.const", "pos": [0, 0], "params": { "value": 3 } }], "edges": [], "groups": [], "assets": [] }
