@@ -20,7 +20,7 @@ const center = async (loc) => { const b = await loc.boundingBox(); return { x: b
   const head = page.locator('[data-id="n0"] .nb-head'); const c = await center(head);
   await page.mouse.move(c.x, c.y); await page.mouse.down(); for (let i = 1; i <= 20; i++) await page.mouse.move(c.x + i * 4, c.y + i * 3); await page.mouse.up();
   const s1 = await snap(page);
-  const out3 = page.locator('[data-id="n3"] .react-flow__handle.source'); const in4 = page.locator('[data-id="n4"] .react-flow__handle.target');
+  const out3 = page.locator('[data-id="n4"] .react-flow__handle.source'); const in4 = page.locator('[data-id="n5"] .react-flow__handle.target');
   const a = await center(out3), b = await center(in4);
   await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 5 }); await page.mouse.move(b.x, b.y, { steps: 5 }); await page.mouse.up();
   const s2 = await snap(page);
@@ -49,12 +49,12 @@ const center = async (loc) => { const b = await loc.boundingBox(); return { x: b
   ok("host setSelection shows in canvas", (await page.locator(".react-flow__node.selected").count()) === 2);
   // marquee on empty area
   await page.evaluate(() => window.bench.setSelection([]));
-  await page.mouse.move(1270, 790); await page.mouse.down(); await page.mouse.move(60, 60, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(100);
+  await page.mouse.move(1250, 600); await page.mouse.down(); await page.mouse.move(30, 30, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(100);
   const ms = await page.evaluate(() => window.bench.selection); ok("marquee selects nodes into host selection", ms.length > 0, `selected=${ms.length}`);
   const tf = () => page.evaluate(() => getComputedStyle(document.querySelector(".react-flow__viewport")).transform);
   await page.mouse.move(600, 400); await page.mouse.wheel(0, -300); await page.waitForTimeout(200);
   const t1 = await tf(); const v = await page.evaluate(() => window.bench.view);
-  const m = new DOMMatrix(t1); ok("viewport observed by host equals RF transform", Math.abs(m.a - v.zoom) < 1e-6 && Math.abs(m.e - v.x) < 0.5 && Math.abs(m.f - v.y) < 0.5, `zoom=${v.zoom.toFixed(3)}`);
+  const m = await page.evaluate((t) => { const x = new DOMMatrix(t); return { a: x.a, e: x.e, f: x.f }; }, t1); ok("viewport observed by host equals RF transform", Math.abs(m.a - v.zoom) < 1e-6 && Math.abs(m.e - v.x) < 0.5 && Math.abs(m.f - v.y) < 0.5, `zoom=${v.zoom.toFixed(3)}`);
   await page.close();
 }
 // ---- 3. プラグイン（色・ポート・グループ・枠） ----
