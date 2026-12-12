@@ -128,27 +128,27 @@ await guard("layout-reset-and-menu", async () => {
   const std = await tabs();
   for (const k of ["Library", "Canvas", "Inspector", "Scope"]) if (std.filter((t) => t === k).length !== 1) fail(`start layout has ${std.filter((t) => t === k).length} x ${k}, expected 1 (tabs: ${std.join(",")})`);
   const visibleSplit = await p.locator(".uw-area .uw-add:visible").count(); if (visibleSplit) fail(`${visibleSplit} Split/Join/Swap controls are shown without opening the ⋯ menu`);
-  if ((await p.locator(".uw-more-btn").count()) < 4) fail("each area should have one ⋯ menu button");
-  for (let i = 0; i < 4; i++) { await p.locator(".uw-more-btn").nth(i).click(); await p.waitForTimeout(100);
+  if ((await p.locator(".uw-more-btn:not(.uw-kind-btn)").count()) < 4) fail("each area should have one ⋯ menu button");
+  for (let i = 0; i < 4; i++) { await p.locator(".uw-more-btn:not(.uw-kind-btn)").nth(i).click(); await p.waitForTimeout(100);
     const r = await p.locator(".uw-more[open] .uw-controls").evaluate((e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: innerWidth, h: innerHeight }; });
     if (r.l < 0 || r.t < 0 || r.r > r.w || r.b > r.h) fail(`⋯ menu of area ${i} is cut off by the window (${[r.l, r.t, r.r, r.b].map(Math.round)} in ${r.w}x${r.h})`);
     if (i === 0) { const buf = await p.screenshot({ type: "jpeg", quality: 72 }); console.log("SHOTB64 libmenu " + buf.toString("base64")); }
     await p.keyboard.press("Escape"); await p.waitForTimeout(80); }
-  await p.locator(".uw-more-btn").first().click(); await p.waitForTimeout(100);
+  await p.locator(".uw-more-btn:not(.uw-kind-btn)").first().click(); await p.waitForTimeout(100);
   if (!(await p.locator(".uw-more[open] .uw-split-h").count())) fail("⋯ menu did not open with 「右にパネルを追加」 inside");
   if ((await p.locator(".uw-more[open]").count()) !== 1) fail("more than one ⋯ menu open");
-  await p.locator(".uw-more-btn").nth(1).click(); await p.waitForTimeout(100); if ((await p.locator(".uw-more[open]").count()) !== 1) fail("opening a second ⋯ menu left the first open");
+  await p.locator(".uw-more-btn:not(.uw-kind-btn)").nth(1).click(); await p.waitForTimeout(100); if ((await p.locator(".uw-more[open]").count()) !== 1) fail("opening a second ⋯ menu left the first open");
   await p.keyboard.press("Escape"); await p.waitForTimeout(100); if (await p.locator(".uw-more[open]").count()) fail("Esc did not close the ⋯ menu");
-  await p.locator(".uw-more-btn").first().click(); await p.mouse.click(700, 880); await p.waitForTimeout(100); if (await p.locator(".uw-more[open]").count()) fail("clicking outside did not close the ⋯ menu");
-  await p.locator(".uw-more-btn").first().click(); await p.locator(".uw-more[open] .uw-split-h").click(); await p.waitForTimeout(100);
+  await p.locator(".uw-more-btn:not(.uw-kind-btn)").first().click(); await p.mouse.click(700, 880); await p.waitForTimeout(100); if (await p.locator(".uw-more[open]").count()) fail("clicking outside did not close the ⋯ menu");
+  await p.locator(".uw-more-btn:not(.uw-kind-btn)").first().click(); await p.locator(".uw-more[open] .uw-split-h").click(); await p.waitForTimeout(100);
   const sel = p.locator(".uw-more[open] .uw-add").first(); await sel.selectOption({ index: 1 }).catch(() => fail("no panel list after choosing a direction")); await p.waitForTimeout(200);
   const lib = async () => p.getByText("ノード / Nodes", { exact: true }).count();
   const libSplit = await lib(); if (libSplit < 1) fail("Library lost its content after Split");
-  if (!(await p.locator(".uw-more-btn").count())) fail("menu gone"); await p.locator(".uw-more-btn").first().click(); await p.locator(".uw-more[open] .uw-extra-reset-layout").click(); await p.waitForTimeout(300);
+  if (!(await p.locator(".uw-more-btn:not(.uw-kind-btn)").count())) fail("menu gone"); await p.locator(".uw-more-btn:not(.uw-kind-btn)").first().click(); await p.locator(".uw-more[open] .uw-extra-reset-layout").click(); await p.waitForTimeout(300);
   if (await lib() !== 1) fail(`Library shows ${await lib()} lists after the layout reset, expected 1`);
   const after = await tabs(); if (JSON.stringify(after) !== JSON.stringify(std)) fail(`reset did not restore the standard layout: ${after.join(",")} vs ${std.join(",")}`);
   const shot = async (name) => { const buf = await p.screenshot({ type: "jpeg", quality: 72 }); console.log(`SHOTB64 ${name} ` + buf.toString("base64")); };
-  await shot("std"); await p.locator(".uw-more-btn").nth(2).click(); await p.waitForTimeout(150); await shot("menu");
+  await shot("std"); await p.locator(".uw-more-btn:not(.uw-kind-btn)").nth(2).click(); await p.waitForTimeout(150); await shot("menu");
   await p.close();
 });
 
