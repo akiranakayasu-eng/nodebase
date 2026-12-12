@@ -1,0 +1,32 @@
+import { describe, it, expect } from "vitest";
+import { loadGraph, saveGraph, type PanelDef, type PanelApi } from "../../packages/core/src";
+import { toUiCoreRegistry, toHostPanels, saveLayout, loadLayout } from "./bridge";
+
+const log: string[] = [];
+const mk = (id: string): PanelDef => ({ id, title: id.toUpperCase(), slot: "side", mount: (_c, api) => { log.push(`mount ${id} ${typeof api}`); return () => log.push(`dispose ${id}`); } });
+const panels = new Map([["canvas", mk("canvas")], ["debug", mk("debug")]]);
+const api = {} as PanelApi;
+
+describe("bridge nodebase -> ui-core", () => {
+  it("maps PanelDef to a registration (kind/title/regions) and lets the app override limits", () => {
+    const reg = toUiCoreRegistry(panels, { canvas: { maxInstances: 2, minSize: { w: 300, h: 200 } } });
+    expect(reg.map((r) => r.kind)).toEqual(["canvas", "debug"]);
+    expect(reg[0]).toMatchObject({ title: "CANVAS", regions: ["body"], maxInstances: 2, minSize: { w: 300, h: 200 } });
+    expect(reg[1].maxInstances).toBe(1);
+  });
+  it("mount/dispose order: the renderer disposes the old kind, then mounts the new one with its own api", () => {
+    log.length = 0;
+    const host = toHostPanels(panels, () => api);
+    const d1 = host.get("canvas")!.mount({}, { kind: "canvas", area: "a" });
+    d1(); const d2 = host.get("debug")!.mount({}, { kind: "debug", area: "a" }); d2();
+    expect(log).toEqual(["mount canvas object", "dispose canvas", "mount debug object", "dispose debug"]);
+  });
+  it("layout is stored in app.<appId>.layout and survives save/load without nodebase reading it", () => {
+    const g = loadGraph(JSON.stringify({ schemaVersion: 2, nodes: [], edges: [], app: { other: { keep: 1 } } }));
+    const layout = { version: 1, root: { tabs: ["canvas"], active: 0 } };
+    saveLayout(g, "lab", layout);
+    const back = loadGraph(saveGraph(g));
+    expect(loadLayout(back, "lab")).toEqual(layout); expect(back.app!.other).toEqual({ keep: 1 });
+    saveLayout(back, "lab", { version: 1, root: { tabs: ["debug"], active: 0 } }); expect((back.app!.lab as any).layout.root.tabs).toEqual(["debug"]);
+  });
+});
