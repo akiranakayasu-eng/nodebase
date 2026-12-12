@@ -4,7 +4,7 @@
 //  - nodes/edges are derived from `graph` on every render; every edit goes through `history` (one Undo stack)
 //  - selection is owned by the host (`selection` / `onSelection`); viewport is owned by React Flow only (host just observes it)
 // 基盤は汎用の描画部品だけ。アプリ名は入れない（プラグインで色・ポート色・枠を足す）。
-import { memo, useCallback, useMemo, useRef } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import { ReactFlow, Handle, Position, type Node, type Edge, type NodeChange, type Connection, type NodeProps, type ReactFlowInstance } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { groupPorts, type Graph } from "../../core/src";
@@ -57,6 +57,9 @@ const FRAME_PAD = 24;
 export function RfCanvas(p: RfCanvasProps) {
   const pr = useRef(p); pr.current = p;
   const inst = useRef<ReactFlowInstance | null>(null);
+  // Until the user moves the view, keep the whole graph fitted when the canvas size settles or changes.
+  const auto = useRef(!p.initialView);
+  useEffect(() => { if (auto.current && inst.current && p.width > 100 && p.height > 100) inst.current.fitView({ padding: 0.1 }); }, [p.width, p.height]);
   const cache = useRef(new Map<string, { x: number; y: number; sel: boolean; sig: string; node: Node }>());
   const edgeById = useRef(new Map<string, { from: [string, string]; to: [string, string] }>());
 
@@ -125,13 +128,13 @@ export function RfCanvas(p: RfCanvasProps) {
     <div style={{ position: "relative", width: p.width, height: p.height }} data-testid="node-canvas"
       onDoubleClick={(e) => { if (!(e.target as HTMLElement).classList.contains("react-flow__pane")) return; const r = e.currentTarget.getBoundingClientRect();
         const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (w) p.onAddRequest?.(w, { x: e.clientX - r.left, y: e.clientY - r.top }); }}>
-      <button onClick={() => inst.current?.fitView({ padding: 0.1 })} title="全体表示 / Fit" style={{ position: "absolute", right: 10, top: 10, zIndex: 5, padding: "4px 10px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>⤢ 全体表示</button>
+      <button onClick={() => { auto.current = true; inst.current?.fitView({ padding: 0.1 }); }} title="全体表示 / Fit" style={{ position: "absolute", right: 10, top: 10, zIndex: 5, padding: "4px 10px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>⤢ 全体表示</button>
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
         onInit={(i) => { inst.current = i; }}
         onNodesChange={onNodesChange} onConnect={onConnect} onBeforeDelete={onBeforeDelete}
         deleteKeyCode={["Backspace", "Delete"]} selectionOnDrag panOnDrag={[1]} multiSelectionKeyCode="Shift" zoomOnDoubleClick={false}
         defaultViewport={dv} fitView={!p.initialView} minZoom={0.1} maxZoom={4}
-        onMove={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })} onMoveEnd={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })}
+        onMoveStart={(e) => { if (e) auto.current = false; }} onMove={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })} onMoveEnd={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })}
         onlyRenderVisibleElements nodesConnectable elementsSelectable
         colorMode={p.colorMode ?? "dark"} style={{ background: "var(--nb-bg)" }} />
     </div>
