@@ -2,7 +2,7 @@ import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from
 import { createEngine, createHistory, createHost, expandGroups, expandGroupsEx, groupPorts, type Graph, type Registry, type HostEvent, type JobFn } from "../../core/src";
 import { DebugPanel, type DebugInfo } from "./DebugPanel";
 import { clear, type Selection } from "../../ui-model/src";
-import { NodeCanvas } from "./NodeCanvas";
+import { RfCanvas as NodeEditor } from "./RfCanvas";
 import { Inspector } from "./Inspector";
 import { TopBar } from "./TopBar";
 import { AddNodeMenu } from "./AddNodeMenu";
@@ -86,7 +86,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const slots: AppSlots = {
     library: <Library graph={graph} registry={registry} history={history} onChange={force} />,
     canvas: <div ref={setBoxEl} style={{ position: "absolute", inset: 0 }}>
-      <NodeCanvas graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onAddRequest={(world, screen) => setAddAt({ world, screen })} />
+      <NodeEditor colorMode={theme} graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onAddRequest={(world, screen) => setAddAt({ world, screen })} />
       {addAt && <AddNodeMenu graph={graph} registry={registry} history={history} at={addAt.world} screen={addAt.screen} onClose={() => setAddAt(null)} onChange={force} />}
     </div>,
     inspector: <div>

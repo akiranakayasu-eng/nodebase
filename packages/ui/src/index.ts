@@ -1,5 +1,6 @@
 export * from "./theme";
 export * from "./NodeCanvas";
+export { RfCanvas as NodeEditor, type RfCanvasProps, type RfPlugin } from "./RfCanvas";
 export * from "./Inspector";
 export * from "./TopBar";
 export * from "./App";
