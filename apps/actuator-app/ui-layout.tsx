@@ -36,9 +36,9 @@ export async function loadUiCore(): Promise<UiCore> { return loadCore(await (awa
 
 function Host({ graph, core, slots }: { graph: Graph; core: UiCore; slots: AppSlots }) {
   const root = useRef<HTMLDivElement>(null);
-  const [boxes, setBoxes] = useState<Record<string, HTMLElement>>({});
+  const [boxes, setBoxes] = useState<Record<string, HTMLElement[]>>({});
   const [failed, setFailed] = useState<string | null>(null);
-  const panels = useMemo(() => new Map<string, PanelDef>(SLOTS.map((k) => [k, { id: k, title: TITLES[k], slot: "side", mount: (c) => { setBoxes((b) => ({ ...b, [k]: c as HTMLElement })); return () => setBoxes((b) => { const n = { ...b }; if (n[k] === c) delete n[k]; return n; }); } }])), []);
+  const panels = useMemo(() => new Map<string, PanelDef>(SLOTS.map((k) => [k, { id: k, title: TITLES[k], slot: "side", mount: (c) => { setBoxes((b) => ({ ...b, [k]: [...(b[k] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [k]: (b[k] ?? []).filter((x) => x !== c) })); } }])), []);
   useEffect(() => {
     let dead = false; let r: { destroy(): void; setLayout(l: unknown): void } | undefined; let tooNew = false;
     const reset = () => { if (!r) return; const s = core.loadLayout({ input: standard, registry: toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 } }), standard }).layout; tooNew = false; r.setLayout(s); saveLayout(graph, APP_ID, s); };
@@ -62,7 +62,7 @@ function Host({ graph, core, slots }: { graph: Graph; core: UiCore; slots: AppSl
     <style>{CSS}</style>
     <div ref={root} data-testid="uicore-root" style={{ position: "absolute", inset: 0, display: "flex" }} />
     {failed && <div role="alert" style={{ position: "absolute", top: 8, left: 8, color: "var(--nb-warn)" }}>配置を読み込めませんでした / Layout failed: {failed}</div>}
-    {SLOTS.map((k) => boxes[k] ? createPortal(<div key={k} style={{ position: "absolute", inset: 0, overflow: k === "canvas" ? "hidden" : "auto" }}>{slots[k]}</div>, boxes[k]) : null)}
+    {SLOTS.flatMap((k) => (boxes[k] ?? []).map((box, i) => createPortal(<div style={{ position: "absolute", inset: 0, overflow: k === "canvas" ? "hidden" : "auto" }}>{slots[k]}</div>, box, `${k}-${i}`)))}
   </>;
 }
 
