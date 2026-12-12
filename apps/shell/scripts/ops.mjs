@@ -134,7 +134,8 @@ await guard("layout-reset-and-menu", async () => {
   await sel.selectOption({ index: 1 }).catch(() => {}); await p.waitForTimeout(200);
   await p.getByTestId("reset-layout").click(); await p.waitForTimeout(300);
   const after = await tabs(); if (JSON.stringify(after) !== JSON.stringify(std)) fail(`reset did not restore the standard layout: ${after.join(",")} vs ${std.join(",")}`);
-  await p.screenshot({ path: "/tmp/layout-std.png" });
+  const shot = async (name) => { const buf = await p.screenshot({ type: "jpeg", quality: 72 }); console.log(`SHOTB64 ${name} ` + buf.toString("base64")); };
+  await shot("std"); await p.locator(".uw-more-btn").nth(1).click(); await p.waitForTimeout(150); await shot("menu");
   await p.close();
 });
 
