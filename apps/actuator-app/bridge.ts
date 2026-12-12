@@ -4,17 +4,20 @@
 // It imports neither package (types are declared structurally here).
 import type { PanelDef, PanelApi, Graph } from "../../packages/core/src";
 
+/** ui-core kinds are lowercase letters, digits and hyphens; nodebase ids may contain dots. */
+export const kindOf = (id: string): string => id.toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+
 export interface UiCorePanelDef { kind: string; title: string; minSize: { w: number; h: number }; minInstances: number; maxInstances: number | null; regions: string[]; poll: null }
 export interface HostPanel { title: string; mount(container: unknown, ctx: { kind: string; area: string }): () => void }
 
 /** ui-core registration list. `overrides` lets the app decide minSize / instance limits per kind (default: 1 instance, 160x120). */
 export function toUiCoreRegistry(panels: Map<string, PanelDef>, overrides: Record<string, Partial<UiCorePanelDef>> = {}): UiCorePanelDef[] {
-  return [...panels.values()].map((p) => ({ kind: p.id, title: p.title, minSize: { w: 160, h: 120 }, minInstances: 0, maxInstances: 1, regions: ["body"], poll: null, ...overrides[p.id] }));
+  return [...panels.values()].map((p) => ({ kind: kindOf(p.id), title: p.title, minSize: { w: 160, h: 120 }, minInstances: 0, maxInstances: 1, regions: ["body"], poll: null, ...overrides[kindOf(p.id)] ?? overrides[p.id] }));
 }
 
 /** Host panel table: kind -> { title, mount }. Each mount gets its own PanelApi from `apiFor`; the previous instance is disposed first by the renderer. */
 export function toHostPanels(panels: Map<string, PanelDef>, apiFor: (kind: string, area: string) => PanelApi): Map<string, HostPanel> {
-  return new Map([...panels.values()].map((p) => [p.id, { title: p.title, mount: (container, ctx) => p.mount(container, apiFor(ctx.kind, ctx.area)) }]));
+  return new Map([...panels.values()].map((p) => [kindOf(p.id), { title: p.title, mount: (container, ctx) => p.mount(container, apiFor(ctx.kind, ctx.area)) }]));
 }
 
 /** The layout tree lives in the app's own field: graph.app[appId].layout. nodebase never interprets it. */
@@ -33,9 +36,9 @@ const area = (tabs: string[]): UiCoreArea => ({ tabs, active: 0, collapsed: fals
 
 /** Standard layout from the panels' `slot`: "side" panels become tabs of the right area, "bottom" a bottom area, "top" a top area; the first panel not in a slot is the main area. */
 export function standardLayout(panels: Map<string, PanelDef>, main: string): UiCoreLayout {
-  const bySlot = (s: string) => [...panels.values()].filter((p) => p.slot === s && p.id !== main).map((p) => p.id);
+  const bySlot = (s: string) => [...panels.values()].filter((p) => p.slot === s && p.id !== main).map((p) => kindOf(p.id));
   const side = bySlot("side"), bottom = bySlot("bottom"), top = bySlot("top");
-  let center: UiCoreNode = area([main]);
+  let center: UiCoreNode = area([kindOf(main)]);
   if (top.length) center = { axis: "v", ratio: 0.15, a: area(top), b: center };
   if (bottom.length) center = { axis: "v", ratio: 0.75, a: center, b: area(bottom) };
   const root: UiCoreNode = side.length ? { axis: "h", ratio: 0.7, a: center, b: area(side) } : center;

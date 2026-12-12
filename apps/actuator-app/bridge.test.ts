@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { loadGraph, saveGraph, type PanelDef, type PanelApi } from "../../packages/core/src";
-import { toUiCoreRegistry, toHostPanels, saveLayout, loadLayout, standardLayout } from "./bridge";
+import { kindOf, toUiCoreRegistry, toHostPanels, saveLayout, loadLayout, standardLayout } from "./bridge";
 
 const log: string[] = [];
 const mk = (id: string): PanelDef => ({ id, title: id.toUpperCase(), slot: "side", mount: (_c, api) => { log.push(`mount ${id} ${typeof api}`); return () => log.push(`dispose ${id}`); } });
@@ -35,5 +35,10 @@ describe("bridge nodebase -> ui-core", () => {
     expect(l.version).toBe(1); expect(l.root.axis).toBe("h"); expect(l.root.b.tabs).toEqual(["insp"]);
     expect(l.root.a.b.tabs).toEqual(["debug"]); expect(l.root.a.a).toEqual({ tabs: ["canvas"], active: 0, collapsed: false });
     const areas = (n: any): any[] => (n.axis ? [...areas(n.a), ...areas(n.b)] : [n]); expect(areas(l.root).every((a) => typeof a.collapsed === "boolean")).toBe(true);
+  });
+  it("kinds follow ui-core's naming rule", () => {
+    expect(kindOf("testlab.selftest")).toBe("testlab-selftest");
+    const reg = toUiCoreRegistry(new Map([["a.b", mk("a.b")]])); expect(reg[0].kind).toBe("a-b");
+    expect(toHostPanels(new Map([["a.b", mk("a.b")]]), () => api).has("a-b")).toBe(true);
   });
 });
