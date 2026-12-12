@@ -46,7 +46,7 @@ const inPage = () => {
     const cs = getComputedStyle(e); const r = e.getBoundingClientRect();
     const scrolls = /(auto|scroll)/.test(cs.overflowX + cs.overflowY);
     if (scrolls && cs.colorScheme !== out.theme) out.scheme.push(desc(e));
-    if (e.closest("svg") && e.tagName !== "svg") { /* svg text contrast below */ } else if (/(auto|scroll|hidden)/.test(cs.overflowX) && e.scrollWidth > e.clientWidth + 1 && e.tagName !== "svg" && !(typeof e.className === "string" && e.className.includes("react-flow"))) out.hscroll.push(`${desc(e)} ${e.scrollWidth}>${e.clientWidth}`);
+    if (e.closest("svg") && e.tagName !== "svg") { /* svg text contrast below */ } else if (/(auto|scroll|hidden)/.test(cs.overflowX) && e.scrollWidth > e.clientWidth + 1 && cs.textOverflow !== "ellipsis" && e.tagName !== "svg" && !(typeof e.className === "string" && e.className.includes("react-flow"))) out.hscroll.push(`${desc(e)} ${e.scrollWidth}>${e.clientWidth}`);
     if (e.closest("svg") && e.tagName !== "svg") continue;
     // clipped text (own text nodes only)
     const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()); if (!own || r.width === 0) continue;
