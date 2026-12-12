@@ -14,7 +14,9 @@ const fail = (m) => { console.log("FAIL", m, errs); process.exit(1); };
 await p.goto(url); await p.waitForSelector("[data-node]");
 const n = await p.locator("[data-node]").count(); if (n < 10) fail(`canvas shows ${n} nodes`);
 const tabs = await p.locator(".uw-tab").allInnerTexts(); if (!(tabs.includes("Canvas") && tabs.includes("Inspector"))) fail(`tabs ${tabs}`);
-await p.locator("[data-node=lfo]").click({ position: { x: 40, y: 10 } });
+const bb = async (sel) => JSON.stringify(await p.locator(sel).first().boundingBox());
+console.log("boxes lfo", await bb("[data-node=lfo]"), "body", await bb(".uw-body"), "svg", await bb(".uw-body svg"), "area", await bb(".uw-area"));
+await p.locator("[data-node=lfo]").click({ position: { x: 40, y: 10 }, timeout: 4000 }).catch(() => fail("cannot click lfo"));
 await p.waitForFunction(() => document.body.innerText.includes("testlab.lfo") || document.body.innerText.includes("lfo"), null, { timeout: 3000 }).catch(() => fail("inspector did not show the selected node"));
 // drag the divider: the layout is accepted by the core and saved into graph.app.demo.layout
 const dv = await p.locator(".uw-divider").first().boundingBox();
