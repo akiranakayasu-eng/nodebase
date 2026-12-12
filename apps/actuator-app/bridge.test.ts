@@ -37,8 +37,8 @@ describe("bridge nodebase -> ui-core", () => {
     const areas = (n: any): any[] => (n.axis ? [...areas(n.a), ...areas(n.b)] : [n]); expect(areas(l.root).every((a) => typeof a.collapsed === "boolean")).toBe(true);
   });
   it("kinds follow ui-core's naming rule", () => {
-    expect(kindOf("testlab.selftest")).toBe("testlab-selftest");
-    const reg = toUiCoreRegistry(new Map([["a.b", mk("a.b")]])); expect(reg[0].kind).toBe("a-b");
-    expect(toHostPanels(new Map([["a.b", mk("a.b")]]), () => api).has("a-b")).toBe(true);
+    expect(kindOf("Testlab.SelfTest")).toBe("testlab.selftest"); expect(kindOf("Bad id!")).toBe("bad-id-");
+    const reg = toUiCoreRegistry(new Map([["a.b", mk("a.b")]])); expect(reg[0].kind).toBe("a.b");
+    expect(toHostPanels(new Map([["a.b", mk("a.b")]]), () => api).has("a.b")).toBe(true);
   });
 });

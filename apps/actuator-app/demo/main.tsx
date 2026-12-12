@@ -36,7 +36,9 @@ const reg = toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 
 const standard = standardLayout(panels, "canvas");
 let local: unknown = null; try { local = JSON.parse(localStorage.getItem("nodebase-demo-layout") ?? "null"); } catch { /* broken saved layout: use the standard one */ }
 const saved = loadLayout(graph, APP_ID) ?? local;
-const layout = core.validate({ input: saved ?? standard, registry: reg, standard }).layout;
+const loaded = core.loadLayout({ input: saved ?? standard, registry: reg, standard }); const layout = loaded.layout;
+// A layout saved by a newer version is shown as the standard one but never overwritten (tooNew).
+const keepSaved = loaded.tooNew === true;
 const host = toHostPanels(panels, () => ({} as PanelApi));
-const api = createRenderer({ core, registry: reg, panels: host, root: document.getElementById("root"), layout, onChange: (l: unknown) => { saveLayout(graph, APP_ID, l); localStorage.setItem("nodebase-demo-layout", JSON.stringify(l)); (window as any).__layout = l; } });
+const api = createRenderer({ core, registry: reg, panels: host, root: document.getElementById("root"), layout, onChange: (l: unknown) => { if (keepSaved) return; saveLayout(graph, APP_ID, l); localStorage.setItem("nodebase-demo-layout", JSON.stringify(l)); (window as any).__layout = l; } });
 (window as any).__demo = { api, graph, core };

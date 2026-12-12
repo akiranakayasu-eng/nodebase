@@ -23,10 +23,13 @@ export function ratioFromDrag(pos, start, size) {
  * - registry: ui-core PanelDef list; panels: Map kind -> { title, mount }.
  * - onChange(layout, op) is called after each user operation the core accepted.
  */
-export function createRenderer({ core, registry, panels, root, onChange = () => {}, layout: initial }) {
+export function createRenderer({ core, registry, panels, root, onChange = () => {}, layout: initial, context = {} }) {
   const doc = root.ownerDocument;
   let layout = initial;
-  let live = []; // dispose functions of mounted panel contents
+  // Panel contents stay mounted while their (area path, kind) stays in the layout: dividers, tab
+  // switches and menus never remount them, so a panel keeps its own view state (zoom, scroll).
+  // Contents are remounted only when their area path changes (split, close, join, swap, moveTab).
+  const live = new Map(); // key -> { body, dispose }
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
   function apply(op) {
@@ -35,35 +38,49 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     layout = next; draw(); onChange(layout, op); return true;
   }
 
-  function drawArea(a, path) {
+  function content(path, kind) {
+    const key = path + '|' + kind;
+    let m = live.get(key);
+    if (!m) {
+      const body = el('div', 'uw-content');
+      const p = panels.get(kind);
+      m = { body, dispose: (p && p.mount(body, { kind, area: path })) || (() => {}) };
+      live.set(key, m);
+    }
+    return m;
+  }
+
+  function drawArea(a, path, wanted) {
     const box = el('div', 'uw-area'); box.dataset.path = path;
     const bar = el('div', 'uw-tabs');
     a.tabs.forEach((kind, i) => {
       const t = el('button', 'uw-tab' + (i === a.active ? ' active' : ''), panels.get(kind)?.title ?? kind);
       t.type = 'button'; t.title = kind;
-      t.onclick = () => { a.active = i; draw(); onChange(layout, { type: 'activate', area: path, index: i }); };
+      t.onclick = () => apply({ type: 'activate', area: path, index: i });
       bar.append(t);
     });
-    const menu = el('select', 'uw-add'); // adds a panel kind in a split to the right
+    const menu = el('select', 'uw-add'); // adds a panel kind in a split to the right (only kinds whose poll is true)
     menu.append(Object.assign(el('option', '', '+'), { value: '' }));
-    for (const d of registry) menu.append(Object.assign(el('option', '', panels.get(d.kind)?.title ?? d.kind), { value: d.kind }));
+    for (const kind of core.kinds(registry, context)) menu.append(Object.assign(el('option', '', panels.get(kind)?.title ?? kind), { value: kind }));
     menu.onchange = () => { if (menu.value) apply({ type: 'split', area: path, axis: 'h', ratio: 0.5, kind: menu.value }); };
-    const close = el('button', 'uw-close', '×'); close.type = 'button'; close.title = 'close';
+    const close = el('button', 'uw-close', '\u00d7'); close.type = 'button'; close.title = 'close';
     close.onclick = () => apply({ type: 'close', area: path });
     bar.append(menu, close);
     const body = el('div', 'uw-body');
+    a.tabs.forEach((kind, i) => {
+      wanted.add(path + '|' + kind);
+      if (i === a.active && !a.collapsed) { const m = content(path, kind); m.body.style.display = ''; body.append(m.body); }
+      else if (live.has(path + '|' + kind)) { const m = live.get(path + '|' + kind); m.body.style.display = 'none'; body.append(m.body); }
+    });
     box.append(bar, body);
-    const kind = a.tabs[a.active];
-    const p = panels.get(kind);
-    if (p && !a.collapsed) live.push(p.mount(body, { kind, area: path }) || (() => {}));
     return box;
   }
 
-  function drawNode(n, path) {
-    if (!n.axis) return drawArea(n, path);
+  function drawNode(n, path, wanted) {
+    if (!n.axis) return drawArea(n, path, wanted);
     const wrap = el('div', 'uw-split ' + (n.axis === 'h' ? 'row' : 'col'));
     wrap.style.display = 'flex'; wrap.style.flexDirection = n.axis === 'h' ? 'row' : 'column';
-    const a = drawNode(n.a, path + 'a'), b = drawNode(n.b, path + 'b');
+    const a = drawNode(n.a, path + 'a', wanted), b = drawNode(n.b, path + 'b', wanted);
     a.style.flex = `${n.ratio} 1 0`; b.style.flex = `${1 - n.ratio} 1 0`;
     const bar = el('div', 'uw-divider ' + n.axis); bar.dataset.path = path;
     bar.onpointerdown = (ev) => {
@@ -80,8 +97,14 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     return wrap;
   }
 
-  function undraw() { for (const d of live) d(); live = []; root.textContent = ''; }
-  function draw() { undraw(); root.append(drawNode(layout.root, '')); }
+  function draw() {
+    const wanted = new Set();
+    const tree = drawNode(layout.root, '', wanted);
+    for (const [key, m] of live) if (!wanted.has(key)) { m.dispose(); live.delete(key); }
+    root.textContent = '';
+    root.append(tree);
+  }
+  function destroy() { for (const m of live.values()) m.dispose(); live.clear(); root.textContent = ''; }
   draw();
-  return { get layout() { return layout; }, setLayout(l) { layout = l; draw(); }, destroy: undraw };
+  return { get layout() { return layout; }, setLayout(l) { layout = l; draw(); }, destroy };
 }

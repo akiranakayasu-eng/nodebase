@@ -20,6 +20,25 @@ export async function loadCore(wasmBytes) {
     /** -> new layout, or null when the operation is not allowed */
     layoutOp: (req) => call('ui_layout_op', req).layout ?? null,
     isSingle: (registry, kind) => call('ui_layout_op', { layout: { version: 1, root: { tabs: [kind], active: 0, collapsed: false } }, registry, op: { type: 'isSingle', kind } }).result,
+    /** Stored layout -> current version. Throws Error('too-new') for a newer version: keep the file as it is. */
+    migrate: (input) => call('ui_migrate', { input }).layout,
+    /**
+     * The one way to read a stored layout: migrate, then validate.
+     * -> { layout, issues, tooNew }. When tooNew is true the layout is the standard one for display only;
+     * the app must NOT save it over the stored layout.
+     */
+    loadLayout: ({ input, registry, standard }) => {
+      let migrated;
+      try { migrated = call('ui_migrate', { input }).layout; }
+      catch (e) {
+        if (e.message === 'too-new') return { layout: standard, issues: ['too-new'], tooNew: true };
+        migrated = input; // unknown version: validate resets it to the standard layout
+      }
+      const r = call('ui_validate', { input: migrated, registry, standard });
+      return { layout: r.layout, issues: r.issues, tooNew: false };
+    },
+    /** Kinds whose poll is true now, in registry order (the add menu shows only these). */
+    kinds: (registry, context = {}) => call('ui_kinds', { registry, context }).kinds,
     validate: (req) => { const r = call('ui_validate', req); return { layout: r.layout, issues: r.issues }; },
     prop: (req) => call('ui_prop', req).result,
     expr: (req) => call('ui_expr', req).result,

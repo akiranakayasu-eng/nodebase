@@ -36,5 +36,12 @@ const r2 = await p.evaluate(() => window.__demo.api.layout.root.ratio); if (Math
 await p.evaluate(() => localStorage.setItem("nodebase-demo-layout", JSON.stringify({ version: 1, root: { tabs: ["nope"], active: 0, collapsed: false } })));
 await p.reload(); await p.waitForSelector("[data-node]");
 if ((await p.locator(".uw-tab").count()) !== 2) fail("broken layout was not reset to the standard layout");
+// a layout from a NEWER version is not overwritten by the standard one
+const newer = JSON.stringify({ version: 99, root: { tabs: ["canvas"], active: 0, collapsed: false } });
+await p.evaluate((v) => localStorage.setItem("nodebase-demo-layout", v), newer);
+await p.reload(); await p.waitForSelector("[data-node]");
+await p.mouse.move(300, 400); await p.mouse.wheel(0, 100);
+const dv2 = await p.locator(".uw-divider").first().boundingBox(); await p.mouse.move(dv2.x + 2, dv2.y + 100); await p.mouse.down(); await p.mouse.move(dv2.x - 100, dv2.y + 100, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(200);
+if ((await p.evaluate(() => localStorage.getItem("nodebase-demo-layout"))) !== newer) fail("a too-new layout was overwritten");
 if (errs.length) fail("console errors");
 console.log("demo ok: panels mounted, layout saved/restored, broken layout reset"); await b.close(); srv.close();
