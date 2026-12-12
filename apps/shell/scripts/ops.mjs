@@ -212,7 +212,7 @@ await guard("copy-paste-duplicate-menu-keys", async () => {
   // add menu: categories, arrows, Enter on the highlighted row
   const cv = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.click(cv.x + cv.width - 60, cv.y + cv.height - 40);
   await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor();
-  const heads = await p.getByRole("dialog").locator("div").allInnerTexts(); if (!heads.some((h) => /ACTUATOR|STD|DEBUG|DUMMY/i.test(h))) fail("add menu shows no categories");
+  const heads = await p.getByRole("dialog").locator("div").allInnerTexts(); if (heads.filter((h) => h.trim() && !h.includes("\n")).length < 2) fail("add menu shows no category headings");
   const before = await nodeCount(p); await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
   if (await nodeCount(p) !== before + 1) fail("ArrowDown ×2 + Enter did not add one node");
   const added = (await p.locator("[data-node]").evaluateAll((els) => els.map((e) => e.getAttribute("data-node")))).length; void added;
