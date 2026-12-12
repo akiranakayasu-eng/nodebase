@@ -52,7 +52,7 @@ const center = async (loc) => { const b = await loc.boundingBox(); return { x: b
   await page.mouse.move(1250, 600); await page.mouse.down(); await page.mouse.move(30, 30, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(100);
   const ms = await page.evaluate(() => window.bench.selection); ok("marquee selects nodes into host selection", ms.length > 0, `selected=${ms.length}`);
   const tf = () => page.evaluate(() => getComputedStyle(document.querySelector(".react-flow__viewport")).transform);
-  await page.mouse.move(600, 400); await page.mouse.wheel(0, -300); await page.waitForTimeout(200);
+  await page.mouse.move(600, 400); await page.mouse.wheel(0, -300); await page.waitForTimeout(800);
   const t1 = await tf(); const v = await page.evaluate(() => window.bench.view);
   const m = await page.evaluate((t) => { const x = new DOMMatrix(t); return { a: x.a, e: x.e, f: x.f }; }, t1); ok("viewport observed by host equals RF transform", Math.abs(m.a - v.zoom) < 1e-6 && Math.abs(m.e - v.x) < 0.5 && Math.abs(m.f - v.y) < 0.5, `zoom=${v.zoom.toFixed(3)}`);
   await page.close();

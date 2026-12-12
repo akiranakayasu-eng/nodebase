@@ -136,7 +136,7 @@ export function RfCanvas(p: RfCanvasProps) {
         onNodesChange={onNodesChange} onConnect={onConnect} onBeforeDelete={onBeforeDelete}
         deleteKeyCode={["Backspace", "Delete"]} selectionOnDrag panOnDrag={[1]} multiSelectionKeyCode="Shift" zoomOnDoubleClick={false}
         defaultViewport={dv} fitView={!p.initialView} minZoom={0.1} maxZoom={4}
-        onMove={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })}
+        onMove={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })} onMoveEnd={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })}
         onlyRenderVisibleElements nodesConnectable elementsSelectable
         colorMode="dark" style={{ background: "var(--nb-bg)" }} />
     </div>
