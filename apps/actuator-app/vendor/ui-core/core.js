@@ -19,6 +19,8 @@ export async function loadCore(wasmBytes) {
     version: () => call('ui_version', '').version,
     /** -> new layout, or null when the operation is not allowed */
     layoutOp: (req) => call('ui_layout_op', req).layout ?? null,
+    /** Would the operation be allowed? (a dry run: nothing is changed) */
+    canLayoutOp: (req) => call('ui_layout_op', req).layout != null,
     isSingle: (registry, kind) => call('ui_layout_op', { layout: { version: 1, root: { tabs: [kind], active: 0, collapsed: false } }, registry, op: { type: 'isSingle', kind } }).result,
     /** Stored layout -> current version. Throws Error('too-new') for a newer version: keep the file as it is. */
     migrate: (input) => call('ui_migrate', { input }).layout,
