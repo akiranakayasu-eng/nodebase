@@ -18,7 +18,7 @@ const load = async () => { await p.goto(url); await canvas.waitFor(); await p.wa
 const ids = () => p.locator("[data-node]").evaluateAll((els) => els.map((e) => e.getAttribute("data-node")));
 
 async function checkSelected(id, label) {
-  const box = await p.locator(`[data-node="${id}"] rect`).first().boundingBox();
+  const box = await p.locator(`[data-node="${id}"]`).first().boundingBox();
   await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await p.waitForTimeout(300);
   if (await p.getByText("Missing plugin").count()) fail(`${label}: "Missing plugin" is shown`);
@@ -36,7 +36,7 @@ await load();
 const view = await canvas.boundingBox();
 const demo = await ids();
 for (const id of demo) {
-  const r = await p.locator(`[data-node="${id}"] rect`).first().boundingBox();
+  const r = await p.locator(`[data-node="${id}"]`).first().boundingBox();
   if (r.x < view.x || r.y < view.y || r.x + r.width > view.x + view.width || r.y + r.height > view.y + view.height) fail(`startup: node ${id} is cut off`);
 }
 // 2. selecting each demo node

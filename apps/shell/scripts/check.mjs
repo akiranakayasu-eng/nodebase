@@ -57,7 +57,7 @@ const inPage = () => {
     const fg = parse(cs.color); const bg = bgOf(e); const k = ratio(fg, bg); const px = parseFloat(cs.fontSize); const large = px >= 24 || (px >= 18.66 && Number(cs.fontWeight) >= 700);
     if (k < (large ? 3 : 4.5)) out.contrast.push(`${desc(e)} ${k.toFixed(2)}`);
   }
-  for (const t of document.querySelectorAll("[data-node] text")) { const rect = t.closest("[data-node]").querySelector("rect"); const bg = parse(getComputedStyle(rect).fill); const k = ratio(parse(getComputedStyle(t).fill), bg); if (k < 4.5) out.contrast.push(`svg:${t.textContent.slice(0, 12)} ${k.toFixed(2)}`); }
+  for (const t of document.querySelectorAll("[data-node] text")) { const rect = t.closest("[data-node]").querySelector("rect"); if (!rect) continue; const bg = parse(getComputedStyle(rect).fill); const k = ratio(parse(getComputedStyle(t).fill), bg); if (k < 4.5) out.contrast.push(`svg:${t.textContent.slice(0, 12)} ${k.toFixed(2)}`); }
   for (const e of document.querySelectorAll("#root div, #root input, #root svg")) { const r = e.getBoundingClientRect(); if (r.width * r.height < 400) continue; const c = parse(getComputedStyle(e).backgroundColor); if (c.a < 0.5) continue; const L = lum(c);
     if (out.theme === "dark" && L > 0.35) out.lightInDark.push(`${desc(e)} L=${L.toFixed(2)}`); if (out.theme === "light" && L < 0.2) out.lightInDark.push(`${desc(e)} L=${L.toFixed(2)}`); }
   return out;
@@ -110,8 +110,8 @@ const TG = { schemaVersion: 1, plugins: [], assets: [], groups: [],
 const pickFile = async (p, text) => { const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.getByRole("button", { name: "開く / Open", exact: true }).click()]); await fc.setFiles({ name: "g.json", mimeType: "application/json", buffer: Buffer.from(text) }); await p.waitForTimeout(350); };
 const loadTG = async (p, g = TG) => { await pickFile(p, JSON.stringify(g)); await p.getByText("⤢ 全体表示").click(); await p.waitForTimeout(200); };
 const nodeCount = (p) => p.locator("[data-node]").count();
-const edgeCount = (p) => p.locator("svg[data-testid=node-canvas] g > path").count();
-const port = async (p, id, side, idx) => p.locator(`[data-node="${id}"]`).evaluate((g, a) => { const cs = [...g.querySelectorAll("circle")].filter((c) => (Number(c.getAttribute("cx")) === 0) === (a.side === "in")); const r = cs[a.idx].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, { side, idx });
+const edgeCount = (p) => p.locator(".react-flow__edge-path").count();
+const port = async (p, id, side, idx) => p.locator(`[data-node="${id}"]`).evaluate((g, a) => { const cs = [...g.querySelectorAll(a.side === "in" ? ".react-flow__handle.target" : ".react-flow__handle.source")]; const r = cs[a.idx].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, { side, idx });
 const wire = async (p, from, to) => { const a = await port(p, from, "out", 0); const t = await port(p, to, "in", 0); await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move((a.x + t.x) / 2, (a.y + t.y) / 2, { steps: 4 }); await p.mouse.move(t.x, t.y, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(120); };
 const click = (p, id) => p.locator(`[data-node="${id}"]`).click({ position: { x: 40, y: 8 } });
 const keys = async (p, k) => { await p.keyboard.press(k); await p.waitForTimeout(120); };
