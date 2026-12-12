@@ -98,3 +98,15 @@ describe("param defaults", () => {
     expect(e.output("c", "out")).toBe(0);
   });
 });
+
+import { MUTE_KEY } from "../src";
+describe("mute", () => {
+  it("a muted node passes its first matching input through", () => {
+    const reg = new Registry(); for (const n of nodes) reg.registerNodeType(n);
+    const g: Graph = { schemaVersion: 2, plugins: [], assets: [], groups: [], nodes: [
+      { id: "k", type: "test.const", pos: [0, 0], params: { value: 5 } },
+      { id: "m", type: "test.add", pos: [0, 0], params: { [MUTE_KEY]: true } }], edges: [{ from: ["k", "out"], to: ["m", "a"] }] };
+    const e = createEngine(g, reg, { dt: 1 / 60, seed: 1 }); e.tick();
+    expect(e.output("m", "out")).toBe(5);
+  });
+});

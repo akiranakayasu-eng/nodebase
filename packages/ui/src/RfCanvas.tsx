@@ -28,7 +28,7 @@ export interface RfCanvasProps extends NodeCanvasProps {
 }
 
 interface PortV { name: string; color: string }
-interface NbData extends Record<string, unknown> { type: string; ins: PortV[]; outs: PortV[]; headerColor?: string; missing: boolean }
+interface NbData extends Record<string, unknown> { type: string; ins: PortV[]; outs: PortV[]; headerColor?: string; missing: boolean; muted?: boolean }
 interface FrameData extends Record<string, unknown> { label: string; color?: string }
 
 const nodeH = (d: { ins: unknown[]; outs: unknown[] }) => HEADER_H + Math.max(d.ins.length, d.outs.length, 1) * PORT_GAP + 8;
@@ -36,9 +36,9 @@ const nodeH = (d: { ins: unknown[]; outs: unknown[] }) => HEADER_H + Math.max(d.
 const NbNode = memo(function NbNode({ id, data, selected }: NodeProps) {
   const d = data as NbData; const h = nodeH(d);
   return (
-    <div className="nb-node" data-node={id} style={{ width: NODE_WIDTH, height: h, boxSizing: "border-box", position: "relative", background: "var(--nb-panel)", color: "var(--nb-fg)", borderRadius: 6,
-      border: `${selected ? 3 : 1.5}px solid ${d.missing ? "var(--nb-warn)" : selected ? "var(--nb-accent)" : "var(--nb-line)"}` }}>
-      <div className="nb-head" style={{ height: HEADER_H - 3, lineHeight: `${HEADER_H - 3}px`, padding: "0 10px", fontSize: 13, fontWeight: 600, background: d.headerColor, borderRadius: "4px 4px 0 0", whiteSpace: "nowrap", overflow: "hidden" }}>{d.missing ? "⚠ " : ""}{d.type}</div>
+    <div className="nb-node" data-node={id} style={{ width: NODE_WIDTH, height: h, boxSizing: "border-box", position: "relative", background: "var(--nb-panel)", color: "var(--nb-fg)", borderRadius: 6, opacity: d.muted ? 0.5 : 1,
+      border: `${selected ? 3 : 1.5}px ${d.muted ? "dashed" : "solid"} ${d.missing ? "var(--nb-warn)" : selected ? "var(--nb-accent)" : "var(--nb-line)"}` }}>
+      <div className="nb-head" style={{ height: HEADER_H - 3, lineHeight: `${HEADER_H - 3}px`, padding: "0 10px", fontSize: 13, fontWeight: 600, background: d.headerColor, borderRadius: "4px 4px 0 0", whiteSpace: "nowrap", overflow: "hidden" }}>{d.missing ? "⚠ " : ""}{d.muted ? "⏸ " : ""}{d.type}</div>
       {d.ins.map((p, i) => <span key={"il" + p.name} style={{ position: "absolute", left: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: 11, color: "var(--nb-muted)" }}>{p.name}</span>)}
       {d.outs.map((p, i) => <span key={"ol" + p.name} style={{ position: "absolute", right: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: 11, color: "var(--nb-muted)" }}>{p.name}</span>)}
       {d.ins.map((p, i) => <Handle key={"i" + p.name} type="target" id={p.name} position={Position.Left} style={{ top: HEADER_H + PORT_GAP * (i + 0.5), width: PORT_R * 2, height: PORT_R * 2, background: p.color, border: "none" }} />)}
@@ -83,11 +83,11 @@ export function RfCanvas(p: RfCanvasProps) {
       const ins = def ? def.inputs(n.params) : gp ? gp.inputs.map((name) => ({ name, type: "bundle" })) : [];
       const outs = def ? def.outputs(n.params) : gp ? gp.outputs.map((name) => ({ name, type: "bundle" })) : [];
       const sel = p.selection.has(n.id);
-      const sig = n.type + "|" + ins.map((x) => x.name + x.type).join(",") + "|" + outs.map((x) => x.name + x.type).join(",");
+      const muted = n.params["$mute"] === true; const sig = (muted ? "M" : "") + n.type + "|" + ins.map((x) => x.name + x.type).join(",") + "|" + outs.map((x) => x.name + x.type).join(",");
       const hit = c.get(n.id); seen.add(n.id);
       if (hit && hit.x === n.pos[0] && hit.y === n.pos[1] && hit.sel === sel && hit.sig === sig) { out.push(hit.node); continue; }
       const colorOf = (side: "in" | "out", q: { name: string; type: string }) => pl?.portColor?.({ id: n.id, type: n.type }, side, q) ?? portColor[q.type] ?? portColor.bundle;
-      const data: NbData = { type: n.type, ins: ins.map((q) => ({ name: q.name, color: colorOf("in", q) })), outs: outs.map((q) => ({ name: q.name, color: colorOf("out", q) })), headerColor: pl?.nodeColor?.(n.type), missing: !def && !gp };
+      const data: NbData = { type: n.type, ins: ins.map((q) => ({ name: q.name, color: colorOf("in", q) })), outs: outs.map((q) => ({ name: q.name, color: colorOf("out", q) })), headerColor: pl?.nodeColor?.(n.type), missing: !def && !gp, muted };
       const node: Node = { id: n.id, type: "nb", position: { x: n.pos[0], y: n.pos[1] }, selected: sel, data, initialWidth: NODE_WIDTH, initialHeight: nodeH(data) };
       c.set(n.id, { x: n.pos[0], y: n.pos[1], sel, sig, node }); out.push(node);
     }

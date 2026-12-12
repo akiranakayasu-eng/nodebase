@@ -17,6 +17,7 @@ function binary(type: string, f: (a: number, b: number) => number): NodeTypeDef 
 const nodes: NodeTypeDef[] = [
   { type: "std.const", params: [{ name: "value", default: 0 }, { name: "length", default: 1 }], inputs: () => [], outputs: () => out,
     evaluate: (c) => { c.outputs.out = new Float32Array(Math.max(1, Number(c.params.length ?? 1))).fill(Number(c.params.value ?? 0)); } },
+  { type: "std.reroute", params: [], inputs: () => [bundle("in", one(0))], outputs: () => out, evaluate: (c) => { c.outputs.out = c.inputs.in; } },
   binary("std.add", (a, b) => a + b),
   binary("std.mul", (a, b) => a * b),
   { type: "std.mix", params: [], inputs: () => [bundle("a", one(0)), bundle("b", one(1)), bundle("t", one(0))], outputs: () => out,

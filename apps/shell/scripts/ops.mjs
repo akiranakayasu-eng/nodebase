@@ -233,6 +233,18 @@ await guard("insert-on-line-and-reasons", async () => {
   await p.close();
 });
 
+await guard("mute-and-reroute", async () => {
+  const p = await open(1440, 900); await loadTG(p);
+  await clickBody(p, "c1"); await keys(p, "m");
+  const dashed = await p.locator('[data-node="c1"]').evaluate((e) => getComputedStyle(e).borderTopStyle); if (dashed !== "dashed") fail(`M did not mark the node as muted (border ${dashed})`);
+  await keys(p, "Control+z"); const back = await p.locator('[data-node="c1"]').evaluate((e) => getComputedStyle(e).borderTopStyle); if (back === "dashed") fail("Undo did not unmute");
+  await keys(p, "Control+Shift+z"); await keys(p, "m"); const off = await p.locator('[data-node="c1"]').evaluate((e) => getComputedStyle(e).borderTopStyle); if (off === "dashed") fail("M again did not unmute");
+  const n0 = await nodeCount(p); const cv = await p.getByTestId("node-canvas").boundingBox();
+  await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor(); await p.getByPlaceholder("検索 / Search", { exact: true }).fill("reroute"); await p.keyboard.press("Enter"); await p.waitForTimeout(250);
+  if (await nodeCount(p) !== n0 + 1) fail("could not add a reroute node");
+  await p.close();
+});
+
 await b.close(); srv.close();
 fails.push(...[...new Set(errors)].slice(0, 10).map((e) => `console/page error ${e}`));
 console.log(JSON.stringify({ failCount: fails.length }));

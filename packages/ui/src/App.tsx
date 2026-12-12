@@ -75,6 +75,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return; // typing must not delete nodes or undo the graph
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); doUndo(e.shiftKey); }
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "m" && selection.size) { const ids = [...selection]; const mute = !ids.every((id) => graph.nodes.find((n) => n.id === id)?.params["$mute"] === true); history.batch("mute", () => { for (const id of ids) history.setParam(id, "$mute", mute ? true : false); }); force(); say(mute ? "ミュートしました（M で戻す）/ Muted (M to undo)" : "ミュートを解除しました / Unmuted"); }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "c" && selection.size) { e.preventDefault(); copySelection(graph, selection); say("コピーしました / Copied"); }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "v") { e.preventDefault(); const ids = pasteClip(graph, history); if (ids.length) { setSelection(new Set(ids) as typeof selection); force(); } }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d" && selection.size) { e.preventDefault(); const ids = duplicateSelection(graph, history, selection); if (ids.length) { setSelection(new Set(ids) as typeof selection); force(); } }
@@ -106,7 +107,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
       {notice && <div role="status" data-testid="notice" style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 16, padding: "8px 14px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-accent)", borderRadius: 8, zIndex: 7, fontSize: 13 }}>{notice}</div>}
       {guide && <div role="note" data-testid="start-guide" style={{ position: "absolute", left: 12, bottom: 12, maxWidth: 320, padding: "10px 12px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-accent)", borderRadius: 8, zIndex: 6, fontSize: 13, lineHeight: 1.5 }}>
         <b>ここから始める / Getting started</b>
-        <ul style={{ margin: "6px 0", paddingLeft: 18 }}><li>左の一覧からノードをドラッグ（またはクリック）で追加 / drag a node from the list</li><li>空きをダブルクリックで検索して追加 / double-click empty space</li><li>丸から丸へドラッグで線をつなぐ / drag from dot to dot</li><li>選んで Delete で削除、↶ で元に戻す / Delete removes, ↶ undoes</li></ul>
+        <ul style={{ margin: "6px 0", paddingLeft: 18 }}><li>左の一覧からノードをドラッグ（またはクリック）で追加 / drag a node from the list</li><li>空きをダブルクリックで検索して追加 / double-click empty space</li><li>丸から丸へドラッグで線をつなぐ / drag from dot to dot</li><li>選んで M でミュート（ノードを素通しにする）/ M mutes</li><li>選んで Delete で削除、↶ で元に戻す / Delete removes, ↶ undoes</li></ul>
         <button onClick={closeGuide} style={{ padding: "4px 10px", color: "var(--nb-fg)", background: "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>閉じる / Close</button></div>}
       {addAt && <AddNodeMenu graph={graph} registry={registry} history={history} at={addAt.world} screen={addAt.screen} onClose={() => setAddAt(null)} onChange={force} />}
     </div>,
