@@ -24,3 +24,20 @@ export function saveLayout(graph: Graph, appId: string, layout: unknown): void {
 export function loadLayout(graph: Graph, appId: string): unknown | undefined {
   return (graph.app?.[appId] as { layout?: unknown } | undefined)?.layout;
 }
+
+/** ui-core layout JSON (version 1). Every Area needs tabs/active/collapsed or the core resets it as a bad shape. */
+export interface UiCoreArea { tabs: string[]; active: number; collapsed: boolean }
+export type UiCoreNode = UiCoreArea | { axis: "h" | "v"; ratio: number; a: UiCoreNode; b: UiCoreNode };
+export interface UiCoreLayout { version: 1; root: UiCoreNode }
+const area = (tabs: string[]): UiCoreArea => ({ tabs, active: 0, collapsed: false });
+
+/** Standard layout from the panels' `slot`: "side" panels become tabs of the right area, "bottom" a bottom area, "top" a top area; the first panel not in a slot is the main area. */
+export function standardLayout(panels: Map<string, PanelDef>, main: string): UiCoreLayout {
+  const bySlot = (s: string) => [...panels.values()].filter((p) => p.slot === s && p.id !== main).map((p) => p.id);
+  const side = bySlot("side"), bottom = bySlot("bottom"), top = bySlot("top");
+  let center: UiCoreNode = area([main]);
+  if (top.length) center = { axis: "v", ratio: 0.15, a: area(top), b: center };
+  if (bottom.length) center = { axis: "v", ratio: 0.75, a: center, b: area(bottom) };
+  const root: UiCoreNode = side.length ? { axis: "h", ratio: 0.7, a: center, b: area(side) } : center;
+  return { version: 1, root };
+}

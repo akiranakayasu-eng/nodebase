@@ -6,7 +6,7 @@ import { Registry, createHistory, type PanelDef, type PanelApi } from "../../../
 import { stdPlugin } from "../../../packages/std/src";
 import { testlabPlugin, demoGraph } from "../../../packages/testlab/src";
 import { NodeCanvas, Inspector, clear } from "./panels";
-import { toUiCoreRegistry, toHostPanels, saveLayout, loadLayout } from "../bridge";
+import { toUiCoreRegistry, toHostPanels, saveLayout, loadLayout, standardLayout } from "../bridge";
 // @ts-expect-error plain ES modules pinned from ui-core (see vendor/ui-core/VERSION)
 import { loadCore } from "./vendor/ui-core/core.js";
 // @ts-expect-error
@@ -16,13 +16,13 @@ import wasmUrl from "./vendor/ui-core/ui_core.wasm?url";
 const APP_ID = "demo";
 const registry = new Registry(); registry.use(stdPlugin); registry.use(testlabPlugin);
 const graph = demoGraph(); const history = createHistory(graph);
-let selection = clear(); const subs = new Set<() => void>(); const bump = () => subs.forEach((f) => f());
+let selection = clear(); let view: { x: number; y: number; zoom: number } | undefined; // kept here so re-mounting the panel keeps pan/zoom const subs = new Set<() => void>(); const bump = () => subs.forEach((f) => f());
 function useBump() { const [, set] = useState(0); useEffect(() => { const f = () => set((n) => n + 1); subs.add(f); return () => { subs.delete(f); }; }, []); }
 
 function CanvasPanel() {
   useBump(); const box = useRef<HTMLDivElement>(null); const [size, setSize] = useState({ w: 0, h: 0 });
   useEffect(() => { const ro = new ResizeObserver(() => setSize({ w: box.current!.clientWidth, h: box.current!.clientHeight })); ro.observe(box.current!); return () => ro.disconnect(); }, []);
-  return <div ref={box} style={{ position: "absolute", inset: 0 }}>{size.w > 0 && <NodeCanvas graph={graph} registry={registry} history={history} selection={selection} onSelection={(s) => { selection = s; bump(); }} onChange={bump} width={size.w} height={size.h} />}</div>;
+  return <div ref={box} style={{ position: "absolute", inset: 0 }}>{size.w > 0 && <NodeCanvas graph={graph} registry={registry} history={history} selection={selection} onSelection={(s) => { selection = s; bump(); }} onChange={bump} initialView={view} onViewChange={(v) => { view = v; }} width={size.w} height={size.h} />}</div>;
 }
 function InspectorPanel() { useBump(); return <Inspector graph={graph} registry={registry} history={history} selectedId={[...selection][0]} onChange={bump} />; }
 
@@ -31,8 +31,9 @@ const panels = new Map<string, PanelDef>([["canvas", reactPanel("canvas", "Canva
 
 const core = await loadCore(await (await fetch(wasmUrl)).arrayBuffer());
 const reg = toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 }, inspector: { maxInstances: 1 } });
-const standard = { version: 1, root: { axis: "h", ratio: 0.7, a: { tabs: ["canvas"], active: 0, collapsed: false }, b: { tabs: ["inspector"], active: 0, collapsed: false } } };
-const saved = loadLayout(graph, APP_ID) ?? JSON.parse(localStorage.getItem("nodebase-demo-layout") ?? "null");
+const standard = standardLayout(panels, "canvas");
+let local: unknown = null; try { local = JSON.parse(localStorage.getItem("nodebase-demo-layout") ?? "null"); } catch { /* broken saved layout: use the standard one */ }
+const saved = loadLayout(graph, APP_ID) ?? local;
 const layout = core.validate({ input: saved ?? standard, registry: reg, standard }).layout;
 const host = toHostPanels(panels, () => ({} as PanelApi));
 const api = createRenderer({ core, registry: reg, panels: host, root: document.getElementById("root"), layout, onChange: (l: unknown) => { saveLayout(graph, APP_ID, l); localStorage.setItem("nodebase-demo-layout", JSON.stringify(l)); (window as any).__layout = l; } });

@@ -12,6 +12,8 @@ export interface NodeCanvasProps {
   onChange(): void;
   width: number; height: number;
   /** double-click on empty canvas: ask the host to open the add-node menu at this world position */
+  /** Optional: keep the view (pan/zoom) across unmount/mount (e.g. when a host re-mounts panels). */
+  initialView?: Viewport; onViewChange?(v: Viewport): void;
   onAddRequest?(world: { x: number; y: number }, screen: { x: number; y: number }): void;
 }
 
@@ -41,10 +43,11 @@ type Drag =
   | { kind: "wire"; fromNode: string; fromPort: string; cur: { x: number; y: number } };
 
 export function NodeCanvas(p: NodeCanvasProps) {
-  const [vp, setVp] = useState<Viewport>({ x: 40, y: 40, zoom: 1 });
+  const [vp, setVpRaw] = useState<Viewport>(p.initialView ?? { x: 40, y: 40, zoom: 1 });
+  const setVp = (f: Viewport | ((v: Viewport) => Viewport)) => setVpRaw((v) => { const n = typeof f === "function" ? f(v) : f; p.onViewChange?.(n); return n; });
   const [drag, setDrag] = useState<Drag | null>(null);
   const svg = useRef<SVGSVGElement>(null);
-  const fitted = useRef(false);
+  const fitted = useRef(!!p.initialView);
   const ui = useMemo(() => toUi(p.graph, p.registry), [p.graph, p.registry, p.graph.nodes.length, p.graph.edges.length, JSON.stringify(p.graph.nodes.map((n) => n.pos))]);
 
   const doFit = () => setVp(fitView(ui.nodes.map((n) => ({ x: n.pos[0], y: n.pos[1], ...nodeSize(n) })), p.width, p.height));

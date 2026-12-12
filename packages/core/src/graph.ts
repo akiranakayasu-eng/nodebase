@@ -50,13 +50,20 @@ export function migrate(raw: any): Graph {
     }
     return { ...n, pos, params, ...(tracks ? { tracks } : {}) };
   });
+  const plugins = arr("plugins").map((x, i) => { if (!x || typeof x !== "object" || typeof x.id !== "string") throw new Error(`invalid graph: plugin #${i} needs a string id`); return x; });
+  const groups = arr("groups").map((x, i) => { if (!x || typeof x !== "object" || Array.isArray(x) || typeof x.id !== "string") throw new Error(`invalid graph: group #${i} needs a string id`); return x; });
+  const assets = arr("assets").map((x, i) => { if (!x || typeof x !== "object") throw new Error(`invalid graph: asset #${i} is not an object`); return x; });
+  if (raw.app !== undefined && (!raw.app || typeof raw.app !== "object" || Array.isArray(raw.app))) throw new Error("invalid graph: app must be an object");
+  const seenEdges = new Set<string>();
   const edges: EdgeData[] = arr("edges").map((e, i) => {
     const ok = (x: any) => Array.isArray(x) && x.length === 2 && typeof x[0] === "string" && typeof x[1] === "string";
     if (!e || !ok(e.from) || !ok(e.to)) throw new Error(`invalid graph: edge #${i} needs from/to [node, port]`);
     if (!ids.has(e.from[0]) || !ids.has(e.to[0])) throw new Error(`invalid graph: edge #${i} refers to an unknown node`);
+    if (e.from[0] === e.to[0]) throw new Error(`invalid graph: edge #${i} connects node "${e.from[0]}" to itself`);
+    const key = JSON.stringify([e.from, e.to]); if (seenEdges.has(key)) throw new Error(`invalid graph: edge #${i} is a duplicate`); seenEdges.add(key);
     return { from: [e.from[0], e.from[1]], to: [e.to[0], e.to[1]] };
   });
-  return { schemaVersion: SCHEMA_VERSION, plugins: arr("plugins"), nodes, edges, groups: arr("groups"), assets: arr("assets"), ...(raw.app && typeof raw.app === "object" && !Array.isArray(raw.app) ? { app: raw.app } : {}) };
+  return { schemaVersion: SCHEMA_VERSION, plugins, nodes, edges, groups, assets, ...(raw.app ? { app: raw.app } : {}) };
 }
 
 const sortKeys = (o: Record<string, unknown>) => Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]]));

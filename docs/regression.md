@@ -20,6 +20,9 @@ Add every issue reported by Akira or found on the real device as one line and tu
 | 12/11 | ダークで「全停止」の文字が読みにくい（白×珊瑚 3.1:1） | 文字色が固定の白 | check.mjs 表の「low contrast」（4.5:1） |
 | 全停止（Akira 12/11） | 全停止を押してもシミュレーションが止まらなかった（ジョブだけ止めていた） | smoke.mjs: 全停止後に tick が増えない → 実行で再開 |
 | タイムライン（キー） | キーを打つ・並べ替え・補間・Undo が壊れる | edge.test.ts の tracks、smoke.mjs のキー追加と削除 |
+| 配置の作り直しで視点が戻る（Sonnet 確認 2） | 分割線やタブの操作でキャンバスのズーム・位置が初期に戻る | demo/check.mjs: ズーム後に分割線を動かしても大きさが変わらない |
+| 壊れた保存データ（確認 8） | plugins/groups/assets の壊れた中身、app が配列、自己ループ、重複辺で例外・保存失敗 | migrate.test.ts の「broken files」 |
+| 橋の配置の形（確認 7） | collapsed が無い配置は ui-core が壊れた形として標準に戻す | bridge.test.ts の standardLayout |
 
 ## 毎回見る基本の条件（スイープが自動で見る）
 - 幅 900 / 1024 / 1180 / 1280 / 1440 / 1600 / 1920 で、ページがはみ出さない、全ノードがキャンバスに収まる。

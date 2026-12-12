@@ -18,10 +18,17 @@ const bb = async (sel) => JSON.stringify(await p.locator(sel).first().boundingBo
 console.log("boxes lfo", await bb("[data-node=lfo]"), "body", await bb(".uw-body"), "svg", await bb(".uw-body svg"), "area", await bb(".uw-area"));
 await p.locator("[data-node=lfo]").click({ position: { x: 40, y: 10 }, timeout: 4000 }).catch(() => fail("cannot click lfo"));
 await p.waitForFunction(() => document.body.innerText.includes("testlab.lfo") || document.body.innerText.includes("lfo"), null, { timeout: 3000 }).catch(() => fail("inspector did not show the selected node"));
+// the canvas view (pan/zoom) must survive the re-mount that a divider drag causes
+await p.mouse.move(300, 400); await p.mouse.wheel(0, -300); await p.waitForTimeout(150);
+const viewT = async () => p.locator("[data-node=lfo]").first().getAttribute("transform");
+const nodeBox = async () => JSON.stringify(await p.locator("[data-node=lfo]").first().boundingBox());
+const zoomedBox = await nodeBox();
 // drag the divider: the layout is accepted by the core and saved into graph.app.demo.layout
 const dv = await p.locator(".uw-divider").first().boundingBox();
 await p.mouse.move(dv.x + 2, dv.y + 100); await p.mouse.down(); await p.mouse.move(dv.x - 200, dv.y + 100, { steps: 6 }); await p.mouse.up();
 await p.waitForTimeout(200);
+const afterBox = JSON.parse(await nodeBox()), zb = JSON.parse(zoomedBox);
+if (Math.abs(afterBox.width - zb.width) > 1) fail(`zoom was lost by the divider drag: ${zb.width} -> ${afterBox.width}`);
 const saved = await p.evaluate(() => window.__demo.graph.app?.demo?.layout?.root?.ratio); if (!(saved < 0.65 && saved > 0.05)) fail(`ratio not saved: ${saved}`);
 // reload: layout survives; unknown/broken layout resets to the standard one through the core
 await p.reload(); await p.waitForSelector("[data-node]");

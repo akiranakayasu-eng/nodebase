@@ -16,3 +16,17 @@ describe("format migration", () => {
     expect(() => loadGraph(JSON.stringify({ schemaVersion: SCHEMA_VERSION + 1, nodes: [], edges: [] }))).toThrow(/newer/);
   });
 });
+
+describe("broken files are refused with a clear message", () => {
+  const bad = (o: object) => () => loadGraph(JSON.stringify({ schemaVersion: SCHEMA_VERSION, nodes: [], edges: [], ...o }));
+  it("plugins / groups / assets entries, app, self-loops and duplicate edges", () => {
+    expect(bad({ plugins: [null] })).toThrow(/plugin #0/);
+    expect(bad({ groups: [5, null] })).toThrow(/group #0/);
+    expect(bad({ assets: [1] })).toThrow(/asset #0/);
+    expect(bad({ app: [] })).toThrow(/app must be an object/);
+    const n = [{ id: "a", type: "t", pos: [0, 0], params: {} }, { id: "b", type: "t", pos: [0, 0], params: {} }];
+    expect(bad({ nodes: n, edges: [{ from: ["a", "o"], to: ["a", "i"] }] })).toThrow(/itself/);
+    const e = { from: ["a", "o"], to: ["b", "i"] };
+    expect(bad({ nodes: n, edges: [e, e] })).toThrow(/duplicate/);
+  });
+});
