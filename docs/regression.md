@@ -27,6 +27,7 @@ Add every issue reported by Akira or found on the real device as one line and tu
 | Undo 1 本の持ち主（設計書 S4） | 2 文書の編集が作った順に戻らない／持ち主以外が戻る | demo/check.mjs（one.undo の順序）、history.test.ts（onStep・dropOldest） |
 | 未知の kind の保存（設計書 S4） | 足りないプラグインのタブで配置全体が標準に戻る・保存で消える | demo/check.mjs: 未知 kind のタブが残る |
 | 保存形式 v3 | 複数グラフ・docs・app が往復で崩れる／v2 が main に移らない | project.test.ts |
+| ノード画面は React Flow（Akira 12/12） | 見える範囲だけ描くので、拡大後に選んだノードが DOM に無い／全体表示のボタンがノードに重なる／サイズ変化で全体表示が崩れる | smoke.mjs（拡大後に全体表示）、check.mjs（42 通り、ボタンの重なり）、RfCanvas の再フィット |
 
 ## 毎回見る基本の条件（スイープが自動で見る）
 - 幅 900 / 1024 / 1180 / 1280 / 1440 / 1600 / 1920 で、ページがはみ出さない、全ノードがキャンバスに収まる。

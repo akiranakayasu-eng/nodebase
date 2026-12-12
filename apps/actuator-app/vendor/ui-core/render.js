@@ -1,6 +1,6 @@
 // Reference browser renderer for ui-core layouts (app-neutral, plain ES module, no dependencies).
 // The renderer owns DOM only. Layout changes go through the core; panel contents come from the host:
-//   panels.get(kind) -> { title, mount(container, ctx) -> dispose }   (docs/spec/embedding.md section 2)
+//   panels.get(kind) -> { title, mount(container, ctx) -> dispose }, ctx = { kind, area, tabId } (tabId is null for version 1 layouts)   (docs/spec/embedding.md section 2)
 
 /** Path of every area ("" is the root, then 'a'/'b' per split), in reading order. Pure. */
 export function areaPaths(node, path = '') {
@@ -52,7 +52,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     if (!m) {
       const body = el('div', 'uw-content');
       const p = panels.get(kind);
-      m = { body, dispose: (p && p.mount(body, { kind, area: path })) || (() => {}) };
+      m = { body, dispose: (p && p.mount(body, { kind, area: path, tabId: typeof tab === 'string' ? null : tab.id })) || (() => {}) };
       live.set(key, m);
     }
     return m;
