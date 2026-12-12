@@ -1,3 +1,4 @@
+import { sampleTrack } from "./tracks";
 import type { EdgeData, Graph, NodeData } from "./graph";
 import type { Registry, EvalCtx } from "./registry";
 
