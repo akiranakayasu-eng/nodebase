@@ -17,11 +17,15 @@ export interface AppProps {
   theme?: ThemeName;
   /** Optional host layout. Receives the four main parts as ReactNodes (library, canvas, inspector, scope) and arranges them; the default is the built-in 4-panel layout. */
   layout?: (slots: AppSlots) => ReactNode;
+  /** Optional: how the host makes a document's history (e.g. with `onStep`, so the host can keep ONE undo sequence for several documents). */
+  historyFor?: (graph: Graph, owner: string) => ReturnType<typeof createHistory>;
+  /** Optional: the host's one Undo/Redo (replaces this editor's own Ctrl+Z handling). */
+  undoRedo?: (redo: boolean) => void;
 }
 export interface AppSlots { library: ReactNode; canvas: ReactNode; inspector: ReactNode; scope: ReactNode }
 
 /** Whole editor: top bar, node canvas, inspector, and the registered panels (slot "side"/"bottom"). */
-export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "dark", layout }: AppProps) {
+export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, historyFor, undoRedo }: AppProps) {
   const [theme, setTheme] = useState<ThemeName>(themeProp);
   // Tell the desktop shell (if any) so the window title bar matches.
   useEffect(() => { (globalThis as unknown as { nodebaseWindow?: { setTheme(t: string): void } }).nodebaseWindow?.setTheme(theme); }, [theme]);
@@ -29,7 +33,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const [selection, setSelection] = useState<Selection>(clear());
   const [mode, setMode] = useState<"sim" | "device" | "both">("sim");
   const [rev, setRev] = useState(0);
-  const history = useMemo(() => createHistory(graph), [graph, rev]);
+  const history = useMemo(() => (historyFor ? historyFor(graph, "main") : createHistory(graph)), [graph, rev]);
   // Live engine: rebuilt when the graph structure or parameters change; ticks at 44 Hz while running.
   // Parameter edits of plain nodes do NOT rebuild the engine (that would reset time and every node's state); they just re-evaluate that node.
   const key = JSON.stringify([rev, graph.nodes.map((n) => [n.id, n.type, n.type.startsWith("group:") ? n.params : null]), graph.edges, graph.groups]);
@@ -62,7 +66,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return; // typing must not delete nodes or undo the graph
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) history.redo(); else history.undo(); force(); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (undoRedo) undoRedo(e.shiftKey); else if (e.shiftKey) history.redo(); else history.undo(); force(); }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "g" && selection.size > 0) { e.preventDefault(); doGroup(); }
       if (e.key === "Delete" || e.key === "Backspace") { for (const id of selection) history.removeNode(id); setSelection(clear()); force(); }
     };

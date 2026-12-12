@@ -11,4 +11,5 @@ const graph: Graph = demoGraph();
 app.extend?.(graph);
 const runJobInWorker = createWorkerRunner(() => app.spawnWorker() as never);
 const jobs = Object.fromEntries(app.jobIds.map((id) => [id, runJobInWorker(id)]));
-createRoot(document.getElementById("root")!).render(<App graph={graph} registry={registry} jobs={jobs as never} layout={app.makeLayout(graph)} />);
+const host = await app.makeHost(graph);
+createRoot(document.getElementById("root")!).render(<App graph={graph} registry={registry} jobs={jobs as never} layout={host.layout} historyFor={host.historyFor} undoRedo={host.undoRedo} />);

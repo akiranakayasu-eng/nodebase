@@ -20,11 +20,15 @@ const area = (tab: string) => ({ tabs: [{ id: `t-${tab}`, kind: tab }], active: 
 /** Standard arrangement: [library | canvas | inspector] over scope. */
 export const standard = { version: 2, root: { axis: "v", ratio: 0.78, a: { axis: "h", ratio: 0.8, a: { axis: "h", ratio: 0.22, a: area("library"), b: area("canvas") }, b: area("inspector") }, b: area("scope") } };
 
-export function makeLayout(graph: Graph): (slots: AppSlots) => ReactNode {
-  return function UiCoreLayout(slots: AppSlots) { return <Host graph={graph} slots={slots} />; };
+export function makeLayout(graph: Graph, core: UiCore): (slots: AppSlots) => ReactNode {
+  return function UiCoreLayout(slots: AppSlots) { return <Host graph={graph} core={core} slots={slots} />; };
 }
+/** The ui-core wasm wrapper (plain JS module, typed structurally here). */
+export type UiCore = any;
+/** Load the pinned ui-core wasm once. */
+export async function loadUiCore(): Promise<UiCore> { return loadCore(await (await fetch(wasmUrl)).arrayBuffer()); }
 
-function Host({ graph, slots }: { graph: Graph; slots: AppSlots }) {
+function Host({ graph, core, slots }: { graph: Graph; core: UiCore; slots: AppSlots }) {
   const root = useRef<HTMLDivElement>(null);
   const [boxes, setBoxes] = useState<Record<string, HTMLElement>>({});
   const [failed, setFailed] = useState<string | null>(null);
@@ -33,7 +37,6 @@ function Host({ graph, slots }: { graph: Graph; slots: AppSlots }) {
     let dead = false; let r: { destroy(): void } | undefined;
     (async () => {
       try {
-        const core = await loadCore(await (await fetch(wasmUrl)).arrayBuffer());
         const reg = toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 } });
         const loaded = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? standard, registry: reg, standard });
         if (dead || !root.current) return;
@@ -42,7 +45,7 @@ function Host({ graph, slots }: { graph: Graph; slots: AppSlots }) {
       } catch (e) { setFailed(String(e)); }
     })();
     return () => { dead = true; r?.destroy(); };
-  }, [graph, panels]);
+  }, [graph, core, panels]);
   return <>
     <style>{CSS}</style>
     <div ref={root} data-testid="uicore-root" style={{ position: "absolute", inset: 0, display: "flex" }} />
