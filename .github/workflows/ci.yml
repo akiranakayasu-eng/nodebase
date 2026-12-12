@@ -26,6 +26,8 @@ jobs:
         working-directory: apps/shell
       - run: node scripts/check.mjs
         working-directory: apps/shell
+      - run: node scripts/ops.mjs
+        working-directory: apps/shell
       - run: node apps/actuator-app/demo/check.mjs
       - uses: actions/upload-artifact@v4
         if: always()
