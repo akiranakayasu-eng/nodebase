@@ -93,7 +93,7 @@ await guard("move-add-group", async () => {
   const n0 = await nodeCount(p); const cv = await p.getByTestId("node-canvas").boundingBox();
   await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor(); await p.getByPlaceholder("検索 / Search", { exact: true }).fill("std.add"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
   if (await nodeCount(p) !== n0 + 1) fail(`add from the menu: ${n0} → ${await nodeCount(p)}`);
-  await keys(p, "Control+z"); if (await nodeCount(p) !== n0) { const d = await p.evaluate(() => ({ dialog: document.querySelectorAll('[role=dialog]').length, active: document.activeElement?.tagName, log: JSON.stringify(window.__nbUndo) })); await p.waitForTimeout(500); fail(`undo of add did not remove the node (nodes ${await nodeCount(p)}, ${JSON.stringify(d)})`); }
+  await keys(p, "Control+z"); if (await nodeCount(p) !== n0) { const d = await p.evaluate(() => ({ dialog: document.querySelectorAll('[role=dialog]').length, active: document.activeElement?.tagName })); await p.waitForTimeout(500); fail(`undo of add did not remove the node (nodes ${await nodeCount(p)}, ${JSON.stringify(d)})`); }
   await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift"); await keys(p, "Control+g");
   if (await nodeCount(p) !== n0 - 1) fail(`Ctrl+G group: ${n0} → ${await nodeCount(p)}`);
   await keys(p, "Control+z"); if (await nodeCount(p) !== n0) fail("undo of grouping did not restore the nodes");

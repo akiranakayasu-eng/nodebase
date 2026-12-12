@@ -11,12 +11,13 @@ export interface UiCoreHistoryApi {
   historyRemoveOwner(id: number, owner: string): unknown;
 }
 
-export function createOneUndo(core: UiCoreHistoryApi, capacity = 200) {
+export function createOneUndo(core: UiCoreHistoryApi, capacity = 100000) {
   const id = core.historyNew(capacity);
   const owners = new Map<string, Hist>();
   /** Every owner's history reports its new steps here (merged steps report nothing, so both sides stay in step). */
   const onStep = (owner: string) => (s: HistoryStep) => {
-    for (const d of core.historyPush(id, { owner, label: s.label, ...(s.key ? { group: s.key } : {}) })) owners.get(d.owner ?? "")?.dropOldest(); // capacity: the oldest step is gone for its owner too
+    // `dropped` also lists redo steps cut off by this push; each owner's history already clears those itself, so it is ignored (capacity is so large it is never reached).
+    core.historyPush(id, { owner, label: s.label, ...(s.key ? { group: s.key } : {}) });
   };
   return {
     onStep,
@@ -24,7 +25,7 @@ export function createOneUndo(core: UiCoreHistoryApi, capacity = 200) {
     attach(owner: string, h: Hist) { owners.set(owner, h); },
     /** The document was closed or replaced: its steps leave the shared sequence. */
     detach(owner: string) { owners.delete(owner); core.historyRemoveOwner(id, owner); },
-    undo(): string | null { const { step } = core.historyUndo(id); (((globalThis as any).__nbUndo ??= []) as unknown[]).push({ step, has: owners.has(step?.owner ?? ""), can: owners.get(step?.owner ?? "")?.canUndo }); if (!step) return null; const h = owners.get(step.owner ?? ""); if (!h || !h.canUndo) { core.historyFail(id, "undo"); return null; } h.undo(); return step.owner ?? null; },
+    undo(): string | null { const { step } = core.historyUndo(id); if (!step) return null; const h = owners.get(step.owner ?? ""); if (!h || !h.canUndo) { core.historyFail(id, "undo"); return null; } h.undo(); return step.owner ?? null; },
     redo(): string | null { const { step } = core.historyRedo(id); if (!step) return null; const h = owners.get(step.owner ?? ""); if (!h || !h.canRedo) { core.historyFail(id, "redo"); return null; } h.redo(); return step.owner ?? null; },
   };
 }
