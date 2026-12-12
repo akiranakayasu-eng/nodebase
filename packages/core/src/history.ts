@@ -7,7 +7,9 @@ interface Cmd { label: string; key?: string; t: number; do(): void; undo(): void
 
 const same = (a: EdgeData, b: EdgeData) => a.from[0] === b.from[0] && a.from[1] === b.from[1] && a.to[0] === b.to[0] && a.to[1] === b.to[1];
 
-export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?: number; max?: number } = {}) {
+/** A step as seen by a host that keeps ONE undo sequence for the whole app (ui-core): `merged` steps do not add a new entry. */
+export interface HistoryStep { label: string; /** grouping key (e.g. a slider being dragged) */ key?: string }
+export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?: number; max?: number; onStep?: (s: HistoryStep) => void } = {}) {
   const now = opts.now ?? (() => Date.now());
   const mergeMs = opts.mergeMs ?? 500;
   const max = opts.max ?? 200;
@@ -24,6 +26,7 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
       last.t = c.t;
     } else {
       done.push(c);
+      opts.onStep?.({ label: c.label, key: c.key });
       if (done.length > max) done.shift();
     }
     undone = [];
@@ -114,6 +117,8 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
         undo: () => { graph.nodes = oldNodes.slice(); graph.edges = oldEdges.slice(); (graph.groups as GroupDef[]).splice((graph.groups as GroupDef[]).indexOf(def), 1); } });
       return instanceId;
     },
+    /** The shared undo sequence dropped this owner's oldest step (capacity): forget it here too. */
+    dropOldest() { done.shift(); },
     undo() { const c = done.pop(); if (c) { c.undo(); undone.push(c); } },
     redo() { const c = undone.pop(); if (c) { c.do(); done.push(c); } },
     get canUndo() { return done.length > 0; },

@@ -26,6 +26,15 @@ const bb = async (sel) => JSON.stringify(await p.locator(sel).first().boundingBo
 console.log("boxes lfo", await bb("[data-node=lfo]"), "body", await bb(".uw-body"), "svg", await bb(".uw-body svg"), "area", await bb(".uw-area"));
 await p.locator("[data-node=lfo]").click({ position: { x: 40, y: 10 }, timeout: 4000 }).catch(() => fail("cannot click lfo"));
 await p.waitForFunction(() => document.body.innerText.includes("testlab.lfo") || document.body.innerText.includes("lfo"), null, { timeout: 3000 }).catch(() => fail("inspector did not show the selected node"));
+// ONE undo: edits in two documents are undone in the order they were made, each by its own owner
+{ const r = await p.evaluate(() => { const d = window.__demo; const A = d.editors.canvas, B = d.editors["canvas-b"];
+    const a0 = A.graph.nodes.find((n) => n.id === "lfo").pos.slice(), b0 = B.graph.nodes.find((n) => n.id === "l2").pos.slice();
+    A.history.moveNode("lfo", [a0[0] + 50, a0[1]]); B.history.moveNode("l2", [b0[0] + 70, b0[1]]);
+    const moved = [A.graph.nodes.find((n) => n.id === "lfo").pos[0] - a0[0], B.graph.nodes.find((n) => n.id === "l2").pos[0] - b0[0]];
+    const o1 = d.one.undo(); const afterFirst = [A.graph.nodes.find((n) => n.id === "lfo").pos[0] - a0[0], B.graph.nodes.find((n) => n.id === "l2").pos[0] - b0[0]];
+    const o2 = d.one.undo(); const afterSecond = [A.graph.nodes.find((n) => n.id === "lfo").pos[0] - a0[0], B.graph.nodes.find((n) => n.id === "l2").pos[0] - b0[0]];
+    return { moved, o1, afterFirst, o2, afterSecond }; });
+  if (JSON.stringify(r) !== JSON.stringify({ moved: [50, 70], o1: "second", afterFirst: [50, 0], o2: "main", afterSecond: [0, 0] })) fail("one undo order wrong: " + JSON.stringify(r)); }
 // the canvas view (pan/zoom) must survive the re-mount that a divider drag causes
 await p.mouse.move(300, 400); await p.mouse.wheel(0, -300); await p.waitForTimeout(150);
 const viewT = async () => p.locator("[data-node=lfo]").first().getAttribute("transform");

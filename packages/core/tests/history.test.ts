@@ -56,3 +56,16 @@ d2("groupNodes", () => {
     e2(g.nodes.length).toBe(3); e2(g.edges.length).toBe(2); e2(g.groups.length).toBe(0);
   });
 });
+
+import { describe as d3, it as i3, expect as e3 } from "vitest";
+import { createHistory as ch3 } from "../src";
+d3("onStep / dropOldest (one shared undo)", () => {
+  i3("reports new steps only (merged drags report once) and can forget the oldest", () => {
+    let t = 0; const seen: string[] = [];
+    const g: any = { schemaVersion: 2, plugins: [], assets: [], groups: [], nodes: [{ id: "a", type: "t", pos: [0, 0], params: {} }], edges: [] };
+    const h = ch3(g, { now: () => (t += 10), max: Infinity, onStep: (s) => seen.push(s.label + (s.key ? ":" + s.key : "")) });
+    h.moveNode("a", [1, 0]); h.moveNode("a", [2, 0]); h.setParam("a", "k", 1);
+    e3(seen).toEqual(["moveNode:m:a", "setParam:p:a:k"]); e3(h.size).toBe(2);
+    h.dropOldest(); e3(h.size).toBe(1);
+  });
+});
