@@ -1,0 +1,31 @@
+// nodebase のパネルが ui-core の配置に載り、操作・保存・再読み込みで保たれるか（画面なし）。 Headless check of the bridge demo.
+import { chromium } from "playwright";
+import { createServer } from "node:http";
+import { readFileSync, existsSync } from "node:fs";
+import { extname, join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+const dist = join(dirname(fileURLToPath(import.meta.url)), "dist");
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm" };
+const srv = createServer((q, r) => { const f = join(dist, q.url === "/" ? "index.html" : q.url.split("?")[0]); if (!existsSync(f)) { r.statusCode = 404; r.end(); return; } r.setHeader("content-type", types[extname(f)] ?? "application/octet-stream"); r.end(readFileSync(f)); }).listen(0);
+const url = `http://localhost:${srv.address().port}/`;
+const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 1400, height: 800 } })).newPage();
+const errs = []; p.on("pageerror", (e) => errs.push(String(e))); p.on("console", (m) => m.type() === "error" && errs.push(m.text()));
+const fail = (m) => { console.log("FAIL", m, errs); process.exit(1); };
+await p.goto(url); await p.waitForSelector("[data-node]");
+const n = await p.locator("[data-node]").count(); if (n < 10) fail(`canvas shows ${n} nodes`);
+const tabs = await p.locator(".uw-tab").allInnerTexts(); if (!(tabs.includes("Canvas") && tabs.includes("Inspector"))) fail(`tabs ${tabs}`);
+await p.locator("[data-node=lfo]").click({ position: { x: 40, y: 10 } });
+await p.waitForFunction(() => document.body.innerText.includes("testlab.lfo") || document.body.innerText.includes("lfo"), null, { timeout: 3000 }).catch(() => fail("inspector did not show the selected node"));
+// drag the divider: the layout is accepted by the core and saved into graph.app.demo.layout
+const dv = await p.locator(".uw-divider").first().boundingBox();
+await p.mouse.move(dv.x + 2, dv.y + 100); await p.mouse.down(); await p.mouse.move(dv.x - 200, dv.y + 100, { steps: 6 }); await p.mouse.up();
+await p.waitForTimeout(200);
+const saved = await p.evaluate(() => window.__demo.graph.app?.demo?.layout?.root?.ratio); if (!(saved < 0.65 && saved > 0.05)) fail(`ratio not saved: ${saved}`);
+// reload: layout survives; unknown/broken layout resets to the standard one through the core
+await p.reload(); await p.waitForSelector("[data-node]");
+const r2 = await p.evaluate(() => window.__demo.api.layout.root.ratio); if (Math.abs(r2 - saved) > 1e-6) fail(`layout not restored ${r2} vs ${saved}`);
+await p.evaluate(() => localStorage.setItem("nodebase-demo-layout", JSON.stringify({ version: 1, root: { tabs: ["nope"], active: 0, collapsed: false } })));
+await p.reload(); await p.waitForSelector("[data-node]");
+if ((await p.locator(".uw-tab").count()) !== 2) fail("broken layout was not reset to the standard layout");
+if (errs.length) fail("console errors");
+console.log("demo ok: panels mounted, layout saved/restored, broken layout reset"); await b.close(); srv.close();
