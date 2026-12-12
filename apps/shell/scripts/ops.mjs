@@ -156,6 +156,7 @@ await guard("undo-redo-buttons-drag-guide", async () => {
   // fresh visitor: the start guide is shown and can be closed
   process.env.NB_GUIDE = "1"; const g = await open(1440, 900); delete process.env.NB_GUIDE;
   if (!(await g.getByTestId("start-guide").count())) fail("first visit: the 「ここから始める」 guide is not shown");
+  { const buf = await g.screenshot({ type: "jpeg", quality: 72 }); console.log("SHOTB64 guide " + buf.toString("base64")); }
   await g.getByRole("button", { name: "閉じる / Close" }).click(); if (await g.getByTestId("start-guide").count()) fail("the guide did not close"); await g.close();
   const p = await open(1440, 900); await loadTG(p); const n0 = await nodeCount(p);
   // add two nodes from the Library by click: they must not sit on top of each other or of existing nodes
