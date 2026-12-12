@@ -1,0 +1,22 @@
+name: rf-bench
+on:
+  push:
+    paths: ["packages/ui-reactflow/**", "apps/rf-bench/**", ".github/workflows/rf-bench.yml"]
+  workflow_dispatch:
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
+      - run: npx vite build -c apps/rf-bench/vite.config.ts
+      - run: npx playwright install --with-deps chromium
+      - run: node apps/rf-bench/bench.mjs
+        working-directory: .
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: rf-bench-results, path: rf-bench-results.json }

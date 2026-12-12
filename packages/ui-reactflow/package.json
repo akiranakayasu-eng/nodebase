@@ -1,0 +1,2 @@
+{ "name": "@nodebase/ui-reactflow", "version": "0.0.1-prototype", "private": true, "type": "module", "main": "src/index.ts",
+  "dependencies": { "@xyflow/react": "^12.0.0" } }
