@@ -245,7 +245,11 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     const summary = el('summary', 'uw-more-btn', '\u22ef');
     named(summary, 'この領域の操作', 'Area actions');
     more.append(summary, controls);
-    more.ontoggle = () => { if (more.open) for (const m of menus) if (m !== more) m.open = false; };
+    more.ontoggle = () => {
+      if (!more.open) return;
+      for (const m of menus) if (m !== more) m.open = false;
+      placeMenu(summary, controls);
+    };
     menus.push(more);
     return more;
   }
@@ -307,6 +311,21 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     for (const [key, m] of live) if (!wanted.has(key)) { m.dispose(); live.delete(key); }
     root.textContent = '';
     root.append(tree);
+  }
+  // Open the popover where it fits: right edge under the button, pulled inside the window, upward near the bottom.
+  function placeMenu(button, menu) {
+    const win = doc.defaultView;
+    if (!win || !button.getBoundingClientRect) return;
+    const pad = 4, vw = win.innerWidth, vh = win.innerHeight;
+    menu.style.position = 'fixed';
+    menu.style.maxHeight = `${vh - pad * 2}px`;
+    menu.style.overflowY = 'auto';
+    const b = button.getBoundingClientRect(), m = menu.getBoundingClientRect();
+    const left = Math.max(pad, Math.min(b.right - m.width, vw - m.width - pad));
+    let top = b.bottom + pad;
+    if (top + m.height > vh - pad) top = Math.max(pad, b.top - m.height - pad);
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
   }
   // Close the open \u22ef menu with a click outside it or with Esc.
   const closeMenus = () => { for (const m of menus) m.open = false; };
