@@ -83,6 +83,12 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
       let idx = -1;
       push({ label: "disconnect", t: now(), do: () => { idx = graph.edges.indexOf(found); graph.edges.splice(idx, 1); }, undo: () => { graph.edges.splice(idx, 0, found); } });
     },
+    /** Remove a parameter override (a group instance then follows the group's value again); undo puts it back. */
+    clearParam(id: string, key: string) {
+      const n = node(id); if (!n || !(key in n.params)) return;
+      const old = n.params[key];
+      push({ label: "clearParam", t: now(), do: () => { delete n.params[key]; }, undo: () => { n.params[key] = old; } });
+    },
     setParam(id: string, key: string, value: unknown) {
       const n = node(id); if (!n) return;
       const had = key in n.params; const old = n.params[key];

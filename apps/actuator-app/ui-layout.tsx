@@ -43,6 +43,9 @@ function Host({ graph, core, slots }: { graph: Graph; core: UiCore; slots: AppSl
     let dead = false; let r: { destroy(): void; setLayout(l: unknown): void } | undefined; let tooNew = false;
     const reset = () => { if (!r) return; const s = core.loadLayout({ input: standard, registry: toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 } }), standard }).layout; tooNew = false; r.setLayout(s); saveLayout(graph, APP_ID, s); };
     window.addEventListener(RESET_EVENT, reset);
+    // A file was opened into this graph: show the arrangement saved in it (or the standard one).
+    const reload = () => { if (!r) return; const l = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? standard, registry: toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 } }), standard }); tooNew = !!l.tooNew; r.setLayout(l.layout); };
+    window.addEventListener("nodebase:graph-replaced", reload);
     (async () => {
       try {
         const reg = toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 } });
@@ -53,7 +56,7 @@ function Host({ graph, core, slots }: { graph: Graph; core: UiCore; slots: AppSl
         r = createRenderer({ core, registry: reg, panels: toHostPanels(panels, () => ({}) as never), root: root.current, layout: loaded.layout, onChange: (l: unknown) => { if (!tooNew) saveLayout(graph, APP_ID, l); } });
       } catch (e) { setFailed(String(e)); }
     })();
-    return () => { dead = true; window.removeEventListener(RESET_EVENT, reset); r?.destroy(); };
+    return () => { dead = true; window.removeEventListener(RESET_EVENT, reset); window.removeEventListener("nodebase:graph-replaced", reload); r?.destroy(); };
   }, [graph, core, panels]);
   return <>
     <style>{CSS}</style>
