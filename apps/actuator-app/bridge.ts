@@ -7,7 +7,7 @@ import type { PanelDef, PanelApi, Graph } from "../../packages/core/src";
 /** ui-core kinds are lowercase letters, digits, hyphen, dot and underscore, starting with a letter or digit. */
 export const kindOf = (id: string): string => id.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[^a-z0-9]+/, "");
 
-export interface UiCorePanelDef { icon?: string; kind: string; title: string; minSize: { w: number; h: number }; minInstances: number; maxInstances: number | null; regions: string[]; poll: null }
+export interface UiCorePanelDef { icon?: string; kind: string; title: string; minSize: { w: number; h: number }; minInstances: number; maxInstances: number | null; regions: string[]; poll: string | null }
 export interface HostPanel { title: string; mount(container: unknown, ctx: { kind: string; area: string }): () => void }
 
 /** ui-core registration list. `overrides` lets the app decide minSize / instance limits per kind (default: 1 instance, 160x120). */
