@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Registry, createHistory, type PanelDef, type PanelApi } from "../../../packages/core/src";
 import { stdPlugin } from "../../../packages/std/src";
 import { testlabPlugin, demoGraph } from "../../../packages/testlab/src";
+import { NodeCanvas, Inspector, clear } from "./panels";
 import { toUiCoreRegistry, toHostPanels, saveLayout, loadLayout } from "../bridge";
 // @ts-expect-error plain ES modules pinned from ui-core (see vendor/ui-core/VERSION)
 import { loadCore } from "./vendor/ui-core/core.js";
