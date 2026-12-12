@@ -53,13 +53,15 @@ const FrameNode = memo(function FrameNode({ data }: NodeProps) {
 const nodeTypes = { nb: NbNode, frame: FrameNode };
 const edgeStyle = { stroke: "var(--nb-accent)", strokeWidth: 2 };
 const FRAME_PAD = 24;
+/** Fit with room at the top for the "fit" button so it never covers a node. */
+const FIT = { padding: { top: "56px", right: "24px", bottom: "24px", left: "24px" } } as const;
 
 export function RfCanvas(p: RfCanvasProps) {
   const pr = useRef(p); pr.current = p;
   const inst = useRef<ReactFlowInstance | null>(null);
   // Until the user moves the view, keep the whole graph fitted when the canvas size settles or changes.
   const auto = useRef(!p.initialView);
-  useEffect(() => { if (auto.current && inst.current && p.width > 100 && p.height > 100) inst.current.fitView({ padding: 0.1 }); }, [p.width, p.height]);
+  useEffect(() => { if (auto.current && inst.current && p.width > 100 && p.height > 100) inst.current.fitView(FIT); }, [p.width, p.height]);
   const cache = useRef(new Map<string, { x: number; y: number; sel: boolean; sig: string; node: Node }>());
   const edgeById = useRef(new Map<string, { from: [string, string]; to: [string, string] }>());
 
@@ -129,12 +131,12 @@ export function RfCanvas(p: RfCanvasProps) {
       onDoubleClick={(e) => { if (!(e.target as HTMLElement).classList.contains("react-flow__pane")) return; const r = e.currentTarget.getBoundingClientRect();
         const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (w) p.onAddRequest?.(w, { x: e.clientX - r.left, y: e.clientY - r.top }); }}>
       <style>{`.react-flow__attribution{background:var(--nb-panel)!important;opacity:.9}.react-flow__attribution a{color:var(--nb-fg)!important}`}</style>
-      <button onClick={() => { auto.current = true; inst.current?.fitView({ padding: 0.1 }); }} title="全体表示 / Fit" style={{ position: "absolute", right: 10, top: 10, zIndex: 5, padding: "4px 10px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>⤢ 全体表示</button>
+      <button onClick={() => { auto.current = true; inst.current?.fitView(FIT); }} title="全体表示 / Fit" style={{ position: "absolute", right: 10, top: 10, zIndex: 5, padding: "4px 10px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>⤢ 全体表示</button>
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
-        onInit={(i) => { inst.current = i; if (auto.current) requestAnimationFrame(() => i.fitView({ padding: 0.1 })); }}
+        onInit={(i) => { inst.current = i; if (auto.current) requestAnimationFrame(() => i.fitView(FIT)); }}
         onNodesChange={onNodesChange} onConnect={onConnect} onBeforeDelete={onBeforeDelete}
         deleteKeyCode={["Backspace", "Delete"]} selectionOnDrag panOnDrag={[1]} multiSelectionKeyCode="Shift" zoomOnDoubleClick={false}
-        defaultViewport={dv} fitView={!p.initialView} minZoom={0.1} maxZoom={4}
+        defaultViewport={dv} fitView={!p.initialView} fitViewOptions={FIT} minZoom={0.1} maxZoom={4}
         onMoveStart={(e) => { if (e) auto.current = false; }} onMove={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })} onMoveEnd={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })}
         onlyRenderVisibleElements nodesConnectable elementsSelectable
         colorMode={p.colorMode ?? "dark"} style={{ background: "var(--nb-bg)" }} />
