@@ -16,8 +16,10 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
   const done: Cmd[] = [];
   let undone: Cmd[] = [];
 
+  let collect: Cmd[] | null = null;
   function push(c: Cmd) {
     c.do();
+    if (collect) { collect.push(c); return; }
     const last = done[done.length - 1];
     if (c.key && last && last.key === c.key && c.t - last.t <= mergeMs) {
       const prevUndo = last.undo; // keep the original starting value
@@ -31,9 +33,27 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
     }
     undone = [];
   }
+  /** Several edits that the user sees as ONE action (move a selection, delete a selection): one undo step. */
+  function batch(label: string, fn: () => void) {
+    if (collect) { fn(); return; }
+    const items: Cmd[] = []; collect = items;
+    try { fn(); } finally { collect = null; }
+    if (!items.length) return;
+    if (items.length === 1) { const c = items[0]; collect = null; // single edit: keep its own key/merge
+      const last = done[done.length - 1];
+      if (c.key && last && last.key === c.key && c.t - last.t <= mergeMs) { last.do = c.do; last.t = c.t; } else { done.push(c); opts.onStep?.({ label: c.label, key: c.key }); if (done.length > max) done.shift(); }
+      undone = []; return; }
+    const key = items.every((c) => c.key) ? items.map((c) => c.key).join("+") : undefined;
+    const c: Cmd = { label, key, t: items[items.length - 1].t, do: () => items.forEach((x) => x.do()), undo: () => [...items].reverse().forEach((x) => x.undo()) };
+    const last = done[done.length - 1];
+    if (key && last && last.key === key && c.t - last.t <= mergeMs) { last.do = c.do; last.t = c.t; }
+    else { done.push(c); opts.onStep?.({ label, key }); if (done.length > max) done.shift(); }
+    undone = [];
+  }
   const node = (id: string) => graph.nodes.find((n) => n.id === id);
 
   return {
+    batch,
     addNode(n: NodeData) {
       push({ label: "addNode", t: now(), do: () => { graph.nodes.push(n); }, undo: () => { graph.nodes.splice(graph.nodes.indexOf(n), 1); } });
     },

@@ -4,8 +4,8 @@
 //  - nodes/edges are derived from `graph` on every render; every edit goes through `history` (one Undo stack)
 //  - selection is owned by the host (`selection` / `onSelection`); viewport is owned by React Flow only (host just observes it)
 // 基盤は汎用の描画部品だけ。アプリ名は入れない（プラグインで色・ポート色・枠を足す）。
-import { memo, useCallback, useEffect, useMemo, useRef } from "react";
-import { ReactFlow, Handle, Position, type Node, type Edge, type NodeChange, type Connection, type NodeProps, type ReactFlowInstance } from "@xyflow/react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ReactFlow, Handle, Position, type Node, type Edge, type NodeChange, type EdgeChange, type Connection, type NodeProps, type ReactFlowInstance } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { groupPorts, type Graph } from "../../core/src";
 import type { NodeCanvasProps } from "./NodeCanvas";
@@ -63,6 +63,7 @@ export function RfCanvas(p: RfCanvasProps) {
   const auto = useRef(!p.initialView);
   useEffect(() => { if (auto.current && inst.current && p.width > 100 && p.height > 100) inst.current.fitView(FIT); }, [p.width, p.height]);
   const cache = useRef(new Map<string, { x: number; y: number; sel: boolean; sig: string; node: Node }>());
+  const [selEdges, setSelEdges] = useState<Set<string>>(new Set());
   const edgeById = useRef(new Map<string, { from: [string, string]; to: [string, string] }>());
 
   const nodes = useMemo(() => {
@@ -98,20 +99,23 @@ export function RfCanvas(p: RfCanvasProps) {
     const m = new Map<string, { from: [string, string]; to: [string, string] }>(); const out: Edge[] = [];
     for (const e of p.graph.edges) {
       const id = `${e.from[0]}:${e.from[1]}->${e.to[0]}:${e.to[1]}`; m.set(id, e);
-      out.push({ id, source: e.from[0], sourceHandle: e.from[1], target: e.to[0], targetHandle: e.to[1], style: edgeStyle });
+      out.push({ id, source: e.from[0], sourceHandle: e.from[1], target: e.to[0], targetHandle: e.to[1], selected: selEdges.has(id), style: edgeStyle });
     }
     edgeById.current = m; return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, edgesKey);
+  }, [...edgesKey, selEdges]);
 
   const onNodesChange = useCallback((changes: NodeChange[]) => {
     const { history, graph, onChange, onSelection, selection } = pr.current; let moved = false; let sel: Set<string> | null = null;
+    history.batch("moveNodes", () => { for (const c of changes) if (c.type === "position" && c.position) { history.moveNode(c.id, [c.position.x, c.position.y]); moved = true; } });
     for (const c of changes) {
-      if (c.type === "position" && c.position) { history.moveNode(c.id, [c.position.x, c.position.y]); moved = true; }
-      else if (c.type === "select" && !c.id.startsWith("frame:")) { sel ??= new Set(selection); if (c.selected) sel.add(c.id); else sel.delete(c.id); }
+      if (c.type === "select" && !c.id.startsWith("frame:")) { sel ??= new Set(selection); if (c.selected) sel.add(c.id); else sel.delete(c.id); }
     }
     void graph; if (moved) onChange();
     if (sel) onSelection(sel);
+  }, []);
+  const onEdgesChange = useCallback((changes: EdgeChange[]) => {
+    setSelEdges((cur) => { let n: Set<string> | null = null; for (const c of changes) if (c.type === "select") { n ??= new Set(cur); if (c.selected) n.add(c.id); else n.delete(c.id); } return n ?? cur; });
   }, []);
   const onConnect = useCallback((c: Connection) => {
     if (!c.source || !c.target || !c.sourceHandle || !c.targetHandle) return;
@@ -120,9 +124,11 @@ export function RfCanvas(p: RfCanvasProps) {
   // All deletions are done by us through history; React Flow is told not to delete anything itself (one Delete = what the history records).
   const onBeforeDelete = useCallback(async ({ nodes: ns, edges: es }: { nodes: Node[]; edges: Edge[] }) => {
     const { history, onChange } = pr.current; const gone = new Set(ns.map((n) => n.id));
-    for (const e of es) { const d = edgeById.current.get(e.id); if (d && !gone.has(d.from[0]) && !gone.has(d.to[0])) history.disconnect(d); }
-    for (const n of ns) if (!n.id.startsWith("frame:")) history.removeNode(n.id);
-    onChange(); return false;
+    history.batch("delete", () => {
+      for (const e of es) { const d = edgeById.current.get(e.id); if (d && !gone.has(d.from[0]) && !gone.has(d.to[0])) history.disconnect(d); }
+      for (const n of ns) if (!n.id.startsWith("frame:")) history.removeNode(n.id);
+    });
+    setSelEdges(new Set()); onChange(); return false;
   }, []);
 
   const dv = p.initialView ?? { x: 40, y: 40, zoom: 1 };
@@ -130,11 +136,11 @@ export function RfCanvas(p: RfCanvasProps) {
     <div style={{ position: "relative", width: p.width, height: p.height }} data-testid="node-canvas"
       onDoubleClick={(e) => { if (!(e.target as HTMLElement).classList.contains("react-flow__pane")) return; const r = e.currentTarget.getBoundingClientRect();
         const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (w) p.onAddRequest?.(w, { x: e.clientX - r.left, y: e.clientY - r.top }); }}>
-      <style>{`.react-flow__attribution{background:var(--nb-panel)!important;opacity:.9}.react-flow__attribution a{color:var(--nb-fg)!important}`}</style>
+      <style>{`.react-flow__attribution{background:var(--nb-panel)!important;opacity:.9}.react-flow__attribution a{color:var(--nb-fg)!important}.react-flow__edge.selected .react-flow__edge-path{stroke:var(--nb-fg)!important;stroke-width:3.5}.react-flow__edge-interaction{stroke-width:20}`}</style>
       <button onClick={() => { auto.current = true; inst.current?.fitView(FIT); }} title="全体表示 / Fit" style={{ position: "absolute", right: 10, top: 10, zIndex: 5, padding: "4px 10px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>⤢ 全体表示</button>
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
         onInit={(i) => { inst.current = i; if (auto.current) requestAnimationFrame(() => i.fitView(FIT)); }}
-        onNodesChange={onNodesChange} onConnect={onConnect} onBeforeDelete={onBeforeDelete}
+        onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect} onBeforeDelete={onBeforeDelete}
         deleteKeyCode={["Backspace", "Delete"]} selectionOnDrag panOnDrag={[1]} multiSelectionKeyCode="Shift" zoomOnDoubleClick={false}
         defaultViewport={dv} fitView={!p.initialView} fitViewOptions={FIT} minZoom={0.1} maxZoom={4}
         onMoveStart={(e) => { if (e) auto.current = false; }} onMove={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })} onMoveEnd={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })}

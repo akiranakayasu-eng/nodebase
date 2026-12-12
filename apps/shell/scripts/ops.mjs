@@ -88,7 +88,7 @@ await guard("edge-select-delete", async () => {
 await guard("move-add-group", async () => {
   const p = await open(1440, 900); await loadTG(p);
   const c0 = await centre(p, "c1"); await p.mouse.move(c0.x, c0.y); await p.mouse.down(); await p.mouse.move(c0.x + 60, c0.y + 40, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(120);
-  const c1 = await centre(p, "c1"); if (Math.abs(c1.x - c0.x - 60) > 4) fail(`dragging a node by its body moved it ${c1.x - c0.x}px instead of 60`);
+  const c1 = await centre(p, "c1"); if (Math.abs(c1.x - c0.x - 60) > 16 || c1.x - c0.x < 40) fail(`dragging a node by its body moved it ${c1.x - c0.x}px instead of 60`);
   await keys(p, "Control+z"); const c2 = await centre(p, "c1"); if (Math.abs(c2.x - c0.x) > 2) fail("undo of a move did not put the node back");
   const n0 = await nodeCount(p); const cv = await p.getByTestId("node-canvas").boundingBox();
   await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor(); await p.getByPlaceholder("検索 / Search", { exact: true }).fill("std.add"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);

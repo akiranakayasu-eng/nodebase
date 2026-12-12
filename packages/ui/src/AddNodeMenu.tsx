@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Graph, Registry } from "../../core/src";
 import type { History } from "./NodeCanvas";
 
@@ -14,6 +14,8 @@ export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onC
 }) {
   const [q, setQ] = useState("");
   const types = useMemo(() => [...registry.nodeTypes.keys(), ...(graph.groups as { id: string }[]).map((g) => `group:${g.id}`)].sort().filter((t) => t.toLowerCase().includes(q.toLowerCase())), [registry, q]);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { const d = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) onClose(); }; document.addEventListener("pointerdown", d, true); return () => document.removeEventListener("pointerdown", d, true); }, [onClose]);
   const add = (type: string) => {
     const def = registry.nodeTypes.get(type);
     const params = def ? Object.fromEntries(def.params.map((p) => [p.name, p.default])) : {};
@@ -21,7 +23,7 @@ export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onC
     onChange(); onClose();
   };
   return (
-    <div role="dialog" aria-label="ノードを追加 / Add node" style={{ position: "absolute", left: screen.x, top: screen.y + 44, width: 260, maxHeight: 320, overflow: "auto", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 8, zIndex: 10 }}>
+    <div ref={box} role="dialog" aria-label="ノードを追加 / Add node" style={{ position: "absolute", left: screen.x, top: screen.y + 44, width: 260, maxHeight: 320, overflow: "auto", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 8, zIndex: 10 }}>
       <input autoFocus placeholder="検索 / Search" value={q} onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Escape") onClose(); if (e.key === "Enter" && types[0]) add(types[0]); }}
         style={{ width: "100%", boxSizing: "border-box", padding: 8, background: "var(--nb-bg)", color: "var(--nb-fg)", border: "none", borderBottom: "1px solid var(--nb-line)" }} />
