@@ -8,7 +8,7 @@ import { nextId, freePos } from "./AddNodeMenu";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReactFlow, Handle, Position, type Node, type Edge, type NodeChange, type EdgeChange, type Connection, type NodeProps, type ReactFlowInstance } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { groupPorts, type Graph } from "../../core/src";
+import { groupPorts, connectProblem, type Graph } from "../../core/src";
 import type { NodeCanvasProps } from "./NodeCanvas";
 import { HEADER_H, NODE_WIDTH, PORT_GAP, PORT_R } from "../../ui-model/src";
 import { portColor } from "./theme";
@@ -126,10 +126,28 @@ export function RfCanvas(p: RfCanvasProps) {
   const onEdgesChange = useCallback((changes: EdgeChange[]) => {
     setSelEdges((cur) => { let n: Set<string> | null = null; for (const c of changes) if (c.type === "select") { n ??= new Set(cur); if (c.selected) n.add(c.id); else n.delete(c.id); } return n ?? cur; });
   }, []);
+  // Dropping a lone node onto a line puts it in the middle: A -> node -> B (one Undo undoes it).
+  const onNodeDragStop = useCallback((_: unknown, dragged: Node) => {
+    const { graph, registry, history, onChange } = pr.current; const n = graph.nodes.find((x) => x.id === dragged.id); if (!n) return;
+    if (graph.edges.some((e) => e.from[0] === n.id || e.to[0] === n.id)) return;
+    const def = registry.nodeTypes.get(n.type); const ins = def?.inputs(n.params) ?? [], outs = def?.outputs(n.params) ?? []; if (!ins.length || !outs.length) return;
+    const h = (id: string) => { const m = graph.nodes.find((x) => x.id === id); const d = m && registry.nodeTypes.get(m.type); return HEADER_H + Math.max(d ? d.inputs(m!.params).length : 1, d ? d.outputs(m!.params).length : 1, 1) * PORT_GAP + 8; };
+    const cx = n.pos[0] + NODE_WIDTH / 2, cy = n.pos[1] + h(n.id) / 2;
+    for (const e of graph.edges) {
+      const a = graph.nodes.find((x) => x.id === e.from[0]), b = graph.nodes.find((x) => x.id === e.to[0]); if (!a || !b) continue;
+      const x1 = a.pos[0] + NODE_WIDTH, y1 = a.pos[1] + h(a.id) / 2, x2 = b.pos[0], y2 = b.pos[1] + h(b.id) / 2;
+      const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy || 1; const t = Math.max(0, Math.min(1, ((cx - x1) * dx + (cy - y1) * dy) / L));
+      if (Math.hypot(cx - (x1 + t * dx), cy - (y1 + t * dy)) > 36) continue;
+      const first = { from: [e.from[0], e.from[1]] as [string, string], to: [n.id, ins[0].name] as [string, string] }, second = { from: [n.id, outs[0].name] as [string, string], to: [e.to[0], e.to[1]] as [string, string] };
+      if (connectProblem(graph, registry, first) || connectProblem(graph, registry, second)) continue;
+      history.batch("insert", () => { history.disconnect(e); if (!history.connect(first)) return; history.connect(second); });
+      onChange(); return;
+    }
+  }, []);
   const onConnect = useCallback((c: Connection) => {
     if (!c.source || !c.target || !c.sourceHandle || !c.targetHandle) return;
     if (pr.current.history.connect({ from: [c.source, c.sourceHandle], to: [c.target, c.targetHandle] })) pr.current.onChange();
-    else pr.current.onNotice?.("つなげません（同じノード、つながり済み、または輪になる）/ Cannot connect (same node, already connected, or a loop)");
+    else pr.current.onNotice?.(connectProblem(pr.current.graph, pr.current.registry, { from: [c.source, c.sourceHandle], to: [c.target, c.targetHandle] }) ?? "つなげません / Cannot connect");
   }, []);
   // All deletions are done by us through history; React Flow is told not to delete anything itself (one Delete = what the history records).
   const onBeforeDelete = useCallback(async ({ nodes: ns, edges: es }: { nodes: Node[]; edges: Edge[] }) => {
@@ -151,11 +169,11 @@ export function RfCanvas(p: RfCanvasProps) {
         history.addNode({ id: nextId(graph, type), type, pos: freePos(graph, w.x, w.y), params }); onChange(); }}
       onDoubleClick={(e) => { if (!(e.target as HTMLElement).classList.contains("react-flow__pane")) return; const r = e.currentTarget.getBoundingClientRect();
         const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (w) p.onAddRequest?.(w, { x: e.clientX - r.left, y: e.clientY - r.top }); }}>
-      <style>{`.react-flow__attribution{background:var(--nb-panel)!important;opacity:.9}.react-flow__attribution a{color:var(--nb-fg)!important}.react-flow__edge.selected .react-flow__edge-path{stroke:var(--nb-fg)!important;stroke-width:3.5}.react-flow__edge-interaction{stroke-width:20}`}</style>
+      <style>{`.react-flow__attribution{background:var(--nb-panel)!important;opacity:.9}.react-flow__attribution a{color:var(--nb-fg)!important}.react-flow__edge.selected .react-flow__edge-path{stroke:var(--nb-fg)!important;stroke-width:3.5}.react-flow__edge-interaction{stroke-width:20}.react-flow__handle.connectingto.valid{box-shadow:0 0 0 4px var(--nb-accent);transform:scale(1.35)}.react-flow__handle.connectingto:not(.valid){box-shadow:0 0 0 4px var(--nb-warn)}`}</style>
       <button onClick={() => { auto.current = true; inst.current?.fitView(FIT); }} title="全体表示 / Fit" style={{ position: "absolute", right: 10, top: 10, zIndex: 5, padding: "4px 10px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>⤢ 全体表示</button>
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
         onInit={(i) => { inst.current = i; if (auto.current) requestAnimationFrame(() => i.fitView(FIT)); }}
-        onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect} onConnectEnd={(_, st) => { if (!st.isValid && st.fromHandle) pr.current.onNotice?.("線は、出力の丸から入力の丸へつなぎます / Connect an output dot to an input dot"); }} onBeforeDelete={onBeforeDelete}
+        onNodesChange={onNodesChange} onNodeDragStop={onNodeDragStop} onEdgesChange={onEdgesChange} onConnect={onConnect} isValidConnection={(c) => !!(c.source && c.target && c.sourceHandle && c.targetHandle) && connectProblem(pr.current.graph, pr.current.registry, { from: [c.source, c.sourceHandle], to: [c.target, c.targetHandle] }) === null} onConnectEnd={(_, st) => { if (!st.isValid && st.fromHandle) pr.current.onNotice?.("線は、出力の丸から入力の丸へつなぎます / Connect an output dot to an input dot"); }} onBeforeDelete={onBeforeDelete}
         deleteKeyCode={["Backspace", "Delete"]} selectionOnDrag panOnDrag={[1]} multiSelectionKeyCode="Shift" zoomOnDoubleClick={false}
         defaultViewport={dv} fitView={!p.initialView} fitViewOptions={FIT} minZoom={0.1} maxZoom={4}
         onMoveStart={(e) => { if (e) auto.current = false; }} onMove={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })} onMoveEnd={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })}

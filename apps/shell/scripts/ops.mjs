@@ -221,6 +221,18 @@ await guard("copy-paste-duplicate-menu-keys", async () => {
   await p.keyboard.press("Escape"); await p.close();
 });
 
+await guard("insert-on-line-and-reasons", async () => {
+  const p = await open(1440, 900); await loadTG(p); const e0 = await edgeCount(p); const n0 = await nodeCount(p);
+  // a lone node (c2 has no line) dragged onto the line a -> c1 goes in the middle: one line becomes two
+  const a = await centre(p, "a"), c1 = await centre(p, "c1"), t = await centre(p, "c2");
+  const mx = (a.x + c1.x) / 2, my = (a.y + c1.y) / 2;
+  await p.mouse.move(t.x, t.y - 6); await p.mouse.down(); await p.mouse.move(mx, my - 6, { steps: 10 }); await p.mouse.up(); await p.waitForTimeout(250);
+  const e1 = await edgeCount(p); if (e1 !== e0 + 1) fail(`dropping a node on a line: lines ${e0} → ${e1}, expected ${e0 + 1}`);
+  await keys(p, "Control+z"); if (await edgeCount(p) !== e0) fail("one Undo did not undo the insert on the line");
+  if (await nodeCount(p) !== n0) fail("insert changed the node count");
+  await p.close();
+});
+
 await b.close(); srv.close();
 fails.push(...[...new Set(errors)].slice(0, 10).map((e) => `console/page error ${e}`));
 console.log(JSON.stringify({ failCount: fails.length }));

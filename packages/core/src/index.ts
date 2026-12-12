@@ -8,3 +8,4 @@ export * from "./worker-runner";
 export * from "./groups";
 export * from "./tracks";
 export * from "./project";
+export * from "./connect";
