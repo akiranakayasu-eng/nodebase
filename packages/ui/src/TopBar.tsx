@@ -4,11 +4,11 @@ const modes: { id: "sim" | "device" | "both"; label: string; tip: string }[] = [
 
 /** Top bar: simulation/device/both switch and an always-visible Stop All. */
 export function TopBar({ onUndo, onRedo, extra, host, mode, onSave, onOpen, running, onToggle, onStep, theme, onTheme, onGroup, canGroup, onStopAll }: { onUndo?(): void; onRedo?(): void; extra?: React.ReactNode; onStopAll?(): void; onGroup?(): void; canGroup?: boolean; theme?: string; onTheme?(): void; host: Host; mode: "sim" | "device" | "both"; onSave?(): void; onOpen?(): void; running?: boolean; onToggle?(): void; onStep?(): void }) {
-  const btn = { padding: "6px 12px", color: "var(--nb-fg)", background: "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" } as const;
+  const btn = { padding: "6px 12px", color: "var(--nb-fg)", background: "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer", whiteSpace: "nowrap" } as const;
   return (
-    <div style={{ display: "flex", gap: 8, alignItems: "center", padding: 8, background: "var(--nb-panel)", borderBottom: "1px solid var(--nb-line)" }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", padding: 8, background: "var(--nb-panel)", borderBottom: "1px solid var(--nb-line)" }}>
       {modes.map((m) => <button key={m.id} title={m.tip} aria-pressed={mode === m.id} onClick={() => host.send({ type: "setMode", mode: m.id })}
-        style={{ padding: "6px 12px", color: mode === m.id ? "var(--nb-on-accent)" : "var(--nb-fg)", background: mode === m.id ? "var(--nb-accent)" : "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{m.label}</button>)}
+        style={{ whiteSpace: "nowrap", padding: "6px 12px", color: mode === m.id ? "var(--nb-on-accent)" : "var(--nb-fg)", background: mode === m.id ? "var(--nb-accent)" : "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{m.label}</button>)}
       {onUndo && <button aria-label="元に戻す / Undo" title="元に戻す / Undo (Ctrl+Z)" onClick={onUndo} style={btn}>↶</button>}
       {onRedo && <button aria-label="やり直す / Redo" title="やり直す / Redo (Ctrl+Shift+Z)" onClick={onRedo} style={btn}>↷</button>}
       {onToggle && <button style={btn} onClick={onToggle} title="実行 / 一時停止 / Run / Pause">{running ? "⏸ 一時停止 / Pause" : "▶ 実行 / Run"}</button>}
@@ -19,7 +19,7 @@ export function TopBar({ onUndo, onRedo, extra, host, mode, onSave, onOpen, runn
       {onOpen && <button style={btn} onClick={onOpen} title="ファイルを開く / Open a file">開く / Open</button>}
       {onSave && <button style={btn} onClick={onSave} title="ファイルに保存 / Save to a file">保存 / Save</button>}
       <button title="選択をグループにまとめる / Group selection (Ctrl+G)" disabled={!canGroup} onClick={onGroup} style={{ ...btn, cursor: canGroup ? "pointer" : "default", opacity: canGroup ? 1 : 0.4 }}>⧉ グループ / Group</button>
-      <button title="すべて止める（シミュレーションと機器）/ Stop everything" onClick={() => { host.send({ type: "stopAll" }); onStopAll?.(); }} style={{ padding: "6px 16px", fontWeight: 700, color: "var(--nb-on-warn)", background: "var(--nb-warn)", border: "none", borderRadius: 6, cursor: "pointer" }}>■ 全停止 / Stop all</button>
+      <button title="すべて止める（シミュレーションと機器）/ Stop everything" onClick={() => { host.send({ type: "stopAll" }); onStopAll?.(); }} style={{ whiteSpace: "nowrap", padding: "6px 16px", fontWeight: 700, color: "var(--nb-on-warn)", background: "var(--nb-warn)", border: "none", borderRadius: 6, cursor: "pointer" }}>■ 全停止 / Stop all</button>
     </div>
   );
 }
