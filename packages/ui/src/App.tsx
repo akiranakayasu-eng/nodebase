@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { createEngine, createHistory, createHost, expandGroups, expandGroupsEx, groupPorts, type Graph, type Registry, type HostEvent, type JobFn } from "../../core/src";
 import { DebugPanel, type DebugInfo } from "./DebugPanel";
 import { clear, type Selection } from "../../ui-model/src";
@@ -15,10 +15,13 @@ export interface AppProps {
   graph: Graph; registry: Registry; jobs?: Record<string, JobFn>;
   engine?: { setParam(id: string, k: string, v: unknown): void; output(id: string, port: string): unknown };
   theme?: ThemeName;
+  /** Optional host layout. Receives the four main parts as ReactNodes (library, canvas, inspector, scope) and arranges them; the default is the built-in 4-panel layout. */
+  layout?: (slots: AppSlots) => ReactNode;
 }
+export interface AppSlots { library: ReactNode; canvas: ReactNode; inspector: ReactNode; scope: ReactNode }
 
 /** Whole editor: top bar, node canvas, inspector, and the registered panels (slot "side"/"bottom"). */
-export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "dark" }: AppProps) {
+export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "dark", layout }: AppProps) {
   const [theme, setTheme] = useState<ThemeName>(themeProp);
   // Tell the desktop shell (if any) so the window title bar matches.
   useEffect(() => { (globalThis as unknown as { nodebaseWindow?: { setTheme(t: string): void } }).nodebaseWindow?.setTheme(theme); }, [theme]);
@@ -66,9 +69,9 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, [history, selection, graph]);
   const [addAt, setAddAt] = useState<{ world: { x: number; y: number }; screen: { x: number; y: number } } | null>(null);
-  const box = useRef<HTMLDivElement>(null); const [size, setSize] = useState({ w: 0, h: 0 }); // unknown until measured, so the initial fit uses the real size
+  const [boxEl, setBoxEl] = useState<HTMLDivElement | null>(null); const [size, setSize] = useState({ w: 0, h: 0 }); // unknown until measured, so the initial fit uses the real size
   // inner size: the card has a border, so getBoundingClientRect would clip 2px of the canvas
-  useEffect(() => { const ro = new ResizeObserver(() => { const el = box.current!; setSize({ w: el.clientWidth, h: el.clientHeight }); }); ro.observe(box.current!); return () => ro.disconnect(); }, []);
+  useEffect(() => { if (!boxEl) return; const ro = new ResizeObserver(() => setSize({ w: boxEl.clientWidth, h: boxEl.clientHeight })); ro.observe(boxEl); return () => ro.disconnect(); }, [boxEl]);
   const sideRefs = useRef(new Map<string, HTMLDivElement>());
   useEffect(() => {
     const disposers: (() => void)[] = [];
@@ -79,26 +82,34 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const style = Object.entries(themes[theme]).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
   const card = { background: "var(--nb-panel)", borderRadius: 12, border: "1px solid var(--nb-line)", overflow: "hidden", minHeight: 0 } as React.CSSProperties;
   const sec = (t: string) => <div style={{ padding: "8px 12px", fontWeight: 700, borderTop: "1px solid var(--nb-line)" }}>{t}</div>;
+  const slots: AppSlots = {
+    library: <Library graph={graph} registry={registry} history={history} onChange={force} />,
+    canvas: <div ref={setBoxEl} style={{ position: "absolute", inset: 0 }}>
+      <NodeCanvas graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onAddRequest={(world, screen) => setAddAt({ world, screen })} />
+      {addAt && <AddNodeMenu graph={graph} registry={registry} history={history} at={addAt.world} screen={addAt.screen} onClose={() => setAddAt(null)} onChange={force} />}
+    </div>,
+    inspector: <div>
+      <Inspector getTime={() => engRef.current?.time ?? 0} graph={graph} registry={registry} history={history} selectedId={selId} onChange={force} />
+      {sec("デバッグ / Debug")}
+      {error && <div data-testid="engine-error" style={{ color: "var(--nb-warn)", padding: 8 }}>{error}</div>}
+      <DebugPanel graph={graph} registry={registry} output={outOf} info={info} log={log} errors={engRef.current?.errors()} />
+      {panels.filter((p) => p.slot === "side").map((p) => <div key={p.id}>{sec(p.title)}<div className="nb-side" ref={(el) => { if (el) sideRefs.current.set(p.id, el); }} /></div>)}
+    </div>,
+    scope: <Scope values={scopeRef.current.buf} label={selId && selOut ? `${selId}.${selOut}` : ""} info={info} />,
+  };
   return (
     <div style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif" } as React.CSSProperties}>
       <style>{`.nb-side{padding:8px 12px;display:flex;flex-direction:column;gap:6px;font-size:13px}.nb-side button{padding:6px 12px;border-radius:8px;border:1px solid var(--nb-line);background:var(--nb-bg);color:var(--nb-fg);cursor:pointer;text-align:left}.nb-side button:hover:not(:disabled){border-color:var(--nb-accent)}.nb-side button:disabled{opacity:.45;cursor:default}.nb-side svg{color:var(--nb-accent);background:var(--nb-bg);border-radius:8px}`}</style>
       {openError && <div data-testid="open-error" role="alert" style={{ ...card, padding: "8px 12px", color: "var(--nb-warn)", flexShrink: 0 }}>ファイルを開けませんでした / Could not open the file: {openError} <button onClick={() => setOpenError(null)} style={{ marginLeft: 8, background: "none", border: "1px solid var(--nb-line)", color: "var(--nb-fg)", borderRadius: 6, cursor: "pointer" }}>×</button></div>}
       <div style={card}><TopBar onStopAll={() => setRunning(false)} onGroup={doGroup} canGroup={selection.size > 0} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph)} onOpen={async () => { try { const g = await openFromFile(); if (g) { replaceGraph(graph, g); setSelection(clear()); setRev((n) => n + 1); setOpenError(null); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} /></div>
-      <div style={{ display: "flex", gap: 8, flex: 1, minHeight: 0 }}>
-        <div style={{ ...card, width: 220 }}><Library graph={graph} registry={registry} history={history} onChange={force} /></div>
-        <div ref={box} style={{ ...card, flex: 1, minWidth: 0, position: "relative" }}>
-          <NodeCanvas graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onAddRequest={(world, screen) => setAddAt({ world, screen })} />
-          {addAt && <AddNodeMenu graph={graph} registry={registry} history={history} at={addAt.world} screen={addAt.screen} onClose={() => setAddAt(null)} onChange={force} />}
+      {layout ? <div style={{ flex: 1, minHeight: 0, position: "relative" }}>{layout(slots)}</div> : <>
+        <div style={{ display: "flex", gap: 8, flex: 1, minHeight: 0 }}>
+          <div style={{ ...card, width: 220 }}>{slots.library}</div>
+          <div style={{ ...card, flex: 1, minWidth: 0, position: "relative" }}>{slots.canvas}</div>
+          <div style={{ ...card, width: 320, overflow: "auto" }}>{slots.inspector}</div>
         </div>
-        <div style={{ ...card, width: 320, overflow: "auto" }}>
-          <Inspector getTime={() => engRef.current?.time ?? 0} graph={graph} registry={registry} history={history} selectedId={selId} onChange={force} />
-          {sec("デバッグ / Debug")}
-          {error && <div data-testid="engine-error" style={{ color: "var(--nb-warn)", padding: 8 }}>{error}</div>}
-          <DebugPanel graph={graph} registry={registry} output={outOf} info={info} log={log} errors={engRef.current?.errors()} />
-          {panels.filter((p) => p.slot === "side").map((p) => <div key={p.id}>{sec(p.title)}<div className="nb-side" ref={(el) => { if (el) sideRefs.current.set(p.id, el); }} /></div>)}
-        </div>
-      </div>
-      <div style={{ ...card, flexShrink: 0 }}><Scope values={scopeRef.current.buf} label={selId && selOut ? `${selId}.${selOut}` : ""} info={info} /></div>
+        <div style={{ ...card, flexShrink: 0 }}>{slots.scope}</div>
+      </>}
     </div>
   );
 }

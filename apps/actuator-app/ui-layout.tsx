@@ -1,0 +1,58 @@
+// 実アプリの配置: ui-core（wasm、版固定）が配置の木を持ち、nodebase の各部品は橋経由でその枠に差し込む。
+// App-side: ui-core owns the layout tree; nodebase's parts are plugged into its areas through the bridge.
+// Neither nodebase's base packages nor ui-core import each other; only this app-side file knows both.
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import type { Graph, PanelDef } from "../../packages/core/src";
+import type { AppSlots } from "../../packages/ui/src";
+import { toUiCoreRegistry, toHostPanels, saveLayout, loadLayout } from "./bridge";
+// @ts-expect-error plain ES modules pinned from ui-core (see vendor/ui-core/VERSION)
+import { loadCore } from "./vendor/ui-core/core.js";
+// @ts-expect-error
+import { createRenderer } from "./vendor/ui-core/render.js";
+import wasmUrl from "./vendor/ui-core/ui_core.wasm?url";
+
+export const APP_ID = "actuator-lab";
+const SLOTS = ["library", "canvas", "inspector", "scope"] as const;
+const TITLES: Record<(typeof SLOTS)[number], string> = { library: "Library", canvas: "Canvas", inspector: "Inspector", scope: "Scope" };
+const area = (tab: string) => ({ tabs: [tab], active: 0, collapsed: false });
+/** Standard arrangement: [library | canvas | inspector] over scope. */
+export const standard = { version: 1, root: { axis: "v", ratio: 0.78, a: { axis: "h", ratio: 0.8, a: { axis: "h", ratio: 0.22, a: area("library"), b: area("canvas") }, b: area("inspector") }, b: area("scope") } };
+
+export function makeLayout(graph: Graph): (slots: AppSlots) => ReactNode {
+  return function UiCoreLayout(slots: AppSlots) { return <Host graph={graph} slots={slots} />; };
+}
+
+function Host({ graph, slots }: { graph: Graph; slots: AppSlots }) {
+  const root = useRef<HTMLDivElement>(null);
+  const [boxes, setBoxes] = useState<Record<string, HTMLElement>>({});
+  const [failed, setFailed] = useState<string | null>(null);
+  const panels = useMemo(() => new Map<string, PanelDef>(SLOTS.map((k) => [k, { id: k, title: TITLES[k], slot: "side", mount: (c) => { setBoxes((b) => ({ ...b, [k]: c as HTMLElement })); return () => setBoxes((b) => { const n = { ...b }; if (n[k] === c) delete n[k]; return n; }); } }])), []);
+  useEffect(() => {
+    let dead = false; let r: { destroy(): void } | undefined;
+    (async () => {
+      try {
+        const core = await loadCore(await (await fetch(wasmUrl)).arrayBuffer());
+        const reg = toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 } });
+        const loaded = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? standard, registry: reg, standard });
+        if (dead || !root.current) return;
+        // A layout saved by a newer ui-core is shown as the standard one and never overwritten.
+        r = createRenderer({ core, registry: reg, panels: toHostPanels(panels, () => ({}) as never), root: root.current, layout: loaded.layout, onChange: (l: unknown) => { if (!loaded.tooNew) saveLayout(graph, APP_ID, l); } });
+      } catch (e) { setFailed(String(e)); }
+    })();
+    return () => { dead = true; r?.destroy(); };
+  }, [graph, panels]);
+  return <>
+    <style>{CSS}</style>
+    <div ref={root} data-testid="uicore-root" style={{ position: "absolute", inset: 0, display: "flex" }} />
+    {failed && <div role="alert" style={{ position: "absolute", top: 8, left: 8, color: "var(--nb-warn)" }}>配置を読み込めませんでした / Layout failed: {failed}</div>}
+    {SLOTS.map((k) => boxes[k] ? createPortal(<div key={k} style={{ position: "absolute", inset: 0, overflow: k === "canvas" ? "hidden" : "auto" }}>{slots[k]}</div>, boxes[k]) : null)}
+  </>;
+}
+
+const CSS = `[data-testid=uicore-root]>*{flex:1;min-width:0;min-height:0}
+.uw-area{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1;border:1px solid var(--nb-line);border-radius:10px;margin:3px;overflow:hidden;background:var(--nb-panel)}
+.uw-split{flex:1;min-width:0;min-height:0}.uw-divider{background:transparent}.uw-divider.h{width:6px;cursor:col-resize}.uw-divider.v{height:6px;cursor:row-resize}
+.uw-tabs{display:flex;gap:4px;padding:3px 6px;border-bottom:1px solid var(--nb-line)}
+.uw-tab,.uw-close,.uw-add{background:transparent;color:var(--nb-fg);border:1px solid var(--nb-line);border-radius:6px;padding:1px 8px;font:inherit;font-size:12px}
+.uw-tab.active{border-color:var(--nb-accent)}.uw-body{flex:1;min-height:0;position:relative;overflow:hidden}`;

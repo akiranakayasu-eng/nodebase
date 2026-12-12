@@ -13,3 +13,5 @@ export const spawnWorker = (): Worker => new Worker(new URL("./worker.ts", impor
 export function extend(graph: Graph): void {
   graph.nodes.push({ id: "policy", type: "actuator.policy", pos: [740, 520], params: {} });
 }
+
+export { makeLayout } from "./ui-layout";

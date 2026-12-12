@@ -8,10 +8,10 @@ import { testlabPlugin, demoGraph } from "../../../packages/testlab/src";
 import { NodeCanvas, Inspector, clear } from "./panels";
 import { toUiCoreRegistry, toHostPanels, saveLayout, loadLayout, standardLayout } from "../bridge";
 // @ts-expect-error plain ES modules pinned from ui-core (see vendor/ui-core/VERSION)
-import { loadCore } from "./vendor/ui-core/core.js";
+import { loadCore } from "../vendor/ui-core/core.js";
 // @ts-expect-error
-import { createRenderer } from "./vendor/ui-core/render.js";
-import wasmUrl from "./vendor/ui-core/ui_core.wasm?url";
+import { createRenderer } from "../vendor/ui-core/render.js";
+import wasmUrl from "../vendor/ui-core/ui_core.wasm?url";
 
 const APP_ID = "demo";
 const registry = new Registry(); registry.use(stdPlugin); registry.use(testlabPlugin);
