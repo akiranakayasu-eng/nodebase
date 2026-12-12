@@ -27,6 +27,7 @@ await p.screenshot({ path: "smoke-2.png" });
 const before = await p.locator("[data-node]").count();
 const cb = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.dblclick(cb.x + 15, cb.y + cb.height - 15);
 await p.getByPlaceholder("検索 / Search", { exact: true }).fill("std.add"); await p.keyboard.press("Enter");
+await p.waitForTimeout(500);
 const after = await p.locator("[data-node]").count();
 if (after !== before + 1) { console.log("add-node failed", before, after); process.exit(1); }
 // save then open (browser fallback: download / file chooser)

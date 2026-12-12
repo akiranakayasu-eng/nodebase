@@ -63,6 +63,14 @@ export function RfCanvas(p: RfCanvasProps) {
   // Until the user moves the view, keep the whole graph fitted when the canvas size settles or changes.
   const auto = useRef(!p.initialView);
   useEffect(() => { if (auto.current && inst.current && p.width > 100 && p.height > 100) inst.current.fitView(FIT); }, [p.width, p.height]);
+  // A node added outside the visible part (the free spot was elsewhere) is brought into view by fitting the whole graph.
+  const nCount = useRef(p.graph.nodes.length);
+  useEffect(() => {
+    const n = p.graph.nodes.length; const grew = n > nCount.current; nCount.current = n; const i = inst.current; const last = p.graph.nodes[n - 1];
+    if (!grew || !i || !last) return; const v = i.getViewport();
+    const sx = last.pos[0] * v.zoom + v.x, sy = last.pos[1] * v.zoom + v.y;
+    if (sx < 0 || sy < 0 || sx + 150 * v.zoom > p.width || sy + 60 * v.zoom > p.height) i.fitView(FIT);
+  });
   const cache = useRef(new Map<string, { x: number; y: number; sel: boolean; sig: string; node: Node }>());
   const [selEdges, setSelEdges] = useState<Set<string>>(new Set());
   const edgeById = useRef(new Map<string, { from: [string, string]; to: [string, string] }>());
