@@ -53,7 +53,7 @@ function Host({ graph, core, slots }: { graph: Graph; core: UiCore; slots: AppSl
         if (dead || !root.current) return;
         // A layout saved by a newer ui-core is shown as the standard one and never overwritten.
         tooNew = !!loaded.tooNew;
-        r = createRenderer({ core, registry: reg, panels: toHostPanels(panels, () => ({}) as never), root: root.current, layout: loaded.layout, onChange: (l: unknown) => { if (!tooNew) saveLayout(graph, APP_ID, l); } });
+        r = createRenderer({ core, registry: reg, panels: toHostPanels(panels, () => ({}) as never), root: root.current, layout: loaded.layout, extraItems: [{ id: "reset-layout", icon: "⊞", ja: "配置を最初に戻す", en: "Reset layout", onSelect: () => window.dispatchEvent(new Event(RESET_EVENT)) }], onChange: (l: unknown) => { if (!tooNew) saveLayout(graph, APP_ID, l); } });
       } catch (e) { setFailed(String(e)); }
     })();
     return () => { dead = true; window.removeEventListener(RESET_EVENT, reset); window.removeEventListener("nodebase:graph-replaced", reload); r?.destroy(); };

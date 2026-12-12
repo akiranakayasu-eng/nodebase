@@ -1,1 +1,1 @@
-ui-core ceb5b7f (wasm: CI run 48961285863). 改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading
+ui-core 4ac8dd8 (wasm は 3fcea82 以降変更なし: CI run 48961285863). 改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading

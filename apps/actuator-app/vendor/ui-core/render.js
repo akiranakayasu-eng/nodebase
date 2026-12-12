@@ -22,14 +22,16 @@ export function ratioFromDrag(pos, start, size) {
  * createRenderer({ core, registry, panels, root, layout, context?, onChange? }) -> { layout, setLayout(l), destroy() }
  * - registry: ui-core PanelDef list; panels: Map kind -> { title, mount }.
  * - onChange(layout, op) is called after each user operation the core accepted.
+ * - extraItems: [{ id, icon, ja, en, onSelect(path) }] added at the bottom of every area's \u22ef menu (host actions such as "reset layout").
  */
-export function createRenderer({ core, registry, panels, root, onChange = () => {}, layout: initial, context = {} }) {
+export function createRenderer({ core, registry, panels, root, onChange = () => {}, layout: initial, context = {}, extraItems = [] }) {
   const doc = root.ownerDocument;
   let layout = initial;
   // Panel contents stay mounted while their tab stays in the layout (tab id in version 2): dividers, tab
   // switches and menus never remount them, so a panel keeps its own view state (zoom, scroll).
   const live = new Map(); // key -> { body, dispose }
   const tabButtons = new Map(); // area path -> buttons from the current draw
+  let menus = []; // the \u22ef menus of the current draw: only one is open at a time
   let draggedTab;
   let dropMarker;
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -151,20 +153,34 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     return tabs;
   }
 
+  // Area actions: one row per action, an icon plus a short Japanese / English name (also the tooltip).
   function drawControls(a, path, paths, kinds) {
     const controls = el('div', 'uw-controls');
-    const button = (cls, label, op, text = label) => {
-      const b = el('button', cls, text);
-      b.type = 'button';
-      b.title = label;
-      b.setAttribute('aria-label', label);
-      b.onclick = () => apply(op);
-      return b;
+    const row = (icon, ja, en) => {
+      const r = el('div', 'uw-row');
+      const i = el('span', 'uw-ico', icon); i.setAttribute('aria-hidden', 'true');
+      r.append(i);
+      return r;
     };
-    const select = (cls, label, onSelect) => {
+    const named = (node, ja, en) => {
+      node.title = `${ja} / ${en}`;
+      node.setAttribute('aria-label', `${ja} / ${en}`);
+      return node;
+    };
+    const action = (cls, icon, ja, en, op) => {
+      const r = row(icon);
+      const b = el('button', cls + ' uw-act');
+      b.type = 'button';
+      b.append(el('span', 'uw-ja', ja), el('span', 'uw-en', en));
+      named(b, ja, en);
+      b.onclick = () => apply(op);
+      r.append(b);
+      return { r, b };
+    };
+    const picker = (cls, placeholderJa, placeholderEn, onSelect) => {
       const menu = el('select', cls);
-      menu.setAttribute('aria-label', label);
-      menu.append(option(label, ''));
+      named(menu, placeholderJa, placeholderEn);
+      menu.append(option(`${placeholderJa} / ${placeholderEn}`, ''));
       menu.onchange = () => {
         const value = menu.value;
         menu.value = '';
@@ -172,40 +188,65 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       };
       return menu;
     };
-    const add = select('uw-add', 'Split', (value) => {
-      const axis = value[0], kind = value.slice(1);
-      apply({ type: 'split', area: path, axis, ratio: 0.5, kind });
-    });
-    for (const [axis, label] of [['h', 'Split right'], ['v', 'Split below']]) {
-      const group = el('optgroup');
-      group.label = label;
-      for (const kind of kinds) group.append(option(title(kind), axis + kind));
-      add.append(group);
+
+    // Split: first the direction (two buttons), then which panel goes into the new area.
+    let axis = 'h';
+    const kindPick = picker('uw-add', 'どのパネルを追加する？', 'Which panel?', (kind) => apply({ type: 'split', area: path, axis, ratio: 0.5, kind }));
+    for (const kind of kinds) kindPick.append(option(title(kind), kind));
+    kindPick.hidden = true;
+    for (const [ax, icon, ja, en] of [['h', '\u25eb', '右にパネルを追加', 'Add panel right'], ['v', '\u2b12', '下にパネルを追加', 'Add panel below']]) {
+      const r = row(icon);
+      const b = el('button', `uw-split-${ax} uw-act`);
+      b.type = 'button';
+      b.append(el('span', 'uw-ja', ja), el('span', 'uw-en', en));
+      named(b, ja, en);
+      b.disabled = kinds.length === 0;
+      b.onclick = () => { axis = ax; kindPick.hidden = false; kindPick.focus?.(); };
+      r.append(b);
+      controls.append(r);
     }
-    add.disabled = kinds.length === 0;
-    controls.append(add);
+    const pickRow = el('div', 'uw-row uw-pick');
+    pickRow.append(kindPick);
+    controls.append(pickRow);
+
     const sibling = path.slice(0, -1) + (path.endsWith('a') ? 'b' : 'a');
     if (path && paths.includes(sibling)) {
-      controls.append(button('uw-join', 'Join with adjacent area', { type: 'join', keep: path, remove: sibling }, 'Join'));
+      controls.append(action('uw-join', '\u29c9', '隣と結合', 'Join with neighbour', { type: 'join', keep: path, remove: sibling }).r);
     }
     if (paths.length > 1) {
-      const swap = select('uw-swap', 'Swap', (other) => apply({ type: 'swap', a: path, b: other }));
-      paths.forEach((other, i) => {
+      const r = row('\u21c4');
+      const swap = picker('uw-swap', '他のパネルと場所を入れ替え', 'Swap place with…', (other) => apply({ type: 'swap', a: path, b: other }));
+      paths.forEach((other) => {
         if (other === path) return;
         const area = nodeAt(layout.root, other);
-        swap.append(option(`Area ${i + 1} — ${title(kindOf(area.tabs[area.active]))}`, other));
+        swap.append(option(title(kindOf(area.tabs[area.active])), other));
       });
-      controls.append(swap);
+      r.append(swap);
+      controls.append(r);
     }
-    const collapse = button('uw-collapse', a.collapsed ? 'Expand' : 'Collapse', { type: 'setCollapsed', area: path, collapsed: !a.collapsed });
-    collapse.setAttribute('aria-expanded', String(!a.collapsed));
-    controls.append(collapse, button('uw-close', 'Close area', { type: 'close', area: path }, '\u00d7'));
+    const col = a.collapsed
+      ? action('uw-collapse', '\u25b8', '開く', 'Expand', { type: 'setCollapsed', area: path, collapsed: false })
+      : action('uw-collapse', '\u25be', '折りたたむ', 'Collapse', { type: 'setCollapsed', area: path, collapsed: true });
+    col.b.setAttribute('aria-expanded', String(!a.collapsed));
+    controls.append(col.r);
+    controls.append(action('uw-close', '\u2715', 'このパネルを閉じる', 'Close this panel', { type: 'close', area: path }).r);
+    for (const item of extraItems) {
+      const r = row(item.icon || '\u2022');
+      const b = el('button', `uw-extra uw-extra-${item.id} uw-act`);
+      b.type = 'button';
+      b.append(el('span', 'uw-ja', item.ja), el('span', 'uw-en', item.en));
+      named(b, item.ja, item.en);
+      b.onclick = () => item.onSelect(path);
+      r.append(b);
+      controls.append(r);
+    }
     // One "\u22ef" menu keeps the tab row on one line, also in narrow side panels.
     const more = el('details', 'uw-more');
     const summary = el('summary', 'uw-more-btn', '\u22ef');
-    summary.title = 'Area actions';
-    summary.setAttribute('aria-label', 'Area actions');
+    named(summary, 'この領域の操作', 'Area actions');
     more.append(summary, controls);
+    more.ontoggle = () => { if (more.open) for (const m of menus) if (m !== more) m.open = false; };
+    menus.push(more);
     return more;
   }
 
@@ -260,13 +301,28 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   function draw() {
     endDrag();
     tabButtons.clear();
+    menus = [];
     const wanted = new Set();
     const tree = drawNode(layout.root, '', wanted, areaPaths(layout.root), core.kinds(registry, context));
     for (const [key, m] of live) if (!wanted.has(key)) { m.dispose(); live.delete(key); }
     root.textContent = '';
     root.append(tree);
   }
+  // Close the open \u22ef menu with a click outside it or with Esc.
+  const closeMenus = () => { for (const m of menus) m.open = false; };
+  const onDocPointer = (ev) => { if (!ev.target?.closest?.('.uw-more')) closeMenus(); };
+  const onDocKey = (ev) => {
+    if (ev.key !== 'Escape') return;
+    const open = menus.find((m) => m.open);
+    if (!open) return;
+    closeMenus();
+    open.children[0]?.focus?.();
+  };
+  doc.addEventListener?.('pointerdown', onDocPointer, true);
+  doc.addEventListener?.('keydown', onDocKey);
   function destroy() {
+    doc.removeEventListener?.('pointerdown', onDocPointer, true);
+    doc.removeEventListener?.('keydown', onDocKey);
     endDrag();
     tabButtons.clear();
     for (const m of live.values()) m.dispose();
