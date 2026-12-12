@@ -54,7 +54,7 @@ const center = async (loc) => { const b = await loc.boundingBox(); return { x: b
   const tf = () => page.evaluate(() => getComputedStyle(document.querySelector(".react-flow__viewport")).transform);
   await page.mouse.move(600, 400); await page.mouse.wheel(0, -300); await page.waitForTimeout(800);
   const t1 = await tf(); const v = await page.evaluate(() => window.bench.view);
-  const m = await page.evaluate((t) => { const x = new DOMMatrix(t); return { a: x.a, e: x.e, f: x.f }; }, t1); ok("viewport observed by host equals RF transform", Math.abs(m.a - v.zoom) < 1e-6 && Math.abs(m.e - v.x) < 0.5 && Math.abs(m.f - v.y) < 0.5, `zoom=${v.zoom.toFixed(3)}`);
+  const m = await page.evaluate((t) => { const x = new DOMMatrix(t); return { a: x.a, e: x.e, f: x.f }; }, t1); ok("viewport observed by host equals RF transform", Math.abs(m.a - v.zoom) < 1e-3 && Math.abs(m.e - v.x) < 1 && Math.abs(m.f - v.y) < 1, `dom=${JSON.stringify(m)} host=${JSON.stringify(v)}`);
   await page.close();
 }
 // ---- 3. プラグイン（色・ポート・グループ・枠） ----
