@@ -9,6 +9,11 @@ export function dropZone(rect, x, y) {
   const d = [['left', fx], ['right', 1 - fx], ['top', fy], ['bottom', 1 - fy]].sort((p, q) => p[1] - q[1])[0];
   return d[1] < 0.25 ? d[0] : 'center';
 }
+/** Window edge: within `edge` px of the outer border of the whole renderer, the nearest edge (else null). Pure. */
+export function windowZone(rect, x, y, edge = 16) {
+  const d = [['left', x - rect.left], ['right', rect.left + rect.width - x], ['top', y - rect.top], ['bottom', rect.top + rect.height - y]].sort((p, q) => p[1] - q[1])[0];
+  return d[1] >= 0 && d[1] <= edge ? d[0] : null;
+}
 const ZONE_OP = { left: ['h', 'before'], right: ['h', 'after'], top: ['v', 'before'], bottom: ['v', 'after'] };
 
 export function areaPaths(node, path = '') {
@@ -40,6 +45,8 @@ export function clampRatio(ratio, size, minA, minB) {
  */
 export function createRenderer({ core, registry, panels, root, onChange = () => {}, layout: initial, context = {}, extraItems = [] }) {
   const doc = root.ownerDocument;
+  // the drop band of a window edge is drawn inside root, so root must be a positioning context
+  if (doc.defaultView?.getComputedStyle?.(root).position === 'static') root.style.position = 'relative';
   let layout = initial;
   // Panel contents stay mounted while their tab stays in the layout (tab id in version 2): dividers, tab
   // switches and menus never remount them, so a panel keeps its own view state (zoom, scroll).
@@ -102,7 +109,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   function showBand(host, zone) {
     if (dropBand && dropBand.parentNode !== host) { dropBand.remove?.(); dropBand = undefined; }
     if (!dropBand) { dropBand = el('div', 'uw-dropband'); host.append(dropBand); }
-    const r = { left: [0, 0, 50, 100], right: [50, 0, 50, 100], top: [0, 0, 100, 50], bottom: [0, 50, 100, 50], center: [0, 0, 100, 100], between: [0, 0, 100, 100] }[zone];
+    const r = { wleft: [0, 0, 25, 100], wright: [75, 0, 25, 100], wtop: [0, 0, 100, 25], wbottom: [0, 75, 100, 25], left: [0, 0, 50, 100], right: [50, 0, 50, 100], top: [0, 0, 100, 50], bottom: [0, 50, 100, 50], center: [0, 0, 100, 100], between: [0, 0, 100, 100] }[zone];
     dropBand.dataset.zone = zone;
     Object.assign(dropBand.style, { left: r[0] + '%', top: r[1] + '%', width: r[2] + '%', height: r[3] + '%' });
   }
@@ -136,6 +143,37 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       apply({ type: 'dropTab', from, tab, to: path, axis, ratio: 0.5, ...(side === 'before' ? { side } : {}) });
     };
   }
+  // The outer edge of the whole window also accepts a dragged tab: it becomes a new area along that whole edge (a quarter of the window).
+  function moveToWindowEdge(from, count, zone) {
+    const [axis, side] = ZONE_OP[zone];
+    const op = { type: 'dropTabWindow', from, tab: 0, axis, ratio: side === 'before' ? 0.25 : 0.75, side };
+    if (!apply(op)) return false;
+    const made = side === 'before' ? 'a' : 'b';
+    for (let i = 1; i < count; i++) if (!apply({ type: 'moveTab', from, tab: 0, to: made, index: i })) return false;
+    return true;
+  }
+  root.addEventListener('dragover', (ev) => {
+    if (!draggedTab) return;
+    const zone = windowZone(root.getBoundingClientRect(), ev.clientX, ev.clientY);
+    if (!zone) return;
+    ev.preventDefault(); ev.stopPropagation();
+    ev.dataTransfer.dropEffect = 'move';
+    if (dropMarker) delete dropMarker.dataset.drop;
+    dropMarker = undefined;
+    showBand(root, 'w' + zone);
+  }, true);
+  root.addEventListener('drop', (ev) => {
+    if (!draggedTab) return;
+    const zone = windowZone(root.getBoundingClientRect(), ev.clientX, ev.clientY);
+    if (!zone) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const { path: from, index: tab, set } = draggedTab;
+    endDrag();
+    if (set) { moveToWindowEdge(from, nodeAt(layout.root, from).tabs.length, zone); return; }
+    const [axis, side] = ZONE_OP[zone];
+    apply({ type: 'dropTabWindow', from, tab, axis, ratio: side === 'before' ? 0.25 : 0.75, side });
+  }, true);
+  root.addEventListener('dragleave', (ev) => { if (dropBand && dropBand.parentNode === root && !root.contains(ev.relatedTarget)) clearDropMarker(); });
   // A divider accepts a dragged tab too: it becomes a new area between the two neighbours.
   function allowDividerDrop(bar, axis, path) {
     let leaf = path + 'b';
@@ -291,6 +329,8 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     const cls = (ax, side) => `uw-split-${ax}${side === 'before' ? '-before' : ''}`;
     const addRows = (into) => {
       let axis = 'h', side = 'after';
+      const dirButtons = [];
+      const DIRNAME = { right: ['右', 'on the right'], left: ['左', 'on the left'], top: ['上', 'above'], bottom: ['下', 'below'] };
       const kindPick = picker('uw-add', 'どのパネルを追加する？', 'Which panel?', (kind) => apply(side === 'before'
         ? { type: 'split', area: path, axis, ratio: 0.5, kind, side }
         : { type: 'split', area: path, axis, ratio: 0.5, kind }));
@@ -315,7 +355,14 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
         b.type = 'button';
         named(b, ja, en);
         b.disabled = kinds.length === 0;
-        b.onclick = () => { axis = ax; side = sd; kindPick.hidden = false; kindPick.focus?.(); };
+        b.setAttribute('aria-pressed', 'false');
+        dirButtons.push(b);
+        b.onclick = () => {
+          axis = ax; side = sd; kindPick.hidden = false; kindPick.focus?.();
+          for (const x of dirButtons) { const on = x === b; x.setAttribute('aria-pressed', String(on)); x.className = x.className.replace(' uw-dir-on', '') + (on ? ' uw-dir-on' : ''); }
+          const first = kindPick.children?.[0];
+          if (first) first.textContent = `${DIRNAME[dirName][0]}に追加するパネルは？ / Panel to add ${DIRNAME[dirName][1]}?`;
+        };
         r.append(b);
       }
       into.append(r);
@@ -475,8 +522,8 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     const box = el('div', 'uw-area'); box.dataset.path = path;
     allowAreaDrop(box, path, a);
     const bar = el('div', 'uw-tabs');
-    // dragging the empty part of the tab bar moves the whole set of tabs (only when there are several)
-    if (a.tabs.length > 1) {
+    // dragging the empty part of the tab bar moves the whole set of tabs
+    if (a.tabs.length > 0) {
       bar.draggable = true;
       bar.ondragstart = (ev) => {
         const t = ev.target;
