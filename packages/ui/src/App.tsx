@@ -13,7 +13,7 @@ import { ContextMenu, type ContextItem, type ContextTarget } from "./ContextMenu
 export type { ContextItem, ContextTarget } from "./ContextMenu";
 import { copySelection, pasteClip, duplicateSelection } from "./clipboard";
 import { Library } from "./Library";
-import { Scope, SCOPE_LEN, SCOPE_MAX_ROWS } from "./Scope";
+import { Scope, SCOPE_LEN, SCOPE_MAX_ROWS, SCOPE_MAX_CH, type ScopeExtra } from "./Scope";
 import { openFromFile, replaceGraph, saveToFile } from "./fileio";
 import { themes, tokens, colourAliases, type ThemeName } from "./theme";
 
@@ -67,10 +67,16 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const outOf = (id: string, port: string) => { const m = groupMap.get(id)?.[port]; return engRef.current?.output(m ? m[0] : id, m ? m[1] : port); };
   const scopeRef = useRef<{ id?: string; port?: string; buf: number[][] }>({ buf: [] });
   const scopesRef = useRef(new Map<string, { port?: string; buf: number[][] }>()); // one buffer per selected node (several selected: one Timeline row each)
+  // Parameters drawn on the Timeline ("node-id\tparam"): a view setting. Their values over time are kept here, one buffer each.
+  const [plotted, setPlotted] = useState<string[]>([]);
+  const plotRef = useRef(new Map<string, number[]>());
+  const togglePlot = (id: string, name: string) => { const k = `${id}\t${name}`; plotRef.current.delete(k); setPlotted((l) => (l.includes(k) ? l.filter((x) => x !== k) : [...l, k])); };
+  const extraFor = (id: string): ScopeExtra[] => plotted.filter((k) => k.startsWith(`${id}\t`)).map((k) => ({ key: `p:${k}`, label: k.split("\t")[1], values: plotRef.current.get(k) ?? [] }));
   const tickOnce = () => { const e = engRef.current; if (!e) return; const t0 = performance.now(); e.tick(); const ms = performance.now() - t0; const s = stat.current; s.ticks++; s.last = ms; s.sum += ms;
-    const sc = scopeRef.current; if (sc.id && sc.port) { const v = outOf(sc.id, sc.port); const row = v instanceof Float32Array ? Array.from(v.slice(0, 8)) : typeof v === "number" ? [v] : [0]; sc.buf.push(row); if (sc.buf.length > SCOPE_LEN) sc.buf.shift(); }
-    for (const [id, s2] of scopesRef.current) if (s2.port) { const v = outOf(id, s2.port); s2.buf.push(v instanceof Float32Array ? Array.from(v.slice(0, 8)) : typeof v === "number" ? [v] : [0]); if (s2.buf.length > SCOPE_LEN) s2.buf.shift(); } };
-  useEffect(() => { if (!running) return; const h = setInterval(tickOnce, 1000 / 44); return () => clearInterval(h); }, [running, key]);
+    for (const k of plotted) { const [pid, pn] = k.split("\t"); const pv = graph.nodes.find((n) => n.id === pid)?.params[pn]; const b = plotRef.current.get(k) ?? []; b.push(typeof pv === "number" ? pv : typeof pv === "boolean" ? (pv ? 1 : 0) : 0); if (b.length > SCOPE_LEN) b.shift(); plotRef.current.set(k, b); }
+    const sc = scopeRef.current; if (sc.id && sc.port) { const v = outOf(sc.id, sc.port); const row = v instanceof Float32Array ? Array.from(v.slice(0, SCOPE_MAX_CH)) : typeof v === "number" ? [v] : [0]; sc.buf.push(row); if (sc.buf.length > SCOPE_LEN) sc.buf.shift(); }
+    for (const [id, s2] of scopesRef.current) if (s2.port) { const v = outOf(id, s2.port); s2.buf.push(v instanceof Float32Array ? Array.from(v.slice(0, SCOPE_MAX_CH)) : typeof v === "number" ? [v] : [0]); if (s2.buf.length > SCOPE_LEN) s2.buf.shift(); } };
+  useEffect(() => { if (!running) return; const h = setInterval(tickOnce, 1000 / 44); return () => clearInterval(h); }, [running, key, plotted]);
   useEffect(() => { const h = setInterval(() => { const s = stat.current; setInfo({ ticks: s.ticks, lastMs: s.last, avgMs: s.ticks ? s.sum / s.ticks : 0, running, nodeCount: graph.nodes.length }); }, 100); return () => clearInterval(h); }, [running, graph]);
   const selId = [...selection][0];
   const selNode = graph.nodes.find((n) => n.id === selId);
@@ -200,7 +206,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
       </div>
       {/* every pane stays mounted (state and plugin panels survive a tab switch); only the chosen one is shown */}
       <div role="tabpanel" style={{ display: sideTab === "inspector" ? "block" : "none" }}>
-        <Inspector getTime={() => engRef.current?.time ?? 0} graph={graph} registry={registry} history={history} selectedId={selId} selectedIds={[...selection]} onChange={force} />
+        <Inspector getTime={() => engRef.current?.time ?? 0} graph={graph} registry={registry} history={history} selectedId={selId} selectedIds={[...selection]} plotted={plotted} onTogglePlot={togglePlot} onChange={force} />
       </div>
       <div role="tabpanel" style={{ display: sideTab === "debug" ? "block" : "none" }}>
         {error && <div data-testid="engine-error" style={{ color: "var(--nb-warn)", padding: 8 }}>{error}</div>}
@@ -208,7 +214,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
       </div>
       {sidePanels.map((p) => <div key={p.id} role="tabpanel" style={{ display: sideTab === `panel:${p.id}` ? "block" : "none" }}><div className="nb-side" ref={(el) => attachSide(p.id, el)} /></div>)}
     </div>,
-    scope: <Scope selectedCount={multiNodes.length} rows={rowNodes.map((n) => ({ id: n.id, label: `${n.id}.${firstOut(n) ?? ""}`, values: scopesRef.current.get(n.id)?.buf ?? [], onMoveKey: (name: string, i: number, t: number) => { history.moveKey(n.id, name, i, t); force(); }, onSetParam: (name: string, v: unknown) => { history.setParam(n.id, name, v); force(); }, params: (registry.nodeTypes.get(n.type)?.params ?? []).map((pd) => ({ name: pd.name, value: n.params[pd.name] ?? pd.default, keys: n.tracks?.[pd.name] })) }))} fill={!!layout} values={scopeRef.current.buf} label={selId && selOut ? `${selId}.${selOut}` : ""} info={info} onMoveKey={(name, i, t) => { if (selNode) { history.moveKey(selNode.id, name, i, t); force(); } }} onSetParam={(name, v) => { if (selNode) { history.setParam(selNode.id, name, v); force(); } }} params={selNode ? (registry.nodeTypes.get(selNode.type)?.params ?? []).map((pd) => ({ name: pd.name, value: selNode.params[pd.name] ?? pd.default, keys: selNode.tracks?.[pd.name] })) : []} />,
+    scope: <Scope selectedCount={multiNodes.length} rows={rowNodes.map((n) => ({ id: n.id, label: `${n.id}.${firstOut(n) ?? ""}`, values: scopesRef.current.get(n.id)?.buf ?? [], extra: extraFor(n.id), onMoveKey: (name: string, i: number, t: number) => { history.moveKey(n.id, name, i, t); force(); }, onSetParam: (name: string, v: unknown) => { history.setParam(n.id, name, v); force(); }, params: (registry.nodeTypes.get(n.type)?.params ?? []).map((pd) => ({ name: pd.name, value: n.params[pd.name] ?? pd.default, keys: n.tracks?.[pd.name] })) }))} fill={!!layout} extra={selId ? extraFor(selId) : []} values={scopeRef.current.buf} label={selId && selOut ? `${selId}.${selOut}` : ""} info={info} onMoveKey={(name, i, t) => { if (selNode) { history.moveKey(selNode.id, name, i, t); force(); } }} onSetParam={(name, v) => { if (selNode) { history.setParam(selNode.id, name, v); force(); } }} params={selNode ? (registry.nodeTypes.get(selNode.type)?.params ?? []).map((pd) => ({ name: pd.name, value: selNode.params[pd.name] ?? pd.default, keys: selNode.tracks?.[pd.name] })) : []} />,
   };
   return (
     <div style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif" } as React.CSSProperties}>
