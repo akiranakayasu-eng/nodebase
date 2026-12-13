@@ -53,9 +53,17 @@ if (insp.includes("Missing plugin")) { console.log("group flagged as missing plu
 if (!insp.includes("s.freq")) { console.log("group override params not shown"); process.exit(1); }
 const gs = await p.getByTestId("scope-time").innerText(); if (!gs.includes("w2.out")) { console.log("scope for group", gs); process.exit(1); }
 const gd = await p.locator("[data-debug-node=w2]").innerText(); if (!/out: \[16\]/.test(gd)) { console.log("debug for group", gd); process.exit(1); }
-// library click adds a node
-const nb = await p.locator("[data-node]").count(); await p.getByTestId("library").getByRole("button", { name: "clamp" }).first().click(); await p.waitForTimeout(150); await p.keyboard.press("Enter"); /* the node follows the pointer; Enter places it */ await p.waitForTimeout(250);
-if (await p.locator("[data-node]").count() !== nb + 1) { console.log("library add failed"); process.exit(1); }
+// library: a click must not add a node; drag & drop makes a dashed node that a click places (two steps)
+const nb = await p.locator("[data-node]").count(); const clampBtn = p.getByTestId("library").getByRole("button", { name: "clamp" }).first();
+await clampBtn.click(); await p.waitForTimeout(200);
+if (await p.locator("[data-node]").count() !== nb) { console.log("library click must not add a node"); process.exit(1); }
+{ const cvb = await p.getByTestId("node-canvas").boundingBox(); const dt = await p.evaluateHandle(() => new DataTransfer());
+  await clampBtn.dispatchEvent("dragstart", { dataTransfer: dt });
+  await p.getByTestId("node-canvas").dispatchEvent("dragover", { dataTransfer: dt, clientX: cvb.x + cvb.width / 2, clientY: cvb.y + cvb.height - 90 });
+  await p.getByTestId("node-canvas").dispatchEvent("drop", { dataTransfer: dt, clientX: cvb.x + cvb.width / 2, clientY: cvb.y + cvb.height - 90 }); await p.waitForTimeout(250);
+  if (await p.locator("[data-node]").count() !== nb) { console.log("the drop must only make a dashed node"); process.exit(1); }
+  await p.mouse.move(cvb.x + cvb.width / 2, cvb.y + cvb.height - 90, { steps: 3 }); await p.mouse.click(cvb.x + cvb.width / 2, cvb.y + cvb.height - 90); await p.waitForTimeout(250); }
+if (await p.locator("[data-node]").count() !== nb + 1) { console.log("library drag & drop add failed"); process.exit(1); }
 // debug panel: ticks advance; live values appear
 const t1 = Number((await p.getByTestId("debug-ticks").innerText()).match(/tick (\d+)/)[1]); await p.waitForTimeout(600);
 const t2 = Number((await p.getByTestId("debug-ticks").innerText()).match(/tick (\d+)/)[1]);

@@ -178,10 +178,16 @@ await guard("undo-redo-buttons-drag-guide", async () => {
   { const buf = await g.screenshot({ type: "jpeg", quality: 72 }); console.log("SHOTB64 guide " + buf.toString("base64")); }
   await g.getByRole("button", { name: "閉じる / Close" }).click(); if (await g.getByTestId("start-guide").count()) fail("the guide did not close"); await g.close();
   const p = await open(1440, 900); await loadTG(p); const n0 = await nodeCount(p);
-  // add two nodes from the Library by click: each follows the pointer and is placed by a click on the canvas (Blender style)
+  // a click on a Library item must not add anything; the nodes come only by drag & drop (see below)
   const item = p.getByTestId("library").getByRole("button").first(); const cvb = await p.getByTestId("node-canvas").boundingBox();
-  for (const [fx, fy] of [[0.3, 0.8], [0.6, 0.85]]) { await item.click(); await p.waitForTimeout(100); await p.mouse.move(cvb.x + cvb.width * fx, cvb.y + cvb.height * fy, { steps: 4 }); await p.mouse.click(cvb.x + cvb.width * fx, cvb.y + cvb.height * fy); await p.waitForTimeout(150); }
-  if (await nodeCount(p) !== n0 + 2) fail(`Library click add: ${n0} → ${await nodeCount(p)}`);
+  await item.click(); await p.waitForTimeout(150); await p.mouse.click(cvb.x + cvb.width * 0.3, cvb.y + cvb.height * 0.8); await p.waitForTimeout(150);
+  if (await nodeCount(p) !== n0) fail(`a click on a Library item must not add a node: ${n0} → ${await nodeCount(p)}`);
+  const drop = async (fx, fy) => { const dt = await p.evaluateHandle(() => new DataTransfer()); await item.dispatchEvent("dragstart", { dataTransfer: dt });
+    await p.getByTestId("node-canvas").dispatchEvent("dragover", { dataTransfer: dt, clientX: cvb.x + cvb.width * fx, clientY: cvb.y + cvb.height * fy });
+    await p.getByTestId("node-canvas").dispatchEvent("drop", { dataTransfer: dt, clientX: cvb.x + cvb.width * fx, clientY: cvb.y + cvb.height * fy }); await p.waitForTimeout(200);
+    await p.mouse.move(cvb.x + cvb.width * fx, cvb.y + cvb.height * fy, { steps: 3 }); await p.mouse.click(cvb.x + cvb.width * fx, cvb.y + cvb.height * fy); await p.waitForTimeout(150); };
+  await drop(0.3, 0.8); await drop(0.6, 0.85);
+  if (await nodeCount(p) !== n0 + 2) fail(`Library drag & drop add: ${n0} → ${await nodeCount(p)}`);
   // the undo / redo buttons
   await p.getByRole("button", { name: "元に戻す / Undo" }).click(); await p.waitForTimeout(150); if (await nodeCount(p) !== n0 + 1) fail("Undo button did not remove the last added node");
   await p.getByRole("button", { name: "やり直す / Redo" }).click(); await p.waitForTimeout(150); if (await nodeCount(p) !== n0 + 2) fail("Redo button did not bring the node back");

@@ -181,7 +181,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const card = { background: "var(--nb-panel)", borderRadius: 12, border: "var(--nb-border-w) solid var(--nb-line)", overflow: "hidden", minHeight: 0 } as React.CSSProperties;
   const sec = (t: string) => <div style={{ padding: "var(--nb-space-2) var(--nb-space-3)", fontWeight: 700, borderTop: "var(--nb-border-w) solid var(--nb-line)" }}>{t}</div>;
   const slots: AppSlots = {
-    library: <Library graph={graph} registry={registry} history={history} onChange={force} onPlace={setPlacing} />,
+    library: <Library graph={graph} registry={registry} history={history} onChange={force} />,
     canvas: <div ref={setBoxEl} style={{ position: "absolute", inset: 0 }}>
       <NodeEditor colorMode={theme} graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onNotice={say} onAddRequest={(world, screen, from) => setAddAt({ world, screen, from })} onPlaceStart={setPlacing} placing={placing} onPlaceCancel={() => setPlacing(null)} onPlaceAt={(type, pos, opts) => { placeNode(graph, registry, history, type, pos, opts); setPlacing(null); force(); }} onContextRequest={openContext} showControls={!layout} />
       {notice && <div role="status" data-testid="notice" style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 16, padding: "var(--nb-space-2) var(--nb-space-3)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-accent)", borderRadius: 8, zIndex: 7, fontSize: 13 }}>{notice}</div>}

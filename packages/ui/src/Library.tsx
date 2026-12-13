@@ -1,12 +1,11 @@
 import { useMemo, useState } from "react";
 import type { Graph, Registry } from "../../core/src";
-import type { History, Placing } from "./NodeCanvas";
-import { nextId, freePos } from "./AddNodeMenu";
+import type { History } from "./NodeCanvas";
 import { tr, useLang } from "./i18n";
 import { catalog, matches, buildTree, countEntries, favorites, toggleFavorite, recentStore, rememberRecent, closedFolders, toggleFolder, type CatalogEntry, type TreeNode } from "./nodeCatalog";
 
-/** Left panel: the node types as a tree of categories (folders fold), with favourites, recent, tags and a search that narrows the tree. Click or drag to add. */
-export function Library({ graph, registry, history, onChange, onPlace }: { graph: Graph; registry: Registry; history: History; onChange(): void; onPlace?(p: Placing): void }) {
+/** Left panel: the node types as a tree of categories (folders fold), with favourites, recent, tags and a search that narrows the tree. Drag onto the canvas to add (no click-to-add). */
+export function Library({ graph, registry }: { graph: Graph; registry: Registry; history?: History; onChange?(): void }) {
   useLang();
   const [q, setQ] = useState(""); const [tag, setTag] = useState<string | null>(null);
   const favs = favorites.use(); const recent = recentStore.use(); const closed = closedFolders.use();
@@ -15,19 +14,12 @@ export function Library({ graph, registry, history, onChange, onPlace }: { graph
   const shown = useMemo(() => all.filter((e) => matches(e, q) && (!tag || e.tags.includes(tag))), [all, q, tag]);
   const tree = useMemo(() => buildTree(shown), [shown]);
   const byType = useMemo(() => new Map(all.map((e) => [e.type, e])), [all]);
-  const add = (type: string) => {
-    // click: the node follows the pointer over the canvas until it is placed (Blender style); without a canvas to place on it is added right away
-    if (onPlace) { rememberRecent(type); onPlace({ type }); return; }
-    const def = registry.nodeTypes.get(type);
-    const params = def ? Object.fromEntries(def.params.map((p) => [p.name, p.default])) : {};
-    history.addNode({ id: nextId(graph, type), type, pos: freePos(graph, 60, 60), params }); rememberRecent(type); onChange();
-  };
   const searching = q.trim() !== "" || tag !== null;
   const row = (e: CatalogEntry, depth: number, key: string) => (
     <div key={key} style={{ display: "flex", alignItems: "center", paddingLeft: 12 + depth * 14, paddingRight: 8 }}>
-      <button draggable onDragStart={(ev) => { ev.dataTransfer.setData("application/x-nodebase-type", e.type); ev.dataTransfer.effectAllowed = "copy"; }} onClick={() => add(e.type)}
-        title={tr(`${e.type} を追加（クリック）／キャンバスへドラッグ`, `${e.type}: click to add, drag onto the canvas`)}
-        style={{ flex: 1, textAlign: "left", padding: "var(--nb-space-1) 0", background: "none", border: "none", color: "var(--nb-fg)", cursor: "pointer", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.name}</button>
+      <button draggable onDragStart={(ev) => { rememberRecent(e.type); ev.dataTransfer.setData("application/x-nodebase-type", e.type); ev.dataTransfer.effectAllowed = "copy"; }}
+        title={tr(`${e.type}: キャンバスへドラッグして追加`, `${e.type}: drag onto the canvas to add`)}
+        style={{ flex: 1, textAlign: "left", padding: "var(--nb-space-1) 0", background: "none", border: "none", color: "var(--nb-fg)", cursor: "grab", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.name}</button>
       <span role="checkbox" aria-checked={favs.includes(e.type)} tabIndex={0} data-testid="fav-toggle" title={favs.includes(e.type) ? tr("お気に入りから外す", "Remove from favourites") : tr("お気に入りに入れる", "Add to favourites")}
         onClick={() => toggleFavorite(e.type)} onKeyDown={(k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); toggleFavorite(e.type); } }}
         style={{ cursor: "pointer", color: favs.includes(e.type) ? "var(--nb-accent)" : "var(--nb-muted)", padding: "0 var(--nb-space-1)" }}>{favs.includes(e.type) ? "★" : "☆"}</span>
