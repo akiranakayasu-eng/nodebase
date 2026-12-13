@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { typesCompatible } from "../../core/src";
 import type { Graph, Registry } from "../../core/src";
-import type { History, AddFrom } from "./NodeCanvas";
+import type { History, AddFrom, Placing, PlaceOpts } from "./NodeCanvas";
 import { catalog, matches, recentStore, rememberRecent, favorites } from "./nodeCatalog";
 
 /** A position near (x, y) where a new node does not sit on top of an existing one (node boxes are about 200 x 210 at most). */
@@ -19,12 +19,34 @@ export function nextId(graph: Graph, type: string): string {
   return `${base}${i}`;
 }
 
+/** Add a node at `pos` in one Undo step. Dragged from a port: connect to the first port that fits. Dropped on a line: insert it between the line's ends. */
+export function placeNode(graph: Graph, registry: Registry, history: History, type: string, pos: [number, number], opts: PlaceOpts = {}): string {
+  const def = registry.nodeTypes.get(type);
+  const params = def ? Object.fromEntries(def.params.map((p) => [p.name, p.default])) : {};
+  const id = nextId(graph, type);
+  const port = (nodeId: string, name: string, side: "in" | "out") => { const n = graph.nodes.find((x) => x.id === nodeId); const d = n && registry.nodeTypes.get(n.type); return d && n ? (side === "in" ? d.inputs(n.params) : d.outputs(n.params)).find((p) => p.name === name) : undefined; };
+  history.batch("addNode", () => {
+    history.addNode({ id, type, pos, params });
+    if (!def) return;
+    if (opts.from) {
+      const sp = port(opts.from.nodeId, opts.from.port, opts.from.side === "out" ? "out" : "in");
+      const p = sp && (opts.from.side === "out" ? def.inputs(params).find((q) => typesCompatible(registry, sp.type, q.type)) : def.outputs(params).find((q) => typesCompatible(registry, q.type, sp.type)));
+      if (p) history.connect(opts.from.side === "out" ? { from: [opts.from.nodeId, opts.from.port], to: [id, p.name] } : { from: [id, p.name], to: [opts.from.nodeId, opts.from.port] });
+    } else if (opts.edge) {
+      const a = port(opts.edge.from[0], opts.edge.from[1], "out"), b = port(opts.edge.to[0], opts.edge.to[1], "in");
+      const inp = a && def.inputs(params).find((q) => typesCompatible(registry, a.type, q.type)), out = b && def.outputs(params).find((q) => typesCompatible(registry, q.type, b.type));
+      if (inp && out) { history.disconnect({ from: opts.edge.from, to: opts.edge.to }); history.connect({ from: opts.edge.from, to: [id, inp.name] }); history.connect({ from: [id, out.name], to: opts.edge.to }); }
+    }
+  });
+  return id;
+}
+
 /** Search box listing every registered node type (plugins add to this list). */
 const recent = (): string[] => recentStore.get();
 const remember = (t: string) => rememberRecent(t);
 
-export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onChange, from }: {
-  graph: Graph; registry: Registry; history: History; at: { x: number; y: number }; screen: { x: number; y: number }; onClose(): void; onChange(): void; from?: AddFrom;
+export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onChange, from, onPlace }: {
+  graph: Graph; registry: Registry; history: History; at: { x: number; y: number }; screen: { x: number; y: number }; onClose(): void; onChange(): void; from?: AddFrom; onPlace?(p: Placing): void;
 }) {
   const [q, setQ] = useState(""); const [hi, setHi] = useState(0);
   const all = useMemo(() => [...registry.nodeTypes.keys(), ...(graph.groups as { id: string }[]).map((g) => `group:${g.id}`)].sort(), [registry, graph.groups.length]);
@@ -52,16 +74,11 @@ export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onC
   useEffect(() => { setHi(0); }, [q]);
   useEffect(() => { box.current?.querySelector("[data-hi=true]")?.scrollIntoView({ block: "nearest" }); }, [hi]);
   const add = (type: string) => {
-    const def = registry.nodeTypes.get(type);
-    const params = def ? Object.fromEntries(def.params.map((p) => [p.name, p.default])) : {};
-    const id = nextId(graph, type);
-    history.batch("addNode", () => {
-      history.addNode({ id, type, pos: freePos(graph, at.x, at.y), params });
-      // dragged from a port: connect to the first port of the new node that fits
-      const p = from && srcPort ? newPorts(type, params)[0] : undefined;
-      if (from && p) history.connect(from.side === "out" ? { from: [from.nodeId, from.port], to: [id, p.name] } : { from: [id, p.name], to: [from.nodeId, from.port] });
-    });
-    remember(type); onChange(); onClose();
+    remember(type);
+    // the node follows the pointer until it is placed (Blender style); without a canvas to place on, add it right away
+    if (onPlace) { onPlace({ type, from, screen }); onClose(); return; }
+    placeNode(graph, registry, history, type, freePos(graph, at.x, at.y), { from });
+    onChange(); onClose();
   };
   let n = -1;
   return (

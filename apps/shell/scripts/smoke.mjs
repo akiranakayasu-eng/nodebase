@@ -29,7 +29,7 @@ const cb = await p.getByTestId("node-canvas").boundingBox(); const spot = await 
 if (!spot) { console.log("no empty canvas spot"); process.exit(1); }
 const search = p.getByPlaceholder("検索 / Search", { exact: true });
 for (let k = 0; k < 3; k++) { await p.waitForTimeout(300); await p.mouse.dblclick(spot.x, spot.y); if (await search.isVisible({ timeout: 1500 }).catch(() => false)) break; }
-await search.fill("std.add"); await p.keyboard.press("Enter");
+await search.fill("std.add"); await p.keyboard.press("Enter"); await p.waitForTimeout(200); await p.keyboard.press("Enter"); // pick in the menu, then place at the pointer
 await p.waitForFunction((n) => document.querySelectorAll("[data-node]").length > n, before, { timeout: 4000 }).catch(() => undefined); // a slow machine may take longer than a fixed wait
 const after = await p.locator("[data-node]").count();
 if (after !== before + 1) { console.log("add-node failed", before, after); process.exit(1); }

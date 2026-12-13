@@ -95,7 +95,7 @@ await guard("move-add-group", async () => {
   const c1 = await centre(p, "c1"); if (Math.abs(c1.x - c0.x - 60) > 16 || c1.x - c0.x < 40) fail(`dragging a node by its body moved it ${c1.x - c0.x}px instead of 60`);
   await keys(p, "ControlOrMeta+z"); const c2 = await centre(p, "c1"); if (Math.abs(c2.x - c0.x) > 2) fail("undo of a move did not put the node back");
   const n0 = await nodeCount(p); const cv = await p.getByTestId("node-canvas").boundingBox();
-  await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor(); await p.getByPlaceholder("検索 / Search", { exact: true }).fill("std.add"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
+  await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor(); await p.getByPlaceholder("検索 / Search", { exact: true }).fill("std.add"); await p.keyboard.press("Enter"); await p.waitForTimeout(150); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
   if (await nodeCount(p) !== n0 + 1) fail(`add from the menu: ${n0} → ${await nodeCount(p)}`);
   await keys(p, "ControlOrMeta+z"); if (await nodeCount(p) !== n0) { const d = await p.evaluate(() => ({ dialog: document.querySelectorAll('[role=dialog]').length, active: document.activeElement?.tagName })); await p.waitForTimeout(500); fail(`undo of add did not remove the node (nodes ${await nodeCount(p)}, ${JSON.stringify(d)})`); }
   await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift"); await keys(p, "ControlOrMeta+g");
@@ -348,6 +348,32 @@ await guard("canvas-cursors", async () => {
   await p.keyboard.up("Space"); await p.close();
 });
 
+await guard("place-like-blender", async () => {
+  const p = await open(1440, 900); await loadTG(p);
+  const view = async () => p.evaluate(() => (document.querySelector(".react-flow__viewport")?.getAttribute("style") ?? ""));
+  const n0 = await nodeCount(p); const v0 = await view(); const cv = await p.getByTestId("node-canvas").boundingBox();
+  await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor();
+  await p.getByPlaceholder("検索 / Search", { exact: true }).fill("std.add"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
+  if (await nodeCount(p) !== n0) fail("the picked node must not be added until it is placed");
+  if (!(await p.getByTestId("placing-ghost").count())) fail("the picked node should follow the pointer before it is placed");
+  await p.mouse.move(cv.x + cv.width / 2, cv.y + cv.height - 120, { steps: 5 }); await p.waitForTimeout(100);
+  await p.mouse.click(cv.x + cv.width / 2, cv.y + cv.height - 120); await p.waitForTimeout(250);
+  if (await nodeCount(p) !== n0 + 1) fail(`a click should place the picked node (${n0} → ${await nodeCount(p)})`);
+  if (await view() !== v0) fail("adding a node must not change the zoom or position of the canvas");
+  await keys(p, "ControlOrMeta+z"); await p.waitForTimeout(150);
+  if (await nodeCount(p) !== n0) fail("one Undo should remove the placed node");
+  // Esc cancels, right-click cancels
+  for (const cancel of ["Escape", "right"]) {
+    await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor();
+    await p.getByPlaceholder("検索 / Search", { exact: true }).fill("std.add"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
+    if (cancel === "Escape") await p.keyboard.press("Escape"); else await p.mouse.click(cv.x + cv.width / 2, cv.y + cv.height - 120, { button: "right" });
+    await p.waitForTimeout(200);
+    if (await nodeCount(p) !== n0) fail(`${cancel} should cancel the placing without adding a node`);
+    if (await p.getByTestId("placing-ghost").count()) fail(`${cancel} should remove the node that follows the pointer`);
+  }
+  await p.close();
+});
+
 await guard("inspector-tabs", async () => {
   const p = await open(1440, 900);
   const vis = async (t) => p.getByTestId(t).isVisible();
@@ -475,7 +501,7 @@ await guard("mute-and-reroute", async () => {
   await keys(p, "ControlOrMeta+z"); const back = await p.locator('[data-node="c1"]').evaluate((e) => getComputedStyle(e).borderTopStyle); if (back === "dashed") fail("Undo did not unmute");
   await keys(p, "ControlOrMeta+Shift+z"); await keys(p, "m"); const off = await p.locator('[data-node="c1"]').evaluate((e) => getComputedStyle(e).borderTopStyle); if (off === "dashed") fail("M again did not unmute");
   const n0 = await nodeCount(p); const cv = await p.getByTestId("node-canvas").boundingBox();
-  await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor(); await p.getByPlaceholder("検索 / Search", { exact: true }).fill("reroute"); await p.keyboard.press("Enter"); await p.waitForTimeout(250);
+  await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor(); await p.getByPlaceholder("検索 / Search", { exact: true }).fill("reroute"); await p.keyboard.press("Enter"); await p.waitForTimeout(150); await p.keyboard.press("Enter"); await p.waitForTimeout(250);
   if (await nodeCount(p) !== n0 + 1) fail("could not add a reroute node");
   await p.close();
 });

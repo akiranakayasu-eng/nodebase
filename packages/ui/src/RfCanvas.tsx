@@ -79,9 +79,9 @@ export function RfCanvas(p: RfCanvasProps) {
   const auto = useRef(!p.initialView);
   useEffect(() => { if (auto.current && inst.current && p.width > 100 && p.height > 100) inst.current.fitView(FIT); }, [p.width, p.height]);
   // A node added outside the visible part (the free spot was elsewhere) is brought into view by fitting the whole graph.
-  const nCount = useRef(p.graph.nodes.length);
+  const nCount = useRef(p.graph.nodes.length); const skipFit = useRef(false);
   useEffect(() => {
-    const n = p.graph.nodes.length; const grew = n > nCount.current; nCount.current = n; const i = inst.current; const last = p.graph.nodes[n - 1];
+    const n = p.graph.nodes.length; const grew = n > nCount.current; nCount.current = n; if (skipFit.current) { skipFit.current = false; return; } // a node placed by hand keeps the zoom and position const i = inst.current; const last = p.graph.nodes[n - 1];
     if (!grew || !i || !last) return; const v = i.getViewport();
     const sx = last.pos[0] * v.zoom + v.x, sy = last.pos[1] * v.zoom + v.y;
     if (sx < 0 || sy < 0 || sx + 150 * v.zoom > p.width || sy + 60 * v.zoom > p.height) i.fitView(FIT);
@@ -138,11 +138,11 @@ export function RfCanvas(p: RfCanvasProps) {
       // wire colour = the signal type of the output it comes from (same colour as that port's dot)
       const sn = p.graph.nodes.find((n) => n.id === e.from[0]); const sd = sn && p.registry.nodeTypes.get(sn.type); const sp = sd?.outputs(sn!.params).find((q) => q.name === e.from[1]);
       const color = sp ? (p.plugin?.portColor?.({ id: sn!.id, type: sn!.type }, "out", sp) ?? portColor[sp.type] ?? portColor.bundle) : portColor.bundle;
-      out.push({ id, source: e.from[0], sourceHandle: e.from[1], target: e.to[0], targetHandle: e.to[1], hidden: id === pick?.id, selected: selEdges.has(id), style: { ...edgeStyle, stroke: color } });
+      out.push({ id, source: e.from[0], sourceHandle: e.from[1], target: e.to[0], targetHandle: e.to[1], hidden: id === pick?.id, selected: selEdges.has(id), style: { ...edgeStyle, stroke: color, ...(id === hoverEdge ? { strokeWidth: 4, filter: "drop-shadow(0 0 var(--nb-space-1) var(--nb-accent))" } : {}) } });
     }
     edgeById.current = m; return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...edgesKey, selEdges, pick?.id]);
+  }, [...edgesKey, selEdges, pick?.id, hoverEdge]);
 
   const onNodesChange = useCallback((changes: NodeChange[]) => {
     const { history, graph, onChange, onSelection, selection } = pr.current; let moved = false; let sel: Set<string> | null = null;
@@ -205,6 +205,29 @@ export function RfCanvas(p: RfCanvasProps) {
       onChange(); return;
     }
   }, []);
+  // Placing a node picked in the add menu (Blender style): it follows the pointer at the current zoom; click / Enter places it
+  // (on a line: between the line's ends), Esc or right-click cancels. Zoom and view do not change.
+  const [ghost, setGhost] = useState<{ x: number; y: number } | null>(null); const [hoverEdge, setHoverEdge] = useState<string | null>(null);
+  const placingRef = useRef(p.placing ?? null); placingRef.current = p.placing ?? null;
+  useEffect(() => { if (!p.placing) { setGhost(null); setHoverEdge(null); return; } const r = box.current?.getBoundingClientRect(); setGhost((g) => g ?? (p.placing!.screen ? { x: p.placing!.screen.x, y: p.placing!.screen.y } : r ? { x: r.width / 2, y: r.height / 2 } : { x: 100, y: 100 })); }, [p.placing]);
+  const edgeAt = (cx: number, cy: number) => { const el = document.elementFromPoint(cx, cy)?.closest(".react-flow__edge"); return el?.getAttribute("data-id") ?? null; };
+  const placeAt = (cx: number, cy: number) => {
+    const pl = placingRef.current, i = inst.current; if (!pl || !i) return;
+    const w = i.screenToFlowPosition({ x: cx, y: cy }); const eid = edgeAt(cx, cy); const edge = eid ? edgeById.current.get(eid) : undefined;
+    const g = pr.current.graph, snap = prefs.snap !== shiftDown, gs = prefs.gridSize;
+    let x = w.x - layoutPx.ghostW / 2, y = w.y - layoutPx.ghostH / 2; if (snap) { x = Math.round(x / gs) * gs; y = Math.round(y / gs) * gs; }
+    skipFit.current = true; void g; pr.current.onPlaceAt?.(pl.type, [x, y], { from: pl.from, edge: edge ? { from: edge.from, to: edge.to } : undefined });
+  };
+  useEffect(() => {
+    if (!p.placing) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); pr.current.onPlaceCancel?.(); }
+      else if (e.key === "Enter") { const r = box.current?.getBoundingClientRect(); const g = ghostRef.current; if (r && g) { e.stopPropagation(); e.preventDefault(); placeAt(r.left + g.x, r.top + g.y); } }
+    };
+    window.addEventListener("keydown", key, true); return () => window.removeEventListener("keydown", key, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.placing, prefs.snap, shiftDown]);
+  const ghostRef = useRef<{ x: number; y: number } | null>(null); ghostRef.current = ghost;
   // Pick up a connected input's line (Blender style): press on the input dot, the line comes off and follows the pointer;
   // drop on another input dot to move it there, on empty space to delete it, Esc to put it back. One Undo step.
   const box = useRef<HTMLDivElement>(null);
@@ -271,7 +294,7 @@ export function RfCanvas(p: RfCanvasProps) {
 
   const dv = p.initialView ?? { x: 40, y: 40, zoom: 1 };
   return (
-    <div ref={box} className="nb-canvas" data-cursor={pick ? "grabbing" : midDown ? "grabbing" : spaceDown ? "grab" : connecting ? "crosshair" : marquee ? "crosshair" : ""} onPointerDown={(e) => { if (e.button === 0 && (e.target as HTMLElement).classList?.contains("react-flow__pane") && !spaceDown) { setMarquee(true); const up = () => { setMarquee(false); window.removeEventListener("pointerup", up); }; window.addEventListener("pointerup", up); } if (e.button === 1) { setMidDown(true); const up = () => { setMidDown(false); window.removeEventListener("pointerup", up); }; window.addEventListener("pointerup", up); } }} onPointerDownCapture={startPick} style={{ position: "relative", width: p.width, height: p.height }} data-testid="node-canvas"
+    <div ref={box} className="nb-canvas" data-cursor={pick ? "grabbing" : midDown ? "grabbing" : spaceDown ? "grab" : connecting ? "crosshair" : marquee ? "crosshair" : ""} onPointerDown={(e) => { if (e.button === 0 && (e.target as HTMLElement).classList?.contains("react-flow__pane") && !spaceDown) { setMarquee(true); const up = () => { setMarquee(false); window.removeEventListener("pointerup", up); }; window.addEventListener("pointerup", up); } if (e.button === 1) { setMidDown(true); const up = () => { setMidDown(false); window.removeEventListener("pointerup", up); }; window.addEventListener("pointerup", up); } }} onPointerDownCapture={(e) => { if (placingRef.current) { if ((e.target as HTMLElement).closest("button")) return; e.stopPropagation(); e.preventDefault(); if (e.button === 0) placeAt(e.clientX, e.clientY); else if (e.button === 2) pr.current.onPlaceCancel?.(); return; } startPick(e); }} onContextMenuCapture={(e) => { if (placingRef.current) { e.stopPropagation(); e.preventDefault(); } }} onPointerMove={(e) => { if (!placingRef.current) return; const r = e.currentTarget.getBoundingClientRect(); setGhost({ x: e.clientX - r.left, y: e.clientY - r.top }); const id = edgeAt(e.clientX, e.clientY); setHoverEdge((c) => (c === id ? c : id)); }} style={{ position: "relative", width: p.width, height: p.height }} data-testid="node-canvas"
       onDragOver={(e) => { if (e.dataTransfer.types.includes("application/x-nodebase-type")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }}
       onDrop={(e) => { const type = e.dataTransfer.getData("application/x-nodebase-type"); if (!type) return; e.preventDefault();
         const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (!w) return; const { graph, registry, history, onChange } = pr.current;
@@ -286,6 +309,7 @@ export function RfCanvas(p: RfCanvasProps) {
       
       </div>}
       {pickPath && <svg aria-hidden data-testid="picked-wire" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 5 }}><path d={pickPath} fill="none" stroke="var(--nb-accent)" strokeWidth={2} /></svg>}
+      {p.placing && ghost && <div data-testid="placing-ghost" aria-hidden style={{ position: "absolute", left: ghost.x, top: ghost.y, width: layoutPx.ghostW, height: layoutPx.ghostH, transform: `translate(-50%, -50%) scale(${zoom})`, border: "var(--nb-border-w) dashed var(--nb-accent)", borderRadius: "var(--nb-radius-lg)", background: "var(--nb-node)", opacity: 0.8, color: "var(--nb-fg)", display: "grid", placeItems: "center", fontSize: "var(--nb-font-3)", pointerEvents: "none", zIndex: 6 }}>{p.placing.type.split(".").pop()}</div>}
       <ReactFlow connectionRadius={layoutPx.connectRadius} nodes={nodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
         onInit={(i) => { inst.current = i; if (auto.current) requestAnimationFrame(() => i.fitView(FIT)); }}
         onNodeContextMenu={(e, n) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); p.onContextRequest?.({ kind: "node", id: n.id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}
