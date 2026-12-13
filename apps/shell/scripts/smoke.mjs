@@ -25,7 +25,9 @@ await p.getByText("実機").click(); await p.getByRole("button", { name: "■ �
 await p.screenshot({ path: "smoke-2.png" });
 // add a node: double-click on empty canvas, search, Enter
 const before = await p.locator("[data-node]").count();
-const cb = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.dblclick(cb.x + 15, cb.y + cb.height - 15);
+const cb = await p.getByTestId("node-canvas").boundingBox(); const spot = await p.evaluate(({ x, y, w, h }) => { for (let yy = y + h - 15; yy > y + h / 2; yy -= 40) for (let xx = x + 15; xx < x + w - 15; xx += 40) { const e = document.elementFromPoint(xx, yy); if (e && e.closest(".react-flow") && !e.closest("[data-node],.react-flow__edge,.react-flow__handle,.react-flow__minimap,.react-flow__controls,.react-flow__panel,button")) return { x: xx, y: yy }; } return null; }, { x: cb.x, y: cb.y, w: cb.width, h: cb.height });
+if (!spot) { console.log("no empty canvas spot"); process.exit(1); }
+await p.mouse.dblclick(spot.x, spot.y);
 await p.getByPlaceholder("検索 / Search", { exact: true }).fill("std.add"); await p.keyboard.press("Enter");
 await p.waitForTimeout(500);
 const after = await p.locator("[data-node]").count();
