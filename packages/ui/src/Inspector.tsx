@@ -1,18 +1,31 @@
 import { tr, useLang } from "./i18n";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { GROUP_PREFIX, type Graph, type GroupDef, type Registry } from "../../core/src";
 import type { History } from "./NodeCanvas";
 
-/** Numeric values are click-to-edit (Akira's UI rule). */
-function NumberField({ value, onCommit }: { value: number; onCommit(v: number): void }) {
+/** Numeric values: click to type, drag left/right to scrub (Shift = x10, Alt = x0.1), Up/Down arrows while typing. `mixed` shows "—" for several different values. */
+const stepOf = (v: number) => (Number.isInteger(v) ? 1 : 0.01);
+const clean = (v: number) => Number(v.toFixed(6));
+function NumberField({ value, onCommit, mixed }: { value: number; onCommit(v: number): void; mixed?: boolean }) {
   const [editing, setEditing] = useState(false); const [text, setText] = useState(String(value));
-  if (!editing) return <button onClick={() => { setText(String(value)); setEditing(true); }} style={{ color: "var(--nb-accent)", background: "none", border: "none", cursor: "text", font: "inherit" }}>{value}</button>;
+  const drag = useRef<{ x: number; v: number; moved: boolean } | null>(null);
+  if (!editing) return (
+    <button data-testid="number-field" title={tr("クリックで入力、左右にドラッグで変更 (Shift = 10 倍, Alt = 0.1 倍)", "Click to type, drag left/right to change (Shift = x10, Alt = x0.1)")}
+      onPointerDown={(e) => { drag.current = { x: e.clientX, v: value, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }}
+      onPointerMove={(e) => { const d = drag.current; if (!d) return; const dx = e.clientX - d.x; if (!d.moved && Math.abs(dx) < 3) return; d.moved = true;
+        const k = e.shiftKey ? 10 : e.altKey ? 0.1 : 1; onCommit(clean(d.v + Math.round(dx / 2) * stepOf(d.v) * k)); }}
+      onPointerUp={(e) => { const d = drag.current; drag.current = null; (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId); if (d && !d.moved) { setText(mixed ? "" : String(value)); setEditing(true); } }}
+      style={{ color: "var(--nb-accent)", background: "none", border: "none", cursor: "ew-resize", font: "inherit", touchAction: "none" }}>{mixed ? "—" : value}</button>
+  );
   const commit = () => { const v = Number(text); if (text.trim() !== "" && Number.isFinite(v)) onCommit(v); setEditing(false); };
-  return <input autoFocus value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") setEditing(false); }} style={{ width: 80 }} />;
+  const bump = (dir: number, e: React.KeyboardEvent) => { const cur = Number(text); const base = Number.isFinite(cur) && text.trim() !== "" ? cur : value; const k = e.shiftKey ? 10 : e.altKey ? 0.1 : 1; const nv = clean(base + dir * stepOf(base) * k); setText(String(nv)); onCommit(nv); };
+  return <input autoFocus value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); else if (e.key === "Escape") setEditing(false); else if (e.key === "ArrowUp") { e.preventDefault(); bump(1, e); } else if (e.key === "ArrowDown") { e.preventDefault(); bump(-1, e); } }} style={{ width: 80 }} />;
 }
 
-export function Inspector({ graph, registry, history, selectedId, onChange, getTime }: { getTime?(): number; graph: Graph; registry: Registry; history: History; selectedId?: string; onChange(): void }) {
+export function Inspector({ graph, registry, history, selectedId, selectedIds, onChange, getTime }: { getTime?(): number; graph: Graph; registry: Registry; history: History; selectedId?: string; selectedIds?: string[]; onChange(): void }) {
   useLang();
+  const multi = (selectedIds ?? []).map((id) => graph.nodes.find((n) => n.id === id)).filter((n): n is NonNullable<typeof n> => !!n);
+  if (multi.length > 1) return <MultiInspector nodes={multi} registry={registry} history={history} onChange={onChange} />;
   const node = graph.nodes.find((n) => n.id === selectedId);
   if (!node) return <div style={{ padding: 12, color: "var(--nb-muted)" }}>ノードを選ぶとパラメータが出ます / Select a node</div>;
   const def = registry.nodeTypes.get(node.type);
@@ -44,6 +57,24 @@ export function Inspector({ graph, registry, history, selectedId, onChange, getT
         {keys.map(([t, val], i) => <div key={i} style={{ display: "flex", justifyContent: "space-between" }}><span>{t.toFixed(2)} s</span><span>{val}</span>
           <button title="キーを消す / delete key" onClick={() => { history.removeKey(node.id, param, i); onChange(); }} style={{ background: "none", border: "none", color: "var(--nb-muted)", cursor: "pointer" }}>×</button></div>)}
       </div>)}
+    </div>
+  );
+}
+
+/** Several nodes selected: parameters of the common type are edited together; different values show "—" (mixed). */
+function MultiInspector({ nodes, registry, history, onChange }: { nodes: { id: string; type: string; params: Record<string, unknown> }[]; registry: Registry; history: History; onChange(): void }) {
+  const type = nodes[0].type; const same = nodes.every((n) => n.type === type); const def = registry.nodeTypes.get(type);
+  return (
+    <div style={{ padding: 12, color: "var(--nb-fg)" }} data-testid="multi-inspector">
+      <div style={{ fontWeight: 700, marginBottom: 8 }}>{tr(`${nodes.length} 個のノードを選択中`, `${nodes.length} nodes selected`)}</div>
+      {!same || !def ? <div style={{ color: "var(--nb-muted)" }}>{tr("同じ種類のノードを選ぶと、まとめて編集できます", "Select nodes of the same type to edit them together")}</div>
+        : def.params.map((pd) => {
+          const vals = nodes.map((n) => n.params[pd.name] ?? pd.default); if (!vals.every((v) => typeof v === "number")) return null;
+          const mixed = !vals.every((v) => v === vals[0]);
+          return <div key={pd.name} style={{ display: "flex", justifyContent: "space-between", padding: "4px 0" }}>
+            <span>{pd.name}{pd.unit ? ` (${pd.unit})` : ""}{mixed && <span style={{ color: "var(--nb-muted)", fontSize: 11 }}> {tr("混在", "mixed")}</span>}</span>
+            <NumberField value={vals[0] as number} mixed={mixed} onCommit={(x) => { history.batch("setParam", () => { for (const n of nodes) history.setParam(n.id, pd.name, x); }); onChange(); }} />
+          </div>; })}
     </div>
   );
 }

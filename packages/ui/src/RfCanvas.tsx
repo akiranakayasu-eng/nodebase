@@ -7,7 +7,7 @@ import { tr, useLang } from "./i18n";
 // 基盤は汎用の描画部品だけ。アプリ名は入れない（プラグインで色・ポート色・枠を足す）。
 import { nextId, freePos } from "./AddNodeMenu";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ReactFlow, Handle, Position, type Node, type Edge, type NodeChange, type EdgeChange, type Connection, type NodeProps, type ReactFlowInstance } from "@xyflow/react";
+import { ReactFlow, MiniMap, Handle, Position, type Node, type Edge, type NodeChange, type EdgeChange, type Connection, type NodeProps, type ReactFlowInstance } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { groupPorts, connectProblem, type Graph } from "../../core/src";
 import type { NodeCanvasProps } from "./NodeCanvas";
@@ -190,7 +190,9 @@ export function RfCanvas(p: RfCanvasProps) {
         defaultViewport={dv} fitView={!p.initialView} fitViewOptions={FIT} minZoom={0.1} maxZoom={4}
         onMoveStart={(e) => { if (e) auto.current = false; }} onMove={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })} onMoveEnd={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })}
         onlyRenderVisibleElements nodesConnectable elementsSelectable
-        colorMode={p.colorMode ?? "dark"} style={{ background: "var(--nb-bg)" }} />
+        colorMode={p.colorMode ?? "dark"} style={{ background: "var(--nb-bg)" }}>
+        <MiniMap pannable zoomable position="top-left" style={{ width: 140, height: 90, background: "var(--nb-panel)", border: "1px solid var(--nb-line)", borderRadius: 6 }} maskColor="rgba(0,0,0,0.35)" nodeColor={() => "#2d8cff"} ariaLabel="Minimap" />
+      </ReactFlow>
     </div>
   );
 }
