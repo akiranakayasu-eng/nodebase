@@ -2,7 +2,10 @@ import type { DebugInfo } from "./DebugPanel";
 
 export const SCOPE_LEN = 300;
 /** Bottom panel: time ruler and a scope of the selected node's first output (mean of the bundle) over the last ~7 s. */
-export function Scope({ values, label, info, fill }: { values: number[][]; label: string; info: DebugInfo; fill?: boolean }) {
+/** One parameter of the selected node: its current value and, when automated, its keys `[time(s), value]`. */
+export interface ScopeParam { name: string; value: unknown; keys?: [number, number][] }
+
+export function Scope({ values, label, info, fill, params = [] }: { values: number[][]; label: string; info: DebugInfo; fill?: boolean; params?: ScopeParam[] }) {
   const W = 900, H = 90;
   const flat = values.flat(); const lo = Math.min(...flat, 0), hi = Math.max(...flat, 1e-9), span = hi - lo || 1;
   const chs = values[0]?.length ?? 0;
@@ -18,6 +21,20 @@ export function Scope({ values, label, info, fill }: { values: number[][]; label
         {Array.from({ length: chs }, (_, c) => <polyline key={c} data-testid="scope-trace" points={line(c)} fill="none" stroke="var(--nb-accent)" strokeOpacity={chs === 1 ? 1 : 0.35 + 0.65 / (c + 1)} strokeWidth={chs === 1 ? 2 : 1.5} vectorEffect="non-scaling-stroke" />)}
         <line x1={W - 1} x2={W - 1} y1={0} y2={H} stroke="var(--nb-fg)" strokeWidth={2} />
       </svg>
+      {params.length > 0 && <div data-testid="scope-params" style={{ marginTop: 6, maxHeight: fill ? 110 : 160, overflow: "auto", fontSize: 12 }}>
+        <div style={{ color: "var(--nb-muted)", fontSize: 11 }}>パラメータ / Parameters（◆ = キー / key）</div>
+        {params.map((p) => {
+          const ks = p.keys ?? []; const t0 = ks.length ? Math.min(0, ks[0][0]) : 0, t1 = ks.length ? Math.max(sec, ks[ks.length - 1][0], 1) : 1;
+          return <div key={p.name} data-testid="scope-param" style={{ display: "grid", gridTemplateColumns: "minmax(70px,18%) minmax(60px,14%) 1fr", gap: 8, alignItems: "center", padding: "2px 0" }}>
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={p.name}>{p.name}</span>
+            <span style={{ fontVariantNumeric: "tabular-nums" }}>{typeof p.value === "number" ? Number(p.value.toFixed(3)) : String(p.value)}</span>
+            <svg viewBox="0 0 100 10" preserveAspectRatio="none" style={{ width: "100%", height: 14, background: "var(--nb-bg)", borderRadius: 4 }}>
+              {ks.length > 0 && <line x1={Math.min(100, ((sec - t0) / (t1 - t0)) * 100)} x2={Math.min(100, ((sec - t0) / (t1 - t0)) * 100)} y1={0} y2={10} stroke="var(--nb-fg)" strokeWidth={0.8} />}
+              {ks.map(([t], i) => <rect key={i} x={((t - t0) / (t1 - t0)) * 100 - 1.2} y={3.5} width={2.4} height={3} transform={`rotate(45 ${((t - t0) / (t1 - t0)) * 100} 5)`} fill="var(--nb-accent)" />)}
+            </svg>
+          </div>;
+        })}
+      </div>}
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--nb-muted)" }}><span>-6.8 s</span><span>{lo.toFixed(2)} … {hi.toFixed(2)}（{chs} ch、先頭 8 本）</span><span>now</span></div>
     </div>
   );
