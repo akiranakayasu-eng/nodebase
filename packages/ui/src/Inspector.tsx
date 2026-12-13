@@ -17,7 +17,7 @@ function ScrubLabel({ value, onCommit, min, max, children }: { value: number; on
     onPointerUp={(e) => { d.current = null; (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId); }}>{children}</span>;
 }
 /** One parameter row: name | value (fixed share, so numbers line up down the column) | key button | reset button. */
-const rowStyle: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.3fr) var(--nb-space-5) var(--nb-space-5)", alignItems: "center", fontVariantNumeric: "tabular-nums", columnGap: "var(--nb-space-2)", padding: "var(--nb-space-1) 0" };
+const rowStyle: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.3fr) var(--nb-space-5) var(--nb-space-5) var(--nb-space-5)", alignItems: "center", fontVariantNumeric: "tabular-nums", columnGap: "var(--nb-space-2)", padding: "var(--nb-space-1) 0" };
 const miniBtn: React.CSSProperties = { background: "none", border: "none", cursor: "pointer", padding: 0 };
 /** A parameter with both min and max shows its value as a bar (Blender style): the filled part is the share of the range. */
 function NumberField({ value, onCommit, mixed, min, max, onReset }: { value: number; onCommit(v: number): void; mixed?: boolean; min?: number; max?: number; onReset?(): void }) {
@@ -50,16 +50,16 @@ function NumberField({ value, onCommit, mixed, min, max, onReset }: { value: num
   return withMenu(<input autoFocus data-nf="1" onDoubleClick={() => { if (onReset) { onReset(); setEditing(false); } }} onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Tab") { const all = [...document.querySelectorAll<HTMLElement>("[data-testid=number-field], input[data-nf]")]; const i = all.indexOf(e.currentTarget), t = all[i + (e.shiftKey ? -1 : 1)]; if (t && t.tagName === "BUTTON") { e.preventDefault(); commit(); window.setTimeout(() => t.click(), 0); } else commit(); } else if (e.key === "Enter") commit(); else if (e.key === "Escape") setEditing(false); else if (e.key === "ArrowUp") { e.preventDefault(); bump(1, e); } else if (e.key === "ArrowDown") { e.preventDefault(); bump(-1, e); } }} style={{ width: "100%", boxSizing: "border-box", textAlign: "center" }} />);
 }
 
-export function Inspector({ graph, registry, history, selectedId, selectedIds, onChange, getTime }: { getTime?(): number; graph: Graph; registry: Registry; history: History; selectedId?: string; selectedIds?: string[]; onChange(): void }) {
+export function Inspector({ graph, registry, history, selectedId, selectedIds, onChange, getTime, plotted, onTogglePlot }: { plotted?: string[]; onTogglePlot?(nodeId: string, param: string): void; getTime?(): number; graph: Graph; registry: Registry; history: History; selectedId?: string; selectedIds?: string[]; onChange(): void }) {
   useLang();
   const multi = (selectedIds ?? []).map((id) => graph.nodes.find((n) => n.id === id)).filter((n): n is NonNullable<typeof n> => !!n);
   if (multi.length > 1) return <MultiInspector nodes={multi} registry={registry} history={history} onChange={onChange} />;
   const node = graph.nodes.find((n) => n.id === selectedId);
   if (!node) return <div style={{ padding: 12, color: "var(--nb-muted)" }}>ノードを選ぶとパラメータが出ます / Select a node</div>;
-  return <NodeInspector key="node" node={node} graph={graph} registry={registry} history={history} onChange={onChange} getTime={getTime} />;
+  return <NodeInspector key="node" plotted={plotted} onTogglePlot={onTogglePlot} node={node} graph={graph} registry={registry} history={history} onChange={onChange} getTime={getTime} />;
 }
 
-function NodeInspector({ node, graph, registry, history, onChange, getTime }: { node: Graph["nodes"][number]; getTime?(): number; graph: Graph; registry: Registry; history: History; onChange(): void }) {
+function NodeInspector({ node, graph, registry, history, onChange, getTime, plotted, onTogglePlot }: { plotted?: string[]; onTogglePlot?(nodeId: string, param: string): void; node: Graph["nodes"][number]; getTime?(): number; graph: Graph; registry: Registry; history: History; onChange(): void }) {
   const def = registry.nodeTypes.get(node.type);
   const group = node.type.startsWith(GROUP_PREFIX) ? (graph.groups as GroupDef[]).find((g) => g.id === node.type.slice(GROUP_PREFIX.length)) : undefined;
   const [query, setQuery] = useState(""); const [modifiedOnly, setModifiedOnly] = useState(false);
@@ -71,6 +71,7 @@ function NodeInspector({ node, graph, registry, history, onChange, getTime }: { 
           {typeof v === "number" ? <NumberField value={v} min={pd.min} max={pd.max} onReset={() => { history.setParam(node.id, pd.name, pd.default); onChange(); }} onCommit={(x) => { history.setParam(node.id, pd.name, x); onChange(); }} /> : <span style={{ textAlign: "center" }}>{String(v)}</span>}
           {typeof v === "number" ? <button title="いまの時間にキーを打つ / add a key at the current time" data-testid={`key-${pd.name}`} onClick={() => { history.setKey(node.id, pd.name, [Math.round((getTime?.() ?? 0) * 100) / 100, v]); onChange(); }} style={{ ...miniBtn, color: node.tracks?.[pd.name] ? "var(--nb-accent)" : "var(--nb-muted)" }}>◆</button> : <span />}
           <button title="既定値に戻す / reset" onClick={() => { history.setParam(node.id, pd.name, pd.default); onChange(); }} style={{ ...miniBtn, color: "var(--nb-muted)" }}>↺</button>
+          {typeof v === "number" || typeof v === "boolean" ? <button data-testid={`plot-${pd.name}`} aria-pressed={plotted?.includes(`${node.id}\t${pd.name}`) ?? false} title={tr("Timeline のグラフに出す／外す", "Show in / remove from the Timeline graph")} onClick={() => onTogglePlot?.(node.id, pd.name)} style={{ ...miniBtn, color: plotted?.includes(`${node.id}\t${pd.name}`) ? "var(--nb-accent)" : "var(--nb-muted)" }}>∿</button> : <span />}
         </div>; };
   const q = query.trim().toLowerCase();
   const isModified = (pd: ParamDef) => JSON.stringify(node.params[pd.name] ?? pd.default) !== JSON.stringify(pd.default);
