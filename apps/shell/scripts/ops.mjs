@@ -255,6 +255,10 @@ await guard("scope-shows-parameters", async () => {
   const tg = p.getByTestId("toggle-running"); if (!(await tg.count())) fail("a boolean parameter has no ON/OFF switch in the scope");
   else { const was = await tg.innerText(); await tg.click(); await p.waitForTimeout(200); const now = await p.getByTestId("toggle-running").innerText(); if (was === now) fail(`ON/OFF switch did not change (${was})`);
     await keys(p, "Control+z"); const back = await p.getByTestId("toggle-running").innerText(); if (back !== was) fail(`Undo did not restore the switch (${was} → ${back})`); }
+  // each parameter row can be switched off (hidden) and on again
+  await click(p, "a"); await p.waitForTimeout(250); const rowsBefore = await p.getByTestId("scope-param").count();
+  const cb = p.getByTestId("show-value"); if (!(await cb.count())) fail("no show/hide checkbox for a parameter"); else { await cb.uncheck(); await p.waitForTimeout(150); if (!(await p.getByText("非表示 / hidden").count())) fail("unchecking did not hide the parameter"); await cb.check(); await p.waitForTimeout(150); if (await p.getByText("非表示 / hidden").count()) fail("checking did not show the parameter again"); }
+  void rowsBefore; await click(p, "ctr"); await p.waitForTimeout(250);
   const kinds = await p.getByTestId("scope-param").evaluateAll((els) => els.map((e) => e.getAttribute("data-kind"))); if (!kinds.includes("bool")) fail("no row is marked as ON/OFF kind");
   // wires are coloured by signal type: not every wire is the same colour
   const cols = new Set(await p.locator(".react-flow__edge-path").evaluateAll((els) => els.map((e) => getComputedStyle(e).stroke))); void cols;
