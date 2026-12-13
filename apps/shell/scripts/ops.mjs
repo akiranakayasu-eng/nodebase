@@ -306,7 +306,7 @@ await guard("minimap-toggle-and-multi-timeline", async () => {
   if (!(await p.locator(".react-flow__minimap").count())) fail("minimap is not shown by default");
   await p.getByTestId("minimap-toggle").click(); await p.waitForTimeout(150); if (await p.locator(".react-flow__minimap").count()) fail("the minimap button did not hide it");
   await p.reload(); await p.waitForTimeout(800); if (await p.locator(".react-flow__minimap").count()) fail("the hidden minimap came back after reload (the choice is not kept)");
-  await keys(p, "Shift+M"); await p.waitForTimeout(150); if (!(await p.locator(".react-flow__minimap").count())) fail("Shift+M did not show the minimap");
+  await loadTG(p); await keys(p, "Shift+M"); await p.waitForTimeout(150); if (!(await p.locator(".react-flow__minimap").count())) fail("Shift+M did not show the minimap");
   // Fit does not leave room for the minimap: with it on or off the fitted view is the same
   await keys(p, "Home"); await p.waitForTimeout(500); const tOn = await p.evaluate(() => document.querySelector(".react-flow__viewport")?.style.transform ?? "");
   await keys(p, "Shift+M"); await keys(p, "Home"); await p.waitForTimeout(500); const tOff = await p.evaluate(() => document.querySelector(".react-flow__viewport")?.style.transform ?? "");
