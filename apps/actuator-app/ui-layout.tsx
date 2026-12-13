@@ -10,6 +10,8 @@ import type { AppSlots } from "../../packages/ui/src";
 import { toUiCoreRegistry, toHostPanels, saveLayout, loadLayout } from "./bridge";
 // @ts-expect-error plain ES modules pinned from ui-core (see vendor/ui-core/VERSION)
 import { loadCore } from "./vendor/ui-core/core.js";
+// @ts-expect-error plain ES module pinned from ui-core
+import { createAutosave } from "./vendor/ui-core/presets.js";
 // @ts-expect-error
 import { createRenderer } from "./vendor/ui-core/render.js";
 import wasmUrl from "./vendor/ui-core/ui_core.wasm?url";
@@ -47,7 +49,9 @@ function Host({ graph, core, slots }: { graph: Graph; core: UiCore; slots: AppSl
   const panels = useMemo(() => new Map<string, PanelDef>(SLOTS.map((k) => [k, { id: k, title: TITLES[k], icon: ICONS[k], ...(k === "canvas" ? { actions: canvasActions } : {}), slot: "side", mount: (c) => { setBoxes((b) => ({ ...b, [k]: [...(b[k] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [k]: (b[k] ?? []).filter((x) => x !== c) })); } }])), []);
   useEffect(() => {
     let dead = false; let r: { destroy(): void; setLayout(l: unknown): void } | undefined; let tooNew = false;
-    const reset = () => { if (!r) return; const s = core.loadLayout({ input: standard, registry: toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 } }), standard }).layout; tooNew = false; r.setLayout(s); saveLayout(graph, APP_ID, s); };
+    // ui-core's autosave: the arrangement survives a reload even before any file is saved (a layout stored in the opened file wins).
+    const auto = createAutosave({ storage: (() => { try { return window.localStorage; } catch { return null; } })(), key: `nodebase.layout.${APP_ID}` });
+    const reset = () => { if (!r) return; const s = core.loadLayout({ input: standard, registry: toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 } }), standard }).layout; tooNew = false; r.setLayout(s); saveLayout(graph, APP_ID, s); auto.save(s); };
     window.addEventListener(RESET_EVENT, reset);
     // A file was opened into this graph: show the arrangement saved in it (or the standard one).
     const reload = () => { if (!r) return; const l = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? standard, registry: toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 } }), standard }); tooNew = !!l.tooNew; r.setLayout(l.layout); };
@@ -55,11 +59,11 @@ function Host({ graph, core, slots }: { graph: Graph; core: UiCore; slots: AppSl
     (async () => {
       try {
         const reg = toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 } });
-        const loaded = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? standard, registry: reg, standard });
+        const loaded = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? auto.load() ?? standard, registry: reg, standard });
         if (dead || !root.current) return;
         // A layout saved by a newer ui-core is shown as the standard one and never overwritten.
         tooNew = !!loaded.tooNew;
-        r = createRenderer({ core, registry: reg, panels: toHostPanels(panels, () => ({}) as never), root: root.current, layout: loaded.layout, extraItems: [{ id: "reset-layout", icon: "⊞", ja: "配置を最初に戻す", en: "Reset layout", onSelect: () => window.dispatchEvent(new Event(RESET_EVENT)) }], onChange: (l: unknown, op?: { type?: string }) => { if (!tooNew) saveLayout(graph, APP_ID, l); /* a panel was moved/added/closed/folded: ask view panels to show everything (a manual divider drag keeps the zoom) */ if (op?.type && FIT_OPS.has(op.type)) window.dispatchEvent(new Event("nodebase:fit-view")); } });
+        r = createRenderer({ core, registry: reg, panels: toHostPanels(panels, () => ({}) as never), root: root.current, layout: loaded.layout, extraItems: [{ id: "reset-layout", icon: "⊞", ja: "配置を最初に戻す", en: "Reset layout", onSelect: () => window.dispatchEvent(new Event(RESET_EVENT)) }], onChange: (l: unknown, op?: { type?: string }) => { if (!tooNew) { saveLayout(graph, APP_ID, l); auto.save(l); } /* a panel was moved/added/closed/folded: ask view panels to show everything (a manual divider drag keeps the zoom) */ if (op?.type && FIT_OPS.has(op.type)) window.dispatchEvent(new Event("nodebase:fit-view")); } });
       } catch (e) { setFailed(String(e)); }
     })();
     return () => { dead = true; window.removeEventListener(RESET_EVENT, reset); window.removeEventListener("nodebase:graph-replaced", reload); r?.destroy(); };
