@@ -8,7 +8,7 @@ export const dummyNodes: NodeTypeDef[] = [
   { type: "dummy.param", inputs: () => [], outputs: () => [bundle("out")], params: [{ name: "value", default: 0.5, min: 0, max: 1 }, { name: "length", default: 1, min: 1, max: 4096 }],
     evaluate: (c) => { c.outputs.out = fill(Number(c.params.length ?? 1), () => Number(c.params.value ?? 0)); } },
   { type: "dummy.lfo", timeDependent: true, inputs: () => [], outputs: () => [bundle("out")],
-    params: [{ name: "freq", default: 0.5, unit: "Hz" }, { name: "amp", default: 1 }, { name: "offset", default: 0 }, { name: "length", default: 8 }, { name: "spread", default: 1 }],
+    params: [{ name: "freq", default: 0.5, unit: "Hz", group: "Wave" }, { name: "amp", default: 1, group: "Wave" }, { name: "offset", default: 0, group: "Wave" }, { name: "length", default: 8, group: "Output" }, { name: "spread", default: 1, group: "Output" }],
     evaluate: (c) => { const n = Math.max(1, Math.floor(Number(c.params.length ?? 8))); const f = Number(c.params.freq ?? 0.5), a = Number(c.params.amp ?? 1), o = Number(c.params.offset ?? 0), sp = Number(c.params.spread ?? 1);
       c.outputs.out = fill(n, (i) => o + a * Math.sin(2 * Math.PI * (f * c.time + sp * (i / n)))); } },
   { type: "dummy.counter", timeDependent: true, inputs: () => [], outputs: () => [bundle("out")], params: [{ name: "modulo", default: 100 }, { name: "running", default: true }],
