@@ -21,6 +21,8 @@ export interface NodeCanvasProps {
   onContextRequest?(target: { kind: "node" | "edge" | "pane"; id?: string }, world: { x: number; y: number }, screen: { x: number; y: number }): void;
   /** `from` is set when a line was dragged from a port and released on empty space: the menu then lists only nodes that fit that port and connects the new node. */
   /** the node being placed (shown at the pointer at the current zoom) and what to do when it is placed or cancelled */
+  /** a node type dropped on the canvas (from the Library): the host starts placing it at this canvas position */
+  onPlaceStart?(p: Placing): void;
   placing?: Placing | null; onPlaceAt?(type: string, pos: [number, number], opts: PlaceOpts): void; onPlaceCancel?(): void;
   onAddRequest?(world: { x: number; y: number }, screen: { x: number; y: number }, from?: AddFrom): void;
 }

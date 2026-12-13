@@ -190,6 +190,10 @@ await guard("undo-redo-buttons-drag-guide", async () => {
   await item.dispatchEvent("dragstart", { dataTransfer: dt });
   await p.getByTestId("node-canvas").dispatchEvent("dragover", { dataTransfer: dt, clientX: cv.x + 120, clientY: cv.y + cv.height - 90 });
   await p.getByTestId("node-canvas").dispatchEvent("drop", { dataTransfer: dt, clientX: cv.x + 120, clientY: cv.y + cv.height - 90 }); await p.waitForTimeout(250);
+  // two steps: the drop only makes a dashed node; it is placed by a click, and not before
+  if (await nodeCount(p) !== n0 + 2) fail("dropping from the Library must not add the node yet (it is placed by a click / Enter)");
+  if (!(await p.getByTestId("placing-ghost").count())) fail("dropping from the Library should show a dashed node to place");
+  await p.mouse.move(cv.x + 200, cv.y + cv.height - 90, { steps: 4 }); await p.mouse.click(cv.x + 200, cv.y + cv.height - 90); await p.waitForTimeout(250);
   if (await nodeCount(p) !== n0 + 3) fail(`drag from the Library onto the canvas: ${n0 + 2} → ${await nodeCount(p)}`);
   await p.close();
 });
