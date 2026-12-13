@@ -99,14 +99,14 @@ await guard("move-add-group", async () => {
   await keys(p, "Control+z"); if (await nodeCount(p) !== n0) fail("undo of grouping did not restore the nodes");
   // the top-bar Group button must do the same as Ctrl+G
   const E0 = await edgeCount(p);
-  await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift"); await p.locator("[title^='選択をグループにまとめる'], [title^='Group selection']").first().click(); await p.waitForTimeout(200);
+  await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift"); await p.getByTestId("group").click({ timeout: 3000 }).catch((e) => fail("Group button click: " + String(e).split("\n")[0])); await p.waitForTimeout(200);
   if (await nodeCount(p) !== n0 - 1) fail(`Group button: ${n0} → ${await nodeCount(p)}`);
   // right-click the new Group node (the selection frame may cover it): a menu with Ungroup opens
-  const gn = p.locator(".nb-node[data-node^='grp']").first(); await gn.click({ button: "right", force: true });
+  const gn = p.locator(".nb-node[data-node^='grp']").first(); await gn.click({ button: "right", force: true, timeout: 3000 }).catch((e) => fail("right-click Group node: " + String(e).split("\n")[0]));
   await p.getByTestId("ctx-ungroup").waitFor({ timeout: 3000 }).catch(() => fail("right-click on a Group node shows no Ungroup item"));
   await p.keyboard.press("Escape");
   // Ungroup (button): the inner nodes come back with their lines; one Undo brings the group back
-  await p.getByTestId("ungroup").click(); await p.waitForTimeout(200);
+  await p.getByTestId("ungroup").click({ timeout: 3000 }).catch((e) => fail("Ungroup button click: " + String(e).split("\n")[0])); await p.waitForTimeout(200);
   if (await nodeCount(p) !== n0) fail(`Ungroup: ${n0 - 1} → ${await nodeCount(p)}, expected ${n0}`);
   if (await edgeCount(p) !== E0) fail(`Ungroup lost or added lines: ${E0} → ${await edgeCount(p)}`);
   await keys(p, "Control+z"); if (await nodeCount(p) !== n0 - 1) fail("undo of Ungroup did not bring the group back");
