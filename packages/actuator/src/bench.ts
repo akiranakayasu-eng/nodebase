@@ -1,0 +1,73 @@
+import type { PanelApi, PanelDef } from "../../core/src";
+
+/** Node ids (std.const nodes) that the bench panel drives, and the sma node it reads back. */
+export interface BenchIds { a: string; b: string; c: string; led: string; sma: string }
+export const defaultBenchIds: BenchIds = { a: "bench.a", b: "bench.b", c: "bench.c", led: "bench.led", sma: "bench.sma" };
+
+export interface BenchView {
+  setValue(key: "a" | "b" | "c" | "led", v: number): void;
+  setStatus(text: string): void;
+  onChange(cb: (key: "a" | "b" | "c" | "led", v: number) => void): void;
+  onPulse(cb: () => void): void;
+  onStop(cb: () => void): void;
+}
+export type Scheduler = (ms: number, fn: () => void) => unknown;
+
+/** DOM-free logic of the Bench panel: sliders -> setParam on the bench const nodes; "bend and release" pulse. */
+export class BenchController {
+  constructor(private api: PanelApi, private view: BenchView, private ids: BenchIds = defaultBenchIds, private after: Scheduler = (ms, fn) => (globalThis as unknown as { setTimeout(f: () => void, m: number): unknown }).setTimeout(fn, ms)) {
+    view.onChange((k, v) => this.set(k, v));
+    view.onPulse(() => this.pulse());
+    view.onStop(() => this.stop());
+  }
+  set(key: "a" | "b" | "c" | "led", v: number) {
+    const value = Math.max(0, Math.min(1, v));
+    this.api.send({ type: "setParam", node: this.ids[key], key: "value", value });
+    this.view.setValue(key, value);
+  }
+  /** Bend wire A fully for 3 s, then release (matches the PIC protection limit). */
+  pulse(bendSeconds = 3) {
+    this.set("a", 1);
+    this.after(bendSeconds * 1000, () => this.set("a", 0));
+  }
+  stop() { (["a", "b", "c"] as const).forEach((k) => this.set(k, 0)); this.api.send({ type: "stopAll" }); }
+  /** Call on each frame/tick: shows displacement, drive and the protection lock of the sma node. */
+  refresh() {
+    const get = (p: string) => (this.api.getOutput(this.ids.sma, p) as Float32Array | undefined)?.[0];
+    const x = get("x"), ue = get("ue"), lk = get("locked");
+    if (x === undefined) { this.view.setStatus("—"); return; }
+    this.view.setStatus(`x=${x.toFixed(2)} drive=${(ue ?? 0).toFixed(2)}${lk ? " 強制オフ中 / locked" : ""}`);
+  }
+}
+
+interface DomEl { textContent: string | null; value?: string; type?: string; min?: string; max?: string; step?: string; appendChild(c: DomEl): unknown; addEventListener(t: string, f: () => void): void }
+interface DomHost extends DomEl { ownerDocument: { createElement(tag: string): DomEl & { value: string } } }
+
+export const benchPanel: PanelDef = {
+  id: "actuator.bench",
+  title: "Bench",
+  slot: "bottom",
+  mount(container, api) {
+    const host = container as DomHost, doc = host.ownerDocument;
+    const add = <T extends DomEl>(e: T, text?: string) => { if (text !== undefined) e.textContent = text; host.appendChild(e); return e; };
+    const sliders = {} as Record<"a" | "b" | "c" | "led", DomEl & { value: string }>;
+    let changeCb: (k: "a" | "b" | "c" | "led", v: number) => void = () => {};
+    (["a", "b", "c", "led"] as const).forEach((k) => {
+      add(doc.createElement("span"), k === "led" ? "LED" : `SMA ${k.toUpperCase()}`);
+      const r = doc.createElement("input"); r.type = "range"; r.min = "0"; r.max = "1"; r.step = "0.01"; r.value = "0";
+      r.addEventListener("input", () => changeCb(k, Number(r.value))); sliders[k] = r; add(r);
+    });
+    const pulse = add(doc.createElement("button"), "曲げて戻す 3s / Bend & release"), stop = add(doc.createElement("button"), "■ 全停止 / Stop");
+    const status = add(doc.createElement("span"), "—");
+    const view: BenchView = {
+      setValue: (k, v) => { sliders[k].value = String(v); },
+      setStatus: (t) => { status.textContent = t; },
+      onChange: (cb) => { changeCb = cb; },
+      onPulse: (cb) => pulse.addEventListener("click", cb),
+      onStop: (cb) => stop.addEventListener("click", cb),
+    };
+    const ctl = new BenchController(api, view);
+    const off = api.on((e) => { if (e.type === "graphChanged") ctl.refresh(); });
+    return () => off();
+  },
+};
