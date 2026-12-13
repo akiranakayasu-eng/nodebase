@@ -130,6 +130,8 @@ export function RfCanvas(p: RfCanvasProps) {
     setSelEdges((cur) => { let n: Set<string> | null = null; for (const c of changes) if (c.type === "select") { n ??= new Set(cur); if (c.selected) n.add(c.id); else n.delete(c.id); } return n ?? cur; });
   }, []);
   // Dropping a lone node onto a line puts it in the middle: A -> node -> B (one Undo undoes it).
+  // The host asks for a full view after the panel layout changed (the size settles a moment later).
+  useEffect(() => { let t: number | undefined; const f = () => { window.clearTimeout(t); t = window.setTimeout(() => { auto.current = true; inst.current?.fitView(FIT); }, 250); }; window.addEventListener("nodebase:fit-view", f); return () => { window.clearTimeout(t); window.removeEventListener("nodebase:fit-view", f); }; }, []);
   const onNodeDragStop = useCallback((_: unknown, dragged: Node) => {
     const { graph, registry, history, onChange } = pr.current; const n = graph.nodes.find((x) => x.id === dragged.id); if (!n) return;
     if (graph.edges.some((e) => e.from[0] === n.id || e.to[0] === n.id)) return;

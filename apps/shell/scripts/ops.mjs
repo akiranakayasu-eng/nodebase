@@ -263,6 +263,17 @@ await guard("language-default-english-and-switch", async () => {
   await p.getByTestId("lang-toggle").click(); await p.waitForTimeout(300); if ((await jaIn()).length) fail("switching back to English left Japanese text");
 });
 
+await guard("canvas-fits-after-panel-change", async () => {
+  const p = await open(1440, 900); await loadTG(p);
+  const T = async () => p.evaluate(() => document.querySelector(".react-flow__viewport")?.style.transform ?? "");
+  const cv = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.move(cv.x + cv.width / 2, cv.y + cv.height / 2); await p.mouse.wheel(0, -600); await p.waitForTimeout(300);
+  await p.locator(".uw-more-btn:not(.uw-kind-btn)").first().click(); await p.waitForTimeout(100);
+  const col = p.locator(".uw-more[open] .uw-collapse"); if (!(await col.count())) fail("no Collapse item in the menu");
+  await col.first().click(); await p.waitForTimeout(900);
+  const after = await T(); await p.getByTitle(/Fit|全体表示/).first().click(); await p.waitForTimeout(500);
+  if (after !== (await T())) fail(`Canvas did not fit after a panel was folded (${after} vs fit ${await T()})`);
+});
+
 await guard("mute-and-reroute", async () => {
   const p = await open(1440, 900); await loadTG(p);
   await clickBody(p, "c1"); await keys(p, "m");
