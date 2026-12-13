@@ -106,9 +106,10 @@ export function RfCanvas(p: RfCanvasProps) {
 
   const onNodesChange = useCallback((changes: NodeChange[]) => {
     const { history, graph, onChange, onSelection, selection } = pr.current; let moved = false; let sel: Set<string> | null = null;
+    const moves = changes.filter((c): c is Extract<NodeChange, { type: "position" }> => c.type === "position" && !!c.position);
+    if (moves.length) { history.batch("moveNodes", () => { for (const c of moves) history.moveNode(c.id, [c.position!.x, c.position!.y]); }, "m:" + moves.map((c) => c.id).sort().join(",")); moved = true; }
     for (const c of changes) {
-      if (c.type === "position" && c.position) { history.moveNode(c.id, [c.position.x, c.position.y]); moved = true; }
-      else if (c.type === "select" && !c.id.startsWith("frame:")) { sel ??= new Set(selection); if (c.selected) sel.add(c.id); else sel.delete(c.id); }
+      if (c.type === "select" && !c.id.startsWith("frame:")) { sel ??= new Set(selection); if (c.selected) sel.add(c.id); else sel.delete(c.id); }
     }
     void graph; if (moved) onChange();
     if (sel) onSelection(sel);
@@ -120,8 +121,8 @@ export function RfCanvas(p: RfCanvasProps) {
   // All deletions are done by us through history; React Flow is told not to delete anything itself (one Delete = what the history records).
   const onBeforeDelete = useCallback(async ({ nodes: ns, edges: es }: { nodes: Node[]; edges: Edge[] }) => {
     const { history, onChange } = pr.current; const gone = new Set(ns.map((n) => n.id));
-    for (const e of es) { const d = edgeById.current.get(e.id); if (d && !gone.has(d.from[0]) && !gone.has(d.to[0])) history.disconnect(d); }
-    for (const n of ns) if (!n.id.startsWith("frame:")) history.removeNode(n.id);
+    history.batch("delete", () => { for (const e of es) { const d = edgeById.current.get(e.id); if (d && !gone.has(d.from[0]) && !gone.has(d.to[0])) history.disconnect(d); }
+      for (const n of ns) if (!n.id.startsWith("frame:")) history.removeNode(n.id); });
     onChange(); return false;
   }, []);
 

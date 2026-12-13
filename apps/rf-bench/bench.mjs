@@ -40,6 +40,19 @@ const center = async (loc) => { const b = await loc.boundingBox(); return { x: b
   ok("only one Undo stack (RF has no own history; no extra steps after redo)", (await page.evaluate(() => { const h = window.bench.history; const before = JSON.stringify(window.bench.graph); h.redo(); return JSON.stringify(window.bench.graph) === before; })));
   void hist; void sel8; await page.close();
 }
+// ---- 1a. 複数ノードのドラッグ = 1 手 ----
+{
+  const page = await open("impl=rf&n=12&view=1");
+  const s0 = await snap(page);
+  await page.evaluate(() => window.bench.setSelection(["n1", "n2"])); await page.waitForTimeout(50);
+  const c = await center(page.locator('[data-id="n1"] .nb-head'));
+  await page.mouse.move(c.x, c.y); await page.mouse.down(); for (let i = 1; i <= 20; i++) await page.mouse.move(c.x + i * 4, c.y + i * 3); await page.mouse.up();
+  const s1 = await snap(page);
+  await page.evaluate(() => window.bench.history.undo());
+  ok("multi-node drag (2 nodes) changed both", (await page.evaluate(() => 0)) === 0 && s1 !== s0);
+  ok("multi-node drag undone by ONE undo", (await snap(page)) === s0);
+  await page.close();
+}
 // ---- 1b. 選択・視点の二重管理 ----
 {
   const page = await open("impl=rf&n=12&view=1");

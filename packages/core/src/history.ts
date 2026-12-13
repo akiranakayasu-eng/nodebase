@@ -14,8 +14,10 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
   const done: Cmd[] = [];
   let undone: Cmd[] = [];
 
-  function push(c: Cmd) {
-    c.do();
+  let buf: Cmd[] | null = null;
+  function push(c: Cmd, already = false) {
+    if (buf) { c.do(); buf.push(c); return; }
+    if (!already) c.do();
     const last = done[done.length - 1];
     if (c.key && last && last.key === c.key && c.t - last.t <= mergeMs) {
       const prevUndo = last.undo; // keep the original starting value
@@ -31,6 +33,19 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
   const node = (id: string) => graph.nodes.find((n) => n.id === id);
 
   return {
+    /**
+     * Group every edit made inside `fn` into ONE undo step (e.g. moving several selected nodes at once).
+     * With `key`, consecutive batches with the same key within mergeMs merge like moveNode does (drag frames = one step).
+     * Nested calls join the outer batch.
+     */
+    batch(label: string, fn: () => void, key?: string) {
+      if (buf) { fn(); return; }
+      buf = [];
+      let cs: Cmd[] = [];
+      try { fn(); } finally { cs = buf; buf = null; }
+      if (!cs.length) return;
+      push({ label, key, t: now(), do: () => { for (const c of cs) c.do(); }, undo: () => { for (let i = cs.length - 1; i >= 0; i--) cs[i].undo(); } }, true);
+    },
     addNode(n: NodeData) {
       push({ label: "addNode", t: now(), do: () => { graph.nodes.push(n); }, undo: () => { graph.nodes.splice(graph.nodes.indexOf(n), 1); } });
     },
