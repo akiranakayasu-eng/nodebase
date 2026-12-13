@@ -14,7 +14,7 @@ const fails = []; const fail = (m) => { fails.push(m); console.log("FAIL", m); }
 let section = "";
 const errors = [];
 async function open(w, h, theme = "dark") {
-  const p = await b.newPage({ viewport: { width: w, height: h } }); await p.addInitScript(() => { if (localStorage.getItem("nodebase-lang") === null) localStorage.setItem("nodebase-lang", "both"); }); if (!process.env.NB_GUIDE) await p.addInitScript(() => localStorage.setItem("nodebase-guide-done", "1"));
+  const p = await b.newPage({ viewport: { width: w, height: h } }); await p.addInitScript(() => { if (localStorage.getItem("nodebase-lang") === null) localStorage.setItem("nodebase-lang", "both"); if (localStorage.getItem("nodebase-minimap") === null && !localStorage.getItem("nb-test-minimap-default")) localStorage.setItem("nodebase-minimap", "off"); }); if (!process.env.NB_GUIDE) await p.addInitScript(() => localStorage.setItem("nodebase-guide-done", "1"));
   p.setDefaultTimeout(6000);
   p.on("pageerror", (e) => errors.push(`[${section}] ${e}`)); p.on("console", (m) => { if (m.type() === "error") errors.push(`[${section}] ${m.text()}`); });
   await p.goto(url); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(400);
@@ -302,7 +302,7 @@ await guard("view-and-selection-keys", async () => {
 });
 
 await guard("minimap-toggle-and-multi-timeline", async () => {
-  const p = await open(1440, 900); await loadTG(p);
+  const p = await open(1440, 900); await p.evaluate(() => { localStorage.setItem("nb-test-minimap-default", "1"); localStorage.removeItem("nodebase-minimap"); }); await p.reload(); await p.waitForTimeout(800); await loadTG(p);
   if (!(await p.locator(".react-flow__minimap").count())) fail("minimap is not shown by default");
   await p.getByTestId("minimap-toggle").click(); await p.waitForTimeout(150); if (await p.locator(".react-flow__minimap").count()) fail("the minimap button did not hide it");
   await p.reload(); await p.waitForTimeout(800); if (await p.locator(".react-flow__minimap").count()) fail("the hidden minimap came back after reload (the choice is not kept)");
