@@ -300,6 +300,11 @@ await guard("build-version-shown", async () => {
   if (!/^[0-9a-f]{7}\+? · ui-core \d+\.\d+\.\d+$/.test(t.trim()) && !/^dev\+? · ui-core \d+\.\d+\.\d+$/.test(t.trim())) fail(`the top bar does not show the build (commit · ui-core version): "${t}"`);
 });
 
+await guard("plugin-panels-reachable", async () => {
+  const p = await open(1440, 900); const t = await p.locator("body").innerText();
+  for (const w of ["Bench", "SMA A", "SMA B", "SMA C", "LED"]) if (!t.includes(w)) fail(`a plugin panel (Bench) is not shown: "${w}" is missing from the page`);
+});
+
 await guard("language-default-english-and-switch", async () => {
   const p = await open(1440, 900); await loadTG(p);
   await p.evaluate(() => localStorage.setItem("nodebase-lang", "en")); await p.reload(); await p.waitForTimeout(800);
