@@ -2,10 +2,13 @@ import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from
 import { createEngine, createHistory, createHost, expandGroups, expandGroupsEx, groupPorts, type Graph, type Registry, type HostEvent, type JobFn } from "../../core/src";
 import { DebugPanel, type DebugInfo } from "./DebugPanel";
 import { clear, type Selection } from "../../ui-model/src";
-import { NodeCanvas } from "./NodeCanvas";
+import { RfCanvas as NodeEditor } from "./RfCanvas";
 import { Inspector } from "./Inspector";
 import { TopBar } from "./TopBar";
 import { AddNodeMenu } from "./AddNodeMenu";
+import { ContextMenu, type ContextItem, type ContextTarget } from "./ContextMenu";
+export type { ContextItem, ContextTarget } from "./ContextMenu";
+import { copySelection, pasteClip, duplicateSelection } from "./clipboard";
 import { Library } from "./Library";
 import { Scope, SCOPE_LEN } from "./Scope";
 import { openFromFile, replaceGraph, saveToFile } from "./fileio";
@@ -17,11 +20,19 @@ export interface AppProps {
   theme?: ThemeName;
   /** Optional host layout. Receives the four main parts as ReactNodes (library, canvas, inspector, scope) and arranges them; the default is the built-in 4-panel layout. */
   layout?: (slots: AppSlots) => ReactNode;
+  /** Optional extra controls shown in the top bar (the host app decides what). */
+  toolbarExtra?: ReactNode;
+  /** Optional: items the app adds to the right-click menu (the base shows the common ones). */
+  contextItems?: (target: ContextTarget, graph: Graph, selection: string[]) => ContextItem[];
+  /** Optional: how the host makes a document's history (e.g. with `onStep`, so the host can keep ONE undo sequence for several documents). */
+  historyFor?: (graph: Graph, owner: string) => ReturnType<typeof createHistory>;
+  /** Optional: the host's one Undo/Redo (replaces this editor's own Ctrl+Z handling). */
+  undoRedo?: (redo: boolean) => void;
 }
 export interface AppSlots { library: ReactNode; canvas: ReactNode; inspector: ReactNode; scope: ReactNode }
 
 /** Whole editor: top bar, node canvas, inspector, and the registered panels (slot "side"/"bottom"). */
-export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "dark", layout }: AppProps) {
+export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo }: AppProps) {
   const [theme, setTheme] = useState<ThemeName>(themeProp);
   // Tell the desktop shell (if any) so the window title bar matches.
   useEffect(() => { (globalThis as unknown as { nodebaseWindow?: { setTheme(t: string): void } }).nodebaseWindow?.setTheme(theme); }, [theme]);
@@ -29,7 +40,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const [selection, setSelection] = useState<Selection>(clear());
   const [mode, setMode] = useState<"sim" | "device" | "both">("sim");
   const [rev, setRev] = useState(0);
-  const history = useMemo(() => createHistory(graph), [graph, rev]);
+  const history = useMemo(() => (historyFor ? historyFor(graph, "main") : createHistory(graph)), [graph, rev]);
   // Live engine: rebuilt when the graph structure or parameters change; ticks at 44 Hz while running.
   // Parameter edits of plain nodes do NOT rebuild the engine (that would reset time and every node's state); they just re-evaluate that node.
   const key = JSON.stringify([rev, graph.nodes.map((n) => [n.id, n.type, n.type.startsWith("group:") ? n.params : null]), graph.edges, graph.groups]);
@@ -58,16 +69,54 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const host = useMemo(() => createHost(graph, engine ?? { setParam: (id, k, v) => { const n = graph.nodes.find((x) => x.id === id); if (n) n.params[k] = v; force(); }, output: (id, port) => engRef.current?.output(id, port) }, jobs), [graph, engine, jobs]);
   useEffect(() => host.api.on((e) => setLog((l) => [...l.slice(-99), e])), [host]);
   useEffect(() => host.api.on((e: HostEvent) => { if (e.type === "mode") setMode(e.mode); }), [host]);
-  const doGroup = () => { if (selection.size === 0) return; const t = Date.now().toString(36); const inst = history.groupNodes([...selection], `g${t}`, `grp${t}`); if (inst) setSelection(new Set([inst]) as typeof selection); force(); };
+  const doGroup = (list?: string[]) => { const ids = list ?? [...selection]; if (ids.length === 0) return; const t = Date.now().toString(36); const inst = history.groupNodes(ids, `g${t}`, `grp${t}`); if (inst) setSelection(new Set([inst]) as typeof selection); force(); };
+  const [notice, setNotice] = useState<string | null>(null); const noticeT = useRef<number | undefined>(undefined);
+  const say = (t: string) => { setNotice(t); window.clearTimeout(noticeT.current); noticeT.current = window.setTimeout(() => setNotice(null), 3500); };
+  const doUndo = (redo: boolean) => { if (undoRedo) undoRedo(redo); else if (redo) history.redo(); else history.undo(); force(); };
+  const [guide, setGuide] = useState(() => { try { return localStorage.getItem("nodebase-guide-done") !== "1"; } catch { return true; } });
+  const closeGuide = () => { setGuide(false); try { localStorage.setItem("nodebase-guide-done", "1"); } catch { /* private mode */ } };
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return; // typing must not delete nodes or undo the graph
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) history.redo(); else history.undo(); force(); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); doUndo(e.shiftKey); }
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "m" && selection.size) { const ids = [...selection]; const mute = !ids.every((id) => graph.nodes.find((n) => n.id === id)?.params["$mute"] === true); history.batch("mute", () => { for (const id of ids) history.setParam(id, "$mute", mute ? true : false); }); force(); say(mute ? "ミュートしました（M で戻す）/ Muted (M to undo)" : "ミュートを解除しました / Unmuted"); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "c" && selection.size) { e.preventDefault(); copySelection(graph, selection); say("コピーしました / Copied"); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "v") { e.preventDefault(); const ids = pasteClip(graph, history); if (ids.length) { setSelection(new Set(ids) as typeof selection); force(); } }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d" && selection.size) { e.preventDefault(); const ids = duplicateSelection(graph, history, selection); if (ids.length) { setSelection(new Set(ids) as typeof selection); force(); } }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") { e.preventDefault(); setSelection(new Set(graph.nodes.map((n) => n.id)) as typeof selection); }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "g" && selection.size > 0) { e.preventDefault(); doGroup(); }
-      if (e.key === "Delete" || e.key === "Backspace") { for (const id of selection) history.removeNode(id); setSelection(clear()); force(); }
+      if (e.key === "Delete" || e.key === "Backspace") { history.batch("delete", () => { for (const id of selection) history.removeNode(id); }); setSelection(clear()); force(); }
     };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, [history, selection, graph]);
+  const [ctx, setCtx] = useState<{ items: ContextItem[]; screen: { x: number; y: number } } | null>(null);
+  const openContext = (t: ContextTarget, world: { x: number; y: number }, screen: { x: number; y: number }) => {
+    const ids = t.kind === "node" ? (selection.has(t.id!) ? [...selection] : [t.id!]) : [...selection];
+    if (t.kind === "node" && !selection.has(t.id!)) setSelection(new Set([t.id!]) as typeof selection);
+    const items: ContextItem[] = [];
+    if (t.kind === "node") {
+      const muted = ids.every((id) => graph.nodes.find((n) => n.id === id)?.params["$mute"] === true);
+      const doDel = () => { history.batch("delete", () => { for (const id of ids) history.removeNode(id); }); setSelection(clear()); force(); };
+      items.push(
+        { id: "copy", label: "コピー / Copy", run: () => { copySelection(graph, new Set(ids) as typeof selection); say("コピーしました / Copied"); } },
+        { id: "duplicate", label: "複製 / Duplicate", run: () => { const n = duplicateSelection(graph, history, new Set(ids) as typeof selection); if (n.length) { setSelection(new Set(n) as typeof selection); force(); } } },
+        { id: "mute", label: muted ? "ミュートを解除 / Unmute" : "ミュート / Mute", run: () => { history.batch("mute", () => { for (const id of ids) history.setParam(id, "$mute", !muted); }); force(); } },
+        { id: "group", label: "グループにする / Group", run: () => doGroup(ids) },
+        { id: "delete", label: "削除 / Delete", danger: true, sep: true, run: doDel },
+      );
+    } else if (t.kind === "edge") {
+      const e = graph.edges.find((x) => `${x.from[0]}:${x.from[1]}->${x.to[0]}:${x.to[1]}` === t.id);
+      items.push({ id: "cut", label: "線を切る / Cut the line", danger: true, disabled: !e, reason: "線が見つかりません / not found", run: () => { if (e) { history.disconnect(e); force(); } } });
+    } else {
+      items.push(
+        { id: "add", label: "ノードを追加… / Add node…", run: () => setAddAt({ world, screen: { x: screen.x - (boxEl?.getBoundingClientRect().left ?? 0), y: screen.y - (boxEl?.getBoundingClientRect().top ?? 0) } }) },
+        { id: "paste", label: "貼り付け / Paste", run: () => { const n = pasteClip(graph, history); if (n.length) { setSelection(new Set(n) as typeof selection); force(); } } },
+        { id: "selectall", label: "すべて選択 / Select all", run: () => setSelection(new Set(graph.nodes.map((n) => n.id)) as typeof selection) },
+      );
+    }
+    for (const it of contextItems?.(t, graph, ids) ?? []) items.push(it);
+    setCtx({ items, screen });
+  };
   const [addAt, setAddAt] = useState<{ world: { x: number; y: number }; screen: { x: number; y: number } } | null>(null);
   const [boxEl, setBoxEl] = useState<HTMLDivElement | null>(null); const [size, setSize] = useState({ w: 0, h: 0 }); // unknown until measured, so the initial fit uses the real size
   // inner size: the card has a border, so getBoundingClientRect would clip 2px of the canvas
@@ -86,7 +135,13 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const slots: AppSlots = {
     library: <Library graph={graph} registry={registry} history={history} onChange={force} />,
     canvas: <div ref={setBoxEl} style={{ position: "absolute", inset: 0 }}>
-      <NodeCanvas graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onAddRequest={(world, screen) => setAddAt({ world, screen })} />
+      <NodeEditor colorMode={theme} graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onNotice={say} onAddRequest={(world, screen) => setAddAt({ world, screen })} onContextRequest={openContext} />
+      {notice && <div role="status" data-testid="notice" style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 16, padding: "8px 14px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-accent)", borderRadius: 8, zIndex: 7, fontSize: 13 }}>{notice}</div>}
+      {guide && <div role="note" data-testid="start-guide" style={{ position: "absolute", left: 12, bottom: 12, maxWidth: 320, padding: "10px 12px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-accent)", borderRadius: 8, zIndex: 6, fontSize: 13, lineHeight: 1.5 }}>
+        <b>ここから始める / Getting started</b>
+        <ul style={{ margin: "6px 0", paddingLeft: 18 }}><li>左の一覧からノードをドラッグ（またはクリック）で追加 / drag a node from the list</li><li>空きをダブルクリックで検索して追加 / double-click empty space</li><li>丸から丸へドラッグで線をつなぐ / drag from dot to dot</li><li>選んで M でミュート（ノードを素通しにする）/ M mutes</li><li>選んで Delete で削除、↶ で元に戻す / Delete removes, ↶ undoes</li></ul>
+        <button onClick={closeGuide} style={{ padding: "4px 10px", color: "var(--nb-fg)", background: "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>閉じる / Close</button></div>}
+      {ctx && <ContextMenu items={ctx.items} screen={ctx.screen} onClose={() => setCtx(null)} />}
       {addAt && <AddNodeMenu graph={graph} registry={registry} history={history} at={addAt.world} screen={addAt.screen} onClose={() => setAddAt(null)} onChange={force} />}
     </div>,
     inspector: <div>
@@ -96,13 +151,13 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
       <DebugPanel graph={graph} registry={registry} output={outOf} info={info} log={log} errors={engRef.current?.errors()} />
       {panels.filter((p) => p.slot === "side").map((p) => <div key={p.id}>{sec(p.title)}<div className="nb-side" ref={(el) => attachSide(p.id, el)} /></div>)}
     </div>,
-    scope: <Scope fill={!!layout} values={scopeRef.current.buf} label={selId && selOut ? `${selId}.${selOut}` : ""} info={info} />,
+    scope: <Scope fill={!!layout} values={scopeRef.current.buf} label={selId && selOut ? `${selId}.${selOut}` : ""} info={info} onMoveKey={(name, i, t) => { if (selNode) { history.moveKey(selNode.id, name, i, t); force(); } }} onSetParam={(name, v) => { if (selNode) { history.setParam(selNode.id, name, v); force(); } }} params={selNode ? (registry.nodeTypes.get(selNode.type)?.params ?? []).map((pd) => ({ name: pd.name, value: selNode.params[pd.name] ?? pd.default, keys: selNode.tracks?.[pd.name] })) : []} />,
   };
   return (
     <div style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif" } as React.CSSProperties}>
       <style>{`.nb-side{padding:8px 12px;display:flex;flex-direction:column;gap:6px;font-size:13px}.nb-side button{padding:6px 12px;border-radius:8px;border:1px solid var(--nb-line);background:var(--nb-bg);color:var(--nb-fg);cursor:pointer;text-align:left}.nb-side button:hover:not(:disabled){border-color:var(--nb-accent)}.nb-side button:disabled{opacity:.45;cursor:default}.nb-side svg{color:var(--nb-accent);background:var(--nb-bg);border-radius:8px}`}</style>
       {openError && <div data-testid="open-error" role="alert" style={{ ...card, padding: "8px 12px", color: "var(--nb-warn)", flexShrink: 0 }}>ファイルを開けませんでした / Could not open the file: {openError} <button onClick={() => setOpenError(null)} style={{ marginLeft: 8, background: "none", border: "1px solid var(--nb-line)", color: "var(--nb-fg)", borderRadius: 6, cursor: "pointer" }}>×</button></div>}
-      <div style={card}><TopBar onStopAll={() => setRunning(false)} onGroup={doGroup} canGroup={selection.size > 0} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph)} onOpen={async () => { try { const g = await openFromFile(); if (g) { replaceGraph(graph, g); setSelection(clear()); setRev((n) => n + 1); setOpenError(null); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} /></div>
+      <div style={card}><TopBar onUndo={() => doUndo(false)} onRedo={() => doUndo(true)} extra={toolbarExtra} onStopAll={() => setRunning(false)} onGroup={doGroup} canGroup={selection.size > 0} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph).then((ok) => { if (ok) say("保存しました / Saved"); })} onOpen={async () => { try { const g = await openFromFile(); if (g) { replaceGraph(graph, g); setSelection(clear()); setRev((n) => n + 1); window.dispatchEvent(new Event("nodebase:graph-replaced")); setOpenError(null); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} /></div>
       {layout ? <div style={{ flex: 1, minHeight: 0, position: "relative" }}>{layout(slots)}</div> : <>
         <div style={{ display: "flex", gap: 8, flex: 1, minHeight: 0 }}>
           <div style={{ ...card, width: 220 }}>{slots.library}</div>

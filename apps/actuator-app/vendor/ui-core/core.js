@@ -19,6 +19,8 @@ export async function loadCore(wasmBytes) {
     version: () => call('ui_version', '').version,
     /** -> new layout, or null when the operation is not allowed */
     layoutOp: (req) => call('ui_layout_op', req).layout ?? null,
+    /** Would the operation be allowed? (a dry run: nothing is changed) */
+    canLayoutOp: (req) => call('ui_layout_op', req).layout != null,
     isSingle: (registry, kind) => call('ui_layout_op', { layout: { version: 1, root: { tabs: [kind], active: 0, collapsed: false } }, registry, op: { type: 'isSingle', kind } }).result,
     /** Stored layout -> current version. Throws Error('too-new') for a newer version: keep the file as it is. */
     migrate: (input) => call('ui_migrate', { input }).layout,
@@ -43,6 +45,17 @@ export async function loadCore(wasmBytes) {
     prop: (req) => call('ui_prop', req).result,
     expr: (req) => call('ui_expr', req).result,
     keymap: (req) => { const r = call('ui_keymap', req); return { action: r.action, conflict: r.conflict }; },
+    /** One Undo for the whole app: steps carry an owner; push/undo/redo return what the host must pass to owners. */
+    historyNew: (capacity = 64) => call('ui_history_new', { capacity }).id,
+    historyPush: (id, step) => call('ui_history_push', { id, ...step }).dropped,
+    historyUndo: (id) => call('ui_history_undo', { id }),
+    historyRedo: (id) => call('ui_history_redo', { id }),
+    historyFail: (id, dir) => call('ui_history_fail', { id, dir }),
+    historyRemoveOwner: (id, owner) => call('ui_history_remove_owner', { id, owner }),
+    historyState: (id) => call('ui_history_state', { id }),
+    historyFree: (id) => { call('ui_history_free', { id }); },
+    operatorAvailable: (req) => call('ui_operator_available', req).ids,
+    operatorFinish: (req) => call('ui_operator_finish', req),
     history: (req) => { const r = call('ui_history', req); return { steps: r.steps, cursor: r.cursor }; },
   };
 }

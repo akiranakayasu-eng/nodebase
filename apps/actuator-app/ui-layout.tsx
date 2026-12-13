@@ -11,49 +11,62 @@ import { loadCore } from "./vendor/ui-core/core.js";
 // @ts-expect-error
 import { createRenderer } from "./vendor/ui-core/render.js";
 import wasmUrl from "./vendor/ui-core/ui_core.wasm?url";
+import "./vendor/ui-core/ui-web.css";
 
+export const RESET_EVENT = "nb-reset-layout";
 export const APP_ID = "actuator-lab";
 const SLOTS = ["library", "canvas", "inspector", "scope"] as const;
 const TITLES: Record<(typeof SLOTS)[number], string> = { library: "Library", canvas: "Canvas", inspector: "Inspector", scope: "Scope" };
-const area = (tab: string) => ({ tabs: [tab], active: 0, collapsed: false });
+const area = (tab: string) => ({ tabs: [{ id: `t-${tab}`, kind: tab }], active: 0, collapsed: false });
 /** Standard arrangement: [library | canvas | inspector] over scope. */
-export const standard = { version: 1, root: { axis: "v", ratio: 0.78, a: { axis: "h", ratio: 0.8, a: { axis: "h", ratio: 0.22, a: area("library"), b: area("canvas") }, b: area("inspector") }, b: area("scope") } };
+export const standard = { version: 2, root: { axis: "v", ratio: 0.78, a: { axis: "h", ratio: 0.8, a: { axis: "h", ratio: 0.22, a: area("library"), b: area("canvas") }, b: area("inspector") }, b: area("scope") } };
 
-export function makeLayout(graph: Graph): (slots: AppSlots) => ReactNode {
-  return function UiCoreLayout(slots: AppSlots) { return <Host graph={graph} slots={slots} />; };
+/** Top-bar button that puts the standard four-part arrangement back. */
+export function ResetLayoutButton() {
+  return <button data-testid="reset-layout" aria-label="配置をリセット / Reset layout" title="配置をリセット / Reset layout" onClick={() => window.dispatchEvent(new Event(RESET_EVENT))} style={{ padding: "6px 10px", color: "var(--nb-fg)", background: "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>⊞ 配置リセット</button>;
 }
 
-function Host({ graph, slots }: { graph: Graph; slots: AppSlots }) {
+export function makeLayout(graph: Graph, core: UiCore): (slots: AppSlots) => ReactNode {
+  return function UiCoreLayout(slots: AppSlots) { return <Host graph={graph} core={core} slots={slots} />; };
+}
+/** The ui-core wasm wrapper (plain JS module, typed structurally here). */
+export type UiCore = any;
+/** Load the pinned ui-core wasm once. */
+export async function loadUiCore(): Promise<UiCore> { return loadCore(await (await fetch(wasmUrl)).arrayBuffer()); }
+
+function Host({ graph, core, slots }: { graph: Graph; core: UiCore; slots: AppSlots }) {
   const root = useRef<HTMLDivElement>(null);
-  const [boxes, setBoxes] = useState<Record<string, HTMLElement>>({});
+  const [boxes, setBoxes] = useState<Record<string, HTMLElement[]>>({});
   const [failed, setFailed] = useState<string | null>(null);
-  const panels = useMemo(() => new Map<string, PanelDef>(SLOTS.map((k) => [k, { id: k, title: TITLES[k], slot: "side", mount: (c) => { setBoxes((b) => ({ ...b, [k]: c as HTMLElement })); return () => setBoxes((b) => { const n = { ...b }; if (n[k] === c) delete n[k]; return n; }); } }])), []);
+  const panels = useMemo(() => new Map<string, PanelDef>(SLOTS.map((k) => [k, { id: k, title: TITLES[k], slot: "side", mount: (c) => { setBoxes((b) => ({ ...b, [k]: [...(b[k] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [k]: (b[k] ?? []).filter((x) => x !== c) })); } }])), []);
   useEffect(() => {
-    let dead = false; let r: { destroy(): void } | undefined;
+    let dead = false; let r: { destroy(): void; setLayout(l: unknown): void } | undefined; let tooNew = false;
+    const reset = () => { if (!r) return; const s = core.loadLayout({ input: standard, registry: toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 } }), standard }).layout; tooNew = false; r.setLayout(s); saveLayout(graph, APP_ID, s); };
+    window.addEventListener(RESET_EVENT, reset);
+    // A file was opened into this graph: show the arrangement saved in it (or the standard one).
+    const reload = () => { if (!r) return; const l = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? standard, registry: toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 } }), standard }); tooNew = !!l.tooNew; r.setLayout(l.layout); };
+    window.addEventListener("nodebase:graph-replaced", reload);
     (async () => {
       try {
-        const core = await loadCore(await (await fetch(wasmUrl)).arrayBuffer());
         const reg = toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 } });
         const loaded = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? standard, registry: reg, standard });
         if (dead || !root.current) return;
         // A layout saved by a newer ui-core is shown as the standard one and never overwritten.
-        r = createRenderer({ core, registry: reg, panels: toHostPanels(panels, () => ({}) as never), root: root.current, layout: loaded.layout, onChange: (l: unknown) => { if (!loaded.tooNew) saveLayout(graph, APP_ID, l); } });
+        tooNew = !!loaded.tooNew;
+        r = createRenderer({ core, registry: reg, panels: toHostPanels(panels, () => ({}) as never), root: root.current, layout: loaded.layout, extraItems: [{ id: "reset-layout", icon: "⊞", ja: "配置を最初に戻す", en: "Reset layout", onSelect: () => window.dispatchEvent(new Event(RESET_EVENT)) }], onChange: (l: unknown) => { if (!tooNew) saveLayout(graph, APP_ID, l); } });
       } catch (e) { setFailed(String(e)); }
     })();
-    return () => { dead = true; r?.destroy(); };
-  }, [graph, panels]);
+    return () => { dead = true; window.removeEventListener(RESET_EVENT, reset); window.removeEventListener("nodebase:graph-replaced", reload); r?.destroy(); };
+  }, [graph, core, panels]);
   return <>
     <style>{CSS}</style>
     <div ref={root} data-testid="uicore-root" style={{ position: "absolute", inset: 0, display: "flex" }} />
     {failed && <div role="alert" style={{ position: "absolute", top: 8, left: 8, color: "var(--nb-warn)" }}>配置を読み込めませんでした / Layout failed: {failed}</div>}
-    {SLOTS.map((k) => boxes[k] ? createPortal(<div key={k} style={{ position: "absolute", inset: 0, overflow: k === "canvas" ? "hidden" : "auto" }}>{slots[k]}</div>, boxes[k]) : null)}
+    {SLOTS.flatMap((k) => (boxes[k] ?? []).map((box, i) => createPortal(<div style={{ position: "absolute", inset: 0, overflow: k === "canvas" ? "hidden" : "auto" }}>{slots[k]}</div>, box, `${k}-${i}`)))}
   </>;
 }
 
-const CSS = `[data-testid=uicore-root]>*{flex:1;min-width:0;min-height:0}
-.uw-area{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1;border:1px solid var(--nb-line);border-radius:10px;margin:3px;overflow:hidden;background:var(--nb-panel)}
-.uw-split{flex:1;min-width:0;min-height:0}.uw-divider{background:transparent}.uw-divider.h{width:6px;cursor:col-resize}.uw-divider.v{height:6px;cursor:row-resize}
-.uw-tabs{display:flex;gap:4px;padding:3px 6px;border-bottom:1px solid var(--nb-line);min-width:0}
-.uw-tab{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.uw-add{width:30px;padding:0!important;flex:0 0 auto}.uw-close{width:24px;padding:0!important;flex:0 0 auto}
-.uw-tab,.uw-close,.uw-add{background:transparent;color:var(--nb-fg);border:1px solid var(--nb-line);border-radius:6px;padding:1px 8px;font:inherit;font-size:12px}
-.uw-tab.active{border-color:var(--nb-accent)}.uw-body{flex:1;min-height:0;position:relative;overflow:hidden}`;
+// ui-core's own stylesheet does the layout; we only map its colour variables to nodebase's theme.
+const CSS = `[data-testid=uicore-root]{--uw-surface:var(--nb-panel);--uw-text:var(--nb-fg);--uw-border:var(--nb-line);--uw-accent:var(--nb-accent);--uw-toolbar:var(--nb-bg);--uw-active-text:var(--nb-on-accent,#0b0d10);color-scheme:inherit}
+[data-testid=uicore-root] .uw-area,[data-testid=uicore-root] .uw-split{color-scheme:inherit}
+[data-testid=uicore-root]>*{flex:1;min-width:0;min-height:0}.uw-content{position:relative;height:100%}`;

@@ -7,17 +7,19 @@ interface Cmd { label: string; key?: string; t: number; do(): void; undo(): void
 
 const same = (a: EdgeData, b: EdgeData) => a.from[0] === b.from[0] && a.from[1] === b.from[1] && a.to[0] === b.to[0] && a.to[1] === b.to[1];
 
-export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?: number; max?: number } = {}) {
+/** A step as seen by a host that keeps ONE undo sequence for the whole app (ui-core): `merged` steps do not add a new entry. */
+export interface HistoryStep { label: string; /** grouping key (e.g. a slider being dragged) */ key?: string }
+export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?: number; max?: number; onStep?: (s: HistoryStep) => void } = {}) {
   const now = opts.now ?? (() => Date.now());
   const mergeMs = opts.mergeMs ?? 500;
   const max = opts.max ?? 200;
   const done: Cmd[] = [];
   let undone: Cmd[] = [];
 
-  let buf: Cmd[] | null = null;
-  function push(c: Cmd, already = false) {
-    if (buf) { c.do(); buf.push(c); return; }
-    if (!already) c.do();
+  let collect: Cmd[] | null = null;
+  function push(c: Cmd) {
+    c.do();
+    if (collect) { collect.push(c); return; }
     const last = done[done.length - 1];
     if (c.key && last && last.key === c.key && c.t - last.t <= mergeMs) {
       const prevUndo = last.undo; // keep the original starting value
@@ -26,26 +28,32 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
       last.t = c.t;
     } else {
       done.push(c);
+      opts.onStep?.({ label: c.label, key: c.key });
       if (done.length > max) done.shift();
     }
+    undone = [];
+  }
+  /** Several edits that the user sees as ONE action (move a selection, delete a selection): one undo step. */
+  function batch(label: string, fn: () => void) {
+    if (collect) { fn(); return; }
+    const items: Cmd[] = []; collect = items;
+    try { fn(); } finally { collect = null; }
+    if (!items.length) return;
+    if (items.length === 1) { const c = items[0]; collect = null; // single edit: keep its own key/merge
+      const last = done[done.length - 1];
+      if (c.key && last && last.key === c.key && c.t - last.t <= mergeMs) { last.do = c.do; last.t = c.t; } else { done.push(c); opts.onStep?.({ label: c.label, key: c.key }); if (done.length > max) done.shift(); }
+      undone = []; return; }
+    const key = items.every((c) => c.key) ? items.map((c) => c.key).join("+") : undefined;
+    const c: Cmd = { label, key, t: items[items.length - 1].t, do: () => items.forEach((x) => x.do()), undo: () => [...items].reverse().forEach((x) => x.undo()) };
+    const last = done[done.length - 1];
+    if (key && last && last.key === key && c.t - last.t <= mergeMs) { last.do = c.do; last.t = c.t; }
+    else { done.push(c); opts.onStep?.({ label, key }); if (done.length > max) done.shift(); }
     undone = [];
   }
   const node = (id: string) => graph.nodes.find((n) => n.id === id);
 
   return {
-    /**
-     * Group every edit made inside `fn` into ONE undo step (e.g. moving several selected nodes at once).
-     * With `key`, consecutive batches with the same key within mergeMs merge like moveNode does (drag frames = one step).
-     * Nested calls join the outer batch.
-     */
-    batch(label: string, fn: () => void, key?: string) {
-      if (buf) { fn(); return; }
-      buf = [];
-      let cs: Cmd[] = [];
-      try { fn(); } finally { cs = buf; buf = null; }
-      if (!cs.length) return;
-      push({ label, key, t: now(), do: () => { for (const c of cs) c.do(); }, undo: () => { for (let i = cs.length - 1; i >= 0; i--) cs[i].undo(); } }, true);
-    },
+    batch,
     addNode(n: NodeData) {
       push({ label: "addNode", t: now(), do: () => { graph.nodes.push(n); }, undo: () => { graph.nodes.splice(graph.nodes.indexOf(n), 1); } });
     },
@@ -75,6 +83,12 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
       let idx = -1;
       push({ label: "disconnect", t: now(), do: () => { idx = graph.edges.indexOf(found); graph.edges.splice(idx, 1); }, undo: () => { graph.edges.splice(idx, 0, found); } });
     },
+    /** Remove a parameter override (a group instance then follows the group's value again); undo puts it back. */
+    clearParam(id: string, key: string) {
+      const n = node(id); if (!n || !(key in n.params)) return;
+      const old = n.params[key];
+      push({ label: "clearParam", t: now(), do: () => { delete n.params[key]; }, undo: () => { n.params[key] = old; } });
+    },
     setParam(id: string, key: string, value: unknown) {
       const n = node(id); if (!n) return;
       const had = key in n.params; const old = n.params[key];
@@ -88,6 +102,12 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
       const had = n.tracks?.[param]; const hadTracks = !!n.tracks;
       push({ label: "setKey", t: now(), do: () => { n.tracks = { ...(n.tracks ?? {}), [param]: withKey(had ?? [], k) }; },
         undo: () => { if (!hadTracks) delete n.tracks; else { const t = { ...n.tracks! }; if (had) t[param] = had; else delete t[param]; n.tracks = t; } } });
+    },
+    /** Move one key to another time (its value stays). Dragging merges into one undo step. */
+    moveKey(id: string, param: string, index: number, time: number) {
+      const n = node(id); const keys = n?.tracks?.[param]; if (!n || !keys || !keys[index]) return;
+      const before = keys; const moved = withKey(keys.filter((_, i) => i !== index), [Math.max(0, time), keys[index][1]] as Key);
+      push({ label: "moveKey", key: `k:${id}:${param}:${index}`, t: now(), do: () => { n.tracks = { ...(n.tracks ?? {}), [param]: moved }; }, undo: () => { n.tracks = { ...(n.tracks ?? {}), [param]: before }; } });
     },
     /** Remove one key (by index) from a track; an empty track disappears. */
     removeKey(id: string, param: string, index: number) {
@@ -129,6 +149,8 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
         undo: () => { graph.nodes = oldNodes.slice(); graph.edges = oldEdges.slice(); (graph.groups as GroupDef[]).splice((graph.groups as GroupDef[]).indexOf(def), 1); } });
       return instanceId;
     },
+    /** The shared undo sequence dropped this owner's oldest step (capacity): forget it here too. */
+    dropOldest() { done.shift(); },
     undo() { const c = done.pop(); if (c) { c.undo(); undone.push(c); } },
     redo() { const c = undone.pop(); if (c) { c.do(); done.push(c); } },
     get canUndo() { return done.length > 0; },

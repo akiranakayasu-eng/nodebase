@@ -14,6 +14,10 @@ export interface NodeCanvasProps {
   /** double-click on empty canvas: ask the host to open the add-node menu at this world position */
   /** Optional: keep the view (pan/zoom) across unmount/mount (e.g. when a host re-mounts panels). */
   initialView?: Viewport; onViewChange?(v: Viewport): void;
+  /** A short message for the user (a connection that could not be made, ...). */
+  onNotice?(text: string): void;
+  /** right-click on a node / line / empty space: ask the host to open its context menu */
+  onContextRequest?(target: { kind: "node" | "edge" | "pane"; id?: string }, world: { x: number; y: number }, screen: { x: number; y: number }): void;
   onAddRequest?(world: { x: number; y: number }, screen: { x: number; y: number }): void;
 }
 

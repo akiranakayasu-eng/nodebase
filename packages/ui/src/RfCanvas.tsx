@@ -1,0 +1,190 @@
+// NodeEditor: the node screen drawn with React Flow (MIT, @xyflow/react, version pinned in packages/ui/package.json).
+// React Flow types never leave this file: the public surface is NodeCanvasProps (+ plugin, rev, colorMode). To swap the renderer, replace this file only.
+// Source of truth stays in core (graph + history). React Flow is a *controlled* view:
+//  - nodes/edges are derived from `graph` on every render; every edit goes through `history` (one Undo stack)
+//  - selection is owned by the host (`selection` / `onSelection`); viewport is owned by React Flow only (host just observes it)
+// 基盤は汎用の描画部品だけ。アプリ名は入れない（プラグインで色・ポート色・枠を足す）。
+import { nextId, freePos } from "./AddNodeMenu";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ReactFlow, Handle, Position, type Node, type Edge, type NodeChange, type EdgeChange, type Connection, type NodeProps, type ReactFlowInstance } from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import { groupPorts, connectProblem, type Graph } from "../../core/src";
+import type { NodeCanvasProps } from "./NodeCanvas";
+import { HEADER_H, NODE_WIDTH, PORT_GAP, PORT_R } from "../../ui-model/src";
+import { portColor } from "./theme";
+
+/** What a plugin can add to the canvas (no app names in the base). */
+export interface RfPlugin {
+  nodeColor?(type: string): string | undefined;
+  portColor?(node: { id: string; type: string }, side: "in" | "out", port: { name: string; type: string }): string | undefined;
+  /** Boxes drawn behind groups of nodes (visual frames). */
+  frames?(graph: Graph): { id: string; label: string; nodeIds: string[]; color?: string }[];
+}
+export interface RfCanvasProps extends NodeCanvasProps {
+  /** bump this when the graph was edited in place (cheap change detection for large graphs) */
+  rev?: number;
+  plugin?: RfPlugin;
+  colorMode?: "light" | "dark";
+}
+
+interface PortV { name: string; color: string }
+interface NbData extends Record<string, unknown> { type: string; ins: PortV[]; outs: PortV[]; headerColor?: string; missing: boolean; muted?: boolean }
+interface FrameData extends Record<string, unknown> { label: string; color?: string }
+
+const nodeH = (d: { ins: unknown[]; outs: unknown[] }) => HEADER_H + Math.max(d.ins.length, d.outs.length, 1) * PORT_GAP + 8;
+
+const NbNode = memo(function NbNode({ id, data, selected }: NodeProps) {
+  const d = data as NbData; const h = nodeH(d);
+  return (
+    <div className="nb-node" data-node={id} style={{ width: NODE_WIDTH, height: h, boxSizing: "border-box", position: "relative", background: "var(--nb-panel)", color: "var(--nb-fg)", borderRadius: 6, opacity: d.muted ? 0.5 : 1,
+      border: `${selected ? 3 : 1.5}px ${d.muted ? "dashed" : "solid"} ${d.missing ? "var(--nb-warn)" : selected ? "var(--nb-accent)" : "var(--nb-line)"}` }}>
+      <div className="nb-head" style={{ height: HEADER_H - 3, lineHeight: `${HEADER_H - 3}px`, padding: "0 10px", fontSize: 13, fontWeight: 600, background: d.headerColor, borderRadius: "4px 4px 0 0", whiteSpace: "nowrap", overflow: "hidden" }}>{d.missing ? "⚠ " : ""}{d.muted ? "⏸ " : ""}{d.type}</div>
+      {d.ins.map((p, i) => <span key={"il" + p.name} style={{ position: "absolute", left: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: 11, color: "var(--nb-muted)" }}>{p.name}</span>)}
+      {d.outs.map((p, i) => <span key={"ol" + p.name} style={{ position: "absolute", right: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: 11, color: "var(--nb-muted)" }}>{p.name}</span>)}
+      {d.ins.map((p, i) => <Handle key={"i" + p.name} type="target" id={p.name} position={Position.Left} style={{ top: HEADER_H + PORT_GAP * (i + 0.5), width: PORT_R * 2, height: PORT_R * 2, background: p.color, border: "none" }} />)}
+      {d.outs.map((p, i) => <Handle key={"o" + p.name} type="source" id={p.name} position={Position.Right} style={{ top: HEADER_H + PORT_GAP * (i + 0.5), width: PORT_R * 2, height: PORT_R * 2, background: p.color, border: "none" }} />)}
+    </div>
+  );
+});
+const FrameNode = memo(function FrameNode({ data }: NodeProps) {
+  const d = data as FrameData;
+  return <div className="nb-frame" style={{ width: "100%", height: "100%", border: `2px dashed ${d.color ?? "var(--nb-muted)"}`, borderRadius: 10, background: "rgba(128,128,128,.08)", pointerEvents: "none", boxSizing: "border-box" }}>
+    <span style={{ position: "absolute", left: 10, top: 4, fontSize: 12, color: d.color ?? "var(--nb-muted)" }}>{d.label}</span></div>;
+});
+const nodeTypes = { nb: NbNode, frame: FrameNode };
+const edgeStyle = { stroke: "var(--nb-accent)", strokeWidth: 2 };
+const FRAME_PAD = 24;
+/** Fit with room at the top for the "fit" button so it never covers a node. */
+const FIT = { padding: { top: "56px", right: "24px", bottom: "24px", left: "24px" } } as const;
+
+export function RfCanvas(p: RfCanvasProps) {
+  const pr = useRef(p); pr.current = p;
+  const inst = useRef<ReactFlowInstance | null>(null);
+  // Until the user moves the view, keep the whole graph fitted when the canvas size settles or changes.
+  const auto = useRef(!p.initialView);
+  useEffect(() => { if (auto.current && inst.current && p.width > 100 && p.height > 100) inst.current.fitView(FIT); }, [p.width, p.height]);
+  // A node added outside the visible part (the free spot was elsewhere) is brought into view by fitting the whole graph.
+  const nCount = useRef(p.graph.nodes.length);
+  useEffect(() => {
+    const n = p.graph.nodes.length; const grew = n > nCount.current; nCount.current = n; const i = inst.current; const last = p.graph.nodes[n - 1];
+    if (!grew || !i || !last) return; const v = i.getViewport();
+    const sx = last.pos[0] * v.zoom + v.x, sy = last.pos[1] * v.zoom + v.y;
+    if (sx < 0 || sy < 0 || sx + 150 * v.zoom > p.width || sy + 60 * v.zoom > p.height) i.fitView(FIT);
+  });
+  const cache = useRef(new Map<string, { x: number; y: number; sel: boolean; sig: string; node: Node }>());
+  const [selEdges, setSelEdges] = useState<Set<string>>(new Set());
+  const edgeById = useRef(new Map<string, { from: [string, string]; to: [string, string] }>());
+
+  const nodes = useMemo(() => {
+    const out: Node[] = []; const seen = new Set<string>(); const c = cache.current;
+    const pl = p.plugin;
+    for (const n of p.graph.nodes) {
+      const def = p.registry.nodeTypes.get(n.type); const gp = groupPorts(p.graph, n.type);
+      const ins = def ? def.inputs(n.params) : gp ? gp.inputs.map((name) => ({ name, type: "bundle" })) : [];
+      const outs = def ? def.outputs(n.params) : gp ? gp.outputs.map((name) => ({ name, type: "bundle" })) : [];
+      const sel = p.selection.has(n.id);
+      const muted = n.params["$mute"] === true; const sig = (muted ? "M" : "") + n.type + "|" + ins.map((x) => x.name + x.type).join(",") + "|" + outs.map((x) => x.name + x.type).join(",");
+      const hit = c.get(n.id); seen.add(n.id);
+      if (hit && hit.x === n.pos[0] && hit.y === n.pos[1] && hit.sel === sel && hit.sig === sig) { out.push(hit.node); continue; }
+      const colorOf = (side: "in" | "out", q: { name: string; type: string }) => pl?.portColor?.({ id: n.id, type: n.type }, side, q) ?? portColor[q.type] ?? portColor.bundle;
+      const data: NbData = { type: n.type, ins: ins.map((q) => ({ name: q.name, color: colorOf("in", q) })), outs: outs.map((q) => ({ name: q.name, color: colorOf("out", q) })), headerColor: pl?.nodeColor?.(n.type), missing: !def && !gp, muted };
+      const node: Node = { id: n.id, type: "nb", position: { x: n.pos[0], y: n.pos[1] }, selected: sel, data, initialWidth: NODE_WIDTH, initialHeight: nodeH(data) };
+      c.set(n.id, { x: n.pos[0], y: n.pos[1], sel, sig, node }); out.push(node);
+    }
+    if (c.size > seen.size) for (const k of [...c.keys()]) if (!seen.has(k)) c.delete(k);
+    const frames = pl?.frames?.(p.graph) ?? [];
+    const fr: Node[] = frames.map((f) => {
+      const ms = out.filter((n) => f.nodeIds.includes(n.id)); if (!ms.length) return null;
+      const x0 = Math.min(...ms.map((n) => n.position.x)) - FRAME_PAD, y0 = Math.min(...ms.map((n) => n.position.y)) - FRAME_PAD - 14;
+      const x1 = Math.max(...ms.map((n) => n.position.x + NODE_WIDTH)) + FRAME_PAD, y1 = Math.max(...ms.map((n) => n.position.y + nodeH(n.data as NbData))) + FRAME_PAD;
+      return { id: "frame:" + f.id, type: "frame", position: { x: x0, y: y0 }, data: { label: f.label, color: f.color } as FrameData, style: { width: x1 - x0, height: y1 - y0 }, zIndex: -1, draggable: false, selectable: false, focusable: false, deletable: false } as Node;
+    }).filter(Boolean) as Node[];
+    return fr.length ? [...fr, ...out] : out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.graph, p.registry, p.selection, p.plugin, p.rev ?? {}]);
+
+  const edgesKey = [p.graph.edges, p.graph.edges.length, p.graph.nodes.length] as const;
+  const edges = useMemo(() => {
+    const m = new Map<string, { from: [string, string]; to: [string, string] }>(); const out: Edge[] = [];
+    for (const e of p.graph.edges) {
+      const id = `${e.from[0]}:${e.from[1]}->${e.to[0]}:${e.to[1]}`; m.set(id, e);
+      // wire colour = the signal type of the output it comes from (same colour as that port's dot)
+      const sn = p.graph.nodes.find((n) => n.id === e.from[0]); const sd = sn && p.registry.nodeTypes.get(sn.type); const sp = sd?.outputs(sn!.params).find((q) => q.name === e.from[1]);
+      const color = sp ? (p.plugin?.portColor?.({ id: sn!.id, type: sn!.type }, "out", sp) ?? portColor[sp.type] ?? portColor.bundle) : portColor.bundle;
+      out.push({ id, source: e.from[0], sourceHandle: e.from[1], target: e.to[0], targetHandle: e.to[1], selected: selEdges.has(id), style: { ...edgeStyle, stroke: color } });
+    }
+    edgeById.current = m; return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...edgesKey, selEdges]);
+
+  const onNodesChange = useCallback((changes: NodeChange[]) => {
+    const { history, graph, onChange, onSelection, selection } = pr.current; let moved = false; let sel: Set<string> | null = null;
+    history.batch("moveNodes", () => { for (const c of changes) if (c.type === "position" && c.position) { history.moveNode(c.id, [c.position.x, c.position.y]); moved = true; } });
+    for (const c of changes) {
+      if (c.type === "select" && !c.id.startsWith("frame:")) { sel ??= new Set(selection); if (c.selected) sel.add(c.id); else sel.delete(c.id); }
+    }
+    void graph; if (moved) onChange();
+    if (sel) onSelection(sel);
+  }, []);
+  const onEdgesChange = useCallback((changes: EdgeChange[]) => {
+    setSelEdges((cur) => { let n: Set<string> | null = null; for (const c of changes) if (c.type === "select") { n ??= new Set(cur); if (c.selected) n.add(c.id); else n.delete(c.id); } return n ?? cur; });
+  }, []);
+  // Dropping a lone node onto a line puts it in the middle: A -> node -> B (one Undo undoes it).
+  const onNodeDragStop = useCallback((_: unknown, dragged: Node) => {
+    const { graph, registry, history, onChange } = pr.current; const n = graph.nodes.find((x) => x.id === dragged.id); if (!n) return;
+    if (graph.edges.some((e) => e.from[0] === n.id || e.to[0] === n.id)) return;
+    const def = registry.nodeTypes.get(n.type); const ins = def?.inputs(n.params) ?? [], outs = def?.outputs(n.params) ?? []; if (!ins.length || !outs.length) return;
+    const h = (id: string) => { const m = graph.nodes.find((x) => x.id === id); const d = m && registry.nodeTypes.get(m.type); return HEADER_H + Math.max(d ? d.inputs(m!.params).length : 1, d ? d.outputs(m!.params).length : 1, 1) * PORT_GAP + 8; };
+    const cx = n.pos[0] + NODE_WIDTH / 2, cy = n.pos[1] + h(n.id) / 2;
+    for (const e of graph.edges) {
+      const a = graph.nodes.find((x) => x.id === e.from[0]), b = graph.nodes.find((x) => x.id === e.to[0]); if (!a || !b) continue;
+      const x1 = a.pos[0] + NODE_WIDTH, y1 = a.pos[1] + h(a.id) / 2, x2 = b.pos[0], y2 = b.pos[1] + h(b.id) / 2;
+      const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy || 1; const t = Math.max(0, Math.min(1, ((cx - x1) * dx + (cy - y1) * dy) / L));
+      if (Math.hypot(cx - (x1 + t * dx), cy - (y1 + t * dy)) > 36) continue;
+      const first = { from: [e.from[0], e.from[1]] as [string, string], to: [n.id, ins[0].name] as [string, string] }, second = { from: [n.id, outs[0].name] as [string, string], to: [e.to[0], e.to[1]] as [string, string] };
+      if (connectProblem(graph, registry, first) || connectProblem(graph, registry, second)) continue;
+      history.batch("insert", () => { history.disconnect(e); if (!history.connect(first)) return; history.connect(second); });
+      onChange(); return;
+    }
+  }, []);
+  const onConnect = useCallback((c: Connection) => {
+    if (!c.source || !c.target || !c.sourceHandle || !c.targetHandle) return;
+    if (pr.current.history.connect({ from: [c.source, c.sourceHandle], to: [c.target, c.targetHandle] })) pr.current.onChange();
+    else pr.current.onNotice?.(connectProblem(pr.current.graph, pr.current.registry, { from: [c.source, c.sourceHandle], to: [c.target, c.targetHandle] }) ?? "つなげません / Cannot connect");
+  }, []);
+  // All deletions are done by us through history; React Flow is told not to delete anything itself (one Delete = what the history records).
+  const onBeforeDelete = useCallback(async ({ nodes: ns, edges: es }: { nodes: Node[]; edges: Edge[] }) => {
+    const { history, onChange } = pr.current; const gone = new Set(ns.map((n) => n.id));
+    history.batch("delete", () => {
+      for (const e of es) { const d = edgeById.current.get(e.id); if (d && !gone.has(d.from[0]) && !gone.has(d.to[0])) history.disconnect(d); }
+      for (const n of ns) if (!n.id.startsWith("frame:")) history.removeNode(n.id);
+    });
+    setSelEdges(new Set()); onChange(); return false;
+  }, []);
+
+  const dv = p.initialView ?? { x: 40, y: 40, zoom: 1 };
+  return (
+    <div style={{ position: "relative", width: p.width, height: p.height }} data-testid="node-canvas"
+      onDragOver={(e) => { if (e.dataTransfer.types.includes("application/x-nodebase-type")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }}
+      onDrop={(e) => { const type = e.dataTransfer.getData("application/x-nodebase-type"); if (!type) return; e.preventDefault();
+        const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (!w) return; const { graph, registry, history, onChange } = pr.current;
+        const def = registry.nodeTypes.get(type); const params = def ? Object.fromEntries(def.params.map((q) => [q.name, q.default])) : {};
+        history.addNode({ id: nextId(graph, type), type, pos: freePos(graph, w.x, w.y), params }); onChange(); }}
+      onDoubleClick={(e) => { if (!(e.target as HTMLElement).classList.contains("react-flow__pane")) return; const r = e.currentTarget.getBoundingClientRect();
+        const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (w) p.onAddRequest?.(w, { x: e.clientX - r.left, y: e.clientY - r.top }); }}>
+      <style>{`.react-flow__attribution{background:var(--nb-panel)!important;opacity:.9}.react-flow__attribution a{color:var(--nb-fg)!important}.react-flow__edge.selected .react-flow__edge-path{stroke:var(--nb-fg)!important;stroke-width:3.5}.react-flow__edge-interaction{stroke-width:20}.react-flow__handle.connectingto.valid{box-shadow:0 0 0 4px var(--nb-accent);transform:scale(1.35)}.react-flow__handle.connectingto:not(.valid){box-shadow:0 0 0 4px var(--nb-warn)}`}</style>
+      <button onClick={() => { auto.current = true; inst.current?.fitView(FIT); }} title="全体表示 / Fit" style={{ position: "absolute", right: 10, top: 10, zIndex: 5, padding: "4px 10px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>⤢ 全体表示</button>
+      <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
+        onInit={(i) => { inst.current = i; if (auto.current) requestAnimationFrame(() => i.fitView(FIT)); }}
+        onNodeContextMenu={(e, n) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); p.onContextRequest?.({ kind: "node", id: n.id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}
+        onEdgeContextMenu={(e, ed) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); p.onContextRequest?.({ kind: "edge", id: ed.id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}
+        onPaneContextMenu={(e) => { e.preventDefault(); const ev = e as unknown as MouseEvent; const w = inst.current?.screenToFlowPosition({ x: ev.clientX, y: ev.clientY }); p.onContextRequest?.({ kind: "pane" }, w ?? { x: 0, y: 0 }, { x: ev.clientX, y: ev.clientY }); }}
+        onNodesChange={onNodesChange} onNodeDragStop={onNodeDragStop} onEdgesChange={onEdgesChange} onConnect={onConnect} isValidConnection={(c) => !!(c.source && c.target && c.sourceHandle && c.targetHandle) && connectProblem(pr.current.graph, pr.current.registry, { from: [c.source, c.sourceHandle], to: [c.target, c.targetHandle] }) === null} onConnectEnd={(_, st) => { if (!st.isValid && st.fromHandle) pr.current.onNotice?.("線は、出力の丸から入力の丸へつなぎます / Connect an output dot to an input dot"); }} onBeforeDelete={onBeforeDelete}
+        deleteKeyCode={["Backspace", "Delete"]} selectionOnDrag panOnDrag={[1]} multiSelectionKeyCode="Shift" zoomOnDoubleClick={false}
+        defaultViewport={dv} fitView={!p.initialView} fitViewOptions={FIT} minZoom={0.1} maxZoom={4}
+        onMoveStart={(e) => { if (e) auto.current = false; }} onMove={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })} onMoveEnd={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })}
+        onlyRenderVisibleElements nodesConnectable elementsSelectable
+        colorMode={p.colorMode ?? "dark"} style={{ background: "var(--nb-bg)" }} />
+    </div>
+  );
+}

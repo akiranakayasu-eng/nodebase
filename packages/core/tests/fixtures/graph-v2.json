@@ -1,0 +1,1 @@
+{ "schemaVersion": 2, "plugins": [{ "id": "std", "version": "0.1.0" }], "nodes": [{ "id": "a", "type": "std.const", "pos": [0, 0], "params": { "value": 3 } }], "edges": [], "groups": [], "assets": [], "app": { "lab": { "layout": { "version": 1 } } } }

@@ -3,9 +3,15 @@
 import type { Graph, Plugin } from "../../packages/core/src";
 import { stdPlugin } from "../../packages/std/src";
 import { actuatorPlugin, actuatorJobs } from "../../packages/actuator/src";
+import { portColor } from "../../packages/ui/src/theme";
 import { testlabPlugin } from "../../packages/testlab/src";
 
-export const plugins: Plugin[] = [stdPlugin, actuatorPlugin, testlabPlugin];
+/** This app's rule: wires connect only when their colours match (number/bundle/vec share blue). The base only asks; the rule lives here. */
+const sameColourPlugin: Plugin = {
+  id: "app.same-colour", version: "1.0.0",
+  register(host) { host.setTypeRule((a, b) => (portColor[a] ?? portColor.bundle) === (portColor[b] ?? portColor.bundle)); },
+};
+export const plugins: Plugin[] = [stdPlugin, actuatorPlugin, testlabPlugin, sameColourPlugin];
 export const jobIds: string[] = Object.keys(actuatorJobs);
 /** Training runs in a Web Worker so progress streams and Cancel terminates it. */
 export const spawnWorker = (): Worker => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
@@ -14,4 +20,19 @@ export function extend(graph: Graph): void {
   graph.nodes.push({ id: "policy", type: "actuator.policy", pos: [740, 520], params: {} });
 }
 
-export { makeLayout } from "./ui-layout";
+import { createHistory } from "../../packages/core/src";
+import { createElement } from "react";
+import { makeLayout, loadUiCore, ResetLayoutButton } from "./ui-layout";
+import { createOneUndo } from "./undo";
+
+/** What the editor needs from ui-core: the layout, and ONE undo sequence (ui-core keeps the order, each document's history is an owner). */
+export async function makeHost(graph: Graph) {
+  const core = await loadUiCore();
+  const one = createOneUndo(core);
+  return {
+    layout: makeLayout(graph, core),
+    toolbarExtra: createElement(ResetLayoutButton),
+    historyFor: (g: Graph, owner: string) => { const h = createHistory(g, { max: Infinity, onStep: one.onStep(owner) }); one.detach(owner); one.attach(owner, h); return h; },
+    undoRedo: (redo: boolean) => { if (redo) one.redo(); else one.undo(); },
+  };
+}

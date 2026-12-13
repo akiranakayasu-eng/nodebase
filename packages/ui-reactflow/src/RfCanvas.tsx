@@ -107,7 +107,7 @@ export function RfCanvas(p: RfCanvasProps) {
   const onNodesChange = useCallback((changes: NodeChange[]) => {
     const { history, graph, onChange, onSelection, selection } = pr.current; let moved = false; let sel: Set<string> | null = null;
     const moves = changes.filter((c): c is Extract<NodeChange, { type: "position" }> => c.type === "position" && !!c.position);
-    if (moves.length) { history.batch("moveNodes", () => { for (const c of moves) history.moveNode(c.id, [c.position!.x, c.position!.y]); }, "m:" + moves.map((c) => c.id).sort().join(",")); moved = true; }
+    if (moves.length) { history.batch("moveNodes", () => { for (const c of moves) history.moveNode(c.id, [c.position!.x, c.position!.y]); }); moved = true; }
     for (const c of changes) {
       if (c.type === "select" && !c.id.startsWith("frame:")) { sel ??= new Set(selection); if (c.selected) sel.add(c.id); else sel.delete(c.id); }
     }

@@ -11,8 +11,8 @@ export const dummyNodes: NodeTypeDef[] = [
     params: [{ name: "freq", default: 0.5, unit: "Hz" }, { name: "amp", default: 1 }, { name: "offset", default: 0 }, { name: "length", default: 8 }, { name: "spread", default: 1 }],
     evaluate: (c) => { const n = Math.max(1, Math.floor(Number(c.params.length ?? 8))); const f = Number(c.params.freq ?? 0.5), a = Number(c.params.amp ?? 1), o = Number(c.params.offset ?? 0), sp = Number(c.params.spread ?? 1);
       c.outputs.out = fill(n, (i) => o + a * Math.sin(2 * Math.PI * (f * c.time + sp * (i / n)))); } },
-  { type: "dummy.counter", timeDependent: true, inputs: () => [], outputs: () => [bundle("out")], params: [{ name: "modulo", default: 100 }],
-    evaluate: (c) => { const s = c.state as { n?: number }; s.n = ((s.n ?? -1) + 1) % Math.max(1, Number(c.params.modulo ?? 100)); c.outputs.out = Float32Array.of(s.n); } },
+  { type: "dummy.counter", timeDependent: true, inputs: () => [], outputs: () => [bundle("out")], params: [{ name: "modulo", default: 100 }, { name: "running", default: true }],
+    evaluate: (c) => { const s = c.state as { n?: number }; if (c.params.running === false) { c.outputs.out = Float32Array.of(s.n ?? 0); return; } s.n = ((s.n ?? -1) + 1) % Math.max(1, Number(c.params.modulo ?? 100)); c.outputs.out = Float32Array.of(s.n); } },
   { type: "dummy.steps", timeDependent: true, inputs: () => [], outputs: () => [bundle("out")], params: [{ name: "pattern", default: "0,1,0.5,0.25" }, { name: "rate", default: 2, unit: "Hz" }],
     evaluate: (c) => { const v = String(c.params.pattern ?? "0").split(",").map(Number).filter(Number.isFinite); const k = v.length ? v : [0];
       c.outputs.out = Float32Array.of(k[Math.floor(c.time * Number(c.params.rate ?? 2)) % k.length]); } },

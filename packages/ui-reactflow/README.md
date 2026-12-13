@@ -11,7 +11,7 @@
 
 ## English
 A React Flow (MIT) version of the node canvas, drop-in compatible with `NodeCanvas` props, shipped as a separate package. The base `ui` package does not depend on React Flow.
-- core stays the source of truth. React Flow is controlled; every move/connect/delete goes through `history` (multi-edits use `history.batch`, one undo step). Selection is owned by the host, the viewport by React Flow.
+- core stays the source of truth. React Flow is controlled; every move/connect/delete goes through `history` (multi-edits use the base `history.batch`, one undo step). Selection is owned by the host, the viewport by React Flow.
 - App differences are added by plugins (`RfPlugin`: `nodeColor` / `portColor` / `frames`). No app names or app-specific logic (hard rule).
 - Benchmarks: `apps/rf-bench` (headless Chromium).
 - The React Flow attribution is shown on screen (MIT; follows its free-use terms).

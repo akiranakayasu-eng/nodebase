@@ -6,7 +6,7 @@ import type { History } from "./NodeCanvas";
 function NumberField({ value, onCommit }: { value: number; onCommit(v: number): void }) {
   const [editing, setEditing] = useState(false); const [text, setText] = useState(String(value));
   if (!editing) return <button onClick={() => { setText(String(value)); setEditing(true); }} style={{ color: "var(--nb-accent)", background: "none", border: "none", cursor: "text", font: "inherit" }}>{value}</button>;
-  const commit = () => { const v = Number(text); if (Number.isFinite(v)) onCommit(v); setEditing(false); };
+  const commit = () => { const v = Number(text); if (text.trim() !== "" && Number.isFinite(v)) onCommit(v); setEditing(false); };
   return <input autoFocus value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") setEditing(false); }} style={{ width: 80 }} />;
 }
 
@@ -26,7 +26,7 @@ export function Inspector({ graph, registry, history, selectedId, onChange, getT
           return <div key={key} style={{ display: "flex", justifyContent: "space-between", padding: "4px 0" }}>
             <span>{inner.id}.{pd.name}{key in node.params ? " ●" : ""}</span>
             <NumberField value={v} onCommit={(x) => { history.setParam(node.id, key, x); onChange(); }} />
-            <button title="グループの値に戻す / reset to group value" onClick={() => { delete node.params[key]; onChange(); }} style={{ background: "none", border: "none", color: "var(--nb-muted)", cursor: "pointer" }}>↺</button>
+            <button title="グループの値に戻す / reset to group value" onClick={() => { history.clearParam(node.id, key); onChange(); }} style={{ background: "none", border: "none", color: "var(--nb-muted)", cursor: "pointer" }}>↺</button>
           </div>; });
       })}
       {!def && !group && <div style={{ color: "var(--nb-warn)" }}>未登録のノード種類（プラグインが無い）/ Missing plugin</div>}

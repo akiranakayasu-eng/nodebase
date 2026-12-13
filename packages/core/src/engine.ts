@@ -1,4 +1,5 @@
 import { sampleTrack } from "./tracks";
+import { convert, typeConversions } from "./types";
 import type { EdgeData, Graph, NodeData } from "./graph";
 import type { Registry, EvalCtx } from "./registry";
 
@@ -15,6 +16,8 @@ export function mulberry32(seed: number): () => number {
 
 export interface EngineOpts { dt: number; seed: number }
 
+/** Reserved param key: true = the node is muted (bypassed). Stored in params so it saves, undoes and re-evaluates like any value. */
+export const MUTE_KEY = "$mute";
 export function createEngine(graph: Graph, registry: Registry, opts: EngineOpts) {
   let time = 0;
   let rng = mulberry32(opts.seed);
@@ -50,10 +53,11 @@ export function createEngine(graph: Graph, registry: Registry, opts: EngineOpts)
       for (const p of def.inputs(params)) if (p.default !== undefined) inputs[p.name] = p.default;
       for (const e of incoming.get(id) ?? []) { const v = outputs.get(e.from[0])?.[e.from[1]]; if (v !== undefined) inputs[e.to[1]] = v; } // a source with no output yet (error, missing plugin) leaves the port default
       const out: Record<string, unknown> = {};
+      const muted = n.params[MUTE_KEY] === true; // a muted node passes its first matching input straight through
       const state = states.get(id) ?? {};
       states.set(id, state);
       const ctx: EvalCtx = { inputs, outputs: out, state, params, time, dt: opts.dt, rng };
-      try { def.evaluate(ctx); errors.delete(id); } catch (err) { errors.set(id, String((err as Error)?.message ?? err)); dirty.delete(id); continue; }
+      try { if (muted) { const ins = def.inputs(params); for (const o of def.outputs(params)) { const src = ins.find((i) => i.type === o.type) ?? ins.find((i) => typeConversions[`${i.type}->${o.type}`]); if (src && inputs[src.name] !== undefined) out[o.name] = src.type === o.type ? inputs[src.name] : convert(src.type, o.type, inputs[src.name]); } } else def.evaluate(ctx); errors.delete(id); } catch (err) { errors.set(id, String((err as Error)?.message ?? err)); dirty.delete(id); continue; }
       evalCount.set(id, (evalCount.get(id) ?? 0) + 1);
       const prev = outputs.get(id);
       outputs.set(id, out);

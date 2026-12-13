@@ -23,3 +23,7 @@
 4. App-specific settings live in `app.<appId>`; the base stores them without interpreting them.
 
 **When the file format changes (base side)**: bump `SCHEMA_VERSION` → add `MIGRATIONS[old]` → add a fixed `tests/fixtures/graph-v<old>.json` and a test → bump major and note it in the CHANGELOG.
+
+## 外部の画面部品 / External UI library
+- 日本語: ノード画面は React Flow（`@xyflow/react`、MIT）で描く。版は `packages/ui/package.json` で**完全一致の固定**（今 12.8.4）。React Flow の型は `packages/ui/src/RfCanvas.tsx` の外に出さず、公開面は `NodeCanvasProps`（契約）だけ。描画を差し替えるときはこのファイルだけを置き換える（自作 SVG の `NodeCanvas.tsx` を退避用に残してある）。
+- English: The node screen is drawn with React Flow (`@xyflow/react`, MIT), pinned to an exact version in `packages/ui/package.json` (now 12.8.4). React Flow's types never leave `packages/ui/src/RfCanvas.tsx`; the public surface is `NodeCanvasProps` only. To swap the renderer, replace that one file (the hand-made SVG `NodeCanvas.tsx` is kept as a fallback).

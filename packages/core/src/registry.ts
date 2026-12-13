@@ -42,17 +42,40 @@ export interface PanelApi {
   on(listener: (e: HostEvent) => void): () => void;
 }
 /** A panel is mounted into a host-provided element and returns a dispose function. DOM-free types: `container` is unknown here; ui casts it to HTMLElement. */
+/** Per-instance context a host gives a panel. The panel keeps its own view state in `state` (the host persists it); graphs are addressed by id. */
+export interface PanelInstance {
+  /** Which graph (document) this instance edits. Two instances of one kind may use different graphs. */
+  graphId: string;
+  /** Opaque per-instance state (view, selection, folds), saved by the host under app.<appId>.spaces[tabId]. */
+  state: Record<string, unknown>;
+  setState(patch: Record<string, unknown>): void;
+}
+/**
+ * A screen part. Shape follows ui-core's panel registration (kind = id, title, icon, minSize, regions, min/maxInstances, poll),
+ * so a host can register it without translation. `slot` is the pre-0.2 placement hint: still accepted for one version
+ * (the default editor shows "side" panels in its inspector column), to be removed in 0.3.
+ */
 export interface PanelDef {
   id: string;
   title: string;
-  slot: "side" | "bottom" | "top";
-  mount(container: unknown, api: PanelApi): () => void;
+  icon?: string;
+  minSize?: { w: number; h: number };
+  regions?: string[];
+  minInstances?: number;
+  maxInstances?: number | null;
+  /** Condition expression (ui-core keymap syntax) deciding whether the panel can be offered now; null/undefined = always. */
+  poll?: string | null;
+  /** @deprecated pre-0.2 placement hint. */
+  slot?: "side" | "bottom" | "top";
+  mount(container: unknown, api: PanelApi, instance?: PanelInstance): () => void;
 }
 export interface PluginHost {
   registerPortType(def: PortTypeDef): void;
   registerNodeType(def: NodeTypeDef): void;
   registerIO(def: IODef): void;
   registerPanel(def: PanelDef): void;
+  /** Decide which signal types may be connected (e.g. strict: same type only). Without it: same type or a built-in conversion. */
+  setTypeRule(rule: (from: string, to: string) => boolean): void;
 }
 export interface Plugin { id: string; version: string; register(host: PluginHost): void }
 
@@ -61,6 +84,8 @@ export class Registry implements PluginHost {
   portTypes = new Map<string, PortTypeDef>();
   ios = new Map<string, IODef>();
   panels = new Map<string, PanelDef>();
+  /** An app (through a plugin) decides which signal types may be connected. Default: same type, or a built-in conversion exists. */
+  typeRule?: (from: string, to: string) => boolean;
   registerPortType(d: PortTypeDef) { this.portTypes.set(d.name, d); }
   registerNodeType(d: NodeTypeDef) {
     if (this.nodeTypes.has(d.type)) throw new Error(`duplicate node type ${d.type}`);
@@ -68,5 +93,6 @@ export class Registry implements PluginHost {
   }
   registerIO(d: IODef) { this.ios.set(d.id, d); }
   registerPanel(d: PanelDef) { this.panels.set(d.id, d); }
+  setTypeRule(rule: (from: string, to: string) => boolean) { this.typeRule = rule; }
   use(p: Plugin) { p.register(this); }
 }

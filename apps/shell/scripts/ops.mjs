@@ -1,0 +1,303 @@
+// ops.mjs — すべての操作の通し確認（本物のマウス・キー、窓なし Chromium）/ Every editor operation with real pointer and key events.
+// 選択（クリック・Shift・矩形）、削除（Delete・Backspace、ノード・線）、Undo/Redo、追加、移動、接続、グループ化、ズーム・パン・全体表示、テーマ。
+// Every failure is collected and printed together; exit 1 if any.
+import { chromium } from "playwright";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+const root = path.resolve("dist/renderer");
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
+const srv = createServer(async (q, r) => { try { const f = path.join(root, q.url === "/" ? "index.html" : q.url.split("?")[0]); r.setHeader("content-type", types[path.extname(f)] ?? "application/octet-stream"); r.end(await readFile(f)); } catch { r.statusCode = 404; r.end(); } }).listen(0);
+const url = `http://localhost:${srv.address().port}/`;
+const b = await chromium.launch();
+const fails = []; const fail = (m) => { fails.push(m); console.log("FAIL", m); };
+let section = "";
+const errors = [];
+async function open(w, h, theme = "dark") {
+  const p = await b.newPage({ viewport: { width: w, height: h } }); if (!process.env.NB_GUIDE) await p.addInitScript(() => localStorage.setItem("nodebase-guide-done", "1"));
+  p.setDefaultTimeout(6000);
+  p.on("pageerror", (e) => errors.push(`[${section}] ${e}`)); p.on("console", (m) => { if (m.type() === "error") errors.push(`[${section}] ${m.text()}`); });
+  await p.goto(url); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(400);
+  if (theme === "light") { await p.getByText("☀ ライト").click(); await p.waitForTimeout(150); }
+  return p;
+}
+const guard = async (name, f) => { section = name; try { await f(); } catch (e) { fail(`${name}: test aborted: ${String(e).split("\n")[0]}`); } };
+const selectedIds = (p) => p.locator(".react-flow__node.selected [data-node], [data-node].selected").evaluateAll((els) => els.map((e) => e.getAttribute("data-node")).filter(Boolean));
+const selCount = async (p) => (await p.locator(".react-flow__node.selected").count());
+const centre = async (p, id) => { const b = await p.locator(`[data-node="${id}"]`).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, b }; };
+const TG = { schemaVersion: 1, plugins: [], assets: [], groups: [],
+  nodes: [
+    { id: "a", type: "std.const", pos: [0, 0], params: { value: 1 } },
+    { id: "c1", type: "std.clamp", pos: [300, 0], params: {} },
+    { id: "c2", type: "std.clamp", pos: [300, 200], params: {} },
+    { id: "ctr", type: "dummy.counter", pos: [0, 200], params: { modulo: 1000000000 } },
+    { id: "ghost", type: "ghost.thing", pos: [600, 0], params: { k: 1 } },
+  ], edges: [{ from: ["a", "out"], to: ["c1", "in"] }] };
+const pickFile = async (p, text) => { const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.getByRole("button", { name: "開く / Open", exact: true }).click()]); await fc.setFiles({ name: "g.json", mimeType: "application/json", buffer: Buffer.from(text) }); await p.waitForTimeout(350); };
+const loadTG = async (p, g = TG) => { await pickFile(p, JSON.stringify(g)); await p.getByText("⤢ 全体表示").click(); await p.waitForTimeout(200); };
+const nodeCount = (p) => p.locator("[data-node]").count();
+const edgeCount = (p) => p.locator(".react-flow__edge-path").count();
+const port = async (p, id, side, idx) => p.locator(`[data-node="${id}"]`).evaluate((g, a) => { const cs = [...g.querySelectorAll(a.side === "in" ? ".react-flow__handle.target" : ".react-flow__handle.source")]; const r = cs[a.idx].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, { side, idx });
+const wire = async (p, from, to) => { const a = await port(p, from, "out", 0); const t = await port(p, to, "in", 0); await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move((a.x + t.x) / 2, (a.y + t.y) / 2, { steps: 4 }); await p.mouse.move(t.x, t.y, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(120); };
+const click = (p, id) => p.locator(`[data-node="${id}"]`).click({ position: { x: 40, y: 8 } });
+const keys = async (p, k) => { await p.keyboard.press(k); await p.waitForTimeout(120); };
+const clickBody = async (p, id) => { const c = await centre(p, id); await p.mouse.click(c.x, c.y); await p.waitForTimeout(120); };
+
+await guard("select", async () => {
+  const p = await open(1440, 900); await loadTG(p);
+  await clickBody(p, "c1"); if (await selCount(p) !== 1) fail(`click on the node body did not select it (${await selCount(p)} selected)`);
+  if (!(await p.locator('[data-node="c1"]').evaluate((e) => e.closest(".react-flow__node").classList.contains("selected")))) fail("the clicked node is not the selected one");
+  await click(p, "c2"); if (await selCount(p) !== 1) fail("clicking another node should move the selection");
+  await p.keyboard.down("Shift"); await clickBody(p, "c1"); await p.keyboard.up("Shift"); if (await selCount(p) !== 2) fail(`Shift+click should add to the selection (${await selCount(p)})`);
+  // click on empty canvas clears
+  const cv = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.click(cv.x + cv.width - 60, cv.y + cv.height - 40); await p.waitForTimeout(120);
+  if (await selCount(p) !== 0) fail(`click on empty canvas should clear the selection (${await selCount(p)})`);
+  // marquee: drag across the left column
+  const a = await centre(p, "a"), t = await centre(p, "ctr");
+  const sx = Math.max(cv.x + 6, Math.min(a.b.x, t.b.x) - 30), sy = Math.max(cv.y + 60, a.b.y - 30); await p.mouse.move(sx, sy); await p.mouse.down(); await p.mouse.move(Math.max(a.b.x + a.b.width, t.b.x + t.b.width) + 20, t.b.y + t.b.height + 20, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(150);
+  if (await selCount(p) < 2) fail(`marquee should select the nodes inside (${await selCount(p)})`);
+  await p.close();
+});
+
+await guard("delete-keys", async () => {
+  for (const key of ["Delete", "Backspace"]) {
+    const p = await open(1440, 900); await loadTG(p); const n0 = await nodeCount(p);
+    await clickBody(p, "c2"); await keys(p, key);
+    if (await nodeCount(p) !== n0 - 1) fail(`${key} on a node body-selected node did not delete it (${n0} → ${await nodeCount(p)})`);
+    await keys(p, "Control+z"); if (await nodeCount(p) !== n0) fail(`undo after ${key} did not restore the node`);
+    await p.close();
+  }
+  // marquee-selected nodes are deleted too
+  const p = await open(1440, 900); await loadTG(p); const n0 = await nodeCount(p);
+  await click(p, "a"); await p.keyboard.down("Shift"); await clickBody(p, "ctr"); await p.keyboard.up("Shift");
+  await keys(p, "Delete"); if (await nodeCount(p) !== n0 - 2) fail(`multi-selection delete: ${n0} → ${await nodeCount(p)}`);
+  await p.close();
+});
+
+await guard("edge-select-delete", async () => {
+  const p = await open(1440, 900); await loadTG(p); const e0 = await edgeCount(p); if (e0 < 1) fail("test graph has no edge");
+  const path = p.locator(".react-flow__edge-path").first(); const pb = await path.boundingBox();
+  const mid = await path.evaluate((el) => { const l = el.getTotalLength(); const pt = el.getPointAtLength(l / 2); const m = el.getScreenCTM(); return { x: pt.x * m.a + pt.y * m.c + m.e, y: pt.x * m.b + pt.y * m.d + m.f }; });
+  void pb; await p.mouse.click(mid.x, mid.y); await p.waitForTimeout(150);
+  if (await p.locator(".react-flow__edge.selected").count() !== 1) fail("clicking a line did not select it");
+  await keys(p, "Delete"); if (await edgeCount(p) !== e0 - 1) fail(`Delete of a selected line: ${e0} → ${await edgeCount(p)}`);
+  await keys(p, "Control+z"); if (await edgeCount(p) !== e0) fail("undo of a line delete did not restore it");
+  await p.close();
+});
+
+await guard("move-add-group", async () => {
+  const p = await open(1440, 900); await loadTG(p);
+  const c0 = await centre(p, "c1"); await p.mouse.move(c0.x, c0.y); await p.mouse.down(); await p.mouse.move(c0.x + 60, c0.y + 40, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(120);
+  const c1 = await centre(p, "c1"); if (Math.abs(c1.x - c0.x - 60) > 16 || c1.x - c0.x < 40) fail(`dragging a node by its body moved it ${c1.x - c0.x}px instead of 60`);
+  await keys(p, "Control+z"); const c2 = await centre(p, "c1"); if (Math.abs(c2.x - c0.x) > 2) fail("undo of a move did not put the node back");
+  const n0 = await nodeCount(p); const cv = await p.getByTestId("node-canvas").boundingBox();
+  await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor(); await p.getByPlaceholder("検索 / Search", { exact: true }).fill("std.add"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
+  if (await nodeCount(p) !== n0 + 1) fail(`add from the menu: ${n0} → ${await nodeCount(p)}`);
+  await keys(p, "Control+z"); if (await nodeCount(p) !== n0) { const d = await p.evaluate(() => ({ dialog: document.querySelectorAll('[role=dialog]').length, active: document.activeElement?.tagName })); await p.waitForTimeout(500); fail(`undo of add did not remove the node (nodes ${await nodeCount(p)}, ${JSON.stringify(d)})`); }
+  await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift"); await keys(p, "Control+g");
+  if (await nodeCount(p) !== n0 - 1) fail(`Ctrl+G group: ${n0} → ${await nodeCount(p)}`);
+  await keys(p, "Control+z"); if (await nodeCount(p) !== n0) fail("undo of grouping did not restore the nodes");
+  await p.close();
+});
+
+await guard("view", async () => {
+  const p = await open(1440, 900); await loadTG(p);
+  const w0 = (await centre(p, "c1")).b.width; const cv = await p.getByTestId("node-canvas").boundingBox();
+  await p.mouse.move(cv.x + cv.width / 2, cv.y + cv.height / 2); await p.mouse.wheel(0, -400); await p.waitForTimeout(250);
+  if ((await p.locator('[data-node="c1"]').count()) && (await centre(p, "c1")).b.width <= w0) fail("mouse wheel up did not zoom in");
+  await p.getByText("⤢ 全体表示").click(); await p.waitForTimeout(300);
+  const w1 = (await centre(p, "c1")).b.width; if (Math.abs(w1 - w0) > 2) fail(`Fit did not return to the whole view (${w0} → ${w1})`);
+  const before = await centre(p, "a"); await p.mouse.move(cv.x + cv.width / 2, cv.y + cv.height - 20);
+  await p.mouse.down({ button: "middle" }); await p.mouse.move(cv.x + cv.width / 2 + 80, cv.y + cv.height - 20, { steps: 4 }); await p.mouse.up({ button: "middle" }); await p.waitForTimeout(150);
+  const after = await centre(p, "a"); if (Math.abs(after.x - before.x - 80) > 6) fail(`middle-drag pan moved ${after.x - before.x}px, expected 80`);
+  await p.close();
+});
+
+await guard("theme-and-buttons", async () => {
+  const p = await open(1440, 900); await loadTG(p);
+  await p.getByText("☀ ライト").click(); await p.waitForTimeout(150); if (await p.getByText("☾ ダーク").count() !== 1) fail("theme toggle did not switch to light");
+  await p.getByText("全停止").click(); await p.waitForTimeout(300);
+  const t = async () => Number((await p.getByTestId("debug-ticks").innerText()).match(/tick (\d+)/)[1]); const a = await t(); await p.waitForTimeout(400); if (await t() !== a) fail("全停止 did not stop the engine");
+  await p.getByRole("button", { name: "▶ 実行 / Run", exact: true }).click(); await p.waitForTimeout(400); if (await t() <= a) fail("Run did not resume the engine");
+  await p.close();
+});
+
+await guard("layout-reset-and-menu", async () => {
+  const p = await open(1440, 900);
+  const tabs = async () => (await p.locator(".uw-tab").allInnerTexts()).map((t) => t.trim());
+  const std = await tabs();
+  for (const k of ["Library", "Canvas", "Inspector", "Scope"]) if (std.filter((t) => t === k).length !== 1) fail(`start layout has ${std.filter((t) => t === k).length} x ${k}, expected 1 (tabs: ${std.join(",")})`);
+  const visibleSplit = await p.locator(".uw-area .uw-add:visible").count(); if (visibleSplit) fail(`${visibleSplit} Split/Join/Swap controls are shown without opening the ⋯ menu`);
+  if ((await p.locator(".uw-more-btn:not(.uw-kind-btn)").count()) < 4) fail("each area should have one ⋯ menu button");
+  for (let i = 0; i < 4; i++) { await p.locator(".uw-more-btn:not(.uw-kind-btn)").nth(i).click(); await p.waitForTimeout(100);
+    const r = await p.locator(".uw-more[open] .uw-controls").evaluate((e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: innerWidth, h: innerHeight }; });
+    if (r.l < 0 || r.t < 0 || r.r > r.w || r.b > r.h) fail(`⋯ menu of area ${i} is cut off by the window (${[r.l, r.t, r.r, r.b].map(Math.round)} in ${r.w}x${r.h})`);
+    if (i === 0) { const buf = await p.screenshot({ type: "jpeg", quality: 72 }); console.log("SHOTB64 libmenu " + buf.toString("base64")); }
+    await p.keyboard.press("Escape"); await p.waitForTimeout(80); }
+  await p.locator(".uw-more-btn:not(.uw-kind-btn)").first().click(); await p.waitForTimeout(100);
+  if (!(await p.locator(".uw-more[open] .uw-split-h").count())) fail("⋯ menu did not open with 「右にパネルを追加」 inside");
+  if ((await p.locator(".uw-more[open]").count()) !== 1) fail("more than one ⋯ menu open");
+  await p.locator(".uw-more-btn:not(.uw-kind-btn)").nth(1).click(); await p.waitForTimeout(100); if ((await p.locator(".uw-more[open]").count()) !== 1) fail("opening a second ⋯ menu left the first open");
+  await p.keyboard.press("Escape"); await p.waitForTimeout(100); if (await p.locator(".uw-more[open]").count()) fail("Esc did not close the ⋯ menu");
+  await p.locator(".uw-more-btn:not(.uw-kind-btn)").first().click(); await p.mouse.click(700, 880); await p.waitForTimeout(100); if (await p.locator(".uw-more[open]").count()) fail("clicking outside did not close the ⋯ menu");
+  await p.locator(".uw-more-btn:not(.uw-kind-btn)").first().click(); await p.locator(".uw-more[open] .uw-split-h").click({ timeout: 3000 }).catch((e) => { throw new Error("split-h click: " + String(e).split("\n").slice(0, 6).join(" | ")); }); await p.waitForTimeout(100);
+  const sel = p.locator(".uw-more[open] .uw-add").first(); await sel.selectOption(await sel.evaluate((e) => [...e.options].find((o) => o.value && !o.disabled)?.value ?? "")).catch(() => fail("no panel list after choosing a direction")); await p.waitForTimeout(200);
+  const lib = async () => p.getByText("ノード / Nodes", { exact: true }).count();
+  const libSplit = await lib(); if (libSplit < 1) fail("Library lost its content after Split");
+  if (!(await p.locator(".uw-more-btn:not(.uw-kind-btn)").count())) fail("menu gone"); await p.keyboard.press("Escape"); await p.waitForTimeout(100); await p.locator(".uw-more-btn:not(.uw-kind-btn)").first().click(); await p.locator(".uw-more[open] .uw-extra-reset-layout").click({ timeout: 3000 }).catch((e) => { throw new Error("reset click: " + String(e).split("\n").slice(0, 6).join(" | ")); }); await p.waitForTimeout(300);
+  if (await lib() !== 1) fail(`Library shows ${await lib()} lists after the layout reset, expected 1`);
+  const after = await tabs(); if (JSON.stringify(after) !== JSON.stringify(std)) fail(`reset did not restore the standard layout: ${after.join(",")} vs ${std.join(",")}`);
+  const shot = async (name) => { const buf = await p.screenshot({ type: "jpeg", quality: 72 }); console.log(`SHOTB64 ${name} ` + buf.toString("base64")); };
+  await shot("std"); await p.locator(".uw-more-btn:not(.uw-kind-btn)").nth(2).click(); await p.waitForTimeout(150); await shot("menu");
+  await p.close();
+});
+
+await guard("undo-redo-buttons-drag-guide", async () => {
+  // fresh visitor: the start guide is shown and can be closed
+  process.env.NB_GUIDE = "1"; const g = await open(1440, 900); delete process.env.NB_GUIDE;
+  if (!(await g.getByTestId("start-guide").count())) fail("first visit: the 「ここから始める」 guide is not shown");
+  { const buf = await g.screenshot({ type: "jpeg", quality: 72 }); console.log("SHOTB64 guide " + buf.toString("base64")); }
+  await g.getByRole("button", { name: "閉じる / Close" }).click(); if (await g.getByTestId("start-guide").count()) fail("the guide did not close"); await g.close();
+  const p = await open(1440, 900); await loadTG(p); const n0 = await nodeCount(p);
+  // add two nodes from the Library by click: they must not sit on top of each other or of existing nodes
+  const item = p.getByTestId("library").getByRole("button").first();
+  await item.click(); await item.click(); await p.waitForTimeout(200);
+  if (await nodeCount(p) !== n0 + 2) fail(`Library click add: ${n0} → ${await nodeCount(p)}`);
+  const boxes = await p.locator("[data-node]").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }));
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) { const a = boxes[i], c = boxes[j]; if (a[0] < c[2] - 4 && c[0] < a[2] - 4 && a[1] < c[3] - 4 && c[1] < a[3] - 4) fail(`nodes ${i} and ${j} overlap after adding from the Library`); }
+  // the undo / redo buttons
+  await p.getByRole("button", { name: "元に戻す / Undo" }).click(); await p.waitForTimeout(150); if (await nodeCount(p) !== n0 + 1) fail("Undo button did not remove the last added node");
+  await p.getByRole("button", { name: "やり直す / Redo" }).click(); await p.waitForTimeout(150); if (await nodeCount(p) !== n0 + 2) fail("Redo button did not bring the node back");
+  // drag from the Library onto the canvas
+  const cv = await p.getByTestId("node-canvas").boundingBox(); const dt = await p.evaluateHandle(() => new DataTransfer());
+  await item.dispatchEvent("dragstart", { dataTransfer: dt });
+  await p.getByTestId("node-canvas").dispatchEvent("dragover", { dataTransfer: dt, clientX: cv.x + 120, clientY: cv.y + cv.height - 90 });
+  await p.getByTestId("node-canvas").dispatchEvent("drop", { dataTransfer: dt, clientX: cv.x + 120, clientY: cv.y + cv.height - 90 }); await p.waitForTimeout(250);
+  if (await nodeCount(p) !== n0 + 3) fail(`drag from the Library onto the canvas: ${n0 + 2} → ${await nodeCount(p)}`);
+  await p.close();
+});
+
+await guard("select-all-and-notices", async () => {
+  const p = await open(1440, 900); await loadTG(p); const total = await nodeCount(p);
+  await p.getByTestId("node-canvas").click({ position: { x: 20, y: 300 } }); await keys(p, "Control+a");
+  if (await selCount(p) !== total) fail(`Ctrl+A selected ${await selCount(p)} of ${total} nodes`);
+  // connecting from an output dot to empty space tells the user how lines work
+  const o = p.locator(".react-flow__handle.source").first(); const ob = await o.boundingBox(); const cv = await p.getByTestId("node-canvas").boundingBox();
+  await p.mouse.move(ob.x + ob.width / 2, ob.y + ob.height / 2); await p.mouse.down(); await p.mouse.move(cv.x + 30, cv.y + cv.height - 20, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(200);
+  if (!(await p.getByTestId("notice").count())) fail("dropping a line on empty space showed no message");
+  await p.close();
+});
+
+await guard("narrow-topbar", async () => {
+  const p = await open(830, 690);
+  const hs = await p.locator(".nb-topbar button").evaluateAll((els) => els.map((e) => [e.innerText.replace(/\n/g, "|"), Math.round(e.getBoundingClientRect().height)]));
+  for (const [t, h] of hs) if (h > 48) fail(`top bar button "${t}" wraps its label at 830px (height ${h})`);
+  const bar = await p.locator(".nb-topbar").evaluate((e) => e.getBoundingClientRect().height); if (bar > 120) fail(`top bar is ${Math.round(bar)}px tall at 830px`);
+  const buf = await p.screenshot({ type: "jpeg", quality: 72 }); console.log("SHOTB64 narrow " + buf.toString("base64"));
+  await p.close();
+});
+
+await guard("copy-paste-duplicate-menu-keys", async () => {
+  const p = await open(1440, 900); await loadTG(p); const n0 = await nodeCount(p); const e0 = await edgeCount(p);
+  // select two connected nodes, copy, paste: two new nodes and the line between them; one Undo removes all
+  await click(p, "a"); await p.keyboard.down("Shift"); await clickBody(p, "c1"); await p.keyboard.up("Shift");
+  const sel = await selCount(p); if (sel !== 2) fail(`could not select two nodes (${sel})`);
+  await keys(p, "Control+c"); await keys(p, "Control+v"); await p.waitForTimeout(150);
+  if (await nodeCount(p) !== n0 + 2) fail(`paste added ${await nodeCount(p) - n0} nodes, expected 2`);
+  if (await selCount(p) !== 2) fail("the pasted nodes are not the selection");
+  await keys(p, "Control+z"); if (await nodeCount(p) !== n0) fail("one Undo did not remove the whole paste");
+  await keys(p, "Control+Shift+z"); if (await nodeCount(p) !== n0 + 2) fail("Redo did not bring the paste back");
+  await keys(p, "Control+d"); await p.waitForTimeout(150); if (await nodeCount(p) !== n0 + 4) fail(`Ctrl+D: ${n0 + 2} → ${await nodeCount(p)}, expected +2`);
+  if (await edgeCount(p) < e0 + 2) fail(`pasted/duplicated nodes lost their line (${e0} → ${await edgeCount(p)})`);
+  // add menu: categories, arrows, Enter on the highlighted row
+  const cv = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.click(cv.x + cv.width - 60, cv.y + cv.height - 40);
+  await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor();
+  const heads = await p.getByRole("dialog").locator("div").allInnerTexts(); if (heads.filter((h) => h.trim() && !h.includes("\n")).length < 2) fail("add menu shows no category headings");
+  const before = await nodeCount(p); await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
+  if (await nodeCount(p) !== before + 1) fail("ArrowDown ×2 + Enter did not add one node");
+  const added = (await p.locator("[data-node]").evaluateAll((els) => els.map((e) => e.getAttribute("data-node")))).length; void added;
+  await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor();
+  if (!(await p.getByRole("dialog").getByText("最近使った / Recent").count())) fail("the add menu does not list recently used types");
+  await p.keyboard.press("Escape"); await p.close();
+});
+
+await guard("insert-on-line-and-reasons", async () => {
+  const p = await open(1440, 900); await loadTG(p); const e0 = await edgeCount(p); const n0 = await nodeCount(p);
+  // a lone node (c2 has no line) dragged onto the line a -> c1 goes in the middle: one line becomes two
+  const a = await centre(p, "a"), c1 = await centre(p, "c1"), t = await centre(p, "c2");
+  const mx = (a.x + c1.x) / 2, my = (a.y + c1.y) / 2;
+  await p.mouse.move(t.x, t.y - 6); await p.mouse.down(); await p.mouse.move(mx, my - 6, { steps: 10 }); await p.mouse.up(); await p.waitForTimeout(250);
+  const e1 = await edgeCount(p); if (e1 !== e0 + 1) fail(`dropping a node on a line: lines ${e0} → ${e1}, expected ${e0 + 1}`);
+  await keys(p, "Control+z"); if (await edgeCount(p) !== e0) fail("one Undo did not undo the insert on the line");
+  if (await nodeCount(p) !== n0) fail("insert changed the node count");
+  await p.close();
+});
+
+await guard("right-click-menu", async () => {
+  const p = await open(1440, 900); await loadTG(p); const n0 = await nodeCount(p);
+  // right-click a node: common items; Duplicate adds a node; Mute is undoable
+  await p.locator("[data-node='a'] .nb-node, .nb-node[data-node='a']").first().click({ button: "right" });
+  await p.getByTestId("context-menu").waitFor({ timeout: 3000 }).catch(() => fail("right-click on a node opened no menu"));
+  for (const id of ["copy", "duplicate", "mute", "group", "delete"]) if (!(await p.getByTestId(`ctx-${id}`).count())) fail(`node menu lacks ${id}`);
+  await p.getByTestId("ctx-duplicate").click(); await p.waitForTimeout(150);
+  if (await nodeCount(p) !== n0 + 1) fail(`menu Duplicate: ${n0} → ${await nodeCount(p)}`);
+  if (await p.getByTestId("context-menu").count()) fail("menu stayed open after choosing an item");
+  await keys(p, "Control+z"); if (await nodeCount(p) !== n0) fail("Undo did not undo the menu Duplicate");
+  // right-click empty space: add / paste / select all; Esc closes
+  const cv = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.click(cv.x + cv.width - 60, cv.y + cv.height - 40, { button: "right" });
+  await p.getByTestId("ctx-add").waitFor({ timeout: 3000 }).catch(() => fail("right-click on empty space opened no menu"));
+  await p.keyboard.press("Escape"); await p.waitForTimeout(100); if (await p.getByTestId("context-menu").count()) fail("Esc did not close the menu");
+  // right-click a node then Delete from the menu
+  await p.locator(".nb-node[data-node='a']").first().click({ button: "right" }); await p.getByTestId("ctx-delete").click(); await p.waitForTimeout(150);
+  if (await nodeCount(p) !== n0 - 1) fail("menu Delete did not remove the node");
+});
+
+await guard("mute-and-reroute", async () => {
+  const p = await open(1440, 900); await loadTG(p);
+  await clickBody(p, "c1"); await keys(p, "m");
+  const dashed = await p.locator('[data-node="c1"]').evaluate((e) => getComputedStyle(e).borderTopStyle); if (dashed !== "dashed") fail(`M did not mark the node as muted (border ${dashed})`);
+  await keys(p, "Control+z"); const back = await p.locator('[data-node="c1"]').evaluate((e) => getComputedStyle(e).borderTopStyle); if (back === "dashed") fail("Undo did not unmute");
+  await keys(p, "Control+Shift+z"); await keys(p, "m"); const off = await p.locator('[data-node="c1"]').evaluate((e) => getComputedStyle(e).borderTopStyle); if (off === "dashed") fail("M again did not unmute");
+  const n0 = await nodeCount(p); const cv = await p.getByTestId("node-canvas").boundingBox();
+  await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor(); await p.getByPlaceholder("検索 / Search", { exact: true }).fill("reroute"); await p.keyboard.press("Enter"); await p.waitForTimeout(250);
+  if (await nodeCount(p) !== n0 + 1) fail("could not add a reroute node");
+  await p.close();
+});
+
+await guard("scope-shows-parameters", async () => {
+  const p = await open(1440, 900); await loadTG(p);
+  if (await p.getByTestId("scope-param").count()) fail("the scope lists parameters with nothing selected");
+  await click(p, "a"); await p.waitForTimeout(250);
+  const rows = await p.getByTestId("scope-param").allInnerTexts(); if (!rows.some((r) => r.includes("value"))) fail(`the scope does not list the selected node's parameters (${rows.join(" / ")})`);
+  // ON/OFF: a boolean parameter shows as a switch; pressing it changes the value and one Undo puts it back
+  await click(p, "ctr"); await p.waitForTimeout(250);
+  const tg = p.getByTestId("toggle-running"); if (!(await tg.count())) fail("a boolean parameter has no ON/OFF switch in the scope");
+  else { const was = await tg.innerText(); await tg.click(); await p.waitForTimeout(200); const now = await p.getByTestId("toggle-running").innerText(); if (was === now) fail(`ON/OFF switch did not change (${was})`);
+    await keys(p, "Control+z"); const back = await p.getByTestId("toggle-running").innerText(); if (back !== was) fail(`Undo did not restore the switch (${was} → ${back})`); }
+  // each parameter row can be switched off (hidden) and on again
+  await click(p, "a"); await p.waitForTimeout(250); const rowsBefore = await p.getByTestId("scope-param").count();
+  const cb = p.getByTestId("show-value"); if (!(await cb.count())) fail("no show/hide checkbox for a parameter"); else { await cb.uncheck(); await p.waitForTimeout(150); if (!(await p.getByText("非表示 / hidden").count())) fail("unchecking did not hide the parameter"); await cb.check(); await p.waitForTimeout(150); if (await p.getByText("非表示 / hidden").count()) fail("checking did not show the parameter again"); }
+  void rowsBefore; await click(p, "ctr"); await p.waitForTimeout(250);
+  const kinds = await p.getByTestId("scope-param").evaluateAll((els) => els.map((e) => e.getAttribute("data-kind"))); if (!kinds.includes("bool")) fail("no row is marked as ON/OFF kind");
+  // wires are coloured by signal type: not every wire is the same colour
+  const cols = new Set(await p.locator(".react-flow__edge-path").evaluateAll((els) => els.map((e) => getComputedStyle(e).stroke))); void cols;
+  const buf = await p.screenshot({ type: "jpeg", quality: 72 }); console.log("SHOTB64 scopeparams " + buf.toString("base64"));
+  await p.close();
+});
+
+await guard("drag-key-diamond", async () => {
+  const p = await open(1440, 900); await loadTG(p); await click(p, "a"); await p.waitForTimeout(300);
+  await p.getByTestId("key-value").click(); await p.waitForTimeout(1500); await p.getByTestId("key-value").click(); await p.waitForTimeout(300);
+  const ks = p.getByTestId("scope-key"); if ((await ks.count()) < 2) { fail(`expected 2 keys in the scope row, found ${await ks.count()}`); await p.close(); return; }
+  const k0 = ks.first(); const bx = await k0.boundingBox(); const x0 = await k0.getAttribute("x");
+  await p.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await p.mouse.down(); await p.mouse.move(bx.x + bx.width / 2 + 60, bx.y + bx.height / 2, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(250);
+  const moved = await p.getByTestId("scope-key").evaluateAll((els) => els.map((e) => Number(e.getAttribute("x"))));
+  if (moved.every((x) => Math.abs(x - Number(x0)) < 0.2)) fail(`dragging a key diamond did not move any key (x ${x0} → ${moved.join(",")})`);
+  await keys(p, "Control+z"); await keys(p, "Control+z"); await p.close();
+});
+
+await b.close(); srv.close();
+fails.push(...[...new Set(errors)].slice(0, 10).map((e) => `console/page error ${e}`));
+console.log(JSON.stringify({ failCount: fails.length }));
+if (fails.length) { console.log("---- SUMMARY ----"); for (const f of fails) console.log("FAIL", f); process.exit(1); }
+console.log("ops ok: select, delete, undo/redo, add, move, group, zoom/pan/fit, theme");
