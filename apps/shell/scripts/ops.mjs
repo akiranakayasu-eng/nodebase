@@ -50,7 +50,7 @@ await guard("select", async () => {
   await click(p, "c2"); if (await selCount(p) !== 1) fail("clicking another node should move the selection");
   await p.keyboard.down("Shift"); await clickBody(p, "c1"); await p.keyboard.up("Shift"); if (await selCount(p) !== 2) fail(`Shift+click should add to the selection (${await selCount(p)})`);
   // click on empty canvas clears
-  const cv = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.click(cv.x + cv.width - 60, cv.y + cv.height - 40); await p.waitForTimeout(120);
+  const cv = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.click(cv.x + cv.width - 230, cv.y + cv.height - 40); await p.waitForTimeout(120);
   if (await selCount(p) !== 0) fail(`click on empty canvas should clear the selection (${await selCount(p)})`);
   // marquee: drag across the left column
   const a = await centre(p, "a"), t = await centre(p, "ctr");
@@ -225,7 +225,7 @@ await guard("copy-paste-duplicate-menu-keys", async () => {
   await keys(p, "Control+d"); await p.waitForTimeout(150); if (await nodeCount(p) !== n0 + 4) fail(`Ctrl+D: ${n0 + 2} → ${await nodeCount(p)}, expected +2`);
   if (await edgeCount(p) < e0 + 2) fail(`pasted/duplicated nodes lost their line (${e0} → ${await edgeCount(p)})`);
   // add menu: categories, arrows, Enter on the highlighted row
-  const cv = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.click(cv.x + cv.width - 60, cv.y + cv.height - 40);
+  const cv = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.click(cv.x + cv.width - 230, cv.y + cv.height - 40);
   await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor();
   const heads = await p.getByRole("dialog").locator("div").allInnerTexts(); if (heads.filter((h) => h.trim() && !h.includes("\n")).length < 2) fail("add menu shows no category headings");
   const before = await nodeCount(p); await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
@@ -259,7 +259,7 @@ await guard("right-click-menu", async () => {
   if (await p.getByTestId("context-menu").count()) fail("menu stayed open after choosing an item");
   await keys(p, "Control+z"); if (await nodeCount(p) !== n0) fail("Undo did not undo the menu Duplicate");
   // right-click empty space: add / paste / select all; Esc closes
-  const cv = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.click(cv.x + cv.width - 60, cv.y + cv.height - 40, { button: "right" });
+  const cv = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.click(cv.x + cv.width - 230, cv.y + cv.height - 40, { button: "right" });
   await p.getByTestId("ctx-add").waitFor({ timeout: 3000 }).catch(() => fail("right-click on empty space opened no menu"));
   await p.keyboard.press("Escape"); await p.waitForTimeout(100); if (await p.getByTestId("context-menu").count()) fail("Esc did not close the menu");
   // right-click a node then Delete from the menu

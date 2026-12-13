@@ -56,7 +56,7 @@ const nodeTypes = { nb: NbNode, frame: FrameNode };
 const edgeStyle = { stroke: "var(--nb-accent)", strokeWidth: 2 };
 const FRAME_PAD = 24;
 /** Fit with room at the top for the "fit" button so it never covers a node. */
-const FIT = { padding: { top: "56px", right: "24px", bottom: "24px", left: "24px" } } as const;
+const FIT = { padding: { top: "56px", right: "24px", bottom: "120px", left: "24px" } } as const;
 
 export function RfCanvas(p: RfCanvasProps) {
   useLang();
@@ -191,7 +191,7 @@ export function RfCanvas(p: RfCanvasProps) {
         onMoveStart={(e) => { if (e) auto.current = false; }} onMove={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })} onMoveEnd={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })}
         onlyRenderVisibleElements nodesConnectable elementsSelectable
         colorMode={p.colorMode ?? "dark"} style={{ background: "var(--nb-bg)" }}>
-        <MiniMap pannable zoomable position="top-left" style={{ width: 140, height: 90, background: "var(--nb-panel)", border: "1px solid var(--nb-line)", borderRadius: 6 }} maskColor="rgba(0,0,0,0.35)" nodeColor={() => "#2d8cff"} ariaLabel="Minimap" />
+        <MiniMap pannable zoomable position="bottom-right" style={{ width: 140, height: 90, background: "var(--nb-panel)", border: "1px solid var(--nb-line)", borderRadius: 6 }} maskColor="rgba(0,0,0,0.35)" nodeColor={() => "#2d8cff"} ariaLabel="Minimap" />
       </ReactFlow>
     </div>
   );
