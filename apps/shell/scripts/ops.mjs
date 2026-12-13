@@ -33,7 +33,7 @@ const TG = { schemaVersion: 1, plugins: [], assets: [], groups: [],
     { id: "ctr", type: "dummy.counter", pos: [0, 200], params: { modulo: 1000000000 } },
     { id: "ghost", type: "ghost.thing", pos: [600, 0], params: { k: 1 } },
   ], edges: [{ from: ["a", "out"], to: ["c1", "in"] }] };
-const pickFile = async (p, text) => { const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.getByRole("button", { name: "開く / Open", exact: true }).click()]); await fc.setFiles({ name: "g.json", mimeType: "application/json", buffer: Buffer.from(text) }); await p.waitForTimeout(350); };
+const pickFile = async (p, text) => { const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.getByRole("button", { name: "開く / Open", exact: true }).click()]); await fc.setFiles({ name: "g.json", mimeType: "application/json", buffer: Buffer.from(text) }); await p.waitForTimeout(150); if (await p.getByTestId("replace-dialog").count()) await p.getByTestId("replace-confirm").click(); /* unsaved changes: replace */ await p.waitForTimeout(350); };
 const loadTG = async (p, g = TG) => { await pickFile(p, JSON.stringify(g)); await p.locator(".uw-pa-fit").click(); await p.waitForTimeout(200); };
 const nodeCount = (p) => p.locator("[data-node]").count();
 const edgeCount = (p) => p.locator(".react-flow__edge-path").count();
@@ -279,6 +279,16 @@ await guard("align-and-distribute", async () => {
   const after = await lefts(); if (new Set(after).size !== 1) fail(`Align left left the nodes at ${[...new Set(after)].join(",")}`);
   await keys(p, "ControlOrMeta+z"); await p.waitForTimeout(250);
   const undone = await lefts(); if (JSON.stringify(undone) !== JSON.stringify(before)) fail("one Undo did not restore all nodes after Align left");
+});
+
+await guard("unsaved-changes-confirm", async () => {
+  const p = await open(1440, 900); await loadTG(p); const n0 = await nodeCount(p);
+  const choose = async () => { const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.getByRole("button", { name: "開く / Open", exact: true }).click()]); await fc.setFiles({ name: "g.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(TG)) }); await p.waitForTimeout(300); };
+  await clickBody(p, "a"); await keys(p, "Delete"); const n1 = await nodeCount(p); if (n1 !== n0 - 1) fail("test setup: Delete did not remove the node");
+  await choose(); if (!(await p.getByTestId("replace-dialog").count())) fail("opening a file over unsaved changes asked nothing");
+  await p.getByTestId("replace-cancel").click(); await p.waitForTimeout(150); if (await nodeCount(p) !== n1) fail("Cancel did not keep the current graph");
+  await choose(); await p.getByTestId("replace-confirm").click(); await p.waitForTimeout(300); if (await nodeCount(p) !== n0) fail("Replace did not open the file");
+  await choose(); if (await p.getByTestId("replace-dialog").count()) fail("opening a file over an unchanged graph asked a question");
 });
 
 await guard("language-default-english-and-switch", async () => {

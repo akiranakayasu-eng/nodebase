@@ -108,7 +108,7 @@ const TG = { schemaVersion: 1, plugins: [], assets: [], groups: [],
     { id: "ctr", type: "dummy.counter", pos: [0, 200], params: { modulo: 1000000000 } },
     { id: "ghost", type: "ghost.thing", pos: [600, 0], params: { k: 1 } },
   ], edges: [{ from: ["a", "out"], to: ["c1", "in"] }] };
-const pickFile = async (p, text) => { const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.getByRole("button", { name: "開く / Open", exact: true }).click()]); await fc.setFiles({ name: "g.json", mimeType: "application/json", buffer: Buffer.from(text) }); await p.waitForTimeout(350); };
+const pickFile = async (p, text) => { const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.getByRole("button", { name: "開く / Open", exact: true }).click()]); await fc.setFiles({ name: "g.json", mimeType: "application/json", buffer: Buffer.from(text) }); await p.waitForTimeout(150); if (await p.getByTestId("replace-dialog").count()) await p.getByTestId("replace-confirm").click(); /* unsaved changes: replace */ await p.waitForTimeout(350); };
 const loadTG = async (p, g = TG) => { await pickFile(p, JSON.stringify(g)); await p.locator(".uw-pa-fit").click(); await p.waitForTimeout(200); };
 const nodeCount = (p) => p.locator("[data-node]").count();
 const edgeCount = (p) => p.locator(".react-flow__edge-path").count();

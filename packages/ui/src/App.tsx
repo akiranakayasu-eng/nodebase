@@ -1,7 +1,7 @@
 import { setViewPrefs, getViewPrefs } from "./viewPrefs";
 import { useLang, startDomTranslation } from "./i18n";
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { GROUP_PREFIX, createEngine, createHistory, createHost, expandGroups, expandGroupsEx, groupPorts, type Graph, type Registry, type HostEvent, type JobFn } from "../../core/src";
+import { GROUP_PREFIX, createEngine, createHistory, createHost, saveGraph, expandGroups, expandGroupsEx, groupPorts, type Graph, type Registry, type HostEvent, type JobFn } from "../../core/src";
 import { DebugPanel, type DebugInfo } from "./DebugPanel";
 import { clear, type Selection } from "../../ui-model/src";
 import { RfCanvas as NodeEditor } from "./RfCanvas";
@@ -53,6 +53,11 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const stat = useRef({ ticks: 0, last: 0, sum: 0 });
   const [error, setError] = useState<string | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
+  // Unsaved changes: the graph (without the window arrangement) is compared with how it was when last opened or saved.
+  const sig = () => saveGraph({ ...graph, app: undefined } as Graph);
+  const savedRef = useRef<string>(""); useEffect(() => { savedRef.current = sig(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [pendingOpen, setPendingOpen] = useState<Graph | null>(null);
+  const applyOpened = (g: Graph) => { replaceGraph(graph, g); savedRef.current = sig(); setSelection(clear()); setRev((n) => n + 1); window.dispatchEvent(new Event("nodebase:graph-replaced")); setOpenError(null); setPendingOpen(null); };
   useMemo(() => { try { engRef.current = createEngine(expandGroups(graph), registry, { dt: 1 / 44, seed: 1 }); setError(null); } catch (e) { engRef.current = null; setTimeout(() => setError(String(e)), 0); } }, [key, registry]);
   const seenParams = useRef(new Map<string, string>());
   for (const n of graph.nodes) { const j = JSON.stringify(n.params); if (seenParams.current.get(n.id) !== j) { seenParams.current.set(n.id, j); engRef.current?.touch(n.id); } }
@@ -190,8 +195,16 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   return (
     <div style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif" } as React.CSSProperties}>
       <style>{`.nb-side{padding:var(--nb-space-2) var(--nb-space-3);display:flex;flex-direction:column;gap:var(--nb-space-2);font-size:var(--nb-font-3)}.nb-side button{padding:var(--nb-space-2) var(--nb-space-3);border-radius:var(--nb-radius-lg);border:var(--nb-border-w) solid var(--nb-line);background:var(--nb-bg);color:var(--nb-fg);cursor:pointer;text-align:left}.nb-side button:hover:not(:disabled){border-color:var(--nb-accent)}.nb-side button:disabled{opacity:.45;cursor:default}.nb-side svg{color:var(--nb-accent);background:var(--nb-bg);border-radius:var(--nb-radius-lg)}`}</style>
+      {pendingOpen && <div role="dialog" aria-modal="true" aria-label={tr("未保存の変更", "Unsaved changes")} data-testid="replace-dialog" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", display: "grid", placeItems: "center", zIndex: 50 }}>
+        <div style={{ ...card, padding: "var(--nb-space-4)", maxWidth: 420, color: "var(--nb-fg)", boxShadow: "var(--nb-shadow)" }}>
+          <div style={{ fontWeight: 700, marginBottom: "var(--nb-space-2)" }}>{tr("今のグラフには未保存の変更があります", "The current graph has unsaved changes")}</div>
+          <div style={{ color: "var(--nb-muted)", marginBottom: "var(--nb-space-3)" }}>{tr("開いたファイルに置き換えると、今の変更は失われます（元に戻せません）。", "Opening the file replaces it, and the changes are lost (Undo cannot bring them back).")}</div>
+          <div style={{ display: "flex", gap: "var(--nb-space-2)", justifyContent: "flex-end" }}>
+            <button data-testid="replace-cancel" autoFocus onClick={() => setPendingOpen(null)} style={{ padding: "var(--nb-space-2) var(--nb-space-3)", cursor: "pointer" }}>{tr("やめる", "Cancel")}</button>
+            <button data-testid="replace-confirm" onClick={() => applyOpened(pendingOpen)} style={{ padding: "var(--nb-space-2) var(--nb-space-3)", cursor: "pointer", color: "var(--nb-warn)" }}>{tr("置き換える", "Replace")}</button>
+          </div></div></div>}
       {openError && <div data-testid="open-error" role="alert" style={{ ...card, padding: "var(--nb-space-2) var(--nb-space-3)", color: "var(--nb-warn)", flexShrink: 0 }}>ファイルを開けませんでした / Could not open the file: {openError} <button onClick={() => setOpenError(null)} style={{ marginLeft: 8, background: "none", border: "var(--nb-border-w) solid var(--nb-line)", color: "var(--nb-fg)", borderRadius: 6, cursor: "pointer" }}>×</button></div>}
-      <div style={card}><TopBar onUndo={() => doUndo(false)} onRedo={() => doUndo(true)} extra={toolbarExtra} onStopAll={() => setRunning(false)} onGroup={() => doGroup()} canGroup={selection.size > 0} onUngroup={() => doUngroup()} canUngroup={canUngroup} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph).then((ok) => { if (ok) say("保存しました / Saved"); })} onOpen={async () => { try { const g = await openFromFile(); if (g) { replaceGraph(graph, g); setSelection(clear()); setRev((n) => n + 1); window.dispatchEvent(new Event("nodebase:graph-replaced")); setOpenError(null); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} /></div>
+      <div style={card}><TopBar onUndo={() => doUndo(false)} onRedo={() => doUndo(true)} extra={toolbarExtra} onStopAll={() => setRunning(false)} onGroup={() => doGroup()} canGroup={selection.size > 0} onUngroup={() => doUngroup()} canUngroup={canUngroup} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph).then((ok) => { if (ok) { savedRef.current = sig(); say("保存しました / Saved"); } })} onOpen={async () => { try { const g = await openFromFile(); if (g) { if (sig() !== savedRef.current) setPendingOpen(g); else applyOpened(g); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} /></div>
       {layout ? <div style={{ flex: 1, minHeight: 0, position: "relative" }}>{layout(slots)}</div> : <>
         <div style={{ display: "flex", gap: 8, flex: 1, minHeight: 0 }}>
           <div style={{ ...card, width: 220 }}>{slots.library}</div>
