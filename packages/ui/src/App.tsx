@@ -191,7 +191,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
     </div>,
     inspector: <div data-testid="inspector-column">
       <div role="tablist" aria-label={tr("右の欄", "Side panel")} style={{ display: "flex", gap: "var(--nb-space-1)", padding: "var(--nb-space-2) var(--nb-space-2) 0", borderBottom: "var(--nb-border-w) solid var(--nb-line)" }}>
-        {sideTabs.map((t) => <button key={t.id} role="tab" aria-selected={sideTab === t.id} data-testid={`side-tab-${t.id}`} onClick={() => chooseSideTab(t.id)} style={{ padding: "var(--nb-space-2) var(--nb-space-3)", border: "none", borderBottom: `2px solid ${sideTab === t.id ? "var(--nb-accent)" : "transparent"}`, background: "transparent", color: sideTab === t.id ? "var(--nb-fg)" : "var(--nb-muted)", fontWeight: sideTab === t.id ? 700 : 400, cursor: "pointer", fontSize: "var(--nb-font-3)" }}>{t.label}</button>)}
+        {sideTabs.map((t) => <button key={t.id} role="tab" aria-selected={sideTab === t.id} data-testid={`side-tab-${t.id}`} onClick={() => chooseSideTab(t.id)} style={{ padding: "var(--nb-space-2) var(--nb-space-3)", border: "none", borderBottom: `calc(var(--nb-border-w) * 2) solid ${sideTab === t.id ? "var(--nb-accent)" : "transparent"}`, background: "transparent", color: sideTab === t.id ? "var(--nb-fg)" : "var(--nb-muted)", fontWeight: sideTab === t.id ? 700 : 400, cursor: "pointer", fontSize: "var(--nb-font-3)" }}>{t.label}</button>)}
       </div>
       {/* every pane stays mounted (state and plugin panels survive a tab switch); only the chosen one is shown */}
       <div role="tabpanel" style={{ display: sideTab === "inspector" ? "block" : "none" }}>
