@@ -51,7 +51,7 @@ function ScopeOne({ values, label, info, fill, params = [], extra = [], onSetPar
           {pages > 1 && <div style={{ display: "flex", gap: 4, marginLeft: 8 }}>{Array.from({ length: pages }, (_, i) => <button key={i} data-testid={`legend-page-${i}`} aria-pressed={pg === i} onClick={() => setPage(i)} style={{ padding: "0 var(--nb-space-2)", font: "inherit", cursor: "pointer", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", background: pg === i ? "var(--nb-accent)" : "transparent", color: pg === i ? "var(--nb-on-accent)" : "var(--nb-fg)" }}>{i * PAGE + 1}–{Math.min(chs, (i + 1) * PAGE)}</button>)}</div>}
 </span><span style={{ display: "flex", gap: 8, alignItems: "center" }}><button data-testid="chart-mode" aria-pressed={mode === "stacked"} onClick={() => setMode(mode === "stacked" ? "overlay" : "stacked")} title={tr("重ね表示／積み上げ表示（線ごとの縦軸）", "Overlay / stacked (one value axis per line)")} style={{ font: "inherit", cursor: "pointer", background: "none", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "var(--nb-fg)" }}>{mode === "stacked" ? tr("積み上げ", "Stacked") : tr("重ね", "Overlay")}</button><button data-testid="scope-expand" aria-pressed={big} onClick={() => setBig(!big)} title={tr("大きく表示（Esc で戻す）", "Enlarge (Esc to close)")} style={{ font: "inherit", cursor: "pointer", background: "none", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "var(--nb-fg)" }}>{big ? "✕" : "⤢"}</button><span data-testid="scope-time">{sec.toFixed(2)} s ／ {label || "ノードを選ぶと波形が出ます / select a node"}</span></span>
       </div>
-      <div style={{ display: "flex", gap: "var(--nb-space-2)", marginTop: 4, ...(fill ? { flex: 1, minHeight: 48 } : {}) }}>
+      <div style={{ display: "flex", gap: "var(--nb-space-2)", marginTop: 4, ...(fill ? { flex: "1 0 auto", minHeight: big ? 0 : 100 } : {}) }}>
         <div data-testid="scope-legend" style={{ flex: "0 0 auto", width: 172, overflow: "auto", maxHeight: fill ? undefined : 100, fontSize: 11, display: "grid", gridTemplateColumns: "1fr 1fr", alignContent: "start", columnGap: "var(--nb-space-2)", rowGap: 1 }}>
           {series.map((x) => <div key={x.key} data-testid="legend-item" data-key={x.key} data-off={off.has(x.key) ? "1" : "0"} onMouseEnter={() => setHov(x.key)} onMouseLeave={() => setHov(null)}
             style={{ display: "flex", alignItems: "center", gap: 4, opacity: off.has(x.key) ? 0.4 : 1, fontWeight: hov === x.key ? 700 : 400 }}>
@@ -60,9 +60,9 @@ function ScopeOne({ values, label, info, fill, params = [], extra = [], onSetPar
               style={{ background: "none", border: "none", color: "var(--nb-fg)", font: "inherit", cursor: "pointer", padding: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left", flex: 1, minWidth: 0 }}>{x.label}{hov === x.key && !off.has(x.key) ? ` ${Number((x.vals[x.vals.length - 1] ?? NaN).toFixed(3))}` : ""}</button>
           </div>)}
         </div>
-        <TimelineChart series={shown} n={values.length} mode={mode} hov={hov} setHov={setHov} />
+        <TimelineChart help={big} series={shown} n={values.length} mode={mode} hov={hov} setHov={setHov} />
       </div>
-      {params.length > 0 && <div data-testid="scope-params" style={{ marginTop: 6, maxHeight: fill ? 110 : 160, overflow: "auto", fontSize: 12 }}>
+      {params.length > 0 && <div data-testid="scope-params" style={{ flexShrink: 0, marginTop: 6, maxHeight: fill ? 110 : 160, overflow: "auto", fontSize: 12 }}>
         <div style={{ color: "var(--nb-muted)", fontSize: 11 }}>{tr("パラメータ（◆ = キー、色 = パラメータごと）", "Parameters (◆ = key, colour = per parameter)")}</div>
         {params.map((p, pi) => {
           const off = hidden.has(p.name); const ks = p.keys ?? []; const t0 = ks.length ? Math.min(0, ks[0][0]) : 0, t1 = ks.length ? Math.max(sec, ks[ks.length - 1][0], 1) : 1;

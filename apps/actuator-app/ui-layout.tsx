@@ -27,7 +27,7 @@ const TITLES: Record<(typeof SLOTS)[number], string> = { library: "Library", can
 const ICONS: Record<(typeof SLOTS)[number], string> = { library: "☰", canvas: "⧉", inspector: "⚙", scope: "∿" };
 const area = (tab: string) => ({ tabs: [{ id: `t-${tab}`, kind: tab }], active: 0, collapsed: false });
 /** Standard arrangement: [library | canvas | inspector] over scope. */
-export const standard = { version: 2, root: { axis: "v", ratio: 0.66, a: { axis: "h", ratio: 0.8, a: { axis: "h", ratio: 0.22, a: area("library"), b: area("canvas") }, b: area("inspector") }, b: area("scope") } };
+export const standard = { version: 2, root: { axis: "v", ratio: 0.72, a: { axis: "h", ratio: 0.8, a: { axis: "h", ratio: 0.22, a: area("library"), b: area("canvas") }, b: area("inspector") }, b: area("scope") } };
 
 /** Which build is running: the commit it was built from and the pinned ui-core version (shown in the top bar). */
 export function VersionLabel() {

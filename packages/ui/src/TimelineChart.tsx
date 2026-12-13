@@ -25,7 +25,7 @@ export function statsOf(vals: number[], i0: number, i1: number): CursorStats | n
 }
 
 /** Measuring chart: time axis (seconds, 0 = now), value axes with ticks, wheel zoom, drag-select zoom, cursors A/B (click / Shift+click, arrow keys), overlay or stacked display. */
-export function TimelineChart({ series, n, mode, hov, setHov, sampleDots }: { series: ChartSeries[]; n: number; mode: ChartMode; hov: string | null; setHov(k: string | null): void; sampleDots?: boolean }) {
+export function TimelineChart({ series, n, mode, hov, setHov, sampleDots, help }: { help?: boolean; series: ChartSeries[]; n: number; mode: ChartMode; hov: string | null; setHov(k: string | null): void; sampleDots?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 600, h: 120 });
   useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setSize({ w: Math.max(80, el.clientWidth), h: Math.max(48, el.clientHeight) })); ro.observe(el); setSize({ w: Math.max(80, el.clientWidth), h: Math.max(48, el.clientHeight) }); return () => ro.disconnect(); }, []);
@@ -64,10 +64,10 @@ export function TimelineChart({ series, n, mode, hov, setHov, sampleDots }: { se
     <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0, minHeight: 0 }}>
       <div style={{ display: "flex", gap: "var(--nb-space-2)", alignItems: "center", fontSize: "var(--nb-font-1)", color: "var(--nb-muted)", marginBottom: 2 }}>
         <button data-testid="chart-fit" disabled={!view} onClick={() => setView(null)} style={{ font: "inherit", cursor: view ? "pointer" : "default", background: "none", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "inherit" }}>{tr("全体", "Fit")}</button>
-        <span>{tr("ホイール: 横に拡大縮小 / ドラッグ: 区間を拡大 / クリック: カーソル A、Shift+クリック: B / ダブルクリック: 全体", "Wheel: zoom time / drag: zoom to range / click: cursor A, Shift+click: B / double-click: fit")}</span>
+        {help && <span>{tr("ホイール: 横に拡大縮小 / ドラッグ: 区間を拡大 / クリック: カーソル A、Shift+クリック: B / ダブルクリック: 全体", "Wheel: zoom time / drag: zoom to range / click: cursor A, Shift+click: B / double-click: fit")}</span>}
         {(A !== null || B !== null) && <button data-testid="chart-clear-cursors" onClick={() => setCur({ a: null, b: null })} style={{ font: "inherit", cursor: "pointer", background: "none", border: "none", color: "inherit" }}>{tr("カーソルを消す ×", "Clear cursors ×")}</button>}
       </div>
-      <div ref={box} data-testid="chart" tabIndex={0} style={{ position: "relative", flex: 1, minHeight: 96, outline: "none" }}
+      <div ref={box} data-testid="chart" tabIndex={0} style={{ position: "relative", flex: 1, minHeight: 64, outline: "none" }}
         onWheel={(e) => { const x = local(e); const f = e.deltaY > 0 ? 1.25 : 0.8; const tc = tOf(x); const a = tc - (tc - v0) * f, b = tc + (v1 - tc) * f; if (f > 1 && (a <= tFull0 && b >= 0)) setView(null); else zoomTo(Math.max(tFull0, a), Math.min(0, b)); }}
         onPointerDown={(e) => { if (e.button !== 0) return; box.current?.focus(); (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); drag.current = { x: local(e), moved: false }; }}
         onPointerMove={(e) => { const x = local(e); setHoverT(clampT(tOf(x))); const d = drag.current; if (d) { if (!d.moved && Math.abs(x - d.x) < 4) return; d.moved = true; setSel({ x0: d.x, x1: x }); } }}
