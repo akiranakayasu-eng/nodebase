@@ -35,6 +35,9 @@ function ScopeOne({ values, label, info, fill, params = [], extra = [], onSetPar
   const series: ChartSeries[] = [];
   for (let c = pg * PAGE; c < Math.min(chs, (pg + 1) * PAGE); c++) series.push({ key: `ch${c + 1}`, label: `ch${c + 1}`, color: colors[`ch${c + 1}`] ?? channelPalette[c % channelPalette.length], vals: values.map((r) => r[c] ?? NaN) });
   extra.forEach((x, xi) => { const pad = Math.max(0, values.length - x.values.length); series.push({ key: x.key, label: x.label, color: colors[x.key] ?? seriesPalette[xi % seriesPalette.length], vals: [...Array<number>(pad).fill(NaN), ...x.values], norm: true }); });
+  const LEG_DEF = 212, LEG_MIN = 120, LEG_MAX = 360;
+  const [legW, setLegWRaw] = useState<number>(() => { try { const v = Number(localStorage.getItem("nodebase-scope-legend-w")); return v >= LEG_MIN && v <= LEG_MAX ? v : LEG_DEF; } catch { return LEG_DEF; } });
+  const setLegW = (w: number) => { const v = Math.max(LEG_MIN, Math.min(LEG_MAX, Math.round(w))); setLegWRaw(v); try { localStorage.setItem("nodebase-scope-legend-w", String(v)); } catch { /* private mode */ } };
   const lgBtn: React.CSSProperties = { background: "none", border: "none", font: "inherit", cursor: "pointer", padding: 0 };
   const [showVals, setShowValsRaw] = useState<boolean>(() => { try { return localStorage.getItem("nodebase-scope-values") !== "off"; } catch { return true; } });
   const setShowVals = (v: boolean) => { setShowValsRaw(v); try { localStorage.setItem("nodebase-scope-values", v ? "on" : "off"); } catch { /* private mode */ } };
@@ -60,7 +63,7 @@ function ScopeOne({ values, label, info, fill, params = [], extra = [], onSetPar
 </span><span style={{ display: "flex", gap: 8, alignItems: "center" }}><button data-testid="chart-mode" aria-pressed={mode === "stacked"} onClick={() => setMode(mode === "stacked" ? "overlay" : "stacked")} title={tr("重ね表示／積み上げ表示（線ごとの縦軸）", "Overlay / stacked (one value axis per line)")} style={{ font: "inherit", cursor: "pointer", background: "none", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "var(--nb-fg)" }}>{mode === "stacked" ? tr("積み上げ", "Stacked") : tr("重ね", "Overlay")}</button><button data-testid="scope-expand" aria-pressed={big} onClick={() => setBig(!big)} title={tr("大きく表示（Esc で戻す）", "Enlarge (Esc to close)")} style={{ font: "inherit", cursor: "pointer", background: "none", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "var(--nb-fg)" }}>{big ? "✕" : "⤢"}</button><span data-testid="scope-time">{sec.toFixed(2)} s ／ {label || "ノードを選ぶと波形が出ます / select a node"}</span></span>
       </div>
       <div style={{ display: "flex", gap: "var(--nb-space-2)", marginTop: 4, ...(fill ? { flex: "1 0 auto", minHeight: big ? 0 : 100 } : {}) }}>
-        {series.length > 0 && <div data-testid="scope-legend" style={{ flex: "0 0 auto", width: 212, overflow: "auto", maxHeight: fill || big ? undefined : 160, fontSize: 11, display: "flex", flexDirection: "column", gap: 1 }}>
+        {series.length > 0 && <div data-testid="scope-legend" style={{ flex: "0 0 auto", width: legW, overflow: "auto", maxHeight: fill || big ? undefined : 160, fontSize: 11, display: "flex", flexDirection: "column", gap: 1 }}>
           <div style={{ display: "flex", gap: 4, alignItems: "center", color: "var(--nb-muted)", marginBottom: 2 }}>
             <button data-testid="legend-values" aria-pressed={showVals} onClick={() => setShowVals(!showVals)} title={tr("数値のリアルタイム表示 ON／OFF", "Live values on/off")} style={{ ...lgBtn, padding: "0 var(--nb-space-1)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: showVals ? "var(--nb-accent)" : "var(--nb-muted)" }}>123</button>
             <button data-testid="legend-all" onClick={() => setOff(new Set())} title={tr("すべて表示", "Show all")} style={{ ...lgBtn, color: "var(--nb-muted)" }}>{tr("すべて表示", "Show all")}</button>
@@ -78,6 +81,10 @@ function ScopeOne({ values, label, info, fill, params = [], extra = [], onSetPar
               <button data-testid={`legend-solo-${x.key}`} aria-pressed={solo} onClick={() => click(x.key, { altKey: true } as React.MouseEvent)} title={tr("ソロ（この線だけ表示。もう一度で戻す）", "Solo (show only this line; again to restore)")} style={{ ...lgBtn, padding: "0 var(--nb-space-1)", fontWeight: 700, border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", background: solo ? "var(--nb-accent)" : "none", color: solo ? "var(--nb-on-accent)" : "var(--nb-muted)" }}>S</button>
             </div>; })}
         </div>}
+        {series.length > 0 && <div data-testid="legend-resizer" role="separator" aria-orientation="vertical" title={tr("ドラッグで凡例の幅を変える（ダブルクリックで既定）", "Drag to resize the legend (double-click for default)")}
+          onDoubleClick={() => setLegW(LEG_DEF)}
+          onPointerDown={(e) => { const x0 = e.clientX, w0 = legW; const el = e.currentTarget as HTMLElement; el.setPointerCapture(e.pointerId); const mv = (ev: PointerEvent) => setLegW(w0 + ev.clientX - x0); const up = () => { el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); }; el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up); }}
+          style={{ flex: "0 0 auto", width: "var(--nb-space-2)", margin: "0 calc(var(--nb-space-1) * -1)", cursor: "col-resize", touchAction: "none", alignSelf: "stretch", borderRight: "var(--nb-border-w) solid var(--nb-line)" }} />}
         <TimelineChart help={big} series={shown} n={values.length} mode={mode} hov={hov} setHov={setHov} />
       </div>
       {params.length > 0 && <div data-testid="scope-params" style={{ flexShrink: 0, marginTop: 6, maxHeight: fill ? 110 : 160, overflow: "auto", fontSize: 12 }}>

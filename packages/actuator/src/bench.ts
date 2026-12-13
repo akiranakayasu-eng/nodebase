@@ -40,7 +40,7 @@ export class BenchController {
   }
 }
 
-interface DomEl { textContent: string | null; value?: string; type?: string; min?: string; max?: string; step?: string; appendChild(c: DomEl): unknown; addEventListener(t: string, f: () => void): void }
+interface DomEl { className?: string; textContent: string | null; value?: string; type?: string; min?: string; max?: string; step?: string; appendChild(c: DomEl): unknown; addEventListener(t: string, f: () => void): void }
 interface DomHost extends DomEl { ownerDocument: { createElement(tag: string): DomEl & { value: string } } }
 
 export const benchPanel: PanelDef = {
@@ -53,12 +53,15 @@ export const benchPanel: PanelDef = {
     const sliders = {} as Record<"a" | "b" | "c" | "led", DomEl & { value: string }>;
     let changeCb: (k: "a" | "b" | "c" | "led", v: number) => void = () => {};
     (["a", "b", "c", "led"] as const).forEach((k) => {
-      add(doc.createElement("span"), k === "led" ? "LED" : `SMA ${k.toUpperCase()}`);
+      // one line: short label on the left, the slider on the right (UI rule: label left, control right, same row)
+      const row = add(doc.createElement("div")); row.className = "nb-row";
+      const lab = doc.createElement("span"); lab.className = "nb-label"; lab.textContent = k === "led" ? "LED" : k.toUpperCase(); row.appendChild(lab);
       const r = doc.createElement("input"); r.type = "range"; r.min = "0"; r.max = "1"; r.step = "0.01"; r.value = "0";
-      r.addEventListener("input", () => changeCb(k, Number(r.value))); sliders[k] = r; add(r);
+      r.addEventListener("input", () => changeCb(k, Number(r.value))); sliders[k] = r; row.appendChild(r);
     });
-    const pulse = add(doc.createElement("button"), "曲げて戻す 3s / Bend & release"), stop = add(doc.createElement("button"), "■ 全停止 / Stop");
-    const status = add(doc.createElement("span"), "—");
+    const pulse = add(doc.createElement("button"), "曲げて戻す 3s / Bend & release"); pulse.className = "nb-primary"; const stop = add(doc.createElement("button"), "■ 全停止 / Stop");
+    const srow = add(doc.createElement("div")); srow.className = "nb-row"; const slab = doc.createElement("span"); slab.className = "nb-label"; slab.textContent = "Out"; srow.appendChild(slab);
+    const status = doc.createElement("span"); status.textContent = "—"; srow.appendChild(status);
     const view: BenchView = {
       setValue: (k, v) => { sliders[k].value = String(v); },
       setStatus: (t) => { status.textContent = t; },

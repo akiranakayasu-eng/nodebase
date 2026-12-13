@@ -218,7 +218,17 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   };
   return (
     <div style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif" } as React.CSSProperties}>
-      <style>{`.nb-side{padding:var(--nb-space-2) var(--nb-space-3);display:flex;flex-direction:column;gap:var(--nb-space-2);font-size:var(--nb-font-3)}.nb-side button{padding:var(--nb-space-2) var(--nb-space-3);border-radius:var(--nb-radius-lg);border:var(--nb-border-w) solid var(--nb-line);background:var(--nb-bg);color:var(--nb-fg);cursor:pointer;text-align:left}.nb-side button:hover:not(:disabled){border-color:var(--nb-accent)}.nb-side button:disabled{opacity:.45;cursor:default}.nb-side svg{color:var(--nb-accent);background:var(--nb-bg);border-radius:var(--nb-radius-lg)}`}</style>
+      <style>{`.nb-side{padding:var(--nb-space-2) var(--nb-space-3);display:flex;flex-direction:column;gap:var(--nb-space-2);font-size:var(--nb-font-3)}
+.nb-row{display:grid;grid-template-columns:var(--nb-label-w,6ch) minmax(0,1fr);align-items:center;column-gap:var(--nb-space-2)}
+.nb-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--nb-muted)}
+.nb-row input[type=range]{width:100%;margin:0}
+.nb-side button{padding:var(--nb-space-2) var(--nb-space-3);border-radius:var(--nb-radius-lg);border:var(--nb-border-w) solid color-mix(in srgb,var(--nb-fg) 38%,var(--nb-panel));background:color-mix(in srgb,var(--nb-fg) 14%,var(--nb-panel));color:var(--nb-fg);cursor:pointer;text-align:center;font-weight:600;box-shadow:0 var(--nb-border-w) 0 color-mix(in srgb,var(--nb-bg) 70%,transparent)}
+.nb-side button:hover:not(:disabled){background:color-mix(in srgb,var(--nb-fg) 22%,var(--nb-panel));border-color:var(--nb-accent)}
+.nb-side button:active:not(:disabled){background:color-mix(in srgb,var(--nb-fg) 8%,var(--nb-panel));box-shadow:none;transform:translateY(var(--nb-border-w))}
+.nb-side button:disabled{opacity:.45;cursor:default;box-shadow:none;font-weight:400}
+.nb-side button.nb-primary{background:var(--nb-accent);color:var(--nb-on-accent);border-color:var(--nb-accent)}
+.nb-side button.nb-primary:hover:not(:disabled){background:color-mix(in srgb,var(--nb-accent) 85%,var(--nb-fg))}
+.nb-side svg{color:var(--nb-accent);background:var(--nb-bg);border-radius:var(--nb-radius-lg)}`}</style>
       {pendingOpen && <div role="dialog" aria-modal="true" aria-label={tr("未保存の変更", "Unsaved changes")} data-testid="replace-dialog" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", display: "grid", placeItems: "center", zIndex: 50 }}>
         <div style={{ ...card, padding: "var(--nb-space-4)", maxWidth: 420, color: "var(--nb-fg)", boxShadow: "var(--nb-shadow)" }}>
           <div style={{ fontWeight: 700, marginBottom: "var(--nb-space-2)" }}>{tr("今のグラフには未保存の変更があります", "The current graph has unsaved changes")}</div>

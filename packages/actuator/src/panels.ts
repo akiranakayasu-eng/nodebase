@@ -44,6 +44,7 @@ export class TrainPanelController {
 
 /** Minimal structural DOM types (the package compiles without the DOM lib). */
 interface DomEl {
+  className?: string;
   textContent: string | null; style: Record<string, string>; disabled?: boolean;
   appendChild(c: DomEl): unknown; addEventListener(t: string, f: () => void): void; setAttribute(k: string, v: string): void;
 }
@@ -59,6 +60,7 @@ export const trainPanel: PanelDef = {
     const mk = (tag: string, text?: string) => { const e = doc.createElement(tag); if (text !== undefined) e.textContent = text; host.appendChild(e); return e; };
     const status = mk("div", "未開始 / idle");
     const start = mk("button", "▶ 学習開始 / Start"), cancel = mk("button", "■ 中止 / Cancel"), save = mk("button", "方策を保存 / Save policy");
+    start.className = "nb-primary";
     const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", "0 0 240 110"); svg.style.width = "100%"; host.appendChild(svg);
     const line = doc.createElementNS("http://www.w3.org/2000/svg", "polyline"); line.setAttribute("fill", "none"); line.setAttribute("stroke", "currentColor"); svg.appendChild(line);
     const view: TrainView = {

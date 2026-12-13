@@ -18,6 +18,9 @@ nodebase と ui-core は、今後つくる各アプリに**パッケージとし
 - 作業前にこの節を読み返し、他のスレッドや Codex に指示するときはこの節を引用する。
 - 仕様: `docs/integration-spec-v0.md`。
 
+### UI の欄とボタンの規則（2026-12-14 Akira さん決定）
+- パラメータ欄は「左にラベル、同じ行の右に操作」、ラベルは短く、ラベル列の幅をそろえる。ボタンは一目でボタンと分かる見た目（地が周囲より明るい・枠・ホバー・押下・無効は薄く・主操作は強調色）。詳細と試験: `docs/ui-layout-rules.md`（LAB1・BTN1）。
+
 ## English
 - Japanese or English is fine. Public-facing docs are bilingual.
 - Touch only the files named in the Issue; change no other directory.
@@ -33,6 +36,9 @@ nodebase and ui-core are bases that every future app **embeds as a package**.
 5. Never evade the check by renaming, obfuscating, or deleting the check or words. `tools/base-neutral-known.txt` lists known debts and may only shrink.
 - Re-read this section before working, and quote it when instructing other threads or Codex.
 - Spec: `docs/integration-spec-v0.md`.
+
+### UI field and button rules (Akira, 2026-12-14)
+- A parameter field is "label left, control on the right of the same row"; labels short; label column aligned. Buttons must look like buttons (lighter fill than the surroundings, border, hover, pressed, faded when disabled, accent for the main action). Details and tests: `docs/ui-layout-rules.md` (LAB1, BTN1).
 
 ## Pro・実機での確認は画面を出さない / Do not steal the foreground (2026-12-11 Akira)
 - 日本語: 起動・動作確認は CI の実 Chromium（ヘッドレス）と、窓を出さない起動（Electron の `show:false`／オフスクリーン、または仮想ディスプレイ）で行う。Pro の前面には出さない。入れ替え直後の自動確認も窓なしでできる範囲で済ませる。前面に出すのは、Akira さんが目で見る必要がある確認の直前だけで、出す前に 1 行で伝える。理由: 確認のたびに前面に出ると Akira さんの作業の邪魔になる。
