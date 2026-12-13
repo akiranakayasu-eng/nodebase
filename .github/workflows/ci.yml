@@ -13,6 +13,7 @@ jobs:
       - run: npm ls @xyflow/react || true
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
       - run: tools/check-base-neutral.sh
+      - run: tools/check-tokens.sh
       - run: npm test
       - run: npm run typecheck
       - run: npm run build:shell
