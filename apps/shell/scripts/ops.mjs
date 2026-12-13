@@ -285,7 +285,7 @@ await guard("canvas-fits-after-panel-change", async () => {
   await p.locator(".uw-more-btn:not(.uw-kind-btn)").first().click(); await p.waitForTimeout(100);
   const col = p.locator(".uw-more[open] .uw-collapse"); if (!(await col.count())) fail("no Collapse item in the menu");
   await col.first().click(); await p.waitForTimeout(900);
-  const after = await T(); await p.getByTitle(/Fit|全体表示/).first().click(); await p.waitForTimeout(500);
+  const after = await T(); await p.locator(".uw-pa-fit").click(); await p.waitForTimeout(500);
   if (after !== (await T())) fail(`Canvas did not fit after a panel was folded (${after} vs fit ${await T()})`);
 });
 
