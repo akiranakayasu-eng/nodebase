@@ -52,14 +52,14 @@ function ScopeOne({ values, label, info, fill, params = [], extra = [], onSetPar
 </span><span style={{ display: "flex", gap: 8, alignItems: "center" }}><button data-testid="chart-mode" aria-pressed={mode === "stacked"} onClick={() => setMode(mode === "stacked" ? "overlay" : "stacked")} title={tr("重ね表示／積み上げ表示（線ごとの縦軸）", "Overlay / stacked (one value axis per line)")} style={{ font: "inherit", cursor: "pointer", background: "none", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "var(--nb-fg)" }}>{mode === "stacked" ? tr("積み上げ", "Stacked") : tr("重ね", "Overlay")}</button><button data-testid="scope-expand" aria-pressed={big} onClick={() => setBig(!big)} title={tr("大きく表示（Esc で戻す）", "Enlarge (Esc to close)")} style={{ font: "inherit", cursor: "pointer", background: "none", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "var(--nb-fg)" }}>{big ? "✕" : "⤢"}</button><span data-testid="scope-time">{sec.toFixed(2)} s ／ {label || "ノードを選ぶと波形が出ます / select a node"}</span></span>
       </div>
       <div style={{ display: "flex", gap: "var(--nb-space-2)", marginTop: 4, ...(fill ? { flex: "1 0 auto", minHeight: big ? 0 : 100 } : {}) }}>
-        <div data-testid="scope-legend" style={{ flex: "0 0 auto", width: 172, overflow: "auto", maxHeight: fill ? undefined : 100, fontSize: 11, display: "grid", gridTemplateColumns: "1fr 1fr", alignContent: "start", columnGap: "var(--nb-space-2)", rowGap: 1 }}>
+        {series.length > 0 && <div data-testid="scope-legend" style={{ flex: "0 0 auto", width: 172, overflow: "auto", maxHeight: fill ? undefined : 100, fontSize: 11, display: "grid", gridTemplateColumns: "1fr 1fr", alignContent: "start", columnGap: "var(--nb-space-2)", rowGap: 1 }}>
           {series.map((x) => <div key={x.key} data-testid="legend-item" data-key={x.key} data-off={off.has(x.key) ? "1" : "0"} onMouseEnter={() => setHov(x.key)} onMouseLeave={() => setHov(null)}
             style={{ display: "flex", alignItems: "center", gap: 4, opacity: off.has(x.key) ? 0.4 : 1, fontWeight: hov === x.key ? 700 : 400 }}>
             <input type="color" data-testid={`legend-color-${x.key}`} value={/^#[0-9a-f]{6}$/i.test(x.color) ? x.color : channelPalette[0]} onChange={(e) => setColor(x.key, e.target.value)} title={tr("色を変える", "Change colour")} style={{ width: 14, height: 14, padding: 0, border: "none", background: "none", cursor: "pointer", flex: "0 0 auto" }} />
             <button data-testid={`legend-${x.key}`} aria-pressed={!off.has(x.key)} onClick={(e) => click(x.key, e)} title={tr("クリックで表示／非表示、Alt+クリックでこの 1 本だけ", "Click to show/hide, Alt+click to show only this one")}
               style={{ background: "none", border: "none", color: "var(--nb-fg)", font: "inherit", cursor: "pointer", padding: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left", flex: 1, minWidth: 0 }}>{x.label}{hov === x.key && !off.has(x.key) ? ` ${Number((x.vals[x.vals.length - 1] ?? NaN).toFixed(3))}` : ""}</button>
           </div>)}
-        </div>
+        </div>}
         <TimelineChart help={big} series={shown} n={values.length} mode={mode} hov={hov} setHov={setHov} />
       </div>
       {params.length > 0 && <div data-testid="scope-params" style={{ flexShrink: 0, marginTop: 6, maxHeight: fill ? 110 : 160, overflow: "auto", fontSize: 12 }}>
@@ -85,7 +85,7 @@ function ScopeOne({ values, label, info, fill, params = [], extra = [], onSetPar
           </div>;
         })}
       </div>}
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--nb-muted)" }}><span>{(-(values.length - 1) / 44).toFixed(1)} s</span><span>{tr(`（${chs} ch、${pg * PAGE + 1}–${Math.min(chs, (pg + 1) * PAGE)} を表示）`, ` (${chs} ch, showing ${pg * PAGE + 1}–${Math.min(chs, (pg + 1) * PAGE)})`)}</span><span>now</span></div>
+      {chs > 0 && <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--nb-muted)" }}><span>{(-(values.length - 1) / 44).toFixed(1)} s</span><span>{tr(`（${chs} ch、${pg * PAGE + 1}–${Math.min(chs, (pg + 1) * PAGE)} を表示）`, ` (${chs} ch, showing ${pg * PAGE + 1}–${Math.min(chs, (pg + 1) * PAGE)})`)}</span><span>now</span></div>}
     </div>
   );
 }
