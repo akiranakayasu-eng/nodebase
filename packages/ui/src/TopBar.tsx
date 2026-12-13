@@ -17,8 +17,8 @@ export function TopBar({ onUndo, onRedo, extra, host, mode, onSave, onOpen, runn
         style={{ whiteSpace: "nowrap", padding: "6px 12px", color: mode === m.id ? "var(--nb-on-accent)" : "var(--nb-fg)", background: mode === m.id ? "var(--nb-accent)" : "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{m.label}</button>)}
       {onUndo && <button aria-label="元に戻す / Undo" title="元に戻す / Undo (Ctrl+Z)" onClick={onUndo} style={btn}>↶</button>}
       {onRedo && <button aria-label="やり直す / Redo" title="やり直す / Redo (Ctrl+Shift+Z)" onClick={onRedo} style={btn}>↷</button>}
-      {onToggle && <button style={btn} onClick={onToggle} title="実行 / 一時停止 / Run / Pause">{running ? L("⏸ 一時停止", "Pause") : L("▶ 実行", "Run")}</button>}
-      {onStep && <button style={btn} onClick={onStep} title="1 ステップだけ進める / Advance one step">{L("⏭ 1 ステップ", "Step")}</button>}
+      {onToggle && <button style={btn} onClick={onToggle} title={tr("実行 / 一時停止", "Run / Pause")}>{running ? L("⏸ 一時停止", "Pause") : L("▶ 実行", "Run")}</button>}
+      {onStep && <button style={btn} onClick={onStep} title={tr("1 ステップだけ進める", "Advance one step")}>{L("⏭ 1 ステップ", "Step")}</button>}
       <div style={{ flex: 1 }} />
       {extra}
       <button style={{ ...btn, padding: "6px 8px" }} data-testid="lang-toggle" aria-label="Language / 言語" title="Language / 言語" onClick={() => setLang(getLang() === "ja" ? "en" : "ja")}>{getLang() === "ja" ? "EN" : "JA"}</button>

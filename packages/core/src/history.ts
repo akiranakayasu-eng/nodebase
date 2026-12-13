@@ -17,11 +17,17 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
   let undone: Cmd[] = [];
 
   let collect: Cmd[] | null = null;
+  // A drag in progress (beginGesture … endGesture) is ONE undo step however long the pointer rests; otherwise edits with the same key merge within mergeMs.
+  let gesture = false, fresh = false;
+  const canMerge = (c: Cmd, last: Cmd | undefined): last is Cmd => {
+    if (fresh) { fresh = false; return false; } // the first edit of a new gesture always starts a new step
+    return !!(c.key && last && last.key === c.key && (gesture || c.t - last.t <= mergeMs));
+  };
   function push(c: Cmd) {
     c.do();
     if (collect) { collect.push(c); return; }
     const last = done[done.length - 1];
-    if (c.key && last && last.key === c.key && c.t - last.t <= mergeMs) {
+    if (canMerge(c, last)) {
       const prevUndo = last.undo; // keep the original starting value
       last.undo = prevUndo;
       last.do = c.do;
@@ -37,16 +43,22 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
   function batch(label: string, fn: () => void) {
     if (collect) { fn(); return; }
     const items: Cmd[] = []; collect = items;
-    try { fn(); } finally { collect = null; }
+    let failed = false, err: unknown;
+    // If fn throws half-way, the edits already applied are still recorded, so Undo keeps working; the error is re-thrown afterwards.
+    try { fn(); } catch (e) { failed = true; err = e; } finally { collect = null; }
+    record(label, items);
+    if (failed) throw err;
+  }
+  function record(label: string, items: Cmd[]) {
     if (!items.length) return;
     if (items.length === 1) { const c = items[0]; collect = null; // single edit: keep its own key/merge
       const last = done[done.length - 1];
-      if (c.key && last && last.key === c.key && c.t - last.t <= mergeMs) { last.do = c.do; last.t = c.t; } else { done.push(c); opts.onStep?.({ label: c.label, key: c.key }); if (done.length > max) done.shift(); }
+      if (canMerge(c, last)) { last.do = c.do; last.t = c.t; } else { done.push(c); opts.onStep?.({ label: c.label, key: c.key }); if (done.length > max) done.shift(); }
       undone = []; return; }
     const key = items.every((c) => c.key) ? items.map((c) => c.key).join("+") : undefined;
     const c: Cmd = { label, key, t: items[items.length - 1].t, do: () => items.forEach((x) => x.do()), undo: () => [...items].reverse().forEach((x) => x.undo()) };
     const last = done[done.length - 1];
-    if (key && last && last.key === key && c.t - last.t <= mergeMs) { last.do = c.do; last.t = c.t; }
+    if (canMerge(c, last)) { last.do = c.do; last.t = c.t; }
     else { done.push(c); opts.onStep?.({ label, key }); if (done.length > max) done.shift(); }
     undone = [];
   }
@@ -54,6 +66,9 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
 
   return {
     batch,
+    /** Start / end one drag: every edit with the same key in between is ONE undo step (no 0.5 s time limit). */
+    beginGesture() { gesture = true; fresh = true; },
+    endGesture() { gesture = false; fresh = false; const l = done[done.length - 1]; if (l) l.t = -1e15; /* never merge later edits into it */ },
     addNode(n: NodeData) {
       push({ label: "addNode", t: now(), do: () => { graph.nodes.push(n); }, undo: () => { graph.nodes.splice(graph.nodes.indexOf(n), 1); } });
     },

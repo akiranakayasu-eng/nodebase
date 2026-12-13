@@ -36,6 +36,14 @@ describe("types", () => {
   });
 });
 describe("engine", () => {
+  it("converts a value to the input type of the port it is connected to (number → bundle)", () => {
+    const r = reg();
+    r.registerNodeType({ type: "test.bsum", inputs: () => [{ name: "a", type: "bundle", default: Float32Array.of(0) }], outputs: () => [{ name: "out", type: "bundle" }], params: [],
+      evaluate: (c) => { c.outputs.out = c.inputs.a; } });
+    const g = graph(); g.nodes.push({ id: "b", type: "test.bsum", pos: [2, 0], params: {} }); g.edges.push({ from: ["c1", "out"], to: ["b", "a"] });
+    const e = createEngine(g, r, { dt: 1, seed: 1 }); e.tick();
+    const v = e.output("b", "out") as Float32Array; expect(v instanceof Float32Array).toBe(true); expect(Array.from(v)).toEqual([2]);
+  });
   it("evaluates in order", () => {
     const e = createEngine(graph(), reg(), { dt: 1 / 44, seed: 1 });
     e.tick();

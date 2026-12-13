@@ -169,7 +169,10 @@ export function RfCanvas(p: RfCanvasProps) {
   }, []);
   // The host asks for a full view after the panel layout changed (the size settles a moment later).
   useEffect(() => { let t: number | undefined; const f = () => { window.clearTimeout(t); t = window.setTimeout(() => { auto.current = true; inst.current?.fitView(FIT); }, 250); }; window.addEventListener("nodebase:fit-view", f); return () => { window.clearTimeout(t); window.removeEventListener("nodebase:fit-view", f); }; }, []);
+  const dragStart = useCallback(() => { pr.current.history.beginGesture(); }, []);
+  const dragEnd = useCallback(() => { pr.current.history.endGesture(); }, []);
   const onNodeDragStop = useCallback((_: unknown, dragged: Node) => {
+    pr.current.history.endGesture(); // the whole drag is one Undo step, however long the pointer rested
     const { graph, registry, history, onChange } = pr.current; const n = graph.nodes.find((x) => x.id === dragged.id); if (!n) return;
     if (graph.edges.some((e) => e.from[0] === n.id || e.to[0] === n.id)) return;
     const def = registry.nodeTypes.get(n.type); const ins = def?.inputs(n.params) ?? [], outs = def?.outputs(n.params) ?? []; if (!ins.length || !outs.length) return;
@@ -223,7 +226,7 @@ export function RfCanvas(p: RfCanvasProps) {
         onEdgeContextMenu={(e, ed) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); p.onContextRequest?.({ kind: "edge", id: ed.id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}
         onSelectionContextMenu={(e, ns) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (ns[0]) p.onContextRequest?.({ kind: "node", id: ns[0].id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}
         onPaneContextMenu={(e) => { e.preventDefault(); const ev = e as unknown as MouseEvent; const w = inst.current?.screenToFlowPosition({ x: ev.clientX, y: ev.clientY }); p.onContextRequest?.({ kind: "pane" }, w ?? { x: 0, y: 0 }, { x: ev.clientX, y: ev.clientY }); }}
-        onNodesChange={onNodesChange} onNodeDragStop={onNodeDragStop} onEdgesChange={onEdgesChange} onConnect={onConnect} isValidConnection={(c) => !!(c.source && c.target && c.sourceHandle && c.targetHandle) && connectProblem(pr.current.graph, pr.current.registry, { from: [c.source, c.sourceHandle], to: [c.target, c.targetHandle] }) === null} onConnectEnd={(_, st) => { if (!st.isValid && st.fromHandle) pr.current.onNotice?.("線は、出力の丸から入力の丸へつなぎます / Connect an output dot to an input dot"); }} onBeforeDelete={onBeforeDelete}
+        onNodesChange={onNodesChange} onNodeDragStart={dragStart} onSelectionDragStart={dragStart} onSelectionDragStop={dragEnd} onNodeDragStop={onNodeDragStop} onEdgesChange={onEdgesChange} onConnect={onConnect} isValidConnection={(c) => !!(c.source && c.target && c.sourceHandle && c.targetHandle) && connectProblem(pr.current.graph, pr.current.registry, { from: [c.source, c.sourceHandle], to: [c.target, c.targetHandle] }) === null} onConnectEnd={(_, st) => { if (!st.isValid && st.fromHandle) pr.current.onNotice?.("線は、出力の丸から入力の丸へつなぎます / Connect an output dot to an input dot"); }} onBeforeDelete={onBeforeDelete}
         snapToGrid={prefs.snap !== shiftDown} snapGrid={[prefs.gridSize, prefs.gridSize]} deleteKeyCode={["Backspace", "Delete"]} panActivationKeyCode="Space" selectionOnDrag panOnDrag={[1]} multiSelectionKeyCode="Shift" zoomOnDoubleClick={false}
         defaultViewport={dv} fitView={!p.initialView} fitViewOptions={FIT} minZoom={0.1} maxZoom={4}
         onMoveStart={(e) => { if (e) auto.current = false; }} onMove={(_, v) => { setZoom(Math.round(v.zoom * 20) / 20); p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom }); }} onMoveEnd={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })}

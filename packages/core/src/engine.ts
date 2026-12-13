@@ -51,7 +51,17 @@ export function createEngine(graph: Graph, registry: Registry, opts: EngineOpts)
       const inputs: Record<string, unknown> = {};
       const params = withDefaults(def.params, n.params); // missing params fall back to the node type's defaults
       for (const p of def.inputs(params)) if (p.default !== undefined) inputs[p.name] = p.default;
-      for (const e of incoming.get(id) ?? []) { const v = outputs.get(e.from[0])?.[e.from[1]]; if (v !== undefined) inputs[e.to[1]] = v; } // a source with no output yet (error, missing plugin) leaves the port default
+      const inDefs = def.inputs(params);
+      for (const e of incoming.get(id) ?? []) {
+        let v = outputs.get(e.from[0])?.[e.from[1]];
+        if (v !== undefined) {
+          // The connection rule allows number→bundle etc.; the engine applies the same conversion so a connected line never delivers a value of the wrong type.
+          const sn = nodes.get(e.from[0]); const sd = sn && registry.nodeTypes.get(sn.type);
+          const st = sd?.outputs(withDefaults(sd.params, sn!.params)).find((o) => o.name === e.from[1])?.type, dt = inDefs.find((i) => i.name === e.to[1])?.type;
+          if (st && dt && st !== dt && typeConversions[`${st}->${dt}`]) { try { v = convert(st, dt, v); } catch (err) { errors.set(id, String((err as Error)?.message ?? err)); } }
+          inputs[e.to[1]] = v;
+        }
+      } // a source with no output yet (error, missing plugin) leaves the port default
       const out: Record<string, unknown> = {};
       const muted = n.params[MUTE_KEY] === true; // a muted node passes its first matching input straight through
       const state = states.get(id) ?? {};

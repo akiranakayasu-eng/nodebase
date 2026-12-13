@@ -101,3 +101,25 @@ d4("ungroupNode", () => {
     e4(h.ungroupNode("a")).toBeUndefined();
   });
 });
+describe("history gesture and failures", () => {
+  it("a drag is ONE undo step even when the pointer rests longer than the merge window", () => {
+    const gr = g(); const s0 = saveGraph(gr); const h = createHistory(gr, { now });
+    h.beginGesture();
+    T = 0; h.moveNode("a", [1, 1]); T = 3000; h.moveNode("a", [2, 2]); T = 9000; h.moveNode("a", [3, 3]);
+    h.endGesture();
+    expect(gr.nodes[0].pos).toEqual([3, 3]); h.undo(); expect(saveGraph(gr)).toBe(s0); expect(h.canUndo).toBe(false);
+  });
+  it("two separate drags stay two steps, and a later move is not merged into a finished drag", () => {
+    const gr = g(); const h = createHistory(gr, { now });
+    T = 0; h.beginGesture(); h.moveNode("a", [1, 1]); h.endGesture();
+    T = 10; h.beginGesture(); h.moveNode("a", [2, 2]); h.endGesture();
+    T = 20; h.moveNode("a", [3, 3]);
+    h.undo(); expect(gr.nodes[0].pos).toEqual([2, 2]); h.undo(); expect(gr.nodes[0].pos).toEqual([1, 1]); h.undo(); expect(gr.nodes[0].pos).toEqual([0, 0]);
+  });
+  it("edits applied before an exception inside batch can still be undone, and the error is re-thrown", () => {
+    const gr = g(); const s0 = saveGraph(gr); const h = createHistory(gr, { now });
+    T = 100000; expect(() => h.batch("x", () => { h.moveNode("a", [9, 9]); throw new Error("boom"); })).toThrow("boom");
+    expect(gr.nodes[0].pos).toEqual([9, 9]); h.undo(); expect(saveGraph(gr)).toBe(s0);
+    T = 200000; h.moveNode("b", [4, 4]); expect(h.canUndo).toBe(true);
+  });
+});
