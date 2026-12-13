@@ -59,12 +59,14 @@ export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onC
   const newPorts = (type: string, params: Record<string, unknown>) => { const d = registry.nodeTypes.get(type); if (!d || !srcPort || !from) return []; const list = from.side === "out" ? d.inputs(params) : d.outputs(params); return list.filter((p) => (from.side === "out" ? typesCompatible(registry, srcPort.type, p.type) : typesCompatible(registry, p.type, srcPort.type))); };
   const defaults = (type: string) => { const d = registry.nodeTypes.get(type); return d ? Object.fromEntries(d.params.map((p) => [p.name, p.default])) : {}; };
   const fits = (type: string) => !from || !srcPort ? true : newPorts(type, defaults(type)).length > 0;
-  const rows = useMemo((): { head?: string; type?: string }[] => {
+  const rows = useMemo((): { head?: string; type?: string; why?: string }[] => {
     const cat = catalog(graph, registry); const byType = new Map(cat.map((e) => [e.type, e]));
     // typed search matches the name only (not tags or category), so the result always agrees with what was typed
     const nameHit = (e: CatalogEntry) => { const t = q.trim().toLowerCase(); return [e.name, e.type].some((x) => x.toLowerCase().includes(t)); };
     const f = cat.filter((e) => (q.trim() ? nameHit(e) : matches(e, q)) && fits(e.type)).map((e) => e.type);
-    const out: { head?: string; type?: string }[] = [];
+    // typed: entries whose name does not match but a tag or the category does (listed below the name matches, with the reason)
+    const tagWhy = (e: CatalogEntry) => { const t = q.trim().toLowerCase(); return [...e.tags, ...e.path].find((x) => x.toLowerCase().includes(t)); };
+    const out: { head?: string; type?: string; why?: string }[] = [];
     if (!q) {
       const fav = favorites.get().filter((t) => all.includes(t)); if (fav.length) { out.push({ head: "★ お気に入り / Favourites" }); fav.forEach((type) => out.push({ type })); }
       const r = recent().filter((t) => all.includes(t)); if (r.length) { out.push({ head: "最近使った / Recent" }); r.forEach((type) => out.push({ type })); }
@@ -73,7 +75,11 @@ export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onC
       const s = q.trim().toLowerCase();
       const score = (e: CatalogEntry) => { const names = [e.name.toLowerCase(), e.type.toLowerCase(), (e.type.split(".").pop() ?? "").toLowerCase()]; if (names.some((n) => n.startsWith(s))) return 0; if (names.some((n) => n.split(/[\s._\-/]+/).some((w) => w.startsWith(s)))) return 1; if (names.some((n) => n.includes(s))) return 2; return 3; };
       const ranked = f.map((t) => byType.get(t)!).sort((a, b) => score(a) - score(b) || a.type.localeCompare(b.type));
-      return ranked.map((e) => ({ type: e.type }));
+      const res: { head?: string; type?: string; why?: string }[] = ranked.map((e) => ({ type: e.type }));
+      const names = new Set(f);
+      const other = cat.filter((e) => !names.has(e.type) && fits(e.type) && tagWhy(e)).sort((a, b) => a.path.join("/").localeCompare(b.path.join("/")) || a.name.localeCompare(b.name));
+      if (other.length) { res.push({ head: "タグ・分類の一致 / Tag & category matches" }); other.forEach((e) => res.push({ type: e.type, why: tagWhy(e) })); }
+      return res;
     }
     const cats = new Map<string, string[]>(); for (const t of f) { const k = byType.get(t)?.path.join(" / ") ?? "Other"; (cats.get(k) ?? cats.set(k, []).get(k)!).push(t); }
     for (const [k, list] of cats) { out.push({ head: k }); list.forEach((type) => out.push({ type })); }
@@ -111,9 +117,9 @@ export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onC
         }}
         style={{ width: "100%", boxSizing: "border-box", padding: 8, background: "var(--nb-bg)", color: "var(--nb-fg)", border: "none", borderBottom: "var(--nb-border-w) solid var(--nb-line)", position: "sticky", top: 0 }} />
       {rows.map((r, i) => {
-        if (r.head) return <div key={"h" + i} style={{ padding: "var(--nb-space-2) var(--nb-space-3) var(--nb-space-1)", fontSize: 11, textTransform: "uppercase", color: "var(--nb-muted)" }}>{r.head}</div>;
+        if (r.head) return <div key={"h" + i} data-testid={r.head.startsWith("タグ") ? "tag-section" : undefined} style={{ padding: "var(--nb-space-2) var(--nb-space-3) var(--nb-space-1)", fontSize: 11, textTransform: "uppercase", color: "var(--nb-muted)" }}>{r.head}</div>;
         n++; const sel = n === hi; const t = r.type!;
-        return <button key={t + i} data-hi={sel} aria-selected={sel} onMouseEnter={() => setHi(items.indexOf(t))} onClick={() => add(t)} style={{ display: "block", width: "100%", textAlign: "left", padding: "var(--nb-space-2) var(--nb-space-3)", background: sel ? "var(--nb-accent)" : "none", border: "none", color: sel ? "var(--nb-on-accent)" : "var(--nb-fg)", cursor: "pointer" }}>{highlight(t, q)}</button>;
+        return <button key={t + i} data-hi={sel} aria-selected={sel} onMouseEnter={() => setHi(items.indexOf(t))} onClick={() => add(t)} style={{ display: "block", width: "100%", textAlign: "left", padding: "var(--nb-space-2) var(--nb-space-3)", background: sel ? "var(--nb-accent)" : "none", border: "none", color: sel ? "var(--nb-on-accent)" : "var(--nb-fg)", cursor: "pointer" }}>{highlight(t, q)}{r.why && <span style={{ float: "right", marginLeft: "var(--nb-space-2)", opacity: 0.7, fontSize: 11 }}>{highlight(r.why, q)}</span>}</button>;
       })}
       {items.length === 0 && <div style={{ padding: 10, color: "var(--nb-muted)" }}>なし / none</div>}
     </div>
