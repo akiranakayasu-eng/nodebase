@@ -14,7 +14,7 @@ const fails = []; const fail = (m) => { fails.push(m); console.log("FAIL", m); }
 let section = "";
 const errors = [];
 async function open(w, h, theme = "dark") {
-  const p = await b.newPage({ viewport: { width: w, height: h } }); await p.addInitScript(() => { if (localStorage.getItem("nodebase-lang") === null) localStorage.setItem("nodebase-lang", "both"); if (localStorage.getItem("nodebase-minimap") === null && !localStorage.getItem("nb-test-minimap-default")) localStorage.setItem("nodebase-minimap", "off"); if (localStorage.getItem("nodebase-view-prefs") === null) localStorage.setItem("nodebase-view-prefs", JSON.stringify({ snap: false })); /* tests move nodes by exact amounts; snap has its own guard */ }); if (!process.env.NB_GUIDE) await p.addInitScript(() => localStorage.setItem("nodebase-guide-done", "1"));
+  const p = await b.newPage({ viewport: { width: w, height: h } }); await p.addInitScript(() => { if (localStorage.getItem("nodebase-lang") === null) localStorage.setItem("nodebase-lang", "both"); if (localStorage.getItem("nodebase-minimap") === null && !localStorage.getItem("nb-test-minimap-default")) localStorage.setItem("nodebase-minimap", "off"); if (localStorage.getItem("nodebase-view-prefs") === null && !localStorage.getItem("nb-test-view-default")) localStorage.setItem("nodebase-view-prefs", JSON.stringify({ snap: false })); /* tests move nodes by exact amounts; snap has its own guard */ }); if (!process.env.NB_GUIDE) await p.addInitScript(() => localStorage.setItem("nodebase-guide-done", "1"));
   p.setDefaultTimeout(6000);
   p.on("pageerror", (e) => errors.push(`[${section}] ${e}`)); p.on("console", (m) => { if (m.type() === "error") errors.push(`[${section}] ${m.text()}`); });
   await p.goto(url); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(400);
@@ -343,7 +343,7 @@ await guard("minimap-toggle-and-multi-timeline", async () => {
 });
 
 await guard("grid-snap-autolayout", async () => {
-  const p = await open(1440, 900); await p.evaluate(() => localStorage.removeItem("nodebase-view-prefs")); await p.reload(); await p.waitForTimeout(800); await loadTG(p); // the real defaults (grid and snap on)
+  const p = await open(1440, 900); await p.evaluate(() => { localStorage.setItem("nb-test-view-default", "1"); localStorage.removeItem("nodebase-view-prefs"); localStorage.removeItem("nodebase-minimap"); }); await p.reload(); await p.waitForTimeout(800); await loadTG(p); // the real defaults (grid and snap on)
   const pos = async (id) => p.locator(`.react-flow__node[data-id="${id}"]`).evaluate((e) => { const m = /translate\(([-0-9.]+)px,\s*([-0-9.]+)px\)/.exec(e.style.transform); return m ? [Number(m[1]), Number(m[2])] : null; });
   if (!(await p.locator(".react-flow__background").count())) fail("no background grid by default");
   await p.locator(".uw-pa-grid").click(); await p.waitForTimeout(150); if (await p.locator(".react-flow__background").count()) fail("the grid button did not hide the grid");
