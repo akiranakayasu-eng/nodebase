@@ -388,3 +388,47 @@
 .uw-preset-btn.uw-preset-on { background: var(--uw-accent); border-color: var(--uw-accent); color: #fff; }
 .uw-preset-sep { flex: 0 0 1px; align-self: stretch; background: var(--uw-border, #8884); margin: 0 0.25rem; }
 .uw-preset-name { font: inherit; padding: 0.125rem 0.375rem; min-inline-size: 10rem; }
+
+/* maximized area: the others are hidden (still mounted); the active one fills the window */
+.uw-has-max .uw-area.uw-max { border-radius: var(--uw-radius); }
+
+/* narrow window (root < 640px): areas stack in one column, each a readable height, and the window scrolls */
+.uw-narrow { overflow-y: auto; overflow-x: hidden; }
+.uw-narrow .uw-split { flex-direction: column !important; flex: 0 0 auto !important; }
+.uw-narrow > .uw-split { min-block-size: 100%; flex: 1 1 auto !important; inline-size: 100%; min-inline-size: 0; }
+.uw-narrow .uw-area { flex: 0 0 auto !important; block-size: max(60vh, 16rem); }
+.uw-narrow .uw-area[data-collapsed='true'] { block-size: auto; }
+.uw-narrow .uw-area.uw-max { block-size: 100%; }
+.uw-narrow.uw-has-max > .uw-split { block-size: 100%; }
+.uw-narrow .uw-divider { display: none !important; }
+
+/* reduced motion: no transitions or animations in ui-web */
+@media (prefers-reduced-motion: reduce) {
+  .uw-split, .uw-split *, .uw-split *::before, .uw-split *::after, .uw-area, .uw-area *, .uw-area *::before, .uw-area *::after,
+  .uw-presets, .uw-presets *, .uw-palette, .uw-palette *, .uw-palette-back {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* command palette */
+.uw-palette-back { position: fixed; inset: 0; z-index: 50; background: color-mix(in srgb, #000 35%, transparent); display: flex; justify-content: center; align-items: flex-start; padding-block-start: 12vh; }
+.uw-palette { inline-size: min(36rem, calc(100vw - 2rem)); max-block-size: 70vh; display: flex; flex-direction: column; background: var(--uw-surface); color: var(--uw-text); border: 1px solid var(--uw-border, #8886); border-radius: var(--uw-radius); box-shadow: 0 12px 40px #0006; overflow: hidden; font-size: var(--uw-font); }
+.uw-palette-input { font: inherit; color: inherit; background: transparent; border: 0; border-block-end: 1px solid var(--uw-border, #8886); padding: 0.625rem 0.75rem; outline: none; }
+.uw-palette-list { overflow-y: auto; margin: 0; padding: 0.25rem; list-style: none; }
+.uw-palette-item { display: flex; justify-content: space-between; gap: 1rem; padding: 0.3125rem 0.5rem; border-radius: calc(var(--uw-radius) / 2); cursor: pointer; }
+.uw-palette-item[aria-selected='true'] { background: var(--uw-accent); color: #fff; }
+.uw-palette-item[aria-disabled='true'] { opacity: 0.45; }
+.uw-palette-hint { opacity: 0.7; font-size: var(--uw-font-small); white-space: nowrap; }
+.uw-palette-empty { padding: 0.75rem; opacity: 0.7; }
+
+/* tab menu (right click on a tab) */
+.uw-tabmenu { z-index: 40; min-inline-size: 14rem; max-inline-size: 20rem; display: flex; flex-direction: column; padding: 0.25rem; background: var(--uw-surface); color: var(--uw-text); border: 1px solid var(--uw-border, #8886); border-radius: var(--uw-radius); box-shadow: 0 8px 28px #0005; font-size: var(--uw-font); }
+.uw-tabmenu-item { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem; font: inherit; color: inherit; background: transparent; border: 0; text-align: start; padding: 0.3125rem 0.5rem; border-radius: calc(var(--uw-radius) / 2); cursor: pointer; }
+.uw-tabmenu-item:hover:not(:disabled), .uw-tabmenu-item:focus-visible { background: var(--uw-accent-soft); outline: none; }
+.uw-tabmenu-item:disabled { opacity: 0.5; cursor: default; }
+.uw-tabmenu-item .uw-en { opacity: 0.7; font-size: var(--uw-font-small); }
+.uw-tabmenu-head { padding: 0.375rem 0.5rem 0.125rem; font-size: var(--uw-font-small); opacity: 0.7; }
+.uw-tabmenu-sep { block-size: 1px; background: var(--uw-border, #8884); margin: 0.25rem 0; }
+@media (prefers-reduced-motion: reduce) { .uw-tabmenu, .uw-tabmenu * { transition: none !important; animation: none !important; } }

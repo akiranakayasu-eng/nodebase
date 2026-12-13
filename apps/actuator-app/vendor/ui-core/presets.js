@@ -50,3 +50,14 @@ export function createPresets({ storage, key = 'uiweb.presets', standard, standa
     },
   };
 }
+
+/**
+ * Remembers the current layout across reloads. load() -> the stored layout JSON or null (the host reads it back through
+ * core.loadLayout); save(layout) stores it. Never throws (private mode, full storage): it just forgets.
+ */
+export function createAutosave({ storage, key = 'uiweb.layout' }) {
+  return {
+    load() { try { const r = storage && storage.getItem(key); return r ? JSON.parse(r) : null; } catch { return null; } },
+    save(layout) { try { storage && storage.setItem(key, JSON.stringify(layout)); } catch { /* keep working */ } },
+  };
+}

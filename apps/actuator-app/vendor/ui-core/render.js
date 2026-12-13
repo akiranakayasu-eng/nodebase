@@ -14,6 +14,12 @@ export function windowZone(rect, x, y, edge = 16) {
   const d = [['left', x - rect.left], ['right', rect.left + rect.width - x], ['top', y - rect.top], ['bottom', rect.top + rect.height - y]].sort((p, q) => p[1] - q[1])[0];
   return d[1] >= 0 && d[1] <= edge ? d[0] : null;
 }
+/** Ctrl while dragging a divider: the nearest round split (1/4, 1/3, 1/2, 2/3, 3/4) when within 3% of it. Pure. */
+export function snapRatio(r) {
+  let best = r, d = 0.03;
+  for (const t of [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4]) if (Math.abs(r - t) <= d) { best = t; d = Math.abs(r - t); }
+  return best;
+}
 const ZONE_OP = { left: ['h', 'before'], right: ['h', 'after'], top: ['v', 'before'], bottom: ['v', 'after'] };
 
 export function areaPaths(node, path = '') {
@@ -41,13 +47,17 @@ export function clampRatio(ratio, size, minA, minB) {
  * createRenderer({ core, registry, panels, root, layout, context?, onChange? }) -> { layout, setLayout(l), destroy() }
  * - registry: ui-core PanelDef list; panels: Map kind -> { title, mount }.
  * - onChange(layout, op) is called after each user operation the core accepted.
+ * - Maximize: setMaximized(path | null) shows one area over the whole window (the others stay mounted, only hidden); `maximized` reads it;
+ *   onMaximize(path | null) is called when the user toggles it in an area's \u22ef menu.
+ * - Narrow windows (root narrower than 640px): areas stack in one column, each a readable height, and the window scrolls.
  * - extraItems: [{ id, icon, ja, en, onSelect(path) }] added at the bottom of every area's \u22ef menu (host actions such as "reset layout").
  */
-export function createRenderer({ core, registry, panels, root, onChange = () => {}, layout: initial, context = {}, extraItems = [] }) {
+export function createRenderer({ core, registry, panels, root, onChange = () => {}, onMaximize = () => {}, layout: initial, context = {}, extraItems = [] }) {
   const doc = root.ownerDocument;
   // the drop band of a window edge is drawn inside root, so root must be a positioning context
   if (doc.defaultView?.getComputedStyle?.(root).position === 'static') root.style.position = 'relative';
   let layout = initial;
+  let maximized = null; // area path shown alone, or null
   // Panel contents stay mounted while their tab stays in the layout (tab id in version 2): dividers, tab
   // switches and menus never remount them, so a panel keeps its own view state (zoom, scroll).
   const live = new Map(); // key -> { body, dispose }
@@ -58,10 +68,28 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   let dropMarker;
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
+  // Layout history (panel Undo/Redo): separate from the host's own Undo, covers every layout change made through this renderer.
+  const HISTORY_MAX = 100;
+  const past = [], future = [];
+  const closed = []; // closed tabs, newest last: { kind, area } for "reopen closed tab"
+  const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  const remember = (before) => { if (same(before, layout)) return; past.push(before); if (past.length > HISTORY_MAX) past.shift(); future.length = 0; };
   function apply(op) {
+    const before = layout;
+    // note what a close is about to remove, so "reopen closed tab" can bring it back
+    let gone = [];
+    if (op.type === 'closeTab') { const t = nodeAt(layout.root, op.area)?.tabs[op.index]; if (t) gone = [{ kind: kindOf(t), area: op.area }]; }
+    else if (op.type === 'close') gone = (nodeAt(layout.root, op.area)?.tabs || []).map((t) => ({ kind: kindOf(t), area: op.area }));
     const next = core.layoutOp({ layout, registry, op });
     if (!next) return false; // not allowed: nothing changes
-    layout = next; draw(); onChange(layout, op); return true;
+    layout = next; if (op.type !== 'activate') remember(before); // switching the shown tab is view state, not worth an Undo step
+    closed.push(...gone); if (closed.length > 50) closed.splice(0, closed.length - 50);
+    draw(); onChange(layout, op); return true;
+  }
+  function stepHistory(from, to, why) {
+    if (!from.length) return false;
+    to.push(layout); layout = from.pop();
+    draw(); onChange(layout, { type: why }); return true;
   }
 
   // Version 2 tabs are { id, kind }: contents are keyed by the tab id, so they survive splits and moves.
@@ -250,6 +278,9 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       };
       t.onclick = () => activate(i);
       t.onkeydown = (ev) => {
+        if (ev.key === 'ContextMenu' || (ev.key === 'F10' && ev.shiftKey)) { // keyboard way to the tab menu
+          ev.preventDefault?.(); const r = t.getBoundingClientRect(); openTabMenu(path, i, r.left, r.bottom); return;
+        }
         if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
         let index;
         switch (ev.key) {
@@ -263,6 +294,9 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
         ev.stopPropagation();
         activate(index);
       };
+      t.oncontextmenu = (ev) => { ev.preventDefault?.(); openTabMenu(path, i, ev.clientX, ev.clientY); };
+      t.ondblclick = () => { setMaximized(maximized === path ? null : path); onMaximize(maximized); }; // double-click a tab: maximize / restore its area
+      t.onauxclick = (ev) => { if (ev.button === 1) { ev.preventDefault?.(); apply({ type: 'closeTab', area: path, index: i }); } }; // middle click closes (like a browser)
       t.draggable = true;
       t.ondragstart = (ev) => {
         draggedTab = { path, index: i };
@@ -432,6 +466,15 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       r.append(swap);
       controls.append(r);
     }
+    if (paths.length > 1 || maximized !== null) {
+      const r = row(maximized === path ? '\u2922' : '\u2921');
+      const b = el('button', 'uw-maximize uw-act'); b.type = 'button';
+      const [ja, en] = maximized === path ? ['元の大きさに戻す', 'Restore'] : ['最大化', 'Maximize'];
+      b.append(el('span', 'uw-ja', ja), el('span', 'uw-en', en)); named(b, ja, en);
+      b.setAttribute('aria-pressed', String(maximized === path));
+      b.onclick = () => { setMaximized(maximized === path ? null : path); onMaximize(maximized); };
+      r.append(b); controls.append(r);
+    }
     const col = a.collapsed
       ? action('uw-collapse', '\u25b8', '開く', 'Expand', { type: 'setCollapsed', area: path, collapsed: false })
       : action('uw-collapse', '\u25be', '折りたたむ', 'Collapse', { type: 'setCollapsed', area: path, collapsed: true });
@@ -519,7 +562,8 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   }
 
   function drawArea(a, path, wanted, paths, kinds) {
-    const box = el('div', 'uw-area'); box.dataset.path = path;
+    const box = el('div', 'uw-area' + (path === maximized ? ' uw-max' : '')); box.dataset.path = path;
+    if (a.collapsed) box.dataset.collapsed = 'true';
     allowAreaDrop(box, path, a);
     const bar = el('div', 'uw-tabs');
     // dragging the empty part of the tab bar moves the whole set of tabs
@@ -603,29 +647,127 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       try { bar.setPointerCapture?.(ev.pointerId); } catch {}
       ev.preventDefault?.();
       const r = wrap.getBoundingClientRect();
+      // Shift: the other dividers of the same direction that line up with this one (within 3px) move with it.
+      const along = (x) => (n.axis === 'h' ? x.getBoundingClientRect().left : x.getBoundingClientRect().top);
+      const here = along(bar);
+      const aligned = [];
+      for (const other of root.querySelectorAll?.(`.uw-divider.${n.axis}`) || []) {
+        if (other === bar || Math.abs(along(other) - here) > 3 || !other.dataset.path || !other.parentNode) continue;
+        const nn = nodeAt(layout.root, other.dataset.path);
+        if (nn && nn.axis === n.axis) aligned.push({ bar: other, node: nn, wrap: other.parentNode, a: other.parentNode.children[0], b: other.parentNode.children[2] });
+      }
+      const place = (t, raw) => { // -> ratio for one divider
+        const wr = t.wrap.getBoundingClientRect();
+        const size = n.axis === 'h' ? wr.width : wr.height;
+        const q = n.axis === 'h' ? ratioFromDrag(raw, wr.left, wr.width) : ratioFromDrag(raw, wr.top, wr.height);
+        return clampRatio(q, size, minAlong(t.node.a, n.axis), minAlong(t.node.b, n.axis));
+      };
       const move = (e) => {
         const size = n.axis === 'h' ? r.width : r.height;
         const raw = n.axis === 'h' ? ratioFromDrag(e.clientX, r.left, r.width) : ratioFromDrag(e.clientY, r.top, r.height);
-        const ratio = clampRatio(raw, size, minAlong(n.a, n.axis), minAlong(n.b, n.axis));
+        let ratio = clampRatio(raw, size, minAlong(n.a, n.axis), minAlong(n.b, n.axis));
+        // Ctrl (Cmd): snap to a round split (1/4, 1/3, 1/2, 2/3, 3/4) when close
+        if (e.ctrlKey || e.metaKey) ratio = snapRatio(ratio);
         a.style.flex = `${ratio} 1 0`; b.style.flex = `${1 - ratio} 1 0`; bar._ratio = ratio;
+        for (const t of aligned) {
+          if (e.shiftKey) { const q = place(t, n.axis === 'h' ? r.left + ratio * r.width : r.top + ratio * r.height); t.ratio = q; t.a.style.flex = `${q} 1 0`; t.b.style.flex = `${1 - q} 1 0`; }
+          else if (t.ratio != null) { t.ratio = null; const q = t.node.ratio; t.a.style.flex = `${q} 1 0`; t.b.style.flex = `${1 - q} 1 0`; }
+        }
       };
-      const up = () => { doc.removeEventListener('pointermove', move); doc.removeEventListener('pointerup', up); doc.removeEventListener('pointercancel', up); if (bar._ratio != null) apply({ type: 'resize', split: path, ratio: bar._ratio }); };
+      const up = () => { doc.removeEventListener('pointermove', move); doc.removeEventListener('pointerup', up); doc.removeEventListener('pointercancel', up); for (const t of aligned) if (t.ratio != null) apply({ type: 'resize', split: t.bar.dataset.path, ratio: t.ratio });
+        if (bar._ratio != null) apply({ type: 'resize', split: path, ratio: bar._ratio }); };
       doc.addEventListener('pointermove', move); doc.addEventListener('pointerup', up); doc.addEventListener('pointercancel', up);
     };
+    if (maximized && maximized.startsWith(path)) {
+      // an area is maximized somewhere below: hide the branch that does not hold it (it stays mounted), the other fills the split
+      const inA = maximized.startsWith(path + 'a');
+      const [keep, hide] = inA ? [a, b] : [b, a];
+      hide.style.display = 'none'; bar.style.display = 'none'; keep.style.flex = '1 1 auto';
+    }
     wrap.append(a, bar, b);
     return wrap;
   }
 
   function draw() {
     endDrag();
+    closeTabMenu();
     tabButtons.clear();
     areaEls.clear();
     menus = [];
     const wanted = new Set();
+    if (maximized !== null && !areaPaths(layout.root).includes(maximized)) maximized = null;
+    root.classList?.toggle('uw-has-max', maximized !== null);
     const tree = drawNode(layout.root, '', wanted, areaPaths(layout.root), core.kinds(registry, context));
     for (const [key, m] of live) if (!wanted.has(key)) { m.dispose(); live.delete(key); }
     root.textContent = '';
     root.append(tree);
+  }
+  // Tab menu (right click, or the menu key / Shift+F10 on a tab): close, close others, close to the right, change type,
+  // move this tab out beside its area, maximize. What the core refuses is greyed with the reason.
+  let tabMenu = null;
+  function closeTabMenu() { if (tabMenu) { tabMenu.remove?.(); tabMenu = null; } }
+  function openTabMenu(path, index, x, y) {
+    closeTabMenu(); closeMenus();
+    const a = nodeAt(layout.root, path);
+    if (!a || !a.tabs[index]) return;
+    const tab = a.tabs[index], kind = kindOf(tab);
+    const menu = el('div', 'uw-tabmenu'); menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', `${title(kind)}`);
+    const item = (cls, ja, en, run, why) => {
+      const b = el('button', 'uw-tabmenu-item ' + cls); b.type = 'button'; b.setAttribute('role', 'menuitem');
+      b.append(el('span', 'uw-ja', ja), el('span', 'uw-en', en));
+      if (why) { b.disabled = true; b.append(el('span', 'uw-why', why)); } else b.onclick = () => { closeTabMenu(); run(); };
+      menu.append(b); return b;
+    };
+    const head = (ja, en) => menu.append(el('div', 'uw-tabmenu-head', `${ja} / ${en}`));
+    const can = (op) => !core.canLayoutOp || core.canLayoutOp({ layout, registry, op });
+    const closeOp = { type: 'closeTab', area: path, index };
+    item('uw-tm-close', 'このタブを閉じる', 'Close tab', () => apply(closeOp), can(closeOp) ? null : `「${title(kind)}」は必要なので閉じられません / "${title(kind)}" is required`);
+    {
+      const dup = { type: 'addTab', area: path, kind };
+      item('uw-tm-dup', 'このタブを複製', 'Duplicate tab', () => apply(dup), can(dup) ? null : `「${title(kind)}」は 1 つしか持てません / Only one "${title(kind)}" is allowed`);
+      item('uw-tm-reopen', '閉じたタブを開き直す', 'Reopen closed tab', () => reopenClosedTab(), closed.length ? null : '閉じたタブがありません / No closed tab');
+    }
+    const n = a.tabs.length;
+    if (n > 1) {
+      // remove the other tabs one by one (indices shift, so track where the kept tab is); whatever the core refuses stays
+      const closeMany = (pick) => {
+        let keep = index;
+        const order = [...a.tabs.keys()].filter((j) => j !== index && pick(j)).sort((p, q) => q - p);
+        for (const j of order) if (apply({ type: 'closeTab', area: path, index: j }) && j < keep) keep -= 1;
+      };
+      item('uw-tm-others', 'ほかのタブを閉じる', 'Close other tabs', () => closeMany(() => true));
+      item('uw-tm-right', '右側のタブを閉じる', 'Close tabs to the right', () => closeMany((j) => j > index), index === n - 1 ? '右にタブがありません / No tab to the right' : null);
+    }
+    const others = core.kinds(registry, context).filter((k) => k !== kind);
+    if (others.length) {
+      head('種類を変える', 'Change type');
+      for (const k of others) {
+        const op = { type: 'setKind', area: path, index, kind: k };
+        const ok = can(op);
+        item('uw-tm-kind', title(k), k, () => apply(op), ok ? null : `「${title(k)}」にはできません（使用中か必要） / Not possible (in use or required)`);
+      }
+    }
+    if (n > 1) {
+      head('このタブを分けて表示', 'Move this tab out beside');
+      for (const [ax, sd, ja, en] of [['h', 'after', '右へ', 'to the right'], ['h', 'before', '左へ', 'to the left'], ['v', 'after', '下へ', 'below'], ['v', 'before', '上へ', 'above']]) {
+        const op = { type: 'splitTab', area: path, index, axis: ax, ratio: 0.5, ...(sd === 'before' ? { side: sd } : {}) };
+        item('uw-tm-out', ja, en, () => apply(op), can(op) ? null : '分けられません / Not possible');
+      }
+    }
+    if (areaPaths(layout.root).length > 1 || maximized !== null) {
+      menu.append(el('div', 'uw-tabmenu-sep'));
+      item('uw-tm-max', maximized === path ? '元の大きさに戻す' : '最大化', maximized === path ? 'Restore' : 'Maximize', () => { setMaximized(maximized === path ? null : path); onMaximize(maximized); });
+    }
+    root.append(menu); tabMenu = menu;
+    const win = doc.defaultView, pad = 4;
+    menu.style.position = 'fixed';
+    if (win) {
+      menu.style.maxHeight = `${win.innerHeight - pad * 2}px`; menu.style.overflowY = 'auto';
+      const m = menu.getBoundingClientRect();
+      menu.style.left = `${Math.max(pad, Math.min(x, win.innerWidth - m.width - pad))}px`;
+      menu.style.top = `${Math.max(pad, Math.min(y, win.innerHeight - m.height - pad))}px`;
+    } else { menu.style.left = `${x}px`; menu.style.top = `${y}px`; }
+    menu.querySelector?.('button:not(:disabled)')?.focus?.();
   }
   // Open the popover where it fits: right edge under the button, pulled inside the window, upward near the bottom.
   function placeMenu(button, menu) {
@@ -644,8 +786,9 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   }
   // Close the open \u22ef menu with a click outside it or with Esc.
   const closeMenus = () => { for (const m of menus) m.open = false; };
-  const onDocPointer = (ev) => { if (!ev.target?.closest?.('.uw-more')) closeMenus(); };
+  const onDocPointer = (ev) => { if (!ev.target?.closest?.('.uw-more')) closeMenus(); if (tabMenu && !ev.target?.closest?.('.uw-tabmenu')) closeTabMenu(); };
   const onDocKey = (ev) => {
+    if (ev.key === 'Escape' && tabMenu) { closeTabMenu(); return; }
     if (ev.key !== 'Escape') return;
     const open = menus.find((m) => m.open);
     if (!open) return;
@@ -657,6 +800,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   function destroy() {
     doc.removeEventListener?.('pointerdown', onDocPointer, true);
     doc.removeEventListener?.('keydown', onDocKey);
+    ro?.disconnect?.();
     endDrag();
     tabButtons.clear();
     for (const m of live.values()) m.dispose();
@@ -664,5 +808,29 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     root.textContent = '';
   }
   draw();
-  return { get layout() { return layout; }, setLayout(l) { layout = l; draw(); }, destroy };
+  // Reopen the most recently closed tab (into the area it came from if that still exists, else the first area).
+  function reopenClosedTab() {
+    while (closed.length) {
+      const c = closed.pop();
+      const paths = areaPaths(layout.root);
+      const to = paths.includes(c.area) ? c.area : paths[0];
+      if (apply({ type: 'addTab', area: to, kind: c.kind })) return true;
+    }
+    return false;
+  }
+  function setMaximized(p) { maximized = p && areaPaths(layout.root).includes(p) ? p : null; draw(); }
+  // narrow window: stacked, scrolling (the class only changes when the width crosses the line)
+  const NARROW_PX = 640;
+  const fit = () => { const w = root.clientWidth; if (w) root.classList?.toggle('uw-narrow', w < NARROW_PX); };
+  let ro;
+  if (typeof doc.defaultView?.ResizeObserver === 'function') { ro = new doc.defaultView.ResizeObserver(fit); ro.observe(root); }
+  fit();
+  return { get layout() { return layout; }, get maximized() { return maximized; }, setMaximized, reopenClosedTab,
+    /** Panel Undo / Redo (layout only; the host's own Undo is separate). Return true when something changed. */
+    undoLayout: () => stepHistory(past, future, 'undoLayout'),
+    redoLayout: () => stepHistory(future, past, 'redoLayout'),
+    get canUndoLayout() { return past.length > 0; },
+    get canRedoLayout() { return future.length > 0; },
+    get canReopenClosedTab() { return closed.length > 0; },
+    setLayout(l) { const prev = layout; layout = l; if (prev !== l) remember(prev); draw(); }, destroy };
 }
