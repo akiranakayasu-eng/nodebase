@@ -110,7 +110,7 @@ await guard("move-add-group", async () => {
   if (await nodeCount(p) !== n0) fail(`Ungroup: ${n0 - 1} → ${await nodeCount(p)}, expected ${n0}`);
   if (await edgeCount(p) !== E0) fail(`Ungroup lost or added lines: ${E0} → ${await edgeCount(p)}`);
   await keys(p, "Control+z"); if (await nodeCount(p) !== n0 - 1) fail("undo of Ungroup did not bring the group back");
-  await keys(p, "Control+Shift+g"); await p.waitForTimeout(200); if (await nodeCount(p) !== n0) fail("Ctrl+Shift+G did not ungroup");
+  await gn.click({ force: true, timeout: 3000 }).catch(() => {}); await p.waitForTimeout(100); await keys(p, "Control+Shift+g"); await p.waitForTimeout(200); if (await nodeCount(p) !== n0) fail("Ctrl+Shift+G did not ungroup");
   await keys(p, "Control+z"); await keys(p, "Control+z"); if (await nodeCount(p) !== n0) fail("undo of grouping did not restore the nodes");
   await p.close();
 });
