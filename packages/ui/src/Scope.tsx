@@ -7,9 +7,11 @@ export const SCOPE_LEN = 300;
 const PALETTE = ["#4aa3ff", "#e0a030", "#c77dff", "#ff7a7a", "#4dd0c8", "#9bd24a"];
 /** Bottom panel: time ruler and a scope of the selected node's first output (mean of the bundle) over the last ~7 s. */
 /** One parameter of the selected node: its current value and, when automated, its keys `[time(s), value]`. */
+export interface ScopeRow { id: string; label: string; values: number[][]; params: ScopeParam[]; onSetParam?(name: string, value: unknown): void; onMoveKey?(name: string, index: number, time: number): void }
+export const SCOPE_MAX_ROWS = 8;
 export interface ScopeParam { name: string; value: unknown; keys?: [number, number][] }
 
-export function Scope({ values, label, info, fill, params = [], onSetParam, onMoveKey }: { values: number[][]; label: string; info: DebugInfo; fill?: boolean; params?: ScopeParam[]; onSetParam?(name: string, value: unknown): void; onMoveKey?(name: string, index: number, time: number): void }) {
+function ScopeOne({ values, label, info, fill, params = [], onSetParam, onMoveKey }: { values: number[][]; label: string; info: DebugInfo; fill?: boolean; params?: ScopeParam[]; onSetParam?(name: string, value: unknown): void; onMoveKey?(name: string, index: number, time: number): void }) {
   useLang();
   const [hidden, setHidden] = useState<Set<string>>(new Set()); // parameters whose row is switched off (per name; it is a view setting, not part of the graph)
   const W = 900, H = 90;
@@ -51,6 +53,35 @@ export function Scope({ values, label, info, fill, params = [], onSetParam, onMo
         })}
       </div>}
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--nb-muted)" }}><span>-6.8 s</span><span>{lo.toFixed(2)} … {hi.toFixed(2)}{tr(`（${chs} ch、先頭 8 本）`, ` (${chs} ch, first 8)`)}</span><span>now</span></div>
+    </div>
+  );
+}
+
+type ScopeProps = Parameters<typeof ScopeOne>[0];
+/** Timeline. One selected node: its waveform and parameters. Several selected nodes: one row per node (name, waveform, parameters), stacked; each row folds. */
+export function Scope(p: ScopeProps & { rows?: ScopeRow[]; selectedCount?: number }) {
+  useLang();
+  const [folded, setFolded] = useState<Set<string>>(new Set());
+  const rows = p.rows ?? [];
+  if (rows.length < 2) return <ScopeOne {...p} />;
+  return (
+    <div data-testid="scope-multi" style={{ padding: "6px 12px", color: "var(--nb-fg)", ...(p.fill ? { height: "100%", boxSizing: "border-box", overflow: "auto" } : {}) }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
+        <b>{tr("タイムライン", "Timeline")} ({rows.length})</b>
+        <span style={{ color: "var(--nb-muted)" }}>{(p.selectedCount ?? rows.length) > rows.length ? tr(`先頭 ${rows.length} 個を表示（${p.selectedCount} 個選択中）`, `showing the first ${rows.length} of ${p.selectedCount} selected`) : ""}</span>
+      </div>
+      {rows.map((r) => {
+        const f = folded.has(r.id);
+        return (
+          <div key={r.id} data-testid="scope-row" style={{ borderTop: "1px solid var(--nb-line)", contentVisibility: "auto", containIntrinsicSize: f ? "auto 28px" : "auto 220px" }}>
+            <button aria-expanded={!f} title={f ? tr("開く", "Expand") : tr("たたむ", "Collapse")} onClick={() => setFolded((s) => { const n = new Set(s); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n; })}
+              style={{ display: "flex", gap: 6, alignItems: "center", width: "100%", background: "none", border: "none", color: "var(--nb-fg)", font: "inherit", fontWeight: 700, padding: "4px 0", cursor: "pointer", textAlign: "left" }}>
+              <span aria-hidden>{f ? "▸" : "▾"}</span>{r.label}
+            </button>
+            {!f && <ScopeOne values={r.values} label={r.label} info={p.info} params={r.params} onSetParam={r.onSetParam} onMoveKey={r.onMoveKey} />}
+          </div>
+        );
+      })}
     </div>
   );
 }

@@ -11,7 +11,7 @@ import { ContextMenu, type ContextItem, type ContextTarget } from "./ContextMenu
 export type { ContextItem, ContextTarget } from "./ContextMenu";
 import { copySelection, pasteClip, duplicateSelection } from "./clipboard";
 import { Library } from "./Library";
-import { Scope, SCOPE_LEN } from "./Scope";
+import { Scope, SCOPE_LEN, SCOPE_MAX_ROWS } from "./Scope";
 import { openFromFile, replaceGraph, saveToFile } from "./fileio";
 import { themes, type ThemeName } from "./theme";
 
@@ -59,14 +59,21 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   /** Output of a node as seen by the engine (a group instance's output lives on an inner node). */
   const outOf = (id: string, port: string) => { const m = groupMap.get(id)?.[port]; return engRef.current?.output(m ? m[0] : id, m ? m[1] : port); };
   const scopeRef = useRef<{ id?: string; port?: string; buf: number[][] }>({ buf: [] });
+  const scopesRef = useRef(new Map<string, { port?: string; buf: number[][] }>()); // one buffer per selected node (several selected: one Timeline row each)
   const tickOnce = () => { const e = engRef.current; if (!e) return; const t0 = performance.now(); e.tick(); const ms = performance.now() - t0; const s = stat.current; s.ticks++; s.last = ms; s.sum += ms;
-    const sc = scopeRef.current; if (sc.id && sc.port) { const v = outOf(sc.id, sc.port); const row = v instanceof Float32Array ? Array.from(v.slice(0, 8)) : typeof v === "number" ? [v] : [0]; sc.buf.push(row); if (sc.buf.length > SCOPE_LEN) sc.buf.shift(); } };
+    const sc = scopeRef.current; if (sc.id && sc.port) { const v = outOf(sc.id, sc.port); const row = v instanceof Float32Array ? Array.from(v.slice(0, 8)) : typeof v === "number" ? [v] : [0]; sc.buf.push(row); if (sc.buf.length > SCOPE_LEN) sc.buf.shift(); }
+    for (const [id, s2] of scopesRef.current) if (s2.port) { const v = outOf(id, s2.port); s2.buf.push(v instanceof Float32Array ? Array.from(v.slice(0, 8)) : typeof v === "number" ? [v] : [0]); if (s2.buf.length > SCOPE_LEN) s2.buf.shift(); } };
   useEffect(() => { if (!running) return; const h = setInterval(tickOnce, 1000 / 44); return () => clearInterval(h); }, [running, key]);
   useEffect(() => { const h = setInterval(() => { const s = stat.current; setInfo({ ticks: s.ticks, lastMs: s.last, avgMs: s.ticks ? s.sum / s.ticks : 0, running, nodeCount: graph.nodes.length }); }, 100); return () => clearInterval(h); }, [running, graph]);
   const selId = [...selection][0];
   const selNode = graph.nodes.find((n) => n.id === selId);
   const selOut = selNode ? (registry.nodeTypes.get(selNode.type)?.outputs(selNode.params)[0]?.name ?? groupPorts(graph, selNode.type)?.outputs[0]) : undefined;
   if (scopeRef.current.id !== selId || scopeRef.current.port !== selOut) scopeRef.current = { id: selId, port: selOut, buf: [] };
+  const firstOut = (n: { type: string; params: Record<string, unknown> }) => registry.nodeTypes.get(n.type)?.outputs(n.params)[0]?.name ?? groupPorts(graph, n.type)?.outputs[0];
+  const multiNodes = [...selection].map((id) => graph.nodes.find((n) => n.id === id)).filter((n): n is NonNullable<typeof n> => !!n);
+  const rowNodes = multiNodes.length > 1 ? multiNodes.slice(0, SCOPE_MAX_ROWS) : [];
+  for (const id of [...scopesRef.current.keys()]) if (!rowNodes.some((n) => n.id === id)) scopesRef.current.delete(id);
+  for (const n of rowNodes) { const port = firstOut(n); const cur = scopesRef.current.get(n.id); if (!cur || cur.port !== port) scopesRef.current.set(n.id, { port, buf: [] }); }
   const [log, setLog] = useState<HostEvent[]>([]);
   const host = useMemo(() => createHost(graph, engine ?? { setParam: (id, k, v) => { const n = graph.nodes.find((x) => x.id === id); if (n) n.params[k] = v; force(); }, output: (id, port) => engRef.current?.output(id, port) }, jobs), [graph, engine, jobs]);
   useEffect(() => host.api.on((e) => setLog((l) => [...l.slice(-99), e])), [host]);
@@ -87,6 +94,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "c" && selection.size) { e.preventDefault(); copySelection(graph, selection); say("コピーしました / Copied"); }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "v") { e.preventDefault(); const ids = pasteClip(graph, history); if (ids.length) { setSelection(new Set(ids) as typeof selection); force(); } }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d" && selection.size) { e.preventDefault(); const ids = duplicateSelection(graph, history, selection); if (ids.length) { setSelection(new Set(ids) as typeof selection); force(); } }
+      if (e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "m") { window.dispatchEvent(new Event("nodebase:toggle-minimap")); return; }
       if (e.key === "Home" || ((e.metaKey || e.ctrlKey) && e.key === "0")) { e.preventDefault(); window.dispatchEvent(new Event("nodebase:fit-all")); }
       if (e.key === "." && !e.metaKey && !e.ctrlKey) { window.dispatchEvent(new Event("nodebase:fit-selection")); }
       if ((e.metaKey || e.ctrlKey) && e.key === "1") { e.preventDefault(); window.dispatchEvent(new Event("nodebase:zoom-100")); }
@@ -163,7 +171,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
       <DebugPanel graph={graph} registry={registry} output={outOf} info={info} log={log} errors={engRef.current?.errors()} />
       {panels.filter((p) => p.slot === "side").map((p) => <div key={p.id}>{sec(p.title)}<div className="nb-side" ref={(el) => attachSide(p.id, el)} /></div>)}
     </div>,
-    scope: <Scope fill={!!layout} values={scopeRef.current.buf} label={selId && selOut ? `${selId}.${selOut}` : ""} info={info} onMoveKey={(name, i, t) => { if (selNode) { history.moveKey(selNode.id, name, i, t); force(); } }} onSetParam={(name, v) => { if (selNode) { history.setParam(selNode.id, name, v); force(); } }} params={selNode ? (registry.nodeTypes.get(selNode.type)?.params ?? []).map((pd) => ({ name: pd.name, value: selNode.params[pd.name] ?? pd.default, keys: selNode.tracks?.[pd.name] })) : []} />,
+    scope: <Scope selectedCount={multiNodes.length} rows={rowNodes.map((n) => ({ id: n.id, label: `${n.id}.${firstOut(n) ?? ""}`, values: scopesRef.current.get(n.id)?.buf ?? [], onMoveKey: (name: string, i: number, t: number) => { history.moveKey(n.id, name, i, t); force(); }, onSetParam: (name: string, v: unknown) => { history.setParam(n.id, name, v); force(); }, params: (registry.nodeTypes.get(n.type)?.params ?? []).map((pd) => ({ name: pd.name, value: n.params[pd.name] ?? pd.default, keys: n.tracks?.[pd.name] })) }))} fill={!!layout} values={scopeRef.current.buf} label={selId && selOut ? `${selId}.${selOut}` : ""} info={info} onMoveKey={(name, i, t) => { if (selNode) { history.moveKey(selNode.id, name, i, t); force(); } }} onSetParam={(name, v) => { if (selNode) { history.setParam(selNode.id, name, v); force(); } }} params={selNode ? (registry.nodeTypes.get(selNode.type)?.params ?? []).map((pd) => ({ name: pd.name, value: selNode.params[pd.name] ?? pd.default, keys: selNode.tracks?.[pd.name] })) : []} />,
   };
   return (
     <div style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif" } as React.CSSProperties}>

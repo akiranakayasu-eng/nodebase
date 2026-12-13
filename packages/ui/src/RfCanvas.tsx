@@ -56,7 +56,7 @@ const nodeTypes = { nb: NbNode, frame: FrameNode };
 const edgeStyle = { stroke: "var(--nb-accent)", strokeWidth: 2 };
 const FRAME_PAD = 24;
 /** Fit with room at the top for the "fit" button so it never covers a node. */
-const FIT = { padding: { top: "56px", right: "24px", bottom: "120px", left: "24px" } } as const;
+const FIT = { padding: { top: "56px", right: "24px", bottom: "24px", left: "24px" } } as const;
 
 export function RfCanvas(p: RfCanvasProps) {
   useLang();
@@ -133,6 +133,10 @@ export function RfCanvas(p: RfCanvasProps) {
     setSelEdges((cur) => { let n: Set<string> | null = null; for (const c of changes) if (c.type === "select") { n ??= new Set(cur); if (c.selected) n.add(c.id); else n.delete(c.id); } return n ?? cur; });
   }, []);
   // Dropping a lone node onto a line puts it in the middle: A -> node -> B (one Undo undoes it).
+  // Minimap: shown by default; button + Shift+M toggle it; the choice is kept. It is not part of the Fit calculation (nodes may sit under it).
+  const [mini, setMini] = useState(() => { try { return localStorage.getItem("nodebase-minimap") !== "off"; } catch { return true; } });
+  const toggleMini = useCallback(() => setMini((m) => { const n = !m; try { localStorage.setItem("nodebase-minimap", n ? "on" : "off"); } catch { /* private mode */ } return n; }), []);
+  useEffect(() => { window.addEventListener("nodebase:toggle-minimap", toggleMini); return () => window.removeEventListener("nodebase:toggle-minimap", toggleMini); }, [toggleMini]);
   // View keys (sent by the host): fit selection (NumPad .), 100% (Ctrl+1), fit all now (Home / Ctrl+0)
   useEffect(() => {
     const sel = () => { const ids = [...pr.current.selection]; if (ids.length) inst.current?.fitView({ ...FIT, nodes: ids.map((id) => ({ id })), duration: 150 }); else inst.current?.fitView(FIT); };
@@ -186,6 +190,7 @@ export function RfCanvas(p: RfCanvasProps) {
       onDoubleClick={(e) => { if (!(e.target as HTMLElement).classList.contains("react-flow__pane")) return; const r = e.currentTarget.getBoundingClientRect();
         const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (w) p.onAddRequest?.(w, { x: e.clientX - r.left, y: e.clientY - r.top }); }}>
       <style>{`.react-flow__attribution{background:var(--nb-panel)!important;opacity:.9}.react-flow__attribution a{color:var(--nb-fg)!important}.react-flow__edge.selected .react-flow__edge-path{stroke:var(--nb-fg)!important;stroke-width:3.5}.react-flow__edge-interaction{stroke-width:20}.react-flow__handle.connectingto.valid{box-shadow:0 0 0 4px var(--nb-accent);transform:scale(1.35)}.react-flow__handle.connectingto:not(.valid){box-shadow:0 0 0 4px var(--nb-warn)}`}</style>
+      <button data-testid="minimap-toggle" aria-pressed={mini} onClick={toggleMini} title="ミニマップの表示 / 非表示 (Shift+M) / Show or hide the minimap (Shift+M)" style={{ position: "absolute", right: 112, top: 10, zIndex: 5, padding: "4px 10px", background: "var(--nb-panel)", color: mini ? "var(--nb-accent)" : "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>▣</button>
       <button onClick={() => { auto.current = true; inst.current?.fitView(FIT); }} title="全体表示 / Fit" style={{ position: "absolute", right: 10, top: 10, zIndex: 5, padding: "4px 10px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{tr("⤢ 全体表示", "⤢ Fit")}</button>
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
         onInit={(i) => { inst.current = i; if (auto.current) requestAnimationFrame(() => i.fitView(FIT)); }}
@@ -199,7 +204,7 @@ export function RfCanvas(p: RfCanvasProps) {
         onMoveStart={(e) => { if (e) auto.current = false; }} onMove={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })} onMoveEnd={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })}
         onlyRenderVisibleElements nodesConnectable elementsSelectable
         colorMode={p.colorMode ?? "dark"} style={{ background: "var(--nb-bg)" }}>
-        <MiniMap pannable zoomable position="bottom-right" style={{ width: 140, height: 90, background: "var(--nb-panel)", border: "1px solid var(--nb-line)", borderRadius: 6 }} maskColor="rgba(0,0,0,0.35)" nodeColor={() => "#2d8cff"} ariaLabel="Minimap" />
+        {mini && <MiniMap pannable zoomable position="bottom-right" style={{ width: 140, height: 90, background: "var(--nb-panel)", border: "1px solid var(--nb-line)", borderRadius: 6 }} maskColor="rgba(0,0,0,0.35)" nodeColor={() => "#2d8cff"} ariaLabel="Minimap" />}
       </ReactFlow>
     </div>
   );

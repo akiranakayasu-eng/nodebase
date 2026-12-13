@@ -301,6 +301,29 @@ await guard("view-and-selection-keys", async () => {
   await keys(p, "Home"); await p.waitForTimeout(600); if (await T() === sel) fail("Home did not show everything");
 });
 
+await guard("minimap-toggle-and-multi-timeline", async () => {
+  const p = await open(1440, 900); await loadTG(p);
+  if (!(await p.locator(".react-flow__minimap").count())) fail("minimap is not shown by default");
+  await p.getByTestId("minimap-toggle").click(); await p.waitForTimeout(150); if (await p.locator(".react-flow__minimap").count()) fail("the minimap button did not hide it");
+  await p.reload(); await p.waitForTimeout(800); if (await p.locator(".react-flow__minimap").count()) fail("the hidden minimap came back after reload (the choice is not kept)");
+  await keys(p, "Shift+M"); await p.waitForTimeout(150); if (!(await p.locator(".react-flow__minimap").count())) fail("Shift+M did not show the minimap");
+  // Fit does not leave room for the minimap: with it on or off the fitted view is the same
+  await keys(p, "Home"); await p.waitForTimeout(500); const tOn = await p.evaluate(() => document.querySelector(".react-flow__viewport")?.style.transform ?? "");
+  await keys(p, "Shift+M"); await keys(p, "Home"); await p.waitForTimeout(500); const tOff = await p.evaluate(() => document.querySelector(".react-flow__viewport")?.style.transform ?? "");
+  if (tOn !== tOff) fail(`Fit changes with the minimap (${tOn} vs ${tOff})`);
+  // Timeline: one node = no rows; several = one row per node (at most 8), each folds
+  await click(p, "a"); if (await p.getByTestId("scope-row").count()) fail("one selected node shows several Timeline rows");
+  await keys(p, "Control+a"); await p.waitForTimeout(300); const rows = await p.getByTestId("scope-row").count();
+  if (rows < 2 || rows > 8) fail(`Timeline rows with all selected: ${rows} (expected 2..8)`);
+  await p.getByTestId("scope-row").first().getByRole("button").first().click(); await p.waitForTimeout(150);
+  if ((await p.getByTestId("scope-row").first().getAttribute("data-testid")) !== "scope-row") fail("row vanished");
+  // load: frames per second with 1, 4 and 8 rows (printed, informational; fails only if the page nearly freezes)
+  const fps = async () => p.evaluate(() => new Promise((res) => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 1500) requestAnimationFrame(f); else res(Math.round((n * 1000) / (performance.now() - t0))); }; requestAnimationFrame(f); }));
+  const f8 = await fps(); await p.keyboard.press("Escape"); await click(p, "a"); await p.waitForTimeout(300); const f1 = await fps();
+  console.log(`timeline load (headless, software rendering): 1 node ${f1} fps, 8 rows ${f8} fps`);
+  if (f8 < 5) fail(`8 Timeline rows: only ${f8} fps`);
+});
+
 await guard("mute-and-reroute", async () => {
   const p = await open(1440, 900); await loadTG(p);
   await clickBody(p, "c1"); await keys(p, "m");
