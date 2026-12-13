@@ -90,11 +90,11 @@ await guard("scope", async () => {
   const p = await open(1440, 900);
   for (const id of ["lfo", "mix", "param", "w2", "counter"]) {
     await p.locator(`[data-node="${id}"]`).click({ position: { x: 40, y: 10 } }); await p.waitForTimeout(900);
-    const pts = await p.locator("[data-testid=scope-trace]").evaluateAll((els) => els.map((e) => e.getAttribute("points")));
+    const pts = await p.locator("[data-testid=scope-trace]").evaluateAll((els) => els.map((e) => e.getAttribute("d")));
     if (!pts.length) { fail(`scope ${id}: no trace drawn`); continue; }
     if (pts.some((s) => /NaN|Infinity/.test(s))) fail(`scope ${id}: trace contains NaN/Infinity`);
     if (id === "lfo" && pts.length < 2) fail(`scope lfo: ${pts.length} trace(s) for a 16-channel bundle (flat average?)`);
-    if (id === "lfo") { const ys = new Set(pts[0].split(" ").map((q) => q.split(",")[1])); if (ys.size < 5) fail(`scope lfo: first trace is flat (${ys.size} distinct heights)`); }
+    if (id === "lfo") { const ys = new Set([...pts[0].matchAll(/[ML]\S+ (\S+)/g)].map((q) => q[1])); if (ys.size < 5) fail(`scope lfo: first trace is flat (${ys.size} distinct heights)`); }
   }
   await p.close();
 });
