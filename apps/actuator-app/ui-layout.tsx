@@ -17,7 +17,7 @@ import "./vendor/ui-core/ui-web.css";
 export const RESET_EVENT = "nb-reset-layout";
 export const APP_ID = "actuator-lab";
 const SLOTS = ["library", "canvas", "inspector", "scope"] as const;
-const TITLES: Record<(typeof SLOTS)[number], string> = { library: "Library", canvas: "Canvas", inspector: "Inspector", scope: "Scope" };
+const TITLES: Record<(typeof SLOTS)[number], string> = { library: "Library", canvas: "Canvas", inspector: "Inspector", scope: "Timeline" };
 const ICONS: Record<(typeof SLOTS)[number], string> = { library: "☰", canvas: "⧉", inspector: "⚙", scope: "∿" };
 const area = (tab: string) => ({ tabs: [{ id: `t-${tab}`, kind: tab }], active: 0, collapsed: false });
 /** Standard arrangement: [library | canvas | inspector] over scope. */

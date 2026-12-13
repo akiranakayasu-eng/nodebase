@@ -97,6 +97,10 @@ await guard("move-add-group", async () => {
   await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift"); await keys(p, "Control+g");
   if (await nodeCount(p) !== n0 - 1) fail(`Ctrl+G group: ${n0} → ${await nodeCount(p)}`);
   await keys(p, "Control+z"); if (await nodeCount(p) !== n0) fail("undo of grouping did not restore the nodes");
+  // the top-bar Group button must do the same as Ctrl+G
+  await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift"); await p.locator("[title^='選択をグループにまとめる'], [title^='Group selection']").first().click(); await p.waitForTimeout(200);
+  if (await nodeCount(p) !== n0 - 1) fail(`Group button: ${n0} → ${await nodeCount(p)}`);
+  await keys(p, "Control+z"); if (await nodeCount(p) !== n0) fail("undo of the Group button did not restore the nodes");
   await p.close();
 });
 
@@ -126,7 +130,7 @@ await guard("layout-reset-and-menu", async () => {
   const p = await open(1440, 900);
   const tabs = async () => (await p.locator(".uw-tab").allInnerTexts()).map((t) => t.trim());
   const std = await tabs();
-  for (const k of ["Library", "Canvas", "Inspector", "Scope"]) if (std.filter((t) => t === k).length !== 1) fail(`start layout has ${std.filter((t) => t === k).length} x ${k}, expected 1 (tabs: ${std.join(",")})`);
+  for (const k of ["Library", "Canvas", "Inspector", "Timeline"]) if (std.filter((t) => t === k).length !== 1) fail(`start layout has ${std.filter((t) => t === k).length} x ${k}, expected 1 (tabs: ${std.join(",")})`);
   const visibleSplit = await p.locator(".uw-area .uw-add:visible").count(); if (visibleSplit) fail(`${visibleSplit} Split/Join/Swap controls are shown without opening the ⋯ menu`);
   if ((await p.locator(".uw-more-btn:not(.uw-kind-btn)").count()) < 4) fail("each area should have one ⋯ menu button");
   for (let i = 0; i < 4; i++) { await p.locator(".uw-more-btn:not(.uw-kind-btn)").nth(i).click(); await p.waitForTimeout(100);
