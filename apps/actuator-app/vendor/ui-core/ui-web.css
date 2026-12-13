@@ -89,7 +89,7 @@
 
 .uw-tab-list {
   flex: 1 1 6rem;
-  min-inline-size: 4rem; /* the buttons at its right scroll away before the tab names shrink below this */
+  min-inline-size: 0; /* with panel buttons see below; the buttons at its right scroll away before the tab names shrink below this */
   align-self: stretch;
   overflow-x: auto;
   scrollbar-width: none;
@@ -436,6 +436,8 @@
 /* panel actions: buttons at the right of the tab row. When they do not fit, only they scroll sideways (wheel / Shift+wheel / Ctrl+wheel);
    a faint fade marks the hidden side. */
 .uw-pa-inline { display: flex; align-items: center; gap: 0.125rem; flex: 0 1 auto; min-inline-size: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; margin-inline: 0.25rem; }
+.uw-pa-inline[hidden] { display: none; }
+.uw-tab-list:has(+ .uw-pa-inline:not([hidden])) { min-inline-size: 4rem; }
 .uw-pa-inline::-webkit-scrollbar { display: none; }
 .uw-pa-inline.uw-fade-end { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.25rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 1.25rem), transparent); }
 .uw-pa-inline.uw-fade-start { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 1.25rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 1.25rem), transparent); }

@@ -694,6 +694,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     const h = actionHosts.get(path);
     if (!h) return;
     h.inline.textContent = '';
+    h.inline.hidden = true; // no actions: no column at all (no margin, no gap), so narrow headers keep their old width
     const a = nodeAt(layout.root, path);
     const tab = a && a.tabs[a.active];
     const def = tab !== undefined ? panels.get(kindOf(tab)) : undefined;
@@ -711,6 +712,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       if (act.disabled) b.disabled = true; else b.onclick = go;
       h.inline.append(b);
     }
+    h.inline.hidden = !h.inline.children.length;
   }
   function refreshPanelActions() { for (const path of actionHosts.keys()) fillActions(path); for (const h of actionHosts.values()) fadeActions(h.inline); }
   let tabMenu = null;
