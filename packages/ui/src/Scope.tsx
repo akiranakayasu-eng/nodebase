@@ -5,7 +5,7 @@ export const SCOPE_LEN = 300;
 /** One parameter of the selected node: its current value and, when automated, its keys `[time(s), value]`. */
 export interface ScopeParam { name: string; value: unknown; keys?: [number, number][] }
 
-export function Scope({ values, label, info, fill, params = [], onSetParam }: { values: number[][]; label: string; info: DebugInfo; fill?: boolean; params?: ScopeParam[]; onSetParam?(name: string, value: unknown): void }) {
+export function Scope({ values, label, info, fill, params = [], onSetParam, onMoveKey }: { values: number[][]; label: string; info: DebugInfo; fill?: boolean; params?: ScopeParam[]; onSetParam?(name: string, value: unknown): void; onMoveKey?(name: string, index: number, time: number): void }) {
   const W = 900, H = 90;
   const flat = values.flat(); const lo = Math.min(...flat, 0), hi = Math.max(...flat, 1e-9), span = hi - lo || 1;
   const chs = values[0]?.length ?? 0;
@@ -35,7 +35,10 @@ export function Scope({ values, label, info, fill, params = [], onSetParam }: { 
               : <span style={{ fontVariantNumeric: "tabular-nums", color: kindColor }}>{isNum ? Number((p.value as number).toFixed(3)) : String(p.value)}</span>}
             <svg viewBox="0 0 100 10" preserveAspectRatio="none" style={{ width: "100%", height: 14, background: "var(--nb-bg)", borderRadius: 4 }}>
               {ks.length > 0 && <line x1={Math.min(100, ((sec - t0) / (t1 - t0)) * 100)} x2={Math.min(100, ((sec - t0) / (t1 - t0)) * 100)} y1={0} y2={10} stroke="var(--nb-fg)" strokeWidth={0.8} />}
-              {ks.map(([t], i) => <rect key={i} x={((t - t0) / (t1 - t0)) * 100 - 1.2} y={3.5} width={2.4} height={3} transform={`rotate(45 ${((t - t0) / (t1 - t0)) * 100} 5)`} fill={kindColor} />)}
+              {ks.map(([t], i) => <rect key={i} data-testid="scope-key" style={{ cursor: "ew-resize" }} x={((t - t0) / (t1 - t0)) * 100 - 1.6} y={3} width={3.2} height={4} transform={`rotate(45 ${((t - t0) / (t1 - t0)) * 100} 5)`} fill={kindColor}
+                onPointerDown={(e) => { const el = e.currentTarget as SVGRectElement; const svg = el.ownerSVGElement!; el.setPointerCapture(e.pointerId);
+                  const move = (ev: PointerEvent) => { const r = svg.getBoundingClientRect(); const f = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)); onMoveKey?.(p.name, i, t0 + f * (t1 - t0)); };
+                  const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); }; el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); }}><title>キーを左右にドラッグして時間を変える / drag to change the time</title></rect>)}
             </svg>
           </div>;
         })}

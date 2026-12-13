@@ -103,6 +103,12 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
       push({ label: "setKey", t: now(), do: () => { n.tracks = { ...(n.tracks ?? {}), [param]: withKey(had ?? [], k) }; },
         undo: () => { if (!hadTracks) delete n.tracks; else { const t = { ...n.tracks! }; if (had) t[param] = had; else delete t[param]; n.tracks = t; } } });
     },
+    /** Move one key to another time (its value stays). Dragging merges into one undo step. */
+    moveKey(id: string, param: string, index: number, time: number) {
+      const n = node(id); const keys = n?.tracks?.[param]; if (!n || !keys || !keys[index]) return;
+      const before = keys; const moved = withKey(keys.filter((_, i) => i !== index), [Math.max(0, time), keys[index][1]] as Key);
+      push({ label: "moveKey", key: `k:${id}:${param}:${index}`, t: now(), do: () => { n.tracks = { ...(n.tracks ?? {}), [param]: moved }; }, undo: () => { n.tracks = { ...(n.tracks ?? {}), [param]: before }; } });
+    },
     /** Remove one key (by index) from a track; an empty track disappears. */
     removeKey(id: string, param: string, index: number) {
       const n = node(id); const keys = n?.tracks?.[param]; if (!n || !keys || !keys[index]) return;

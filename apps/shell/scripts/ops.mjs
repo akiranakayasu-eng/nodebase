@@ -262,6 +262,17 @@ await guard("scope-shows-parameters", async () => {
   await p.close();
 });
 
+await guard("drag-key-diamond", async () => {
+  const p = await open(1440, 900); await loadTG(p); await click(p, "a"); await p.waitForTimeout(300);
+  await p.getByTestId("key-value").click(); await p.waitForTimeout(1500); await p.getByTestId("key-value").click(); await p.waitForTimeout(300);
+  const ks = p.getByTestId("scope-key"); if ((await ks.count()) < 2) { fail(`expected 2 keys in the scope row, found ${await ks.count()}`); await p.close(); return; }
+  const k0 = ks.first(); const bx = await k0.boundingBox(); const x0 = await k0.getAttribute("x");
+  await p.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await p.mouse.down(); await p.mouse.move(bx.x + bx.width / 2 + 60, bx.y + bx.height / 2, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(250);
+  const moved = await p.getByTestId("scope-key").evaluateAll((els) => els.map((e) => Number(e.getAttribute("x"))));
+  if (moved.every((x) => Math.abs(x - Number(x0)) < 0.2)) fail(`dragging a key diamond did not move any key (x ${x0} → ${moved.join(",")})`);
+  await keys(p, "Control+z"); await keys(p, "Control+z"); await p.close();
+});
+
 await b.close(); srv.close();
 fails.push(...[...new Set(errors)].slice(0, 10).map((e) => `console/page error ${e}`));
 console.log(JSON.stringify({ failCount: fails.length }));
