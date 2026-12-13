@@ -1,6 +1,6 @@
 import { useLang, startDomTranslation } from "./i18n";
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { createEngine, createHistory, createHost, expandGroups, expandGroupsEx, groupPorts, type Graph, type Registry, type HostEvent, type JobFn } from "../../core/src";
+import { GROUP_PREFIX, createEngine, createHistory, createHost, expandGroups, expandGroupsEx, groupPorts, type Graph, type Registry, type HostEvent, type JobFn } from "../../core/src";
 import { DebugPanel, type DebugInfo } from "./DebugPanel";
 import { clear, type Selection } from "../../ui-model/src";
 import { RfCanvas as NodeEditor } from "./RfCanvas";
@@ -72,6 +72,8 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   useEffect(() => host.api.on((e) => setLog((l) => [...l.slice(-99), e])), [host]);
   useEffect(() => host.api.on((e: HostEvent) => { if (e.type === "mode") setMode(e.mode); }), [host]);
   const doGroup = (list?: string[]) => { const ids = list ?? [...selection]; if (ids.length === 0) return; const t = Date.now().toString(36); const inst = history.groupNodes(ids, `g${t}`, `grp${t}`); if (inst) setSelection(new Set([inst]) as typeof selection); force(); };
+  const doUngroup = (list?: string[]) => { const ids = (list ?? [...selection]).filter((id) => graph.nodes.find((n) => n.id === id)?.type.startsWith(GROUP_PREFIX)); if (!ids.length) return; const out: string[] = []; history.batch("ungroup", () => { for (const id of ids) out.push(...(history.ungroupNode(id) ?? [])); }); setSelection(new Set(out) as typeof selection); force(); };
+  const canUngroup = [...selection].some((id) => graph.nodes.find((n) => n.id === id)?.type.startsWith(GROUP_PREFIX));
   const [notice, setNotice] = useState<string | null>(null); const noticeT = useRef<number | undefined>(undefined);
   const say = (t: string) => { setNotice(t); window.clearTimeout(noticeT.current); noticeT.current = window.setTimeout(() => setNotice(null), 3500); };
   const doUndo = (redo: boolean) => { if (undoRedo) undoRedo(redo); else if (redo) history.redo(); else history.undo(); force(); };
@@ -86,7 +88,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "v") { e.preventDefault(); const ids = pasteClip(graph, history); if (ids.length) { setSelection(new Set(ids) as typeof selection); force(); } }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d" && selection.size) { e.preventDefault(); const ids = duplicateSelection(graph, history, selection); if (ids.length) { setSelection(new Set(ids) as typeof selection); force(); } }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") { e.preventDefault(); setSelection(new Set(graph.nodes.map((n) => n.id)) as typeof selection); }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "g" && selection.size > 0) { e.preventDefault(); doGroup(); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "g" && selection.size > 0) { e.preventDefault(); if (e.shiftKey) doUngroup(); else doGroup(); }
       if (e.key === "Delete" || e.key === "Backspace") { history.batch("delete", () => { for (const id of selection) history.removeNode(id); }); setSelection(clear()); force(); }
     };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
@@ -104,6 +106,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
         { id: "duplicate", label: "複製 / Duplicate", run: () => { const n = duplicateSelection(graph, history, new Set(ids) as typeof selection); if (n.length) { setSelection(new Set(n) as typeof selection); force(); } } },
         { id: "mute", label: muted ? "ミュートを解除 / Unmute" : "ミュート / Mute", run: () => { history.batch("mute", () => { for (const id of ids) history.setParam(id, "$mute", !muted); }); force(); } },
         { id: "group", label: "グループにする / Group", run: () => doGroup(ids) },
+        ...(ids.some((id) => graph.nodes.find((n) => n.id === id)?.type.startsWith(GROUP_PREFIX)) ? [{ id: "ungroup", label: "グループを解除 / Ungroup", run: () => doUngroup(ids) }] : []),
         { id: "delete", label: "削除 / Delete", danger: true, sep: true, run: doDel },
       );
     } else if (t.kind === "edge") {
@@ -159,7 +162,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
     <div style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif" } as React.CSSProperties}>
       <style>{`.nb-side{padding:8px 12px;display:flex;flex-direction:column;gap:6px;font-size:13px}.nb-side button{padding:6px 12px;border-radius:8px;border:1px solid var(--nb-line);background:var(--nb-bg);color:var(--nb-fg);cursor:pointer;text-align:left}.nb-side button:hover:not(:disabled){border-color:var(--nb-accent)}.nb-side button:disabled{opacity:.45;cursor:default}.nb-side svg{color:var(--nb-accent);background:var(--nb-bg);border-radius:8px}`}</style>
       {openError && <div data-testid="open-error" role="alert" style={{ ...card, padding: "8px 12px", color: "var(--nb-warn)", flexShrink: 0 }}>ファイルを開けませんでした / Could not open the file: {openError} <button onClick={() => setOpenError(null)} style={{ marginLeft: 8, background: "none", border: "1px solid var(--nb-line)", color: "var(--nb-fg)", borderRadius: 6, cursor: "pointer" }}>×</button></div>}
-      <div style={card}><TopBar onUndo={() => doUndo(false)} onRedo={() => doUndo(true)} extra={toolbarExtra} onStopAll={() => setRunning(false)} onGroup={() => doGroup()} canGroup={selection.size > 0} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph).then((ok) => { if (ok) say("保存しました / Saved"); })} onOpen={async () => { try { const g = await openFromFile(); if (g) { replaceGraph(graph, g); setSelection(clear()); setRev((n) => n + 1); window.dispatchEvent(new Event("nodebase:graph-replaced")); setOpenError(null); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} /></div>
+      <div style={card}><TopBar onUndo={() => doUndo(false)} onRedo={() => doUndo(true)} extra={toolbarExtra} onStopAll={() => setRunning(false)} onGroup={() => doGroup()} canGroup={selection.size > 0} onUngroup={() => doUngroup()} canUngroup={canUngroup} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph).then((ok) => { if (ok) say("保存しました / Saved"); })} onOpen={async () => { try { const g = await openFromFile(); if (g) { replaceGraph(graph, g); setSelection(clear()); setRev((n) => n + 1); window.dispatchEvent(new Event("nodebase:graph-replaced")); setOpenError(null); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} /></div>
       {layout ? <div style={{ flex: 1, minHeight: 0, position: "relative" }}>{layout(slots)}</div> : <>
         <div style={{ display: "flex", gap: 8, flex: 1, minHeight: 0 }}>
           <div style={{ ...card, width: 220 }}>{slots.library}</div>

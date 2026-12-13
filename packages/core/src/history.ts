@@ -149,6 +149,36 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
         undo: () => { graph.nodes = oldNodes.slice(); graph.edges = oldEdges.slice(); (graph.groups as GroupDef[]).splice((graph.groups as GroupDef[]).indexOf(def), 1); } });
       return instanceId;
     },
+    /**
+     * Ungroup: replace a group instance with its inner nodes (one undo step). Inner nodes keep their ids unless one is taken (then a number is added),
+     * take this instance's overridden parameters, are placed around where the instance sat, and the outside lines are connected to the inner ports again.
+     * Returns the new node ids, or undefined when the node is not a group instance.
+     */
+    ungroupNode(instanceId: string): string[] | undefined {
+      const inst = node(instanceId); if (!inst || !inst.type.startsWith(GROUP_PREFIX)) return undefined;
+      const def = (graph.groups as GroupDef[]).find((g) => g.id === inst.type.slice(GROUP_PREFIX.length)); if (!def) return undefined;
+      const taken = new Set(graph.nodes.filter((n) => n.id !== instanceId).map((n) => n.id));
+      const rename = new Map<string, string>();
+      for (const n of def.nodes) { let id = n.id, i = 2; while (taken.has(id)) id = `${n.id}${i++}`; taken.add(id); rename.set(n.id, id); }
+      const cx = def.nodes.reduce((a, n) => a + n.pos[0], 0) / Math.max(1, def.nodes.length), cy = def.nodes.reduce((a, n) => a + n.pos[1], 0) / Math.max(1, def.nodes.length);
+      const nodes: NodeData[] = def.nodes.map((n) => {
+        const params = { ...n.params };
+        for (const [k, v] of Object.entries(inst.params)) { const i = k.indexOf("."); if (i > 0 && k.slice(0, i) === n.id) params[k.slice(i + 1)] = v; }
+        return { ...n, id: rename.get(n.id)!, params, pos: [n.pos[0] - cx + inst.pos[0], n.pos[1] - cy + inst.pos[1]] as [number, number] };
+      });
+      const inner: EdgeData[] = def.edges.map((e) => ({ from: [rename.get(e.from[0])!, e.from[1]] as [string, string], to: [rename.get(e.to[0])!, e.to[1]] as [string, string] }));
+      const outer: EdgeData[] = [];
+      for (const e of graph.edges) {
+        if (e.to[0] === instanceId) { const p = def.inputs.find((i) => i.name === e.to[1]); if (p) outer.push({ from: e.from, to: [rename.get(p.node)!, p.port] }); }
+        else if (e.from[0] === instanceId) { const p = def.outputs.find((o) => o.name === e.from[1]); if (p) outer.push({ from: [rename.get(p.node)!, p.port], to: e.to }); }
+      }
+      const oldNodes = graph.nodes.slice(); const oldEdges = graph.edges.slice(); const oldGroups = (graph.groups as GroupDef[]).slice();
+      const stillUsed = graph.nodes.some((n) => n.id !== instanceId && n.type === inst.type);
+      push({ label: "ungroupNodes", t: now(),
+        do: () => { graph.nodes = oldNodes.filter((n) => n.id !== instanceId).concat(nodes); graph.edges = oldEdges.filter((e) => e.from[0] !== instanceId && e.to[0] !== instanceId).concat(inner, outer); if (!stillUsed) graph.groups = oldGroups.filter((g) => g !== def); },
+        undo: () => { graph.nodes = oldNodes.slice(); graph.edges = oldEdges.slice(); graph.groups = oldGroups.slice(); } });
+      return nodes.map((n) => n.id);
+    },
     /** The shared undo sequence dropped this owner's oldest step (capacity): forget it here too. */
     dropOldest() { done.shift(); },
     undo() { const c = done.pop(); if (c) { c.undo(); undone.push(c); } },

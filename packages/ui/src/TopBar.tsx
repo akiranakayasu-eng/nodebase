@@ -7,7 +7,7 @@ const modes: { id: "sim" | "device" | "both"; label: string; tip: string }[] = [
 const L = (ja: string, en: string) => <>{tr(ja, en)}</>;
 
 /** Top bar: simulation/device/both switch and an always-visible Stop All. */
-export function TopBar({ onUndo, onRedo, extra, host, mode, onSave, onOpen, running, onToggle, onStep, theme, onTheme, onGroup, canGroup, onStopAll }: { onUndo?(): void; onRedo?(): void; extra?: React.ReactNode; onStopAll?(): void; onGroup?(): void; canGroup?: boolean; theme?: string; onTheme?(): void; host: Host; mode: "sim" | "device" | "both"; onSave?(): void; onOpen?(): void; running?: boolean; onToggle?(): void; onStep?(): void }) {
+export function TopBar({ onUndo, onRedo, extra, host, mode, onSave, onOpen, running, onToggle, onStep, theme, onTheme, onGroup, canGroup, onUngroup, canUngroup, onStopAll }: { onUndo?(): void; onRedo?(): void; extra?: React.ReactNode; onStopAll?(): void; onGroup?(): void; canGroup?: boolean; onUngroup?(): void; canUngroup?: boolean; theme?: string; onTheme?(): void; host: Host; mode: "sim" | "device" | "both"; onSave?(): void; onOpen?(): void; running?: boolean; onToggle?(): void; onStep?(): void }) {
   useLang();
   const btn = { padding: "6px 12px", color: "var(--nb-fg)", background: "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer", whiteSpace: "nowrap" } as const;
   return (
@@ -26,6 +26,7 @@ export function TopBar({ onUndo, onRedo, extra, host, mode, onSave, onOpen, runn
       {onOpen && <button style={btn} onClick={onOpen} title="ファイルを開く / Open a file">{L("開く", "Open")}</button>}
       {onSave && <button style={btn} onClick={onSave} title="ファイルに保存 / Save to a file">{L("保存", "Save")}</button>}
       <button title="選択をグループにまとめる / Group selection (Ctrl+G)" disabled={!canGroup} onClick={onGroup} style={{ ...btn, cursor: canGroup ? "pointer" : "default", opacity: canGroup ? 1 : 0.4 }}>{L("⧉ グループ", "Group")}</button>
+      <button title="グループを解除して、中のノードを取り出す / Ungroup: take the inner nodes out (Ctrl+Shift+G)" data-testid="ungroup" disabled={!canUngroup} onClick={onUngroup} style={{ ...btn, cursor: canUngroup ? "pointer" : "default", opacity: canUngroup ? 1 : 0.4 }}>{L("⧈ 解除", "Ungroup")}</button>
       <button title="すべて止める（シミュレーションと機器） / Stop everything" onClick={() => { host.send({ type: "stopAll" }); onStopAll?.(); }} style={{ whiteSpace: "nowrap", padding: "6px 16px", fontWeight: 700, color: "var(--nb-on-warn)", background: "var(--nb-warn)", border: "none", borderRadius: 6, cursor: "pointer" }}>{L("■ 全停止", "Stop all")}</button>
     </div>
   );

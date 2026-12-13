@@ -81,3 +81,23 @@ d3("onStep / dropOldest (one shared undo)", () => {
     h.dropOldest(); e3(h.size).toBe(1);
   });
 });
+
+import { describe as d4, it as i4, expect as e4 } from "vitest";
+import { createHistory as ch4 } from "../src";
+d4("ungroupNode", () => {
+  i4("puts the inner nodes and lines back, applies instance overrides, undoes in one step", () => {
+    const g: any = { schemaVersion: 1, plugins: [], assets: [], groups: [],
+      nodes: [{ id: "a", type: "std.const", pos: [0, 0], params: {} }, { id: "b", type: "std.add", pos: [100, 0], params: { x: 1 } }, { id: "c", type: "std.mul", pos: [200, 0], params: {} }],
+      edges: [{ from: ["a", "out"], to: ["b", "a"] }, { from: ["b", "out"], to: ["c", "a"] }] };
+    const h = ch4(g);
+    h.groupNodes(["b"], "G", "gi"); h.setParam("gi", "b.x", 7);
+    const ids = h.ungroupNode("gi");
+    e4(ids).toEqual(["b"]);
+    e4(g.nodes.map((n: any) => n.id).sort()).toEqual(["a", "b", "c"]);
+    e4(g.nodes.find((n: any) => n.id === "b").params.x).toBe(7);
+    e4(g.edges.length).toBe(2); e4(g.groups.length).toBe(0);
+    e4(g.edges.some((x: any) => x.from[0] === "a" && x.to[0] === "b" && x.to[1] === "a")).toBe(true);
+    h.undo(); e4(g.nodes.some((n: any) => n.id === "gi")).toBe(true); e4(g.groups.length).toBe(1);
+    e4(h.ungroupNode("a")).toBeUndefined();
+  });
+});
