@@ -300,8 +300,20 @@ await guard("build-version-shown", async () => {
   if (!/^[0-9a-f]{7}\+? · ui-core \d+\.\d+\.\d+$/.test(t.trim()) && !/^dev\+? · ui-core \d+\.\d+\.\d+$/.test(t.trim())) fail(`the top bar does not show the build (commit · ui-core version): "${t}"`);
 });
 
+await guard("inspector-tabs", async () => {
+  const p = await open(1440, 900);
+  const vis = async (t) => p.getByTestId(t).isVisible();
+  if (!(await vis("side-tab-inspector")) || !(await vis("side-tab-debug")) || !(await vis("side-tab-tools"))) fail("right column should show Inspector / Debug / Tools tabs");
+  if (await p.getByTestId("debug-panel").isVisible()) fail("Debug content should be hidden while the Inspector tab is selected");
+  await p.getByTestId("side-tab-debug").click(); await p.waitForTimeout(150);
+  if (!(await p.getByTestId("debug-panel").isVisible())) fail("Debug tab did not show the debug panel");
+  await p.reload(); await p.waitForTimeout(800);
+  if (!(await p.getByTestId("debug-panel").isVisible())) fail("the chosen tab should be remembered after reload");
+  await p.close();
+});
+
 await guard("plugin-panels-reachable", async () => {
-  const p = await open(1440, 900); const t = await p.locator("body").innerText();
+  const p = await open(1440, 900); await p.getByTestId("side-tab-tools").click(); await p.waitForTimeout(200); const t = await p.locator("body").innerText();
   for (const w of ["Bench", "SMA A", "SMA B", "SMA C", "LED"]) if (!t.includes(w)) fail(`a plugin panel (Bench) is not shown: "${w}" is missing from the page`);
 });
 
