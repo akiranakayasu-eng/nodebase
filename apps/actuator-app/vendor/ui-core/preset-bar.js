@@ -1,3 +1,4 @@
+import { langOf, pick } from './lang.js';
 // A small bar for layout presets: one button per preset (the active one highlighted), plus Save as…, Update, Rename, Delete,
 // Export and Import. DOM only; the host decides how a layout is applied (read it back through core.loadLayout) and read.
 // createPresetBar({ presets, root, getLayout, apply, notify? }) -> { redraw() }
@@ -9,7 +10,7 @@ export function createPresetBar({ presets, root, getLayout, apply, notify = () =
   const use = (id) => { const l = presets.get(id); if (!l) return; presets.setActive(id); apply(l); redraw(); };
   function button(label, ja, en, onclick, extra = '') {
     const b = el('button', 'uw-preset-btn ' + extra, label);
-    b.type = 'button'; b.title = `${ja} / ${en}`; b.setAttribute('aria-label', `${ja} / ${en}`);
+    b.type = 'button'; const t = pick(langOf(root), ja, en); b.title = t; b.setAttribute('aria-label', t);
     b.onclick = onclick; return b;
   }
   function download(name, text) {

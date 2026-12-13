@@ -1,3 +1,4 @@
+import { langOf, pick } from './lang.js';
 // Command palette: a search box over a list of commands (type, ↑↓, Enter, Esc). App-neutral: the host supplies the commands.
 // createCommandPalette({ doc, commands, keys? }) -> { open(), close(), destroy() }
 //   commands(): [{ id, label, hint?, disabled? , run() }] — called each time the palette opens, so availability is current.
@@ -21,7 +22,9 @@ export function searchCommands(list, query) {
   return scored.sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
 }
 
-export function createCommandPalette({ doc, commands, keys = true, placeholder = 'コマンドを検索 / Search commands…' }) {
+export function createCommandPalette({ doc, commands, keys = true, placeholder }) {
+  const lg = () => langOf(doc.documentElement);
+  const ph = () => placeholder ?? pick(lg(), 'コマンドを検索…', 'Search commands…');
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   let back = null, prevFocus = null;
   function close() {
@@ -36,12 +39,12 @@ export function createCommandPalette({ doc, commands, keys = true, placeholder =
     let shown = all, sel = 0;
     back = el('div', 'uw-palette-back');
     const box = el('div', 'uw-palette'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Command palette');
-    const input = el('input', 'uw-palette-input'); input.type = 'text'; input.placeholder = placeholder; input.setAttribute('aria-label', placeholder);
+    const input = el('input', 'uw-palette-input'); input.type = 'text'; input.placeholder = ph(); input.setAttribute('aria-label', ph());
     const list = el('ul', 'uw-palette-list'); list.setAttribute('role', 'listbox');
     const run = (c) => { if (!c || c.disabled) return; close(); c.run(); };
     const paint = () => {
       list.textContent = '';
-      if (!shown.length) { list.append(el('li', 'uw-palette-empty', '見つかりません / No match')); return; }
+      if (!shown.length) { list.append(el('li', 'uw-palette-empty', pick(lg(), '見つかりません', 'No match'))); return; }
       shown.forEach((c, i) => {
         const li = el('li', 'uw-palette-item'); li.setAttribute('role', 'option');
         li.setAttribute('aria-selected', String(i === sel)); if (c.disabled) li.setAttribute('aria-disabled', 'true');

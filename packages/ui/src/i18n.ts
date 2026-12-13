@@ -9,7 +9,7 @@ const KEY = "nodebase-lang";
 const read = (): Lang => { try { const v = localStorage.getItem(KEY); return v === "ja" || v === "both" ? v : "en"; } catch { return "en"; } };
 let lang: Lang = read();
 const subs = new Set<() => void>();
-const mark = () => { if (typeof document !== "undefined") { document.documentElement.dataset.nbLang = lang; document.documentElement.lang = lang === "ja" ? "ja" : "en"; } };
+const mark = () => { if (typeof document !== "undefined") { document.documentElement.dataset.nbLang = lang; document.documentElement.dataset.uwLang = lang; /* ui-core reads data-uw-lang (en | ja | both) */ document.documentElement.lang = lang === "ja" ? "ja" : "en"; } };
 mark();
 export const getLang = (): Lang => lang;
 export function setLang(l: Lang): void { lang = l; try { localStorage.setItem(KEY, l); } catch { /* private mode */ } mark(); translateDom(document.body); subs.forEach((f) => f()); }

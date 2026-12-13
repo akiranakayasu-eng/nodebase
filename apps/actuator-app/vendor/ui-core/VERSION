@@ -1,1 +1,1 @@
-ui-core 0861bf6 (main) 0.10.2 (wasm: 0.10.0 と同じ・CI run 49066946793、コアの変更なし)。改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading
+ui-core 677da85 (main) 0.12.0 (wasm: 0.10.0 と同じ・CI run 49066946793、コアの変更なし)。改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading

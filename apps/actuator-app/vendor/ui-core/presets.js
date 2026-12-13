@@ -4,7 +4,7 @@
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
-export function createPresets({ storage, key = 'uiweb.presets', standard, standardName = '標準 / Standard' }) {
+export function createPresets({ storage, key = 'uiweb.presets', standard, standardName = 'Standard' }) {
   let state = { version: 1, presets: [], active: 'standard' };
   try {
     const raw = storage && storage.getItem(key);
@@ -15,7 +15,7 @@ export function createPresets({ storage, key = 'uiweb.presets', standard, standa
   } catch { /* unreadable storage: start empty, never throw */ }
   const persist = () => { try { storage && storage.setItem(key, JSON.stringify(state)); } catch { /* quota etc.: keep working in memory */ } };
   const uniqueName = (name) => {
-    const base = String(name || '').trim() || '配置 / Layout';
+    const base = String(name || '').trim() || 'Layout';
     const taken = new Set([standardName, ...state.presets.map((p) => p.name)]);
     if (!taken.has(base)) return base;
     for (let i = 2; ; i++) if (!taken.has(`${base} ${i}`)) return `${base} ${i}`;

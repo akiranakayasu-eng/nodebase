@@ -56,11 +56,16 @@ export function clampRatio(ratio, size, minA, minB) {
  * - Narrow windows (root narrower than 640px): areas stack in one column, each a readable height, and the window scrolls.
  * - extraItems: [{ id, icon, ja, en, onSelect(path) }] added at the bottom of every area's \u22ef menu (host actions such as "reset layout").
  */
-export function createRenderer({ core, registry, panels, root, onChange = () => {}, onMaximize = () => {}, layout: initial, context = {}, extraItems = [] }) {
+import { langOf, pick, LANGS } from './lang.js';
+
+export function createRenderer({ core, registry, panels, root, onChange = () => {}, onMaximize = () => {}, layout: initial, context = {}, extraItems = [], lang: langOption }) {
   const doc = root.ownerDocument;
   // the drop band of a window edge is drawn inside root, so root must be a positioning context
   if (doc.defaultView?.getComputedStyle?.(root).position === 'static') root.style.position = 'relative';
   let layout = initial;
+  let lang = LANGS.includes(langOption) ? langOption : LANGS.includes(root.getAttribute?.('data-uw-lang')) ? root.getAttribute('data-uw-lang') : langOf(root);
+  if (LANGS.includes(langOption) || (!root.hasAttribute?.('data-uw-lang') && !root.closest?.('[data-uw-lang]'))) root.setAttribute('data-uw-lang', lang); // English unless the host says otherwise
+  const L = (ja, en) => pick(lang, ja, en); // text for tooltips, aria-labels and <option>
   let maximized = null; // area path shown alone, or null
   // Panel contents stay mounted while their tab stays in the layout (tab id in version 2): dividers, tab
   // switches and menus never remount them, so a panel keeps its own view state (zoom, scroll).
@@ -114,7 +119,9 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     return m;
   }
 
-  const title = (kind) => panels.get(kind)?.title ?? kind;
+  const title = (kind) => (lang === 'ja' ? panels.get(kind)?.titleJa : lang === 'en' ? panels.get(kind)?.titleEn : undefined) ?? panels.get(kind)?.title ?? kind;
+  const titleJa = (kind) => panels.get(kind)?.titleJa ?? panels.get(kind)?.title ?? kind;
+  const titleEn = (kind) => panels.get(kind)?.titleEn ?? panels.get(kind)?.title ?? kind;
   const iconOf = (kind) => panels.get(kind)?.icon ?? '\u25a1';
   const option = (label, value) => Object.assign(el('option', '', label), { value });
 
@@ -240,7 +247,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       const active = i === a.active;
       const t = el('button', 'uw-tab' + (active ? ' active' : ''), title(kind));
       t.type = 'button';
-      t.title = kind;
+      t.title = title(kind);
       t.setAttribute('role', 'tab');
       t.setAttribute('aria-selected', String(active));
       t.tabIndex = active ? 0 : -1;
@@ -300,8 +307,8 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       return r;
     };
     const named = (node, ja, en) => {
-      node.title = `${ja} / ${en}`;
-      node.setAttribute('aria-label', `${ja} / ${en}`);
+      node.title = L(ja, en);
+      node.setAttribute('aria-label', L(ja, en));
       return node;
     };
     const action = (cls, icon, ja, en, op) => {
@@ -317,7 +324,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     const picker = (cls, placeholderJa, placeholderEn, onSelect) => {
       const menu = el('select', cls);
       named(menu, placeholderJa, placeholderEn);
-      menu.append(option(`${placeholderJa} / ${placeholderEn}`, ''));
+      menu.append(option(L(placeholderJa, placeholderEn), ''));
       menu.onchange = () => {
         const value = menu.value;
         menu.value = '';
@@ -345,14 +352,14 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       for (const kind of kinds) {
         const def = registry.find((d) => d.kind === kind) || {};
         const full = def.maxInstances === 1 && inUse(kind);
-        const o = option(full ? `${title(kind)}（すでに開いています / already open）` : title(kind), kind);
+        const o = option(full ? L(`${title(kind)}（すでに開いています）`, `${title(kind)} (already open)`) : title(kind), kind);
         if (full) o.disabled = true;
         kindPick.append(o);
       }
       kindPick.hidden = true;
       // one row: the label, then 4 arrow buttons (right, left, below, above); pick a direction, then the panel type
       const r = el('div', 'uw-row uw-adddirs');
-      r.append(el('span', 'uw-ico', '\uff0b'), el('span', 'uw-adddirs-label', 'パネルを追加 / Add panel'));
+      r.append(el('span', 'uw-ico', '\uff0b'), el('span', 'uw-adddirs-label', L('パネルを追加', 'Add panel')));
       for (const [ax, sd, icon, ja, en] of DIRS) {
         const b = el('button', `${cls(ax, sd)} uw-act uw-dir`);
         // a small box with the side where the new panel goes filled in (drawn in CSS, so it looks the same on every font)
@@ -368,7 +375,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
           axis = ax; side = sd; kindPick.hidden = false; kindPick.focus?.();
           for (const x of dirButtons) { const on = x === b; x.setAttribute('aria-pressed', String(on)); x.className = x.className.replace(' uw-dir-on', '') + (on ? ' uw-dir-on' : ''); }
           const first = kindPick.children?.[0];
-          if (first) first.textContent = `${DIRNAME[dirName][0]}に追加するパネルは？ / Panel to add ${DIRNAME[dirName][1]}?`;
+          if (first) first.textContent = L(`${DIRNAME[dirName][0]}に追加するパネルは？`, `Panel to add ${DIRNAME[dirName][1]}?`);
         };
         r.append(b);
       }
@@ -394,7 +401,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     };
     if (mode === 'header') {
       // the header menu: panel type list, then add / split-out
-      controls.append(el('div', 'uw-head', 'パネルの種類 / Panel type'));
+      controls.append(el('div', 'uw-head', L('パネルの種類', 'Panel type')));
       const current = kindOf(a.tabs[a.active]);
       const where = (kind) => areaPaths(layout.root).find((q) => q !== path && nodeAt(layout.root, q).tabs.some((t) => kindOf(t) === kind));
       for (const kind of kinds.length ? registry.map((d) => d.kind) : []) {
@@ -402,7 +409,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
         const b = el('button', 'uw-kindrow uw-act');
         b.type = 'button';
         b.dataset.kind = kind;
-        b.append(el('span', 'uw-ja', title(kind)), el('span', 'uw-en', kind));
+        b.append(el('span', 'uw-ja', titleJa(kind)), el('span', 'uw-en', titleEn(kind)));
         const op = { type: 'setKind', area: path, index: a.active, kind };
         const allowed = kind === current || (core.canLayoutOp ? core.canLayoutOp({ layout, registry, op }) : true);
         let note = '';
@@ -411,8 +418,8 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
         else if (!allowed) {
           // a kind that may exist only once and is already shown cannot be chosen: close it first (panels move by dragging tabs)
           const other = where(kind);
-          if (other) note = '使用中（どこかで閉じると選べます） / In use: close it first';
-          else note = 'このパネルは必要数が決まっていて変えられません / Required, cannot change';
+          if (other) note = L('使用中（どこかで閉じると選べます）', 'In use: close it first');
+          else note = L('このパネルは必要数が決まっていて変えられません', 'Required, cannot change');
         }
         const refused = !allowed && run === op;
         b.disabled = refused;
@@ -458,7 +465,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       const c = action('uw-close', '\u2715', 'このパネルを閉じる', 'Close this panel', closeOp);
       if (core.canLayoutOp && !core.canLayoutOp({ layout, registry, op: closeOp })) {
         const k = title(kindOf(a.tabs[a.active]));
-        const why = `「${k}」は必要なので閉じられません / "${k}" is required, so it cannot be closed`;
+        const why = L(`「${k}」は必要なので閉じられません`, `"${k}" is required, so it cannot be closed`);
         c.b.disabled = true; c.b.title = why; c.b.append(el('span', 'uw-why', why));
       }
       controls.append(c.r);
@@ -498,7 +505,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   const CORNER_MIN = 24;
   function drawCorner(a, path, box, paths, kinds) {
     const h = el('div', 'uw-corner');
-    h.title = '角をドラッグ: 内側へ＝分割、隣の領域へ＝結合 / Drag the corner: inward = split, into the neighbour = join';
+    h.title = L('角をドラッグ: 内側へ＝分割、隣の領域へ＝結合', 'Drag the corner: inward = split, into the neighbour = join');
     h.setAttribute('aria-hidden', 'true');
     h.onpointerdown = (ev) => {
       ev.preventDefault?.(); ev.stopPropagation?.();
@@ -579,7 +586,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     areaEls.set(path, box);
     fillActions(path);
     fadeActions(pa.inline);
-    areaRO?.observe?.(box);
+    areaRO?.observe?.(box); areaRO?.observe?.(pa.inline);
     if (!a.collapsed) box.append(drawCorner(a, path, box, paths, kinds));
     return box;
   }
@@ -667,7 +674,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     closeTabMenu();
     actionHosts.clear();
     areaRO?.disconnect?.();
-    if (typeof doc.defaultView?.ResizeObserver === 'function') areaRO = new doc.defaultView.ResizeObserver((entries) => { for (const e of entries) { const h = actionHosts.get(e.target.dataset?.path); if (h) fadeActions(h.inline); } });
+    if (typeof doc.defaultView?.ResizeObserver === 'function') areaRO = new doc.defaultView.ResizeObserver((entries) => { for (const e of entries) { const h = actionHosts.get(e.target.dataset?.path ?? e.target.closest?.('.uw-area')?.dataset?.path); if (h) fadeActions(h.inline); } });
     tabButtons.clear();
     areaEls.clear();
     menus = [];
@@ -703,7 +710,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     let list = [];
     try { list = def.actions(ctx) || []; } catch { list = []; }
     for (const act of list) {
-      const name = `${act.ja} / ${act.en}`;
+      const name = L(act.ja, act.en);
       const why = act.disabled ? (act.why || '') : '';
       const tip = why ? `${name} \u2014 ${why}` : name;
       const go = () => { act.run(ctx); refreshPanelActions(); };
@@ -729,14 +736,14 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       if (why) { b.disabled = true; b.append(el('span', 'uw-why', why)); } else b.onclick = () => { closeTabMenu(); run(); };
       menu.append(b); return b;
     };
-    const head = (ja, en) => menu.append(el('div', 'uw-tabmenu-head', `${ja} / ${en}`));
+    const head = (ja, en) => menu.append(el('div', 'uw-tabmenu-head', L(ja, en)));
     const can = (op) => !core.canLayoutOp || core.canLayoutOp({ layout, registry, op });
     const closeOp = { type: 'closeTab', area: path, index };
-    item('uw-tm-close', 'このタブを閉じる', 'Close tab', () => apply(closeOp), can(closeOp) ? null : `「${title(kind)}」は必要なので閉じられません / "${title(kind)}" is required`);
+    item('uw-tm-close', 'このタブを閉じる', 'Close tab', () => apply(closeOp), can(closeOp) ? null : L(`「${title(kind)}」は必要なので閉じられません`, `"${title(kind)}" is required`));
     {
       const dup = { type: 'addTab', area: path, kind };
-      item('uw-tm-dup', 'このタブを複製', 'Duplicate tab', () => apply(dup), can(dup) ? null : `「${title(kind)}」は 1 つしか持てません / Only one "${title(kind)}" is allowed`);
-      item('uw-tm-reopen', '閉じたタブを開き直す', 'Reopen closed tab', () => reopenClosedTab(), closed.length ? null : '閉じたタブがありません / No closed tab');
+      item('uw-tm-dup', 'このタブを複製', 'Duplicate tab', () => apply(dup), can(dup) ? null : L(`「${title(kind)}」は 1 つしか持てません`, `Only one "${title(kind)}" is allowed`));
+      item('uw-tm-reopen', '閉じたタブを開き直す', 'Reopen closed tab', () => reopenClosedTab(), closed.length ? null : L('閉じたタブがありません', 'No closed tab'));
     }
     const n = a.tabs.length;
     if (n > 1) {
@@ -747,7 +754,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
         for (const j of order) if (apply({ type: 'closeTab', area: path, index: j }) && j < keep) keep -= 1;
       };
       item('uw-tm-others', 'ほかのタブを閉じる', 'Close other tabs', () => closeMany(() => true));
-      item('uw-tm-right', '右側のタブを閉じる', 'Close tabs to the right', () => closeMany((j) => j > index), index === n - 1 ? '右にタブがありません / No tab to the right' : null);
+      item('uw-tm-right', '右側のタブを閉じる', 'Close tabs to the right', () => closeMany((j) => j > index), index === n - 1 ? L('右にタブがありません', 'No tab to the right') : null);
     }
     const others = core.kinds(registry, context).filter((k) => k !== kind);
     if (others.length) {
@@ -755,14 +762,14 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       for (const k of others) {
         const op = { type: 'setKind', area: path, index, kind: k };
         const ok = can(op);
-        item('uw-tm-kind', title(k), k, () => apply(op), ok ? null : `「${title(k)}」にはできません（使用中か必要） / Not possible (in use or required)`);
+        item('uw-tm-kind', titleJa(k), titleEn(k), () => apply(op), ok ? null : L(`「${title(k)}」にはできません（使用中か必要）`, 'Not possible (in use or required)'));
       }
     }
     if (n > 1) {
       head('このタブを分けて表示', 'Move this tab out beside');
       for (const [ax, sd, ja, en] of [['h', 'after', '右へ', 'to the right'], ['h', 'before', '左へ', 'to the left'], ['v', 'after', '下へ', 'below'], ['v', 'before', '上へ', 'above']]) {
         const op = { type: 'splitTab', area: path, index, axis: ax, ratio: 0.5, ...(sd === 'before' ? { side: sd } : {}) };
-        item('uw-tm-out', ja, en, () => apply(op), can(op) ? null : '分けられません / Not possible');
+        item('uw-tm-out', ja, en, () => apply(op), can(op) ? null : L('分けられません', 'Not possible'));
       }
     }
     if (areaPaths(layout.root).length > 1 || maximized !== null) {
@@ -808,6 +815,11 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   };
   doc.addEventListener?.('pointerdown', onDocPointer, true);
   doc.addEventListener?.('keydown', onDocKey);
+  function setLang(next) {
+    if (!LANGS.includes(next) || next === lang) return;
+    lang = next; root.setAttribute('data-uw-lang', lang);
+    draw();
+  }
   function destroy() {
     doc.removeEventListener?.('pointerdown', onDocPointer, true);
     doc.removeEventListener?.('keydown', onDocKey);
@@ -837,7 +849,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   let ro;
   if (typeof doc.defaultView?.ResizeObserver === 'function') { ro = new doc.defaultView.ResizeObserver(fit); ro.observe(root); }
   fit();
-  return { get layout() { return layout; }, get maximized() { return maximized; }, setMaximized, reopenClosedTab, refreshPanelActions,
+  return { get layout() { return layout; }, get lang() { return lang; }, setLang, get maximized() { return maximized; }, setMaximized, reopenClosedTab, refreshPanelActions,
     /** Panel Undo / Redo (layout only; the host's own Undo is separate). Return true when something changed. */
     undoLayout: () => stepHistory(past, future, 'undoLayout'),
     redoLayout: () => stepHistory(future, past, 'redoLayout'),
