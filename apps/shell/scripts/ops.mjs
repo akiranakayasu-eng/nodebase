@@ -382,6 +382,20 @@ await guard("place-like-blender", async () => {
   await p.close();
 });
 
+await guard("context-menu-type-to-search", async () => {
+  const p = await open(1440, 900); await loadTG(p); const cv = await p.getByTestId("node-canvas").boundingBox();
+  await p.mouse.click(cv.x + 40, cv.y + cv.height - 60, { button: "right" }); await p.waitForTimeout(200);
+  await p.keyboard.press("r"); await p.waitForTimeout(250);
+  const dlg = p.getByRole("dialog"); if (!(await dlg.count())) fail("typing a letter in the right-click menu should open the node search");
+  else {
+    const input = dlg.locator("input"); if ((await input.inputValue()) !== "r") fail(`the typed letter should be in the search box, found "${await input.inputValue()}"`);
+    await input.pressSequentially("erout", { delay: 30 }); await p.waitForTimeout(150);
+    const first = await dlg.locator("button").first().innerText(); if (!/reroute/i.test(first)) fail(`the best match should be first, found "${first}"`);
+    if (!(await dlg.locator("button b").count())) fail("the matching letters should be highlighted");
+  }
+  await p.close();
+});
+
 await guard("inspector-tabs", async () => {
   const p = await open(1440, 900);
   const vis = async (t) => p.getByTestId(t).isVisible();

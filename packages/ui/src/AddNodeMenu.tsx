@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { typesCompatible } from "../../core/src";
 import type { Graph, Registry } from "../../core/src";
 import type { History, AddFrom, Placing, PlaceOpts } from "./NodeCanvas";
-import { catalog, matches, recentStore, rememberRecent, favorites } from "./nodeCatalog";
+import { catalog, matches, type CatalogEntry, recentStore, rememberRecent, favorites } from "./nodeCatalog";
 
 /** A position near (x, y) where a new node does not sit on top of an existing one (node boxes are about 200 x 210 at most). */
 export function freePos(graph: Graph, x: number, y: number): [number, number] {
@@ -41,14 +41,17 @@ export function placeNode(graph: Graph, registry: Registry, history: History, ty
   return id;
 }
 
+/** The part of `t` that matches the typed text, in bold. */
+function highlight(t: string, q: string): ReactNode { const s = q.trim().toLowerCase(); const i = s ? t.toLowerCase().indexOf(s) : -1; return i < 0 ? t : <>{t.slice(0, i)}<b>{t.slice(i, i + s.length)}</b>{t.slice(i + s.length)}</>; }
+
 /** Search box listing every registered node type (plugins add to this list). */
 const recent = (): string[] => recentStore.get();
 const remember = (t: string) => rememberRecent(t);
 
-export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onChange, from, onPlace }: {
-  graph: Graph; registry: Registry; history: History; at: { x: number; y: number }; screen: { x: number; y: number }; onClose(): void; onChange(): void; from?: AddFrom; onPlace?(p: Placing): void;
+export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onChange, from, onPlace, initialQuery }: {
+  graph: Graph; registry: Registry; history: History; at: { x: number; y: number }; screen: { x: number; y: number }; onClose(): void; onChange(): void; from?: AddFrom; onPlace?(p: Placing): void; initialQuery?: string;
 }) {
-  const [q, setQ] = useState(""); const [hi, setHi] = useState(0);
+  const [q, setQ] = useState(initialQuery ?? ""); const [hi, setHi] = useState(0);
   const all = useMemo(() => [...registry.nodeTypes.keys(), ...(graph.groups as { id: string }[]).map((g) => `group:${g.id}`)].sort(), [registry, graph.groups.length]);
   // flat list in display order: "recent" first (only while not searching), then one block per category (the part before the first dot)
   // when opened by dragging a line from a port: the port's type, and which new ports would accept / feed it
@@ -63,6 +66,12 @@ export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onC
     if (!q) {
       const fav = favorites.get().filter((t) => all.includes(t)); if (fav.length) { out.push({ head: "★ お気に入り / Favourites" }); fav.forEach((type) => out.push({ type })); }
       const r = recent().filter((t) => all.includes(t)); if (r.length) { out.push({ head: "最近使った / Recent" }); r.forEach((type) => out.push({ type })); }
+    }
+    if (q.trim()) { // typed: one list, best match first (name starts with it, then a word starts with it, then it is somewhere in the name, then only tags / category)
+      const s = q.trim().toLowerCase();
+      const score = (e: CatalogEntry) => { const names = [e.name.toLowerCase(), e.type.toLowerCase(), (e.type.split(".").pop() ?? "").toLowerCase()]; if (names.some((n) => n.startsWith(s))) return 0; if (names.some((n) => n.split(/[\s._\-/]+/).some((w) => w.startsWith(s)))) return 1; if (names.some((n) => n.includes(s))) return 2; return 3; };
+      const ranked = f.map((t) => byType.get(t)!).sort((a, b) => score(a) - score(b) || a.type.localeCompare(b.type));
+      return ranked.map((e) => ({ type: e.type }));
     }
     const cats = new Map<string, string[]>(); for (const t of f) { const k = byType.get(t)?.path.join(" / ") ?? "Other"; (cats.get(k) ?? cats.set(k, []).get(k)!).push(t); }
     for (const [k, list] of cats) { out.push({ head: k }); list.forEach((type) => out.push({ type })); }
@@ -94,7 +103,7 @@ export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onC
       {rows.map((r, i) => {
         if (r.head) return <div key={"h" + i} style={{ padding: "var(--nb-space-2) var(--nb-space-3) var(--nb-space-1)", fontSize: 11, textTransform: "uppercase", color: "var(--nb-muted)" }}>{r.head}</div>;
         n++; const sel = n === hi; const t = r.type!;
-        return <button key={t + i} data-hi={sel} aria-selected={sel} onMouseEnter={() => setHi(items.indexOf(t))} onClick={() => add(t)} style={{ display: "block", width: "100%", textAlign: "left", padding: "var(--nb-space-2) var(--nb-space-3)", background: sel ? "var(--nb-accent)" : "none", border: "none", color: sel ? "var(--nb-on-accent)" : "var(--nb-fg)", cursor: "pointer" }}>{t}</button>;
+        return <button key={t + i} data-hi={sel} aria-selected={sel} onMouseEnter={() => setHi(items.indexOf(t))} onClick={() => add(t)} style={{ display: "block", width: "100%", textAlign: "left", padding: "var(--nb-space-2) var(--nb-space-3)", background: sel ? "var(--nb-accent)" : "none", border: "none", color: sel ? "var(--nb-on-accent)" : "var(--nb-fg)", cursor: "pointer" }}>{highlight(t, q)}</button>;
       })}
       {items.length === 0 && <div style={{ padding: 10, color: "var(--nb-muted)" }}>なし / none</div>}
     </div>

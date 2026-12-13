@@ -5,14 +5,14 @@ import { useEffect, useRef } from "react";
 export interface ContextTarget { kind: "node" | "edge" | "pane"; id?: string }
 export interface ContextItem { id: string; label: string; run(): void; disabled?: boolean; reason?: string; danger?: boolean; sep?: boolean }
 
-export function ContextMenu({ items, screen, onClose }: { items: ContextItem[]; screen: { x: number; y: number }; onClose(): void }) {
+export function ContextMenu({ items, screen, onClose, onType }: { items: ContextItem[]; screen: { x: number; y: number }; onClose(): void; onType?(ch: string): void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const down = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); else if (onType && e.key.length === 1 && /\S/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); onType(e.key); } };
     window.addEventListener("pointerdown", down, true); window.addEventListener("keydown", key);
     return () => { window.removeEventListener("pointerdown", down, true); window.removeEventListener("keydown", key); };
-  }, [onClose]);
+  }, [onClose, onType]);
   // keep the menu inside the window
   const W = 240, H = items.length * 30 + 12;
   const left = Math.max(4, Math.min(screen.x, window.innerWidth - W - 4)), top = Math.max(4, Math.min(screen.y, window.innerHeight - H - 4));

@@ -115,7 +115,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
     };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, [history, selection, graph]);
-  const [ctx, setCtx] = useState<{ items: ContextItem[]; screen: { x: number; y: number } } | null>(null);
+  const [ctx, setCtx] = useState<{ items: ContextItem[]; screen: { x: number; y: number }; onType?(ch: string): void } | null>(null);
   const openContext = (t: ContextTarget, world: { x: number; y: number }, screen: { x: number; y: number }) => {
     const ids = t.kind === "node" ? (selection.has(t.id!) ? [...selection] : [t.id!]) : [...selection];
     if (t.kind === "node" && !selection.has(t.id!)) setSelection(new Set([t.id!]) as typeof selection);
@@ -155,10 +155,12 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
       );
     }
     for (const it of contextItems?.(t, graph, ids) ?? []) items.push(it);
-    setCtx({ items, screen });
+    // on empty canvas: typing a letter goes straight to the node search (Blender / TouchDesigner style)
+    const rel = { x: screen.x - (boxEl?.getBoundingClientRect().left ?? 0), y: screen.y - (boxEl?.getBoundingClientRect().top ?? 0) };
+    setCtx({ items, screen, onType: t.kind === "pane" ? (ch) => { setCtx(null); setAddAt({ world, screen: rel, query: ch }); } : undefined });
   };
   const [placing, setPlacing] = useState<Placing | null>(null);
-  const [addAt, setAddAt] = useState<{ world: { x: number; y: number }; screen: { x: number; y: number }; from?: AddFrom } | null>(null);
+  const [addAt, setAddAt] = useState<{ world: { x: number; y: number }; screen: { x: number; y: number }; from?: AddFrom; query?: string } | null>(null);
   const [boxEl, setBoxEl] = useState<HTMLDivElement | null>(null); const [size, setSize] = useState({ w: 0, h: 0 }); // unknown until measured, so the initial fit uses the real size
   // inner size: the card has a border, so getBoundingClientRect would clip two border widths of the canvas
   useEffect(() => { if (!boxEl) return; const ro = new ResizeObserver(() => setSize({ w: boxEl.clientWidth, h: boxEl.clientHeight })); ro.observe(boxEl); return () => ro.disconnect(); }, [boxEl]);
@@ -189,8 +191,8 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
         <b>ここから始める / Getting started</b>
         <ul style={{ margin: "var(--nb-space-2) 0", paddingLeft: 18 }}><li>左の一覧からノードをドラッグ（またはクリック）で追加 / drag a node from the list</li><li>空きをダブルクリックで検索して追加 / double-click empty space</li><li>丸から丸へドラッグで線をつなぐ / drag from dot to dot</li><li>選んで M でミュート（ノードを素通しにする） / M mutes</li><li>選んで Delete で削除、↶ で元に戻す / Delete removes, ↶ undoes</li></ul>
         <button onClick={closeGuide} style={{ padding: "var(--nb-space-1) var(--nb-space-3)", color: "var(--nb-fg)", background: "transparent", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>閉じる / Close</button></div>}
-      {ctx && <ContextMenu items={ctx.items} screen={ctx.screen} onClose={() => setCtx(null)} />}
-      {addAt && <AddNodeMenu graph={graph} registry={registry} history={history} at={addAt.world} screen={addAt.screen} from={addAt.from} onPlace={setPlacing} onClose={() => setAddAt(null)} onChange={force} />}
+      {ctx && <ContextMenu items={ctx.items} screen={ctx.screen} onType={ctx.onType} onClose={() => setCtx(null)} />}
+      {addAt && <AddNodeMenu graph={graph} registry={registry} history={history} at={addAt.world} screen={addAt.screen} from={addAt.from} initialQuery={addAt.query} onPlace={setPlacing} onClose={() => setAddAt(null)} onChange={force} />}
     </div>,
     inspector: <div data-testid="inspector-column">
       <div role="tablist" aria-label={tr("右の欄", "Side panel")} style={{ position: "sticky", top: 0, zIndex: 2, background: "var(--nb-panel)", display: "flex", flexWrap: "wrap", gap: "0 var(--nb-space-1)", padding: "var(--nb-space-2) var(--nb-space-2) 0", borderBottom: "var(--nb-border-w) solid var(--nb-line)" }}>
