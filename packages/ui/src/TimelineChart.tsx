@@ -3,7 +3,7 @@ import { tr } from "./i18n";
 
 export const TICK_HZ = 44;
 /** One drawn line: its values per sample (oldest first, NaN = no sample), colour and label. `norm` = drawn normalised to its own range (a parameter among channels). */
-export interface ChartSeries { key: string; label: string; color: string; vals: number[]; unit?: string; norm?: boolean }
+export interface ChartSeries { key: string; label: string; color: string; vals: number[]; unit?: string; norm?: boolean; dash?: string }
 export type ChartMode = "overlay" | "stacked";
 
 /** Round tick positions (1-2-5 steps) inside [lo, hi]. */
@@ -87,7 +87,7 @@ export function TimelineChart({ series, n, mode, hov, setHov, sampleDots, help }
           <clipPath id="tl-clip"><rect x={M.l} y={M.t} width={Math.max(0, pw)} height={Math.max(0, ph)} /></clipPath>
           <g clipPath="url(#tl-clip)">
             {series.map((s, k) => <g key={s.key}>
-              <path data-testid="scope-trace" data-key={s.key} d={pathOf(s, geo[k])} fill="none" stroke={s.color} strokeWidth={hov === s.key ? 3 : 1.5} strokeOpacity={hov && hov !== s.key ? 0.45 : 1} />
+              <path data-testid="scope-trace" data-key={s.key} d={pathOf(s, geo[k])} fill="none" stroke={s.color} strokeWidth={hov === s.key ? 3 : 1.5} strokeDasharray={s.dash} strokeOpacity={hov && hov !== s.key ? 0.45 : 1} />
               <path d={pathOf(s, geo[k])} fill="none" stroke="transparent" strokeWidth={10} pointerEvents="stroke" onMouseEnter={() => setHov(s.key)} onMouseLeave={() => setHov(null)} />
               {(sampleDots ?? true) && pw / Math.max(1, i1 - i0) >= 6 && Array.from({ length: i1 - i0 + 1 }, (_, j) => i0 + j).map((i) => Number.isFinite(s.vals[i]) ? <circle key={i} cx={xOf(tOfIdx(i))} cy={geo[k].yOf(s.vals[i])} r={2} fill={s.color} /> : null)}
             </g>)}
