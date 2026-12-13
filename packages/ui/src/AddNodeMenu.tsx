@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { typesCompatible } from "../../core/src";
 import type { Graph, Registry } from "../../core/src";
 import type { History, AddFrom, Placing, PlaceOpts } from "./NodeCanvas";
@@ -79,6 +79,14 @@ export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onC
   }, [all, q]);
   const items = rows.filter((r) => r.type).map((r) => r.type!);
   const box = useRef<HTMLDivElement>(null);
+  // keep the menu inside the canvas: near the bottom or the right edge it moves up / left, and its height shrinks so the list scrolls
+  const [pos, setPos] = useState<{ left: number; top: number; maxH: number }>({ left: screen.x, top: screen.y + 44, maxH: 320 });
+  useLayoutEffect(() => {
+    const el = box.current, par = el?.offsetParent as HTMLElement | null; if (!el || !par) return;
+    const ph = par.clientHeight, pw = par.clientWidth; const maxH = Math.max(120, Math.min(320, ph - 8));
+    const h = Math.min(el.scrollHeight, maxH);
+    setPos({ left: Math.max(4, Math.min(screen.x, pw - el.offsetWidth - 4)), top: Math.max(4, Math.min(screen.y + 44, ph - h - 4)), maxH });
+  }, [rows.length, screen.x, screen.y]);
   useEffect(() => { const d = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) onClose(); }; document.addEventListener("pointerdown", d, true); return () => document.removeEventListener("pointerdown", d, true); }, [onClose]);
   useEffect(() => { setHi(0); }, [q]);
   useEffect(() => { box.current?.querySelector("[data-hi=true]")?.scrollIntoView({ block: "nearest" }); }, [hi]);
@@ -91,7 +99,7 @@ export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onC
   };
   let n = -1;
   return (
-    <div ref={box} role="dialog" aria-label={from ? "つなぐノードを選ぶ / Pick a node to connect" : "ノードを追加 / Add node"} style={{ position: "absolute", left: screen.x, top: screen.y + 44, width: 260, maxHeight: 320, overflow: "auto", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 8, zIndex: 10 }}>
+    <div ref={box} role="dialog" aria-label={from ? "つなぐノードを選ぶ / Pick a node to connect" : "ノードを追加 / Add node"} style={{ position: "absolute", left: pos.left, top: pos.top, width: 260, maxHeight: pos.maxH, overflow: "auto", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 8, zIndex: 10 }}>
       <input autoFocus placeholder="検索 / Search" value={q} onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Escape") onClose();

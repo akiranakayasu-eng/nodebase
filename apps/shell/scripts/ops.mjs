@@ -396,6 +396,14 @@ await guard("context-menu-type-to-search", async () => {
   await p.close();
 });
 
+await guard("add-menu-stays-inside", async () => {
+  const p = await open(1440, 900); await loadTG(p); const cv = await p.getByTestId("node-canvas").boundingBox();
+  await p.mouse.dblclick(cv.x + cv.width - 40, cv.y + cv.height - 20); await p.getByRole("dialog").waitFor(); await p.waitForTimeout(150);
+  const r = await p.getByRole("dialog").boundingBox();
+  if (r.y + r.height > cv.y + cv.height + 1 || r.x + r.width > cv.x + cv.width + 1) fail(`the add menu sticks out of the canvas: menu ${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)} in canvas ${Math.round(cv.x)},${Math.round(cv.y)} ${Math.round(cv.width)}x${Math.round(cv.height)}`);
+  await p.close();
+});
+
 await guard("inspector-tabs", async () => {
   const p = await open(1440, 900);
   const vis = async (t) => p.getByTestId(t).isVisible();
