@@ -1,3 +1,4 @@
+import { tr, useLang } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { groupPorts, type Graph, type Registry } from "../../core/src";
 import type { createHistory } from "../../core/src";
@@ -47,6 +48,8 @@ type Drag =
   | { kind: "wire"; fromNode: string; fromPort: string; cur: { x: number; y: number } };
 
 export function NodeCanvas(p: NodeCanvasProps) {
+  useLang();
+  useLang();
   const [vp, setVpRaw] = useState<Viewport>(p.initialView ?? { x: 40, y: 40, zoom: 1 });
   const setVp = (f: Viewport | ((v: Viewport) => Viewport)) => setVpRaw((v) => { const n = typeof f === "function" ? f(v) : f; p.onViewChange?.(n); return n; });
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -112,7 +115,7 @@ export function NodeCanvas(p: NodeCanvasProps) {
 
   return (
     <div style={{ position: "relative", width: p.width, height: p.height }}>
-    <button onClick={doFit} title="全体表示 / Fit" style={{ position: "absolute", right: 10, top: 10, zIndex: 5, padding: "4px 10px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>⤢ 全体表示</button>
+    <button onClick={doFit} title="全体表示 / Fit" style={{ position: "absolute", right: 10, top: 10, zIndex: 5, padding: "4px 10px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{tr("⤢ 全体表示", "⤢ Fit")}</button>
     <svg ref={svg} width={p.width} height={p.height} onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onDoubleClick={(e) => { const w = world(e); if (!hitNode(ui.nodes, w) && !hitPort(ui.nodes, w)) p.onAddRequest?.(w, local(e)); }}
       style={{ background: "var(--nb-bg)", touchAction: "none", display: "block" }} data-testid="node-canvas">
       <g transform={`translate(${vp.x},${vp.y}) scale(${vp.zoom})`}>

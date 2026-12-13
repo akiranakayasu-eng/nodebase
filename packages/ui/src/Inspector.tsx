@@ -31,7 +31,7 @@ export function Inspector({ graph, registry, history, selectedId, onChange, getT
             <button title="グループの値に戻す / reset to group value" onClick={() => { history.clearParam(node.id, key); onChange(); }} style={{ background: "none", border: "none", color: "var(--nb-muted)", cursor: "pointer" }}>↺</button>
           </div>; });
       })}
-      {!def && !group && <div style={{ color: "var(--nb-warn)" }}>未登録のノード種類（プラグインが無い）/ Missing plugin</div>}
+      {!def && !group && <div style={{ color: "var(--nb-warn)" }}>未登録のノード種類（プラグインが無い） / Missing plugin</div>}
       {def?.params.map((pd) => { const v = node.params[pd.name] ?? pd.default;
         return <div key={pd.name} style={{ display: "flex", justifyContent: "space-between", padding: "4px 0" }}>
           <span>{pd.name}{pd.unit ? ` (${pd.unit})` : ""}</span>

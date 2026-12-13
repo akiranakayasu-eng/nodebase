@@ -1,3 +1,4 @@
+import { tr, useLang } from "./i18n";
 // NodeEditor: the node screen drawn with React Flow (MIT, @xyflow/react, version pinned in packages/ui/package.json).
 // React Flow types never leave this file: the public surface is NodeCanvasProps (+ plugin, rev, colorMode). To swap the renderer, replace this file only.
 // Source of truth stays in core (graph + history). React Flow is a *controlled* view:
@@ -58,6 +59,8 @@ const FRAME_PAD = 24;
 const FIT = { padding: { top: "56px", right: "24px", bottom: "24px", left: "24px" } } as const;
 
 export function RfCanvas(p: RfCanvasProps) {
+  useLang();
+  useLang();
   const pr = useRef(p); pr.current = p;
   const inst = useRef<ReactFlowInstance | null>(null);
   // Until the user moves the view, keep the whole graph fitted when the canvas size settles or changes.
@@ -175,7 +178,7 @@ export function RfCanvas(p: RfCanvasProps) {
       onDoubleClick={(e) => { if (!(e.target as HTMLElement).classList.contains("react-flow__pane")) return; const r = e.currentTarget.getBoundingClientRect();
         const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (w) p.onAddRequest?.(w, { x: e.clientX - r.left, y: e.clientY - r.top }); }}>
       <style>{`.react-flow__attribution{background:var(--nb-panel)!important;opacity:.9}.react-flow__attribution a{color:var(--nb-fg)!important}.react-flow__edge.selected .react-flow__edge-path{stroke:var(--nb-fg)!important;stroke-width:3.5}.react-flow__edge-interaction{stroke-width:20}.react-flow__handle.connectingto.valid{box-shadow:0 0 0 4px var(--nb-accent);transform:scale(1.35)}.react-flow__handle.connectingto:not(.valid){box-shadow:0 0 0 4px var(--nb-warn)}`}</style>
-      <button onClick={() => { auto.current = true; inst.current?.fitView(FIT); }} title="全体表示 / Fit" style={{ position: "absolute", right: 10, top: 10, zIndex: 5, padding: "4px 10px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>⤢ 全体表示</button>
+      <button onClick={() => { auto.current = true; inst.current?.fitView(FIT); }} title="全体表示 / Fit" style={{ position: "absolute", right: 10, top: 10, zIndex: 5, padding: "4px 10px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{tr("⤢ 全体表示", "⤢ Fit")}</button>
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
         onInit={(i) => { inst.current = i; if (auto.current) requestAnimationFrame(() => i.fitView(FIT)); }}
         onNodeContextMenu={(e, n) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); p.onContextRequest?.({ kind: "node", id: n.id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}
