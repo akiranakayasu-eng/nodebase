@@ -6,7 +6,15 @@ import type { History } from "./NodeCanvas";
 /** Numeric values: click to type, drag left/right to scrub (Shift = x10, Alt = x0.1), Up/Down arrows while typing. `mixed` shows "—" for several different values. */
 const stepOf = (v: number) => (Number.isInteger(v) ? 1 : 0.01);
 const clean = (v: number) => Number(v.toFixed(6));
-function NumberField({ value, onCommit, mixed }: { value: number; onCommit(v: number): void; mixed?: boolean }) {
+/** One parameter row: name | value (fixed share, so numbers line up down the column) | key button | reset button. */
+const rowStyle: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.3fr) var(--nb-space-5) var(--nb-space-5)", alignItems: "center", columnGap: "var(--nb-space-2)", padding: "var(--nb-space-1) 0" };
+const miniBtn: React.CSSProperties = { background: "none", border: "none", cursor: "pointer", padding: 0 };
+/** A parameter with both min and max shows its value as a bar (Blender style): the filled part is the share of the range. */
+function NumberField({ value, onCommit, mixed, min, max }: { value: number; onCommit(v: number): void; mixed?: boolean; min?: number; max?: number }) {
+  const ranged = typeof min === "number" && typeof max === "number" && max > min;
+  const lim = (v: number) => (ranged ? Math.min(max!, Math.max(min!, v)) : v);
+  const pct = ranged && !mixed ? Math.round(((lim(value) - min!) / (max! - min!)) * 100) : 0;
+  const commitTo = onCommit; onCommit = (v: number) => commitTo(lim(v));
   const [editing, setEditing] = useState(false); const [text, setText] = useState(String(value));
   const drag = useRef<{ x: number; v: number; moved: boolean } | null>(null);
   if (!editing) return (
@@ -16,11 +24,11 @@ function NumberField({ value, onCommit, mixed }: { value: number; onCommit(v: nu
       onPointerMove={(e) => { const d = drag.current; if (!d) return; const dx = e.clientX - d.x; if (!d.moved && Math.abs(dx) < 3) return; d.moved = true;
         const k = e.shiftKey ? 10 : e.altKey ? 0.1 : 1; onCommit(clean(d.v + Math.round(dx / 2) * stepOf(d.v) * k)); }}
       onPointerUp={(e) => { const d = drag.current; drag.current = null; (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId); if (d && !d.moved) { setText(mixed ? "" : String(value)); setEditing(true); } }}
-      style={{ color: "var(--nb-accent)", background: "none", border: "none", cursor: "ew-resize", font: "inherit", touchAction: "none" }}>{mixed ? "—" : value}</button>
+      style={{ color: "var(--nb-accent)", background: ranged ? `linear-gradient(to right, var(--nb-line) ${pct}%, transparent ${pct}%)` : "none", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", padding: "var(--nb-space-1) var(--nb-space-2)", width: "100%", boxSizing: "border-box", textAlign: "center", cursor: "ew-resize", font: "inherit", touchAction: "none" }}>{mixed ? "—" : value}</button>
   );
   const commit = () => { const v = Number(text); if (text.trim() !== "" && Number.isFinite(v)) onCommit(v); setEditing(false); };
   const bump = (dir: number, e: React.KeyboardEvent) => { const cur = Number(text); const base = Number.isFinite(cur) && text.trim() !== "" ? cur : value; const k = e.shiftKey ? 10 : e.altKey ? 0.1 : 1; const nv = clean(base + dir * stepOf(base) * k); setText(String(nv)); onCommit(nv); };
-  return <input autoFocus data-nf="1" value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Tab") { const all = [...document.querySelectorAll<HTMLElement>("[data-testid=number-field], input[data-nf]")]; const i = all.indexOf(e.currentTarget), t = all[i + (e.shiftKey ? -1 : 1)]; if (t && t.tagName === "BUTTON") { e.preventDefault(); commit(); window.setTimeout(() => t.click(), 0); } else commit(); } else if (e.key === "Enter") commit(); else if (e.key === "Escape") setEditing(false); else if (e.key === "ArrowUp") { e.preventDefault(); bump(1, e); } else if (e.key === "ArrowDown") { e.preventDefault(); bump(-1, e); } }} style={{ width: 80 }} />;
+  return <input autoFocus data-nf="1" value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Tab") { const all = [...document.querySelectorAll<HTMLElement>("[data-testid=number-field], input[data-nf]")]; const i = all.indexOf(e.currentTarget), t = all[i + (e.shiftKey ? -1 : 1)]; if (t && t.tagName === "BUTTON") { e.preventDefault(); commit(); window.setTimeout(() => t.click(), 0); } else commit(); } else if (e.key === "Enter") commit(); else if (e.key === "Escape") setEditing(false); else if (e.key === "ArrowUp") { e.preventDefault(); bump(1, e); } else if (e.key === "ArrowDown") { e.preventDefault(); bump(-1, e); } }} style={{ width: "100%", boxSizing: "border-box", textAlign: "center" }} />;
 }
 
 export function Inspector({ graph, registry, history, selectedId, selectedIds, onChange, getTime }: { getTime?(): number; graph: Graph; registry: Registry; history: History; selectedId?: string; selectedIds?: string[]; onChange(): void }) {
@@ -39,19 +47,20 @@ export function Inspector({ graph, registry, history, selectedId, selectedIds, o
         const idef = registry.nodeTypes.get(inner.type);
         return (idef?.params ?? []).filter((pd) => typeof (inner.params[pd.name] ?? pd.default) === "number").map((pd) => {
           const key = `${inner.id}.${pd.name}`; const v = (node.params[key] ?? inner.params[pd.name] ?? pd.default) as number;
-          return <div key={key} style={{ display: "flex", justifyContent: "space-between", padding: "var(--nb-space-1) 0" }}>
+          return <div key={key} style={rowStyle}>
             <span>{inner.id}.{pd.name}{key in node.params ? " ●" : ""}</span>
-            <NumberField value={v} onCommit={(x) => { history.setParam(node.id, key, x); onChange(); }} />
-            <button title="グループの値に戻す / reset to group value" onClick={() => { history.clearParam(node.id, key); onChange(); }} style={{ background: "none", border: "none", color: "var(--nb-muted)", cursor: "pointer" }}>↺</button>
+            <NumberField value={v} min={pd.min} max={pd.max} onCommit={(x) => { history.setParam(node.id, key, x); onChange(); }} />
+            <span />
+            <button title="グループの値に戻す / reset to group value" onClick={() => { history.clearParam(node.id, key); onChange(); }} style={{ ...miniBtn, color: "var(--nb-muted)" }}>↺</button>
           </div>; });
       })}
       {!def && !group && <div style={{ color: "var(--nb-warn)" }}>未登録のノード種類（プラグインが無い） / Missing plugin</div>}
       {def?.params.map((pd) => { const v = node.params[pd.name] ?? pd.default;
-        return <div key={pd.name} style={{ display: "flex", justifyContent: "space-between", padding: "var(--nb-space-1) 0" }}>
+        return <div key={pd.name} style={rowStyle}>
           <span>{pd.name}{pd.unit ? ` (${pd.unit})` : ""}</span>
-          {typeof v === "number" ? <NumberField value={v} onCommit={(x) => { history.setParam(node.id, pd.name, x); onChange(); }} /> : <span>{String(v)}</span>}
-          {typeof v === "number" && <button title="いまの時間にキーを打つ / add a key at the current time" data-testid={`key-${pd.name}`} onClick={() => { history.setKey(node.id, pd.name, [Math.round((getTime?.() ?? 0) * 100) / 100, v]); onChange(); }} style={{ background: "none", border: "none", color: node.tracks?.[pd.name] ? "var(--nb-accent)" : "var(--nb-muted)", cursor: "pointer" }}>◆</button>}
-          <button title="既定値に戻す / reset" onClick={() => { history.setParam(node.id, pd.name, pd.default); onChange(); }} style={{ background: "none", border: "none", color: "var(--nb-muted)", cursor: "pointer" }}>↺</button>
+          {typeof v === "number" ? <NumberField value={v} min={pd.min} max={pd.max} onCommit={(x) => { history.setParam(node.id, pd.name, x); onChange(); }} /> : <span style={{ textAlign: "center" }}>{String(v)}</span>}
+          {typeof v === "number" ? <button title="いまの時間にキーを打つ / add a key at the current time" data-testid={`key-${pd.name}`} onClick={() => { history.setKey(node.id, pd.name, [Math.round((getTime?.() ?? 0) * 100) / 100, v]); onChange(); }} style={{ ...miniBtn, color: node.tracks?.[pd.name] ? "var(--nb-accent)" : "var(--nb-muted)" }}>◆</button> : <span />}
+          <button title="既定値に戻す / reset" onClick={() => { history.setParam(node.id, pd.name, pd.default); onChange(); }} style={{ ...miniBtn, color: "var(--nb-muted)" }}>↺</button>
         </div>; })}
       {node.tracks && Object.entries(node.tracks).map(([param, keys]) => <div key={param} data-testid="keys" style={{ marginTop: 8, fontSize: 12 }}>
         <b>◆ {param}</b>{tr(`（キー ${keys.length}）`, ` (${keys.length} keys)`)}
@@ -76,7 +85,7 @@ function MultiInspector({ nodes, registry, history, onChange }: { nodes: { id: s
       {rows.length === 0 && <div style={{ color: "var(--nb-muted)" }}>{tr("数値のパラメータがありません", "No number parameters")}</div>}
       {rows.map(([name, r]) => {
         const mixed = r.has.length < nodes.length || !r.has.every((h) => h.v === r.has[0].v);
-        return <div key={name} style={{ display: "flex", justifyContent: "space-between", padding: "var(--nb-space-1) 0" }}>
+        return <div key={name} style={rowStyle}>
           <span>{name}{r.unit ? ` (${r.unit})` : ""}{mixed && <span style={{ color: "var(--nb-muted)", fontSize: 11 }}> {tr("混在", "mixed")}</span>}{r.has.length < nodes.length && <span style={{ color: "var(--nb-muted)", fontSize: 11 }}> ({r.has.length}/{nodes.length})</span>}</span>
           <NumberField value={r.has[0].v} mixed={mixed} onCommit={(x) => { history.batch("setParam", () => { for (const h of r.has) history.setParam(h.id, name, x); }); onChange(); }} />
         </div>; })}

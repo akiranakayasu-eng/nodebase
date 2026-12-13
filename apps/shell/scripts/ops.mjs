@@ -300,6 +300,19 @@ await guard("build-version-shown", async () => {
   if (!/^[0-9a-f]{7}\+? · ui-core \d+\.\d+\.\d+$/.test(t.trim()) && !/^dev\+? · ui-core \d+\.\d+\.\d+$/.test(t.trim())) fail(`the top bar does not show the build (commit · ui-core version): "${t}"`);
 });
 
+await guard("inspector-number-columns", async () => {
+  const p = await open(1440, 900); await loadTG(p);
+  const ids = await p.evaluate(() => [...document.querySelectorAll("[data-node]")].map((e) => e.getAttribute("data-node")));
+  let checked = 0;
+  for (const id of ids) {
+    await clickBody(p, id); await p.waitForTimeout(80);
+    const xs = await p.locator("[data-testid=number-field]").evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().width > 0).map((e) => Math.round(e.getBoundingClientRect().left)));
+    if (xs.length > 1 && new Set(xs).size > 1) fail(`number fields of ${id} are not in one column: ${xs.join(",")}`);
+    checked += xs.length > 1 ? 1 : 0; if (checked >= 3) break;
+  }
+  await p.close();
+});
+
 await guard("inspector-tabs", async () => {
   const p = await open(1440, 900);
   const vis = async (t) => p.getByTestId(t).isVisible();

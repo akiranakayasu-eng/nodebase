@@ -58,7 +58,7 @@ const nodes: NodeTypeDef[] = [
       }
       c.outputs.out = st.vals.slice();
     } },
-  { type: "std.delay", timeDependent: true, params: [{ name: "step", default: 1 }, { name: "maxSteps", default: 256 }],
+  { type: "std.delay", timeDependent: true, params: [{ name: "step", default: 1, min: 1, max: 64 }, { name: "maxSteps", default: 256, min: 1, max: 4096 }],
     inputs: () => [bundle("in", one(0))], outputs: () => out,
     evaluate(c) {
       const x = c.inputs.in as Float32Array; const n = x.length; const step = Math.max(0, Math.floor(Number(c.params.step ?? 1)));
