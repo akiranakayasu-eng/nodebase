@@ -14,7 +14,7 @@ import { copySelection, pasteClip, duplicateSelection } from "./clipboard";
 import { Library } from "./Library";
 import { Scope, SCOPE_LEN, SCOPE_MAX_ROWS } from "./Scope";
 import { openFromFile, replaceGraph, saveToFile } from "./fileio";
-import { themes, tokens, type ThemeName } from "./theme";
+import { themes, tokens, colourAliases, type ThemeName } from "./theme";
 
 export interface AppProps {
   graph: Graph; registry: Registry; jobs?: Record<string, JobFn>;
@@ -168,7 +168,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   };
   useEffect(() => () => { mounted.current.forEach((m) => m.dispose()); mounted.current.clear(); }, [registry, host]);
   const panels = [...registry.panels.values()];
-  const style = Object.entries({ ...tokens, ...themes[theme] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  const style = Object.entries({ ...tokens, ...colourAliases, ...themes[theme] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
   const card = { background: "var(--nb-panel)", borderRadius: 12, border: "var(--nb-border-w) solid var(--nb-line)", overflow: "hidden", minHeight: 0 } as React.CSSProperties;
   const sec = (t: string) => <div style={{ padding: "var(--nb-space-2) var(--nb-space-3)", fontWeight: 700, borderTop: "var(--nb-border-w) solid var(--nb-line)" }}>{t}</div>;
   const slots: AppSlots = {

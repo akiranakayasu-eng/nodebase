@@ -80,6 +80,6 @@ function Host({ graph, core, slots }: { graph: Graph; core: UiCore; slots: AppSl
 }
 
 // ui-core's own stylesheet does the layout; we only map its colour variables to nodebase's theme.
-const CSS = `[data-testid=uicore-root]{--uw-surface:var(--nb-panel);--uw-text:var(--nb-fg);--uw-border:var(--nb-line);--uw-accent:var(--nb-accent);--uw-toolbar:var(--nb-bg);--uw-active-text:var(--nb-on-accent,#0b0d10);color-scheme:inherit}
+const CSS = `[data-testid=uicore-root]{color-scheme:inherit}
 [data-testid=uicore-root] .uw-area,[data-testid=uicore-root] .uw-split{color-scheme:inherit}
 [data-testid=uicore-root]>*{flex:1;min-width:0;min-height:0}.uw-content{position:relative;height:100%}[data-testid=uicore-root] .uw-kind-btn .uw-ico{font-size:16px}[data-testid=uicore-root] .uw-kind-btn .uw-caret{font-size:14px;margin-left:2px}`;
