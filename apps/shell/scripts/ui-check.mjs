@@ -48,6 +48,7 @@ const types = [...new Set(await p.getByRole("dialog").locator("button").allInner
 for (const type of types) {
   await load(); const before = await ids(); await openMenu();
   await p.getByRole("dialog").getByRole("button", { name: type, exact: true }).last().click();
+  await p.waitForTimeout(200); await p.keyboard.press("Enter"); // the picked node follows the pointer; Enter places it
   await p.waitForTimeout(300);
   const added = (await ids()).find((i) => !before.includes(i));
   if (!added) { fail(`add ${type}: no node appeared`); continue; }
