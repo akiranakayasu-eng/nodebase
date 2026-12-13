@@ -104,7 +104,7 @@ await guard("move-add-group", async () => {
   // right-click the new Group node (the selection frame may cover it): a menu with Ungroup opens
   const gn = p.locator(".nb-node[data-node^='grp']").first(); await gn.click({ button: "right", force: true, timeout: 3000 }).catch((e) => fail("right-click Group node: " + String(e).split("\n")[0]));
   await p.getByTestId("ctx-ungroup").waitFor({ timeout: 3000 }).catch(() => fail("right-click on a Group node shows no Ungroup item"));
-  await p.keyboard.press("Escape");
+  await p.keyboard.press("Escape"); await gn.click({ force: true, timeout: 3000 }).catch(() => {}); await p.waitForTimeout(100);
   // Ungroup (button): the inner nodes come back with their lines; one Undo brings the group back
   await p.getByTestId("ungroup").click({ timeout: 3000 }).catch((e) => fail("Ungroup button click: " + String(e).split("\n")[0])); await p.waitForTimeout(200);
   if (await nodeCount(p) !== n0) fail(`Ungroup: ${n0 - 1} → ${await nodeCount(p)}, expected ${n0}`);
