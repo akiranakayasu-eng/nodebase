@@ -34,7 +34,7 @@ const TG = { schemaVersion: 1, plugins: [], assets: [], groups: [],
     { id: "ghost", type: "ghost.thing", pos: [600, 0], params: { k: 1 } },
   ], edges: [{ from: ["a", "out"], to: ["c1", "in"] }] };
 const pickFile = async (p, text) => { const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.getByRole("button", { name: "開く / Open", exact: true }).click()]); await fc.setFiles({ name: "g.json", mimeType: "application/json", buffer: Buffer.from(text) }); await p.waitForTimeout(350); };
-const loadTG = async (p, g = TG) => { await pickFile(p, JSON.stringify(g)); await p.getByText("⤢ 全体表示").click(); await p.waitForTimeout(200); };
+const loadTG = async (p, g = TG) => { await pickFile(p, JSON.stringify(g)); await p.locator(".uw-pa-fit").click(); await p.waitForTimeout(200); };
 const nodeCount = (p) => p.locator("[data-node]").count();
 const edgeCount = (p) => p.locator(".react-flow__edge-path").count();
 const port = async (p, id, side, idx) => p.locator(`[data-node="${id}"]`).evaluate((g, a) => { const cs = [...g.querySelectorAll(a.side === "in" ? ".react-flow__handle.target" : ".react-flow__handle.source")]; const r = cs[a.idx].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, { side, idx });
@@ -120,7 +120,7 @@ await guard("view", async () => {
   const w0 = (await centre(p, "c1")).b.width; const cv = await p.getByTestId("node-canvas").boundingBox();
   await p.mouse.move(cv.x + cv.width / 2, cv.y + cv.height / 2); await p.mouse.wheel(0, -400); await p.waitForTimeout(250);
   if ((await p.locator('[data-node="c1"]').count()) && (await centre(p, "c1")).b.width <= w0) fail("mouse wheel up did not zoom in");
-  await p.getByText("⤢ 全体表示").click(); await p.waitForTimeout(300);
+  await p.locator(".uw-pa-fit").click(); await p.waitForTimeout(300);
   const w1 = (await centre(p, "c1")).b.width; if (Math.abs(w1 - w0) > 2) fail(`Fit did not return to the whole view (${w0} → ${w1})`);
   const before = await centre(p, "a"); await p.mouse.move(cv.x + cv.width / 2, cv.y + cv.height - 20);
   await p.mouse.down({ button: "middle" }); await p.mouse.move(cv.x + cv.width / 2 + 80, cv.y + cv.height - 20, { steps: 4 }); await p.mouse.up({ button: "middle" }); await p.waitForTimeout(150);

@@ -109,7 +109,7 @@ const TG = { schemaVersion: 1, plugins: [], assets: [], groups: [],
     { id: "ghost", type: "ghost.thing", pos: [600, 0], params: { k: 1 } },
   ], edges: [{ from: ["a", "out"], to: ["c1", "in"] }] };
 const pickFile = async (p, text) => { const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.getByRole("button", { name: "開く / Open", exact: true }).click()]); await fc.setFiles({ name: "g.json", mimeType: "application/json", buffer: Buffer.from(text) }); await p.waitForTimeout(350); };
-const loadTG = async (p, g = TG) => { await pickFile(p, JSON.stringify(g)); await p.getByText("⤢ 全体表示").click(); await p.waitForTimeout(200); };
+const loadTG = async (p, g = TG) => { await pickFile(p, JSON.stringify(g)); await p.locator(".uw-pa-fit").click(); await p.waitForTimeout(200); };
 const nodeCount = (p) => p.locator("[data-node]").count();
 const edgeCount = (p) => p.locator(".react-flow__edge-path").count();
 const port = async (p, id, side, idx) => p.locator(`[data-node="${id}"]`).evaluate((g, a) => { const cs = [...g.querySelectorAll(a.side === "in" ? ".react-flow__handle.target" : ".react-flow__handle.source")]; const r = cs[a.idx].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, { side, idx });
