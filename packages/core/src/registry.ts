@@ -1,6 +1,8 @@
 import type { PortType } from "./types";
 export interface PortDef { name: string; type: PortType; default?: unknown }
-export interface ParamDef { name: string; default: unknown; min?: number; max?: number; unit?: string }
+export interface ParamDef { name: string; default: unknown; min?: number; max?: number; unit?: string;
+  /** Optional section name in the Inspector (e.g. "Timing"). Params without one go to "General". The Inspector shows section headers only when a node has two or more sections. */
+  group?: string }
 export interface EvalCtx {
   inputs: Record<string, unknown>;
   outputs: Record<string, unknown>;
