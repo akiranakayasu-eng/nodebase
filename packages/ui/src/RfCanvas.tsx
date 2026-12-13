@@ -7,7 +7,7 @@ import { tr, useLang } from "./i18n";
 // 基盤は汎用の描画部品だけ。アプリ名は入れない（プラグインで色・ポート色・枠を足す）。
 import { nextId, freePos } from "./AddNodeMenu";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ReactFlow, MiniMap, Background, BackgroundVariant, Handle, Position, type Node, type Edge, type NodeChange, type EdgeChange, type Connection, type NodeProps, type ReactFlowInstance, NodeResizer } from "@xyflow/react";
+import { ReactFlow, MiniMap, Background, BackgroundVariant, Handle, Position, type Node, type Edge, type NodeChange, type EdgeChange, type Connection, type NodeProps, type ReactFlowInstance, NodeResizer, SelectionMode } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { groupPorts, connectProblem, type Graph } from "../../core/src";
 import type { NodeCanvasProps } from "./NodeCanvas";
@@ -88,8 +88,8 @@ export function RfCanvas(p: RfCanvasProps) {
   });
   const cache = useRef(new Map<string, { x: number; y: number; sel: boolean; sig: string; node: Node }>());
   const nodesRef = useRef<Node[]>([]);
-  const prefs = useViewPrefs(); const [zoom, setZoom] = useState(1); const [shiftDown, setShiftDown] = useState(false);
-  useEffect(() => { const d = (e: KeyboardEvent) => { if (e.key === "Shift") setShiftDown(true); }; const u = (e: KeyboardEvent) => { if (e.key === "Shift") setShiftDown(false); }; const b = () => setShiftDown(false); window.addEventListener("keydown", d); window.addEventListener("keyup", u); window.addEventListener("blur", b); return () => { window.removeEventListener("keydown", d); window.removeEventListener("keyup", u); window.removeEventListener("blur", b); }; }, []);
+  const prefs = useViewPrefs(); const [zoom, setZoom] = useState(1); const [shiftDown, setShiftDown] = useState(false); const [altDown, setAltDown] = useState(false);
+  useEffect(() => { const d = (e: KeyboardEvent) => { if (e.key === "Shift") setShiftDown(true); if (e.key === "Alt") setAltDown(true); }; const u = (e: KeyboardEvent) => { if (e.key === "Shift") setShiftDown(false); if (e.key === "Alt") setAltDown(false); }; const b = () => { setShiftDown(false); setAltDown(false); }; window.addEventListener("keydown", d); window.addEventListener("keyup", u); window.addEventListener("blur", b); return () => { window.removeEventListener("keydown", d); window.removeEventListener("keyup", u); window.removeEventListener("blur", b); }; }, []);
   const [selEdges, setSelEdges] = useState<Set<string>>(new Set());
   const edgeById = useRef(new Map<string, { from: [string, string]; to: [string, string] }>());
 
@@ -241,7 +241,7 @@ export function RfCanvas(p: RfCanvasProps) {
         onSelectionContextMenu={(e, ns) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (ns[0]) p.onContextRequest?.({ kind: "node", id: ns[0].id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}
         onPaneContextMenu={(e) => { e.preventDefault(); const ev = e as unknown as MouseEvent; const w = inst.current?.screenToFlowPosition({ x: ev.clientX, y: ev.clientY }); p.onContextRequest?.({ kind: "pane" }, w ?? { x: 0, y: 0 }, { x: ev.clientX, y: ev.clientY }); }}
         onNodesChange={onNodesChange} onNodeDragStart={dragStart} onSelectionDragStart={dragStart} onSelectionDragStop={dragEnd} onNodeDragStop={onNodeDragStop} onEdgesChange={onEdgesChange} onConnect={onConnect} isValidConnection={(c) => !!(c.source && c.target && c.sourceHandle && c.targetHandle) && connectProblem(pr.current.graph, pr.current.registry, { from: [c.source, c.sourceHandle], to: [c.target, c.targetHandle] }) === null} onConnectEnd={(_, st) => { if (!st.isValid && st.fromHandle) pr.current.onNotice?.("線は、出力の丸から入力の丸へつなぎます / Connect an output dot to an input dot"); }} onBeforeDelete={onBeforeDelete}
-        snapToGrid={prefs.snap !== shiftDown} snapGrid={[prefs.gridSize, prefs.gridSize]} deleteKeyCode={["Backspace", "Delete"]} panActivationKeyCode="Space" selectionOnDrag panOnDrag={[1]} multiSelectionKeyCode="Shift" zoomOnDoubleClick={false}
+        snapToGrid={prefs.snap !== shiftDown} snapGrid={[prefs.gridSize, prefs.gridSize]} deleteKeyCode={["Backspace", "Delete"]} panActivationKeyCode="Space" selectionOnDrag selectionMode={altDown ? SelectionMode.Full : SelectionMode.Partial} panOnDrag={[1]} multiSelectionKeyCode="Shift" zoomOnDoubleClick={false}
         defaultViewport={dv} fitView={!p.initialView} fitViewOptions={FIT} minZoom={0.1} maxZoom={4}
         onMoveStart={(e) => { if (e) auto.current = false; }} onMove={(_, v) => { setZoom(Math.round(v.zoom * 20) / 20); p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom }); }} onMoveEnd={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })}
         onlyRenderVisibleElements nodesConnectable elementsSelectable
