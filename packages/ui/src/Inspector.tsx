@@ -1,7 +1,7 @@
 import { ContextMenu, type ContextItem } from "./ContextMenu";
 import { tr, useLang } from "./i18n";
 import { useRef, useState } from "react";
-import { GROUP_PREFIX, type Graph, type GroupDef, type Registry } from "../../core/src";
+import { GROUP_PREFIX, type Graph, type GroupDef, type ParamDef, type Registry } from "../../core/src";
 import type { History } from "./NodeCanvas";
 
 /** Numeric values: click to type, drag left/right to scrub (Shift = x10, Alt = x0.1), Up/Down arrows while typing. `mixed` shows "—" for several different values. */
@@ -17,7 +17,7 @@ function ScrubLabel({ value, onCommit, min, max, children }: { value: number; on
     onPointerUp={(e) => { d.current = null; (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId); }}>{children}</span>;
 }
 /** One parameter row: name | value (fixed share, so numbers line up down the column) | key button | reset button. */
-const rowStyle: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.3fr) var(--nb-space-5) var(--nb-space-5)", alignItems: "center", columnGap: "var(--nb-space-2)", padding: "var(--nb-space-1) 0" };
+const rowStyle: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.3fr) var(--nb-space-5) var(--nb-space-5)", alignItems: "center", fontVariantNumeric: "tabular-nums", columnGap: "var(--nb-space-2)", padding: "var(--nb-space-1) 0" };
 const miniBtn: React.CSSProperties = { background: "none", border: "none", cursor: "pointer", padding: 0 };
 /** A parameter with both min and max shows its value as a bar (Blender style): the filled part is the share of the range. */
 function NumberField({ value, onCommit, mixed, min, max, onReset }: { value: number; onCommit(v: number): void; mixed?: boolean; min?: number; max?: number; onReset?(): void }) {
@@ -56,8 +56,49 @@ export function Inspector({ graph, registry, history, selectedId, selectedIds, o
   if (multi.length > 1) return <MultiInspector nodes={multi} registry={registry} history={history} onChange={onChange} />;
   const node = graph.nodes.find((n) => n.id === selectedId);
   if (!node) return <div style={{ padding: 12, color: "var(--nb-muted)" }}>ノードを選ぶとパラメータが出ます / Select a node</div>;
+  return <NodeInspector key="node" node={node} graph={graph} registry={registry} history={history} onChange={onChange} getTime={getTime} />;
+}
+
+function NodeInspector({ node, graph, registry, history, onChange, getTime }: { node: Graph["nodes"][number]; getTime?(): number; graph: Graph; registry: Registry; history: History; onChange(): void }) {
   const def = registry.nodeTypes.get(node.type);
   const group = node.type.startsWith(GROUP_PREFIX) ? (graph.groups as GroupDef[]).find((g) => g.id === node.type.slice(GROUP_PREFIX.length)) : undefined;
+  const [query, setQuery] = useState(""); const [modifiedOnly, setModifiedOnly] = useState(false);
+  const [collapsed, setCollapsed] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("nodebase-inspector-collapsed") ?? "[]") as string[]; } catch { return []; } });
+  const saveCollapsed = (c: string[]) => { setCollapsed(c); try { localStorage.setItem("nodebase-inspector-collapsed", JSON.stringify(c)); } catch { /* private mode */ } };
+  const renderParam = (pd: ParamDef) => { const v = node.params[pd.name] ?? pd.default;
+        return <div key={pd.name} data-testid="param-row" style={rowStyle}>
+          {typeof v === "number" ? <ScrubLabel value={v} min={pd.min} max={pd.max} onCommit={(x) => { history.setParam(node.id, pd.name, x); onChange(); }}>{pd.name}{pd.unit ? ` (${pd.unit})` : ""}</ScrubLabel> : <span>{pd.name}{pd.unit ? ` (${pd.unit})` : ""}</span>}
+          {typeof v === "number" ? <NumberField value={v} min={pd.min} max={pd.max} onReset={() => { history.setParam(node.id, pd.name, pd.default); onChange(); }} onCommit={(x) => { history.setParam(node.id, pd.name, x); onChange(); }} /> : <span style={{ textAlign: "center" }}>{String(v)}</span>}
+          {typeof v === "number" ? <button title="いまの時間にキーを打つ / add a key at the current time" data-testid={`key-${pd.name}`} onClick={() => { history.setKey(node.id, pd.name, [Math.round((getTime?.() ?? 0) * 100) / 100, v]); onChange(); }} style={{ ...miniBtn, color: node.tracks?.[pd.name] ? "var(--nb-accent)" : "var(--nb-muted)" }}>◆</button> : <span />}
+          <button title="既定値に戻す / reset" onClick={() => { history.setParam(node.id, pd.name, pd.default); onChange(); }} style={{ ...miniBtn, color: "var(--nb-muted)" }}>↺</button>
+        </div>; };
+  const q = query.trim().toLowerCase();
+  const isModified = (pd: ParamDef) => JSON.stringify(node.params[pd.name] ?? pd.default) !== JSON.stringify(pd.default);
+  const shown = (def?.params ?? []).filter((pd) => (!q || pd.name.toLowerCase().includes(q) || (pd.group ?? "").toLowerCase().includes(q)) && (!modifiedOnly || isModified(pd)));
+  const bySection = new Map<string, ParamDef[]>();
+  for (const pd of shown) { const g = pd.group ?? "General"; bySection.set(g, [...(bySection.get(g) ?? []), pd]); }
+  const sectionCount = new Set((def?.params ?? []).map((pd) => pd.group ?? "General")).size;
+  const searching = q !== "" || modifiedOnly;
+  const sections = [...bySection.entries()].map(([g, pds]) => {
+    if (sectionCount < 2) return <div key={g}>{pds.map(renderParam)}</div>;
+    const open = searching || !collapsed.includes(g);
+    const toggle = (e: React.MouseEvent) => {
+      const all = [...new Set((def?.params ?? []).map((pd) => pd.group ?? "General"))];
+      if (e.ctrlKey || e.metaKey) saveCollapsed(all.filter((x) => x !== g)); // Blender: Ctrl-click opens this one and closes the others
+      else saveCollapsed(open ? [...collapsed, g] : collapsed.filter((x) => x !== g));
+    };
+    return <div key={g} data-testid="param-section">
+      <button data-testid={`section-${g}`} aria-expanded={open} onClick={toggle} title={tr("クリックで開閉、Ctrl+クリックでこの欄だけ開く", "Click to fold, Ctrl+click to open only this section")}
+        style={{ ...miniBtn, display: "flex", width: "100%", gap: "var(--nb-space-2)", padding: "var(--nb-space-1) 0", marginTop: "var(--nb-space-2)", color: "var(--nb-muted)", font: "inherit", fontWeight: 700, textAlign: "left", borderBottom: "var(--nb-border-w) solid var(--nb-line)" }}>
+        <span>{open ? "▾" : "▸"}</span><span>{g}</span><span style={{ marginLeft: "auto", fontWeight: 400 }}>{pds.length}</span></button>
+      {open && pds.map(renderParam)}
+    </div>;
+  });
+  const toolbar = (def?.params.length ?? 0) > 6 || sectionCount > 1 ? <div style={{ display: "flex", gap: "var(--nb-space-2)", marginBottom: "var(--nb-space-2)" }}>
+    <input data-testid="inspector-search" data-nf="" type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setQuery(""); e.stopPropagation(); }} placeholder={tr("パラメータを検索", "Search parameters")} style={{ flex: 1, minWidth: 0 }} />
+    <button data-testid="inspector-modified" aria-pressed={modifiedOnly} onClick={() => setModifiedOnly(!modifiedOnly)} title={tr("変更したものだけ表示", "Show only modified")} style={{ ...miniBtn, color: modifiedOnly ? "var(--nb-accent)" : "var(--nb-muted)", font: "inherit" }}>●</button>
+  </div> : null;
+  const empty = searching && shown.length === 0 && (def?.params.length ?? 0) > 0 ? <div style={{ color: "var(--nb-muted)" }}>{tr("該当するパラメータがありません", "No matching parameters")}</div> : null;
   return (
     <div style={{ padding: 12, color: "var(--nb-fg)" }}>
       <div style={{ fontWeight: 700, marginBottom: 8 }}>{node.type} <span style={{ color: "var(--nb-muted)" }}>{node.id}</span></div>
@@ -74,13 +115,7 @@ export function Inspector({ graph, registry, history, selectedId, selectedIds, o
           </div>; });
       })}
       {!def && !group && <div style={{ color: "var(--nb-warn)" }}>未登録のノード種類（プラグインが無い） / Missing plugin</div>}
-      {def?.params.map((pd) => { const v = node.params[pd.name] ?? pd.default;
-        return <div key={pd.name} style={rowStyle}>
-          {typeof v === "number" ? <ScrubLabel value={v} min={pd.min} max={pd.max} onCommit={(x) => { history.setParam(node.id, pd.name, x); onChange(); }}>{pd.name}{pd.unit ? ` (${pd.unit})` : ""}</ScrubLabel> : <span>{pd.name}{pd.unit ? ` (${pd.unit})` : ""}</span>}
-          {typeof v === "number" ? <NumberField value={v} min={pd.min} max={pd.max} onReset={() => { history.setParam(node.id, pd.name, pd.default); onChange(); }} onCommit={(x) => { history.setParam(node.id, pd.name, x); onChange(); }} /> : <span style={{ textAlign: "center" }}>{String(v)}</span>}
-          {typeof v === "number" ? <button title="いまの時間にキーを打つ / add a key at the current time" data-testid={`key-${pd.name}`} onClick={() => { history.setKey(node.id, pd.name, [Math.round((getTime?.() ?? 0) * 100) / 100, v]); onChange(); }} style={{ ...miniBtn, color: node.tracks?.[pd.name] ? "var(--nb-accent)" : "var(--nb-muted)" }}>◆</button> : <span />}
-          <button title="既定値に戻す / reset" onClick={() => { history.setParam(node.id, pd.name, pd.default); onChange(); }} style={{ ...miniBtn, color: "var(--nb-muted)" }}>↺</button>
-        </div>; })}
+      {toolbar}{empty}{sections}
       {node.tracks && Object.entries(node.tracks).map(([param, keys]) => <div key={param} data-testid="keys" style={{ marginTop: 8, fontSize: 12 }}>
         <b>◆ {param}</b>{tr(`（キー ${keys.length}）`, ` (${keys.length} keys)`)}
         {keys.map(([t, val], i) => <div key={i} style={{ display: "flex", justifyContent: "space-between" }}><span>{t.toFixed(2)} s</span><span>{val}</span>
