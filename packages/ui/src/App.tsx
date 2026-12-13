@@ -1,5 +1,5 @@
 import { setViewPrefs, getViewPrefs } from "./viewPrefs";
-import { useLang, startDomTranslation } from "./i18n";
+import { tr, useLang, startDomTranslation } from "./i18n";
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { GROUP_PREFIX, createEngine, createHistory, createHost, saveGraph, expandGroups, expandGroupsEx, groupPorts, type Graph, type Registry, type HostEvent, type JobFn } from "../../core/src";
 import { DebugPanel, type DebugInfo } from "./DebugPanel";
