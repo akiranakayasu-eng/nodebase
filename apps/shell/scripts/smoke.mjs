@@ -62,7 +62,7 @@ const t2 = Number((await p.getByTestId("debug-ticks").innerText()).match(/tick (
 if (!(t2 > t1)) { console.log("engine not ticking", t1, t2); process.exit(1); }
 const probe = await p.locator("[data-debug-node=probeMix]").innerText(); if (!/length: 16\.000/.test(probe)) { console.log("probe", probe); process.exit(1); }
 // self-test panel: run all checks
-await p.getByTestId("side-tab-tools").click(); await p.waitForTimeout(300);
+await p.getByTestId("side-tab-panel-testlab.selftest").click(); await p.waitForTimeout(300);
 try { await p.getByText("全機能テストを実行").click({ timeout: 5000 }); } catch (e) {
   console.log("self-test button not clickable:", await p.evaluate(() => { const t = document.querySelector("[data-testid=inspector-column]"); return t ? [...t.querySelectorAll("[role=tabpanel]")].map((e) => getComputedStyle(e).display + ":" + e.getBoundingClientRect().height + ":" + e.textContent.slice(0, 60)).join(" | ") + " || tabs=" + [...t.querySelectorAll("[role=tab]")].map((b) => b.getAttribute("aria-selected")).join(",") : "no inspector-column"; })); process.exit(1); }
 await p.waitForFunction(() => /成功 \d+ \/ 失敗 \d+/.test(document.querySelector("[data-testid=selftest-summary]")?.textContent ?? ""), null, { timeout: 60000 });
@@ -70,6 +70,7 @@ const summary = await p.getByTestId("selftest-summary").innerText(); const list 
 console.log(summary); if (!/失敗 0/.test(summary)) { console.log(list); process.exit(1); }
 await p.screenshot({ path: "smoke-4-selftest.png" });
 // training panel: start -> progress text changes -> cancel -> start enabled again
+await p.getByTestId("side-tab-panel-actuator.train").click(); await p.waitForTimeout(300);
 await p.getByText("▶ 学習開始").click();
 await p.waitForFunction(() => !document.body.innerText.includes("未開始 / idle"), null, { timeout: 30000 });
 const running = await p.getByText("▶ 学習開始").isDisabled();

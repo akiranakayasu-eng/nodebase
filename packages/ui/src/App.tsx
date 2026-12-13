@@ -170,9 +170,10 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   useEffect(() => () => { mounted.current.forEach((m) => m.dispose()); mounted.current.clear(); }, [registry, host]);
   const panels = [...registry.panels.values()];
   const style = Object.entries({ ...tokens, ...colourAliases, ...themes[theme] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
-  // Right column tabs: Inspector (selected node) / Debug (state and outputs) / Tools (plugin panels such as a bench). The choice is remembered.
-  const hasTools = panels.some((p) => p.slot === "side" || p.slot === "bottom");
-  const sideTabs = [{ id: "inspector", label: "Inspector" }, { id: "debug", label: "Debug" }, ...(hasTools ? [{ id: "tools", label: "Tools" }] : [])];
+  // Right column tabs: Inspector (selected node) / Debug (state and outputs) / one tab per plugin panel (Training, Bench, Self-test, ...). The choice is remembered.
+  const sidePanels = panels.filter((p) => p.slot === "side" || p.slot === "bottom");
+  const shortTitle = (t: string) => { const [ja, en] = t.split(" / "); return en ? tr(ja, en) : t; };
+  const sideTabs = [{ id: "inspector", label: "Inspector" }, { id: "debug", label: "Debug" }, ...sidePanels.map((p) => ({ id: `panel:${p.id}`, label: shortTitle(p.title) }))];
   const [sideTabRaw, setSideTabRaw] = useState<string>(() => { try { return localStorage.getItem("nodebase-side-tab") ?? "inspector"; } catch { return "inspector"; } });
   const sideTab = sideTabs.some((t) => t.id === sideTabRaw) ? sideTabRaw : "inspector";
   const chooseSideTab = (id: string) => { setSideTabRaw(id); try { localStorage.setItem("nodebase-side-tab", id); } catch { /* private mode */ } };
@@ -191,8 +192,8 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
       {addAt && <AddNodeMenu graph={graph} registry={registry} history={history} at={addAt.world} screen={addAt.screen} from={addAt.from} onClose={() => setAddAt(null)} onChange={force} />}
     </div>,
     inspector: <div data-testid="inspector-column">
-      <div role="tablist" aria-label={tr("右の欄", "Side panel")} style={{ display: "flex", flexWrap: "wrap", gap: "0 var(--nb-space-1)", padding: "var(--nb-space-2) var(--nb-space-2) 0", borderBottom: "var(--nb-border-w) solid var(--nb-line)" }}>
-        {sideTabs.map((t) => <button key={t.id} role="tab" aria-selected={sideTab === t.id} data-testid={`side-tab-${t.id}`} onClick={() => chooseSideTab(t.id)} style={{ padding: "var(--nb-space-2) var(--nb-space-2)", flex: "0 0 auto", border: "none", borderBottom: `calc(var(--nb-border-w) * 2) solid ${sideTab === t.id ? "var(--nb-accent)" : "transparent"}`, background: "transparent", color: sideTab === t.id ? "var(--nb-fg)" : "var(--nb-muted)", fontWeight: sideTab === t.id ? 700 : 400, cursor: "pointer", fontSize: "var(--nb-font-3)" }}>{t.label}</button>)}
+      <div role="tablist" aria-label={tr("右の欄", "Side panel")} style={{ position: "sticky", top: 0, zIndex: 2, background: "var(--nb-panel)", display: "flex", flexWrap: "wrap", gap: "0 var(--nb-space-1)", padding: "var(--nb-space-2) var(--nb-space-2) 0", borderBottom: "var(--nb-border-w) solid var(--nb-line)" }}>
+        {sideTabs.map((t) => <button key={t.id} role="tab" aria-selected={sideTab === t.id} data-testid={`side-tab-${t.id.replace("panel:", "panel-")}`} onClick={() => chooseSideTab(t.id)} style={{ padding: "var(--nb-space-2) var(--nb-space-2)", flex: "0 0 auto", border: "none", borderBottom: `calc(var(--nb-border-w) * 2) solid ${sideTab === t.id ? "var(--nb-accent)" : "transparent"}`, background: "transparent", color: sideTab === t.id ? "var(--nb-fg)" : "var(--nb-muted)", fontWeight: sideTab === t.id ? 700 : 400, cursor: "pointer", fontSize: "var(--nb-font-3)" }}>{t.label}</button>)}
       </div>
       {/* every pane stays mounted (state and plugin panels survive a tab switch); only the chosen one is shown */}
       <div role="tabpanel" style={{ display: sideTab === "inspector" ? "block" : "none" }}>
@@ -202,9 +203,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
         {error && <div data-testid="engine-error" style={{ color: "var(--nb-warn)", padding: 8 }}>{error}</div>}
         <DebugPanel graph={graph} registry={registry} output={outOf} info={info} log={log} errors={engRef.current?.errors()} />
       </div>
-      <div role="tabpanel" style={{ display: sideTab === "tools" ? "block" : "none" }}>
-        {panels.filter((p) => p.slot === "side" || p.slot === "bottom").map((p) => <div key={p.id}>{sec(p.title)}<div className="nb-side" ref={(el) => attachSide(p.id, el)} /></div>)}
-      </div>
+      {sidePanels.map((p) => <div key={p.id} role="tabpanel" style={{ display: sideTab === `panel:${p.id}` ? "block" : "none" }}><div className="nb-side" ref={(el) => attachSide(p.id, el)} /></div>)}
     </div>,
     scope: <Scope selectedCount={multiNodes.length} rows={rowNodes.map((n) => ({ id: n.id, label: `${n.id}.${firstOut(n) ?? ""}`, values: scopesRef.current.get(n.id)?.buf ?? [], onMoveKey: (name: string, i: number, t: number) => { history.moveKey(n.id, name, i, t); force(); }, onSetParam: (name: string, v: unknown) => { history.setParam(n.id, name, v); force(); }, params: (registry.nodeTypes.get(n.type)?.params ?? []).map((pd) => ({ name: pd.name, value: n.params[pd.name] ?? pd.default, keys: n.tracks?.[pd.name] })) }))} fill={!!layout} values={scopeRef.current.buf} label={selId && selOut ? `${selId}.${selOut}` : ""} info={info} onMoveKey={(name, i, t) => { if (selNode) { history.moveKey(selNode.id, name, i, t); force(); } }} onSetParam={(name, v) => { if (selNode) { history.setParam(selNode.id, name, v); force(); } }} params={selNode ? (registry.nodeTypes.get(selNode.type)?.params ?? []).map((pd) => ({ name: pd.name, value: selNode.params[pd.name] ?? pd.default, keys: selNode.tracks?.[pd.name] })) : []} />,
   };

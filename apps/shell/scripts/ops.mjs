@@ -317,7 +317,7 @@ await guard("inspector-number-columns", async () => {
 await guard("inspector-tabs", async () => {
   const p = await open(1440, 900);
   const vis = async (t) => p.getByTestId(t).isVisible();
-  if (!(await vis("side-tab-inspector")) || !(await vis("side-tab-debug")) || !(await vis("side-tab-tools"))) fail("right column should show Inspector / Debug / Tools tabs");
+  if (!(await vis("side-tab-inspector")) || !(await vis("side-tab-debug")) || !(await vis("side-tab-panel-actuator.bench")) || !(await vis("side-tab-panel-actuator.train"))) fail("right column should show Inspector / Debug and one tab per plugin panel (Training, Bench, ...)");
   if (await p.getByTestId("debug-panel").isVisible()) fail("Debug content should be hidden while the Inspector tab is selected");
   await p.getByTestId("side-tab-debug").click(); await p.waitForTimeout(150);
   if (!(await p.getByTestId("debug-panel").isVisible())) fail("Debug tab did not show the debug panel");
@@ -327,7 +327,7 @@ await guard("inspector-tabs", async () => {
 });
 
 await guard("plugin-panels-reachable", async () => {
-  const p = await open(1440, 900); await p.getByTestId("side-tab-tools").click(); await p.waitForTimeout(200); const t = await p.locator("body").innerText();
+  const p = await open(1440, 900); await p.getByTestId("side-tab-panel-actuator.bench").click(); await p.waitForTimeout(200); const t = await p.locator("body").innerText();
   for (const w of ["Bench", "SMA A", "SMA B", "SMA C", "LED"]) if (!t.includes(w)) fail(`a plugin panel (Bench) is not shown: "${w}" is missing from the page`);
 });
 
