@@ -16,7 +16,7 @@ export function createOneUndo(core: UiCoreHistoryApi, capacity = 100000) {
   const owners = new Map<string, Hist>();
   /** Every owner's history reports its new steps here (merged steps report nothing, so both sides stay in step). */
   const onStep = (owner: string) => (s: HistoryStep) => {
-    // `dropped` also lists redo steps cut off by this push; each owner's history already clears those itself, so it is ignored (capacity is so large it is never reached).
+    // `dropped` also lists redo steps cut off by this push. Only the pushing owner's own history clears its redo list; another owner may keep a stale redo entry (its canRedo can read true), but ui-core never asks it to redo a dropped step, so this is harmless. Capacity is so large it is never reached.
     core.historyPush(id, { owner, label: s.label, ...(s.key ? { group: s.key } : {}) });
   };
   return {
