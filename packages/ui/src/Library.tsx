@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 import type { Graph, Registry } from "../../core/src";
-import type { History } from "./NodeCanvas";
+import type { History, Placing } from "./NodeCanvas";
 import { nextId, freePos } from "./AddNodeMenu";
 import { tr, useLang } from "./i18n";
 import { catalog, matches, buildTree, countEntries, favorites, toggleFavorite, recentStore, rememberRecent, closedFolders, toggleFolder, type CatalogEntry, type TreeNode } from "./nodeCatalog";
 
 /** Left panel: the node types as a tree of categories (folders fold), with favourites, recent, tags and a search that narrows the tree. Click or drag to add. */
-export function Library({ graph, registry, history, onChange }: { graph: Graph; registry: Registry; history: History; onChange(): void }) {
+export function Library({ graph, registry, history, onChange, onPlace }: { graph: Graph; registry: Registry; history: History; onChange(): void; onPlace?(p: Placing): void }) {
   useLang();
   const [q, setQ] = useState(""); const [tag, setTag] = useState<string | null>(null);
   const favs = favorites.use(); const recent = recentStore.use(); const closed = closedFolders.use();
@@ -16,6 +16,8 @@ export function Library({ graph, registry, history, onChange }: { graph: Graph; 
   const tree = useMemo(() => buildTree(shown), [shown]);
   const byType = useMemo(() => new Map(all.map((e) => [e.type, e])), [all]);
   const add = (type: string) => {
+    // click: the node follows the pointer over the canvas until it is placed (Blender style); without a canvas to place on it is added right away
+    if (onPlace) { rememberRecent(type); onPlace({ type }); return; }
     const def = registry.nodeTypes.get(type);
     const params = def ? Object.fromEntries(def.params.map((p) => [p.name, p.default])) : {};
     history.addNode({ id: nextId(graph, type), type, pos: freePos(graph, 60, 60), params }); rememberRecent(type); onChange();

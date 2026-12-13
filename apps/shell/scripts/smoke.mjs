@@ -54,7 +54,7 @@ if (!insp.includes("s.freq")) { console.log("group override params not shown"); 
 const gs = await p.getByTestId("scope-time").innerText(); if (!gs.includes("w2.out")) { console.log("scope for group", gs); process.exit(1); }
 const gd = await p.locator("[data-debug-node=w2]").innerText(); if (!/out: \[16\]/.test(gd)) { console.log("debug for group", gd); process.exit(1); }
 // library click adds a node
-const nb = await p.locator("[data-node]").count(); await p.getByTestId("library").getByRole("button", { name: "clamp" }).first().click();
+const nb = await p.locator("[data-node]").count(); await p.getByTestId("library").getByRole("button", { name: "clamp" }).first().click(); await p.waitForTimeout(150); await p.keyboard.press("Enter"); /* the node follows the pointer; Enter places it */ await p.waitForTimeout(250);
 if (await p.locator("[data-node]").count() !== nb + 1) { console.log("library add failed"); process.exit(1); }
 // debug panel: ticks advance; live values appear
 const t1 = Number((await p.getByTestId("debug-ticks").innerText()).match(/tick (\d+)/)[1]); await p.waitForTimeout(600);
