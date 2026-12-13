@@ -61,20 +61,23 @@ export function Inspector({ graph, registry, history, selectedId, selectedIds, o
   );
 }
 
-/** Several nodes selected: parameters they share (same name, number) are edited together; different values show "—" (mixed). */
+/** Several nodes selected: every number parameter of any of them is listed; if the nodes differ (different values, or some do not have it) it shows "—" and "mixed". Editing sets it on the nodes that have it. */
 function MultiInspector({ nodes, registry, history, onChange }: { nodes: { id: string; type: string; params: Record<string, unknown> }[]; registry: Registry; history: History; onChange(): void }) {
-  const defs = nodes.map((n) => registry.nodeTypes.get(n.type));
-  const shared = defs[0] && defs.every(Boolean) ? defs[0].params.filter((pd) => defs.every((d) => d!.params.some((q) => q.name === pd.name))) : [];
-  const rows = shared.map((pd) => ({ pd, vals: nodes.map((n, i) => n.params[pd.name] ?? defs[i]!.params.find((q) => q.name === pd.name)!.default) })).filter((r) => r.vals.every((v) => typeof v === "number"));
+  const names = new Map<string, { unit?: string; has: { id: string; v: number }[] }>();
+  for (const n of nodes) for (const pd of registry.nodeTypes.get(n.type)?.params ?? []) {
+    const v = n.params[pd.name] ?? pd.default; if (typeof v !== "number") continue;
+    const r = names.get(pd.name) ?? { unit: pd.unit, has: [] }; r.has.push({ id: n.id, v }); names.set(pd.name, r);
+  }
+  const rows = [...names.entries()].sort((a, b) => b[1].has.length - a[1].has.length);
   return (
     <div style={{ padding: 12, color: "var(--nb-fg)" }} data-testid="multi-inspector">
       <div style={{ fontWeight: 700, marginBottom: 8 }}>{tr(`${nodes.length} 個のノードを選択中`, `${nodes.length} nodes selected`)}</div>
-      {rows.length === 0 && <div style={{ color: "var(--nb-muted)" }}>{tr("共通のパラメータがありません", "No parameters in common")}</div>}
-      {rows.map(({ pd, vals }) => {
-        const mixed = !vals.every((v) => v === vals[0]);
-        return <div key={pd.name} style={{ display: "flex", justifyContent: "space-between", padding: "4px 0" }}>
-          <span>{pd.name}{pd.unit ? ` (${pd.unit})` : ""}{mixed && <span style={{ color: "var(--nb-muted)", fontSize: 11 }}> {tr("混在", "mixed")}</span>}</span>
-          <NumberField value={vals[0] as number} mixed={mixed} onCommit={(x) => { history.batch("setParam", () => { for (const n of nodes) history.setParam(n.id, pd.name, x); }); onChange(); }} />
+      {rows.length === 0 && <div style={{ color: "var(--nb-muted)" }}>{tr("数値のパラメータがありません", "No number parameters")}</div>}
+      {rows.map(([name, r]) => {
+        const mixed = r.has.length < nodes.length || !r.has.every((h) => h.v === r.has[0].v);
+        return <div key={name} style={{ display: "flex", justifyContent: "space-between", padding: "4px 0" }}>
+          <span>{name}{r.unit ? ` (${r.unit})` : ""}{mixed && <span style={{ color: "var(--nb-muted)", fontSize: 11 }}> {tr("混在", "mixed")}</span>}{r.has.length < nodes.length && <span style={{ color: "var(--nb-muted)", fontSize: 11 }}> ({r.has.length}/{nodes.length})</span>}</span>
+          <NumberField value={r.has[0].v} mixed={mixed} onCommit={(x) => { history.batch("setParam", () => { for (const h of r.has) history.setParam(h.id, name, x); }); onChange(); }} />
         </div>; })}
     </div>
   );
