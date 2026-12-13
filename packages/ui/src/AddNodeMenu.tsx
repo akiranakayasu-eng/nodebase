@@ -59,7 +59,7 @@ export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onC
   const newPorts = (type: string, params: Record<string, unknown>) => { const d = registry.nodeTypes.get(type); if (!d || !srcPort || !from) return []; const list = from.side === "out" ? d.inputs(params) : d.outputs(params); return list.filter((p) => (from.side === "out" ? typesCompatible(registry, srcPort.type, p.type) : typesCompatible(registry, p.type, srcPort.type))); };
   const defaults = (type: string) => { const d = registry.nodeTypes.get(type); return d ? Object.fromEntries(d.params.map((p) => [p.name, p.default])) : {}; };
   const fits = (type: string) => !from || !srcPort ? true : newPorts(type, defaults(type)).length > 0;
-  const rows = useMemo(() => {
+  const rows = useMemo((): { head?: string; type?: string }[] => {
     const cat = catalog(graph, registry); const byType = new Map(cat.map((e) => [e.type, e]));
     const f = cat.filter((e) => matches(e, q) && fits(e.type)).map((e) => e.type);
     const out: { head?: string; type?: string }[] = [];
