@@ -113,6 +113,17 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const openContext = (t: ContextTarget, world: { x: number; y: number }, screen: { x: number; y: number }) => {
     const ids = t.kind === "node" ? (selection.has(t.id!) ? [...selection] : [t.id!]) : [...selection];
     if (t.kind === "node" && !selection.has(t.id!)) setSelection(new Set([t.id!]) as typeof selection);
+    const alignItems = (list: string[]): ContextItem[] => {
+      const ns = list.map((id) => graph.nodes.find((n) => n.id === id)).filter((n): n is NonNullable<typeof n> => !!n);
+      const apply = (label: string, f: (sorted: typeof ns) => void) => () => { history.batch(label, () => f(ns)); force(); };
+      const spread = (axis: 0 | 1) => apply("distribute", (a) => { const o = [...a].sort((p, q) => p.pos[axis] - q.pos[axis]); const lo = o[0].pos[axis], hi = o[o.length - 1].pos[axis]; o.forEach((n, i) => { const v = Math.round(lo + ((hi - lo) * i) / (o.length - 1)); history.moveNode(n.id, axis === 0 ? [v, n.pos[1]] : [n.pos[0], v]); }); });
+      return [
+        { id: "align-left", label: "左に揃える / Align left", sep: true, run: apply("align", (a) => { const x = Math.min(...a.map((n) => n.pos[0])); a.forEach((n) => history.moveNode(n.id, [x, n.pos[1]])); }) },
+        { id: "align-top", label: "上に揃える / Align top", run: apply("align", (a) => { const y = Math.min(...a.map((n) => n.pos[1])); a.forEach((n) => history.moveNode(n.id, [n.pos[0], y])); }) },
+        { id: "dist-h", label: "横に等間隔 / Distribute horizontally", disabled: list.length < 3, reason: "3 つ以上選んでください / select 3 or more", run: spread(0) },
+        { id: "dist-v", label: "縦に等間隔 / Distribute vertically", disabled: list.length < 3, reason: "3 つ以上選んでください / select 3 or more", run: spread(1) },
+      ];
+    };
     const items: ContextItem[] = [];
     if (t.kind === "node") {
       const muted = ids.every((id) => graph.nodes.find((n) => n.id === id)?.params["$mute"] === true);
@@ -122,6 +133,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
         { id: "duplicate", label: "複製 / Duplicate", run: () => { const n = duplicateSelection(graph, history, new Set(ids) as typeof selection); if (n.length) { setSelection(new Set(n) as typeof selection); force(); } } },
         { id: "mute", label: muted ? "ミュートを解除 / Unmute" : "ミュート / Mute", run: () => { history.batch("mute", () => { for (const id of ids) history.setParam(id, "$mute", !muted); }); force(); } },
         { id: "group", label: "グループにする / Group", run: () => doGroup(ids) },
+        ...(ids.length > 1 ? alignItems(ids) : []),
         ...(ids.some((id) => graph.nodes.find((n) => n.id === id)?.type.startsWith(GROUP_PREFIX)) ? [{ id: "ungroup", label: "グループを解除 / Ungroup", run: () => doUngroup(ids) }] : []),
         { id: "delete", label: "削除 / Delete", danger: true, sep: true, run: doDel },
       );

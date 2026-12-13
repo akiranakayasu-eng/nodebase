@@ -267,6 +267,20 @@ await guard("right-click-menu", async () => {
   if (await nodeCount(p) !== n0 - 1) fail("menu Delete did not remove the node");
 });
 
+await guard("align-and-distribute", async () => {
+  const p = await open(1440, 900); await loadTG(p);
+  const lefts = () => p.evaluate(() => [...document.querySelectorAll(".react-flow__node")].map((e) => Math.round(e.getBoundingClientRect().left)));
+  const before = await lefts();
+  await p.locator(".nb-node[data-node='a']").first().click(); await keys(p, "Control+a");
+  await p.locator(".nb-node[data-node='a']").first().click({ button: "right" });
+  await p.getByTestId("ctx-align-left").waitFor({ timeout: 3000 }).catch(() => fail("multi-select menu lacks Align left"));
+  for (const id of ["align-top", "dist-h", "dist-v"]) if (!(await p.getByTestId(`ctx-${id}`).count())) fail(`multi-select menu lacks ${id}`);
+  await p.getByTestId("ctx-align-left").click(); await p.waitForTimeout(250);
+  const after = await lefts(); if (new Set(after).size !== 1) fail(`Align left left the nodes at ${[...new Set(after)].join(",")}`);
+  await keys(p, "Control+z"); await p.waitForTimeout(250);
+  const undone = await lefts(); if (JSON.stringify(undone) !== JSON.stringify(before)) fail("one Undo did not restore all nodes after Align left");
+});
+
 await guard("language-default-english-and-switch", async () => {
   const p = await open(1440, 900); await loadTG(p);
   await p.evaluate(() => localStorage.setItem("nodebase-lang", "en")); await p.reload(); await p.waitForTimeout(800);
