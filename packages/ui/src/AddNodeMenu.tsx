@@ -53,7 +53,7 @@ export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onC
   };
   let n = -1;
   return (
-    <div ref={box} role="dialog" aria-label="ノードを追加 / Add node" style={{ position: "absolute", left: screen.x, top: screen.y + 44, width: 260, maxHeight: 320, overflow: "auto", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 8, zIndex: 10 }}>
+    <div ref={box} role="dialog" aria-label="ノードを追加 / Add node" style={{ position: "absolute", left: screen.x, top: screen.y + 44, width: 260, maxHeight: 320, overflow: "auto", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 8, zIndex: 10 }}>
       <input autoFocus placeholder="検索 / Search" value={q} onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Escape") onClose();
@@ -61,7 +61,7 @@ export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onC
           else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(0, h - 1)); }
           else if (e.key === "Enter" && items[hi]) add(items[hi]);
         }}
-        style={{ width: "100%", boxSizing: "border-box", padding: 8, background: "var(--nb-bg)", color: "var(--nb-fg)", border: "none", borderBottom: "1px solid var(--nb-line)", position: "sticky", top: 0 }} />
+        style={{ width: "100%", boxSizing: "border-box", padding: 8, background: "var(--nb-bg)", color: "var(--nb-fg)", border: "none", borderBottom: "var(--nb-border-w) solid var(--nb-line)", position: "sticky", top: 0 }} />
       {rows.map((r, i) => {
         if (r.head) return <div key={"h" + i} style={{ padding: "6px 10px 2px", fontSize: 11, textTransform: "uppercase", color: "var(--nb-muted)" }}>{r.head}</div>;
         n++; const sel = n === hi; const t = r.type!;

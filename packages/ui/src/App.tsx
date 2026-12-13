@@ -14,7 +14,7 @@ import { copySelection, pasteClip, duplicateSelection } from "./clipboard";
 import { Library } from "./Library";
 import { Scope, SCOPE_LEN, SCOPE_MAX_ROWS } from "./Scope";
 import { openFromFile, replaceGraph, saveToFile } from "./fileio";
-import { themes, type ThemeName } from "./theme";
+import { themes, tokens, type ThemeName } from "./theme";
 
 export interface AppProps {
   graph: Graph; registry: Registry; jobs?: Record<string, JobFn>;
@@ -163,18 +163,18 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   };
   useEffect(() => () => { mounted.current.forEach((m) => m.dispose()); mounted.current.clear(); }, [registry, host]);
   const panels = [...registry.panels.values()];
-  const style = Object.entries(themes[theme]).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
-  const card = { background: "var(--nb-panel)", borderRadius: 12, border: "1px solid var(--nb-line)", overflow: "hidden", minHeight: 0 } as React.CSSProperties;
-  const sec = (t: string) => <div style={{ padding: "8px 12px", fontWeight: 700, borderTop: "1px solid var(--nb-line)" }}>{t}</div>;
+  const style = Object.entries({ ...tokens, ...themes[theme] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  const card = { background: "var(--nb-panel)", borderRadius: 12, border: "var(--nb-border-w) solid var(--nb-line)", overflow: "hidden", minHeight: 0 } as React.CSSProperties;
+  const sec = (t: string) => <div style={{ padding: "var(--nb-space-2) var(--nb-space-3)", fontWeight: 700, borderTop: "var(--nb-border-w) solid var(--nb-line)" }}>{t}</div>;
   const slots: AppSlots = {
     library: <Library graph={graph} registry={registry} history={history} onChange={force} />,
     canvas: <div ref={setBoxEl} style={{ position: "absolute", inset: 0 }}>
       <NodeEditor colorMode={theme} graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onNotice={say} onAddRequest={(world, screen) => setAddAt({ world, screen })} onContextRequest={openContext} showControls={!layout} />
-      {notice && <div role="status" data-testid="notice" style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 16, padding: "8px 14px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-accent)", borderRadius: 8, zIndex: 7, fontSize: 13 }}>{notice}</div>}
-      {guide && <div role="note" data-testid="start-guide" style={{ position: "absolute", left: 12, bottom: 12, maxWidth: 320, padding: "10px 12px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-accent)", borderRadius: 8, zIndex: 6, fontSize: 13, lineHeight: 1.5 }}>
+      {notice && <div role="status" data-testid="notice" style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 16, padding: "var(--nb-space-2) 14px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-accent)", borderRadius: 8, zIndex: 7, fontSize: 13 }}>{notice}</div>}
+      {guide && <div role="note" data-testid="start-guide" style={{ position: "absolute", left: 12, bottom: 12, maxWidth: 320, padding: "10px var(--nb-space-3)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-accent)", borderRadius: 8, zIndex: 6, fontSize: 13, lineHeight: 1.5 }}>
         <b>ここから始める / Getting started</b>
         <ul style={{ margin: "6px 0", paddingLeft: 18 }}><li>左の一覧からノードをドラッグ（またはクリック）で追加 / drag a node from the list</li><li>空きをダブルクリックで検索して追加 / double-click empty space</li><li>丸から丸へドラッグで線をつなぐ / drag from dot to dot</li><li>選んで M でミュート（ノードを素通しにする） / M mutes</li><li>選んで Delete で削除、↶ で元に戻す / Delete removes, ↶ undoes</li></ul>
-        <button onClick={closeGuide} style={{ padding: "4px 10px", color: "var(--nb-fg)", background: "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>閉じる / Close</button></div>}
+        <button onClick={closeGuide} style={{ padding: "var(--nb-space-1) 10px", color: "var(--nb-fg)", background: "transparent", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>閉じる / Close</button></div>}
       {ctx && <ContextMenu items={ctx.items} screen={ctx.screen} onClose={() => setCtx(null)} />}
       {addAt && <AddNodeMenu graph={graph} registry={registry} history={history} at={addAt.world} screen={addAt.screen} onClose={() => setAddAt(null)} onChange={force} />}
     </div>,
@@ -190,7 +190,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   return (
     <div style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif" } as React.CSSProperties}>
       <style>{`.nb-side{padding:8px 12px;display:flex;flex-direction:column;gap:6px;font-size:13px}.nb-side button{padding:6px 12px;border-radius:8px;border:1px solid var(--nb-line);background:var(--nb-bg);color:var(--nb-fg);cursor:pointer;text-align:left}.nb-side button:hover:not(:disabled){border-color:var(--nb-accent)}.nb-side button:disabled{opacity:.45;cursor:default}.nb-side svg{color:var(--nb-accent);background:var(--nb-bg);border-radius:8px}`}</style>
-      {openError && <div data-testid="open-error" role="alert" style={{ ...card, padding: "8px 12px", color: "var(--nb-warn)", flexShrink: 0 }}>ファイルを開けませんでした / Could not open the file: {openError} <button onClick={() => setOpenError(null)} style={{ marginLeft: 8, background: "none", border: "1px solid var(--nb-line)", color: "var(--nb-fg)", borderRadius: 6, cursor: "pointer" }}>×</button></div>}
+      {openError && <div data-testid="open-error" role="alert" style={{ ...card, padding: "var(--nb-space-2) var(--nb-space-3)", color: "var(--nb-warn)", flexShrink: 0 }}>ファイルを開けませんでした / Could not open the file: {openError} <button onClick={() => setOpenError(null)} style={{ marginLeft: 8, background: "none", border: "var(--nb-border-w) solid var(--nb-line)", color: "var(--nb-fg)", borderRadius: 6, cursor: "pointer" }}>×</button></div>}
       <div style={card}><TopBar onUndo={() => doUndo(false)} onRedo={() => doUndo(true)} extra={toolbarExtra} onStopAll={() => setRunning(false)} onGroup={() => doGroup()} canGroup={selection.size > 0} onUngroup={() => doUngroup()} canUngroup={canUngroup} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph).then((ok) => { if (ok) say("保存しました / Saved"); })} onOpen={async () => { try { const g = await openFromFile(); if (g) { replaceGraph(graph, g); setSelection(clear()); setRev((n) => n + 1); window.dispatchEvent(new Event("nodebase:graph-replaced")); setOpenError(null); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} /></div>
       {layout ? <div style={{ flex: 1, minHeight: 0, position: "relative" }}>{layout(slots)}</div> : <>
         <div style={{ display: "flex", gap: 8, flex: 1, minHeight: 0 }}>

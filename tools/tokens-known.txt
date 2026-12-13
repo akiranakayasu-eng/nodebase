@@ -1,11 +1,10 @@
 # 見た目の直書きの既知数（ファイル 数）。減らす一方。tools/check-tokens.sh --update で書き直す / known hard-coded look values per file; only decreases
-packages/ui/src/AddNodeMenu.tsx 7
-packages/ui/src/App.tsx 27
-packages/ui/src/ContextMenu.tsx 6
-packages/ui/src/DebugPanel.tsx 2
-packages/ui/src/Inspector.tsx 3
-packages/ui/src/Library.tsx 17
-packages/ui/src/NodeCanvas.tsx 3
-packages/ui/src/RfCanvas.tsx 18
-packages/ui/src/Scope.tsx 23
-packages/ui/src/TopBar.tsx 12
+packages/ui/src/AddNodeMenu.tsx 5
+packages/ui/src/App.tsx 14
+packages/ui/src/ContextMenu.tsx 4
+packages/ui/src/DebugPanel.tsx 1
+packages/ui/src/Library.tsx 6
+packages/ui/src/NodeCanvas.tsx 1
+packages/ui/src/RfCanvas.tsx 13
+packages/ui/src/Scope.tsx 17
+packages/ui/src/TopBar.tsx 5

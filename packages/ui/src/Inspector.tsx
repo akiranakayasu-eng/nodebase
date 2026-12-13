@@ -39,7 +39,7 @@ export function Inspector({ graph, registry, history, selectedId, selectedIds, o
         const idef = registry.nodeTypes.get(inner.type);
         return (idef?.params ?? []).filter((pd) => typeof (inner.params[pd.name] ?? pd.default) === "number").map((pd) => {
           const key = `${inner.id}.${pd.name}`; const v = (node.params[key] ?? inner.params[pd.name] ?? pd.default) as number;
-          return <div key={key} style={{ display: "flex", justifyContent: "space-between", padding: "4px 0" }}>
+          return <div key={key} style={{ display: "flex", justifyContent: "space-between", padding: "var(--nb-space-1) 0" }}>
             <span>{inner.id}.{pd.name}{key in node.params ? " ●" : ""}</span>
             <NumberField value={v} onCommit={(x) => { history.setParam(node.id, key, x); onChange(); }} />
             <button title="グループの値に戻す / reset to group value" onClick={() => { history.clearParam(node.id, key); onChange(); }} style={{ background: "none", border: "none", color: "var(--nb-muted)", cursor: "pointer" }}>↺</button>
@@ -47,7 +47,7 @@ export function Inspector({ graph, registry, history, selectedId, selectedIds, o
       })}
       {!def && !group && <div style={{ color: "var(--nb-warn)" }}>未登録のノード種類（プラグインが無い） / Missing plugin</div>}
       {def?.params.map((pd) => { const v = node.params[pd.name] ?? pd.default;
-        return <div key={pd.name} style={{ display: "flex", justifyContent: "space-between", padding: "4px 0" }}>
+        return <div key={pd.name} style={{ display: "flex", justifyContent: "space-between", padding: "var(--nb-space-1) 0" }}>
           <span>{pd.name}{pd.unit ? ` (${pd.unit})` : ""}</span>
           {typeof v === "number" ? <NumberField value={v} onCommit={(x) => { history.setParam(node.id, pd.name, x); onChange(); }} /> : <span>{String(v)}</span>}
           {typeof v === "number" && <button title="いまの時間にキーを打つ / add a key at the current time" data-testid={`key-${pd.name}`} onClick={() => { history.setKey(node.id, pd.name, [Math.round((getTime?.() ?? 0) * 100) / 100, v]); onChange(); }} style={{ background: "none", border: "none", color: node.tracks?.[pd.name] ? "var(--nb-accent)" : "var(--nb-muted)", cursor: "pointer" }}>◆</button>}
@@ -76,7 +76,7 @@ function MultiInspector({ nodes, registry, history, onChange }: { nodes: { id: s
       {rows.length === 0 && <div style={{ color: "var(--nb-muted)" }}>{tr("数値のパラメータがありません", "No number parameters")}</div>}
       {rows.map(([name, r]) => {
         const mixed = r.has.length < nodes.length || !r.has.every((h) => h.v === r.has[0].v);
-        return <div key={name} style={{ display: "flex", justifyContent: "space-between", padding: "4px 0" }}>
+        return <div key={name} style={{ display: "flex", justifyContent: "space-between", padding: "var(--nb-space-1) 0" }}>
           <span>{name}{r.unit ? ` (${r.unit})` : ""}{mixed && <span style={{ color: "var(--nb-muted)", fontSize: 11 }}> {tr("混在", "mixed")}</span>}{r.has.length < nodes.length && <span style={{ color: "var(--nb-muted)", fontSize: 11 }}> ({r.has.length}/{nodes.length})</span>}</span>
           <NumberField value={r.has[0].v} mixed={mixed} onCommit={(x) => { history.batch("setParam", () => { for (const h of r.has) history.setParam(h.id, name, x); }); onChange(); }} />
         </div>; })}

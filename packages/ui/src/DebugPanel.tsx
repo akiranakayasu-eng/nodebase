@@ -16,7 +16,7 @@ export function DebugPanel({ graph, registry, output, info, log, errors }: { gra
       <div data-testid="debug-ticks">tick {info.ticks} ／ {info.lastMs.toFixed(2)} ms{tr(`（平均 ${info.avgMs.toFixed(2)}）／ ${info.running ? "実行中" : "停止"} ／ ノード ${info.nodeCount}`, ` (avg ${info.avgMs.toFixed(2)}) / ${info.running ? "running" : "stopped"} / ${info.nodeCount} nodes`)}</div>
       <div style={{ marginTop: 6, color: "var(--nb-muted)" }}>出力 / outputs</div>
       {graph.nodes.map((n) => { const def = registry.nodeTypes.get(n.type); const outs = def ? def.outputs(n.params) : (groupPorts(graph, n.type)?.outputs ?? []).map((name) => ({ name }));
-        return <div key={n.id} data-debug-node={n.id} style={{ borderTop: "1px solid var(--nb-line)", padding: "2px 0" }}>
+        return <div key={n.id} data-debug-node={n.id} style={{ borderTop: "var(--nb-border-w) solid var(--nb-line)", padding: "2px 0" }}>
           <b>{n.id}</b> <span style={{ color: "var(--nb-muted)" }}>{n.type}</span>
           {errors?.get(n.id) && <div data-testid="node-error" style={{ color: "var(--nb-warn)" }}>⚠ {errors.get(n.id)}</div>}
           {outs.map((p) => <div key={p.name} style={{ paddingLeft: 10 }}>{p.name}: {fmt(output(n.id, p.name))}</div>)}

@@ -17,11 +17,11 @@ export function ContextMenu({ items, screen, onClose }: { items: ContextItem[]; 
   const W = 240, H = items.length * 30 + 12;
   const left = Math.max(4, Math.min(screen.x, window.innerWidth - W - 4)), top = Math.max(4, Math.min(screen.y, window.innerHeight - H - 4));
   return (
-    <div ref={ref} role="menu" data-testid="context-menu" style={{ position: "fixed", left, top, width: W, zIndex: 50, padding: 4, background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,.4)", fontSize: 13 }}
+    <div ref={ref} role="menu" data-testid="context-menu" style={{ position: "fixed", left, top, width: W, zIndex: 50, padding: 4, background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,.4)", fontSize: 13 }}
       onContextMenu={(e) => e.preventDefault()}>
       {items.map((it) => (
         <div key={it.id}>
-          {it.sep && <div style={{ height: 1, background: "var(--nb-line)", margin: "4px 0" }} />}
+          {it.sep && <div style={{ height: 1, background: "var(--nb-line)", margin: "var(--nb-space-1) 0" }} />}
           <button role="menuitem" data-testid={`ctx-${it.id}`} disabled={it.disabled} title={it.disabled ? it.reason : undefined}
             onClick={() => { if (it.disabled) return; onClose(); it.run(); }}
             style={{ display: "flex", width: "100%", justifyContent: "space-between", gap: 8, padding: "6px 10px", background: "transparent", border: 0, borderRadius: 6, textAlign: "left", cursor: it.disabled ? "default" : "pointer",
