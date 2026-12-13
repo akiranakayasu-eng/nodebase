@@ -25,7 +25,7 @@ export function Library({ graph, registry, history, onChange }: { graph: Graph; 
     <div key={key} style={{ display: "flex", alignItems: "center", paddingLeft: 12 + depth * 14, paddingRight: 8 }}>
       <button draggable onDragStart={(ev) => { ev.dataTransfer.setData("application/x-nodebase-type", e.type); ev.dataTransfer.effectAllowed = "copy"; }} onClick={() => add(e.type)}
         title={tr(`${e.type} を追加（クリック）／キャンバスへドラッグ`, `${e.type}: click to add, drag onto the canvas`)}
-        style={{ flex: 1, textAlign: "left", padding: "5px 0", background: "none", border: "none", color: "var(--nb-fg)", cursor: "pointer", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.name}</button>
+        style={{ flex: 1, textAlign: "left", padding: "var(--nb-space-1) 0", background: "none", border: "none", color: "var(--nb-fg)", cursor: "pointer", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.name}</button>
       <span role="checkbox" aria-checked={favs.includes(e.type)} tabIndex={0} data-testid="fav-toggle" title={favs.includes(e.type) ? tr("お気に入りから外す", "Remove from favourites") : tr("お気に入りに入れる", "Add to favourites")}
         onClick={() => toggleFavorite(e.type)} onKeyDown={(k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); toggleFavorite(e.type); } }}
         style={{ cursor: "pointer", color: favs.includes(e.type) ? "var(--nb-accent)" : "var(--nb-muted)", padding: "0 var(--nb-space-1)" }}>{favs.includes(e.type) ? "★" : "☆"}</span>
@@ -36,15 +36,15 @@ export function Library({ graph, registry, history, onChange }: { graph: Graph; 
     return (
       <div key={n.path}>
         <div role="treeitem" aria-expanded={open} tabIndex={0} data-testid="folder" onClick={() => toggleFolder(n.path)} onKeyDown={(k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); toggleFolder(n.path); } }}
-          style={{ padding: "5px var(--nb-space-3)", paddingLeft: 12 + depth * 14, fontSize: 12, fontWeight: 600, color: "var(--nb-muted)", cursor: "pointer", userSelect: "none" }}>{open ? "▾" : "▸"} {n.name} <span style={{ fontWeight: 400 }}>({countEntries(n)})</span></div>
+          style={{ padding: "var(--nb-space-1) var(--nb-space-3)", paddingLeft: 12 + depth * 14, fontSize: 12, fontWeight: 600, color: "var(--nb-muted)", cursor: "pointer", userSelect: "none" }}>{open ? "▾" : "▸"} {n.name} <span style={{ fontWeight: 400 }}>({countEntries(n)})</span></div>
         {open && <>{n.children.map((c) => folder(c, depth + 1))}{n.entries.map((e) => row(e, depth + 1, e.type))}</>}
       </div>
     );
   };
-  const section = (label: string, types: string[], key: string) => { const es = types.map((t) => byType.get(t)).filter((e): e is CatalogEntry => !!e && shown.includes(e)); return es.length ? <div key={key}><div style={{ padding: "6px var(--nb-space-3)", fontSize: 11, textTransform: "uppercase", color: "var(--nb-muted)" }}>{label}</div>{es.map((e) => row(e, 0, `${key}:${e.type}`))}</div> : null; };
+  const section = (label: string, types: string[], key: string) => { const es = types.map((t) => byType.get(t)).filter((e): e is CatalogEntry => !!e && shown.includes(e)); return es.length ? <div key={key}><div style={{ padding: "var(--nb-space-2) var(--nb-space-3)", fontSize: 11, textTransform: "uppercase", color: "var(--nb-muted)" }}>{label}</div>{es.map((e) => row(e, 0, `${key}:${e.type}`))}</div> : null; };
   return (
     <div data-testid="library" style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
-      <div style={{ padding: "10px var(--nb-space-3)", fontWeight: 700, color: "var(--nb-fg)" }}>ノード / Nodes</div>
+      <div style={{ padding: "var(--nb-space-3) var(--nb-space-3)", fontWeight: 700, color: "var(--nb-fg)" }}>ノード / Nodes</div>
       <input placeholder="種類を検索 / Filter" value={q} onChange={(e) => setQ(e.target.value)} style={{ margin: "0 var(--nb-space-3) var(--nb-space-2)", padding: 6, borderRadius: 6, border: "var(--nb-border-w) solid var(--nb-line)", background: "var(--nb-bg)", color: "var(--nb-fg)" }} />
       <div style={{ overflow: "auto", flex: 1 }} role="tree">
         {section("★ " + tr("お気に入り", "Favourites"), favs, "fav")}
@@ -52,9 +52,9 @@ export function Library({ graph, registry, history, onChange }: { graph: Graph; 
         {tree.children.map((c) => folder(c, 0))}
         {shown.length === 0 && <div style={{ padding: 12, color: "var(--nb-muted)" }}>なし / none</div>}
       </div>
-      {tags.length > 0 && <div data-testid="tag-filter" style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: "6px var(--nb-space-3)", borderTop: "var(--nb-border-w) solid var(--nb-line)" }}>
+      {tags.length > 0 && <div data-testid="tag-filter" style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: "var(--nb-space-2) var(--nb-space-3)", borderTop: "var(--nb-border-w) solid var(--nb-line)" }}>
         {tags.map((t) => <span key={t} role="checkbox" aria-checked={tag === t} tabIndex={0} onClick={() => setTag(tag === t ? null : t)} onKeyDown={(k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); setTag(tag === t ? null : t); } }}
-          style={{ cursor: "pointer", fontSize: 11, padding: "2px var(--nb-space-2)", borderRadius: 10, border: "var(--nb-border-w) solid var(--nb-line)", background: tag === t ? "var(--nb-accent)" : "transparent", color: tag === t ? "var(--nb-on-accent)" : "var(--nb-muted)" }}>#{t}</span>)}
+          style={{ cursor: "pointer", fontSize: 11, padding: "var(--nb-space-1) var(--nb-space-2)", borderRadius: 10, border: "var(--nb-border-w) solid var(--nb-line)", background: tag === t ? "var(--nb-accent)" : "transparent", color: tag === t ? "var(--nb-on-accent)" : "var(--nb-muted)" }}>#{t}</span>)}
       </div>}
     </div>
   );

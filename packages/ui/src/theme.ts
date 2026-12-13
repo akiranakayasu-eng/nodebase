@@ -10,4 +10,12 @@ export const portColor: Record<string, string> = { bundle: "#2d8cff", number: "#
 export const tokens = {
   "--nb-space-1": "var(--uw-space-1, 4px)", "--nb-space-2": "var(--uw-space-2, 8px)", "--nb-space-3": "var(--uw-space-3, 12px)", "--nb-space-4": "var(--uw-space-4, 16px)", "--nb-space-5": "var(--uw-space-5, 24px)",
   "--nb-border-w": "var(--uw-border-w, 1px)",
+  "--nb-font-1": "var(--uw-font-1, 11px)", "--nb-font-2": "var(--uw-font-2, 12px)", "--nb-font-3": "var(--uw-font-3, 13px)", "--nb-font-4": "var(--uw-font-4, 15px)", "--nb-font-5": "var(--uw-font-5, 18px)",
+  "--nb-radius-sm": "var(--uw-radius-sm, 4px)", "--nb-radius": "var(--uw-radius, 6px)", "--nb-radius-lg": "var(--uw-radius-lg, 10px)",
+  "--nb-shadow": "var(--uw-shadow-deep, 0 12px 32px rgb(0 0 0 / .38))",
 } as const;
+
+/** Series colours for the timeline rows (fixed hues so a row keeps its colour across themes). */
+export const seriesPalette = ["#4aa3ff", "#e0a030", "#c77dff", "#ff7a7a", "#4dd0c8", "#9bd24a"] as const;
+/** Layout measurements that are not look values: breakpoints and the room kept free around a fitted view. */
+export const layoutPx = { narrow: 1200, fitTop: 56, fitSide: 24, rowFold: 28, rowOpen: 220, colName: 70, colValue: 64 } as const;

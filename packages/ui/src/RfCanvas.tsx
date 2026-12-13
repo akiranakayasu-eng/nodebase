@@ -12,7 +12,7 @@ import "@xyflow/react/dist/style.css";
 import { groupPorts, connectProblem, type Graph } from "../../core/src";
 import type { NodeCanvasProps } from "./NodeCanvas";
 import { HEADER_H, NODE_WIDTH, PORT_GAP, PORT_R } from "../../ui-model/src";
-import { portColor } from "./theme";
+import { portColor, layoutPx } from "./theme";
 import { useViewPrefs, getViewPrefs, setViewPrefs, visibleGap } from "./viewPrefs";
 import { autoLayout } from "./autolayout";
 
@@ -44,7 +44,7 @@ const NbNode = memo(function NbNode({ id, data, selected }: NodeProps) {
   return (
     <div className="nb-node" data-node={id} style={{ width: NODE_WIDTH, height: h, boxSizing: "border-box", position: "relative", background: "var(--nb-node)", color: "var(--nb-fg)", borderRadius: 6, opacity: d.muted ? 0.5 : 1,
       border: `${selected ? 3 : 1.5}px ${d.muted ? "dashed" : "solid"} ${d.missing ? "var(--nb-warn)" : selected ? "var(--nb-accent)" : "var(--nb-node-line)"}` }}>
-      <div className="nb-head" style={{ height: HEADER_H - 3, lineHeight: `${HEADER_H - 3}px`, padding: "0 10px", fontSize: 13, fontWeight: 600, background: d.headerColor, borderRadius: "4px 4px 0 0", whiteSpace: "nowrap", overflow: "hidden" }}>{d.missing ? "⚠ " : ""}{d.muted ? "⏸ " : ""}{d.type}</div>
+      <div className="nb-head" style={{ height: HEADER_H - 3, lineHeight: `${HEADER_H - 3}px`, padding: "0 var(--nb-space-3)", fontSize: 13, fontWeight: 600, background: d.headerColor, borderRadius: "var(--nb-radius-sm) var(--nb-radius-sm) 0 0", whiteSpace: "nowrap", overflow: "hidden" }}>{d.missing ? "⚠ " : ""}{d.muted ? "⏸ " : ""}{d.type}</div>
       {d.ins.map((p, i) => <span key={"il" + p.name} style={{ position: "absolute", left: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: 11, color: "var(--nb-muted)" }}>{p.name}</span>)}
       {d.outs.map((p, i) => <span key={"ol" + p.name} style={{ position: "absolute", right: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: 11, color: "var(--nb-muted)" }}>{p.name}</span>)}
       {d.ins.map((p, i) => <Handle key={"i" + p.name} type="target" id={p.name} position={Position.Left} style={{ top: HEADER_H + PORT_GAP * (i + 0.5), width: PORT_R * 2, height: PORT_R * 2, background: p.color, border: "none" }} />)}
@@ -54,7 +54,7 @@ const NbNode = memo(function NbNode({ id, data, selected }: NodeProps) {
 });
 const FrameNode = memo(function FrameNode({ data }: NodeProps) {
   const d = data as FrameData;
-  return <div className="nb-frame" style={{ width: "100%", height: "100%", border: `2px dashed ${d.color ?? "var(--nb-muted)"}`, borderRadius: 10, background: "rgba(128,128,128,.08)", pointerEvents: "none", boxSizing: "border-box" }}>
+  return <div className="nb-frame" style={{ width: "100%", height: "100%", border: `calc(var(--nb-border-w) * 2) dashed ${d.color ?? "var(--nb-muted)"}`, borderRadius: 10, background: "rgba(128,128,128,.08)", pointerEvents: "none", boxSizing: "border-box" }}>
     <span style={{ position: "absolute", left: 10, top: 4, fontSize: 12, color: d.color ?? "var(--nb-muted)" }}>{d.label}</span></div>;
 });
 /** A Frame node the user adds from the add menu: a labelled box drawn behind other nodes. Drag by its label bar, resize with the handles when selected. */
@@ -68,7 +68,7 @@ const nodeTypes = { nb: NbNode, frame: FrameNode, userframe: UserFrame };
 const edgeStyle = { stroke: "var(--nb-accent)", strokeWidth: 2 };
 const FRAME_PAD = 24;
 /** Fit with room at the top for the "fit" button so it never covers a node. */
-const FIT = { padding: { top: "56px", right: "24px", bottom: "24px", left: "24px" } } as const;
+const FIT = { padding: { top: `${layoutPx.fitTop}px`, right: `${layoutPx.fitSide}px`, bottom: `${layoutPx.fitSide}px`, left: `${layoutPx.fitSide}px` } } as const;
 
 export function RfCanvas(p: RfCanvasProps) {
   useLang();
@@ -228,10 +228,10 @@ export function RfCanvas(p: RfCanvasProps) {
         history.addNode({ id: nextId(graph, type), type, pos: freePos(graph, w.x, w.y), params }); onChange(); }}
       onDoubleClick={(e) => { if (!(e.target as HTMLElement).classList.contains("react-flow__pane")) return; const r = e.currentTarget.getBoundingClientRect();
         const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (w) p.onAddRequest?.(w, { x: e.clientX - r.left, y: e.clientY - r.top }); }}>
-      <style>{`.react-flow__attribution{background:var(--nb-panel)!important;opacity:.9}.react-flow__attribution a{color:var(--nb-fg)!important}.react-flow__edge.selected .react-flow__edge-path{stroke:var(--nb-fg)!important;stroke-width:3.5}.react-flow__edge-interaction{stroke-width:20}.react-flow__handle.connectingto.valid{box-shadow:0 0 0 4px var(--nb-accent);transform:scale(1.35)}.react-flow__handle.connectingto:not(.valid){box-shadow:0 0 0 4px var(--nb-warn)}`}</style>
+      <style>{`.react-flow__attribution{background:var(--nb-panel)!important;opacity:.9}.react-flow__attribution a{color:var(--nb-fg)!important}.react-flow__edge.selected .react-flow__edge-path{stroke:var(--nb-fg)!important;stroke-width:3.5}.react-flow__edge-interaction{stroke-width:20}.react-flow__handle.connectingto.valid{box-shadow:0 0 0 var(--nb-space-1) var(--nb-accent);transform:scale(1.35)}.react-flow__handle.connectingto:not(.valid){box-shadow:0 0 0 var(--nb-space-1) var(--nb-warn)}`}</style>
       {p.showControls !== false && <div style={{ position: "absolute", right: 10, top: 10, zIndex: 5, display: "flex", gap: 6 }}>
-      <button data-testid="minimap-toggle" aria-pressed={mini} onClick={toggleMini} title="ミニマップの表示 / 非表示 (Shift+M) / Show or hide the minimap (Shift+M)" style={{ padding: "var(--nb-space-1) 10px", background: "var(--nb-panel)", color: mini ? "var(--nb-accent)" : "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>▣</button>
-      <button onClick={() => { auto.current = true; inst.current?.fitView(FIT); }} title="全体表示 / Fit" style={{ padding: "var(--nb-space-1) 10px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{tr("⤢ 全体表示", "⤢ Fit")}</button>
+      <button data-testid="minimap-toggle" aria-pressed={mini} onClick={toggleMini} title="ミニマップの表示 / 非表示 (Shift+M) / Show or hide the minimap (Shift+M)" style={{ padding: "var(--nb-space-1) var(--nb-space-3)", background: "var(--nb-panel)", color: mini ? "var(--nb-accent)" : "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>▣</button>
+      <button onClick={() => { auto.current = true; inst.current?.fitView(FIT); }} title="全体表示 / Fit" style={{ padding: "var(--nb-space-1) var(--nb-space-3)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{tr("⤢ 全体表示", "⤢ Fit")}</button>
       
       </div>}
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
@@ -247,7 +247,7 @@ export function RfCanvas(p: RfCanvasProps) {
         onlyRenderVisibleElements nodesConnectable elementsSelectable
         colorMode={p.colorMode ?? "dark"} style={{ background: "var(--nb-bg)" }}>
         {prefs.grid && <Background variant={BackgroundVariant.Dots} gap={visibleGap(prefs.gridSize, zoom)} size={1.6} color="var(--nb-muted)" />}
-        {mini && <MiniMap pannable zoomable position="bottom-right" style={{ width: 140, height: 90, background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6 }} maskColor="rgba(0,0,0,0.35)" nodeColor={() => "#2d8cff"} ariaLabel="Minimap" />}
+        {mini && <MiniMap pannable zoomable position="bottom-right" style={{ width: 140, height: 90, background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6 }} maskColor="rgba(0,0,0,0.35)" nodeColor={() => portColor.number} ariaLabel="Minimap" />}
       </ReactFlow>
     </div>
   );

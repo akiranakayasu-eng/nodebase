@@ -63,9 +63,9 @@ export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onC
         }}
         style={{ width: "100%", boxSizing: "border-box", padding: 8, background: "var(--nb-bg)", color: "var(--nb-fg)", border: "none", borderBottom: "var(--nb-border-w) solid var(--nb-line)", position: "sticky", top: 0 }} />
       {rows.map((r, i) => {
-        if (r.head) return <div key={"h" + i} style={{ padding: "6px 10px 2px", fontSize: 11, textTransform: "uppercase", color: "var(--nb-muted)" }}>{r.head}</div>;
+        if (r.head) return <div key={"h" + i} style={{ padding: "var(--nb-space-2) var(--nb-space-3) var(--nb-space-1)", fontSize: 11, textTransform: "uppercase", color: "var(--nb-muted)" }}>{r.head}</div>;
         n++; const sel = n === hi; const t = r.type!;
-        return <button key={t + i} data-hi={sel} aria-selected={sel} onMouseEnter={() => setHi(items.indexOf(t))} onClick={() => add(t)} style={{ display: "block", width: "100%", textAlign: "left", padding: "6px 10px", background: sel ? "var(--nb-accent)" : "none", border: "none", color: sel ? "var(--nb-on-accent)" : "var(--nb-fg)", cursor: "pointer" }}>{t}</button>;
+        return <button key={t + i} data-hi={sel} aria-selected={sel} onMouseEnter={() => setHi(items.indexOf(t))} onClick={() => add(t)} style={{ display: "block", width: "100%", textAlign: "left", padding: "var(--nb-space-2) var(--nb-space-3)", background: sel ? "var(--nb-accent)" : "none", border: "none", color: sel ? "var(--nb-on-accent)" : "var(--nb-fg)", cursor: "pointer" }}>{t}</button>;
       })}
       {items.length === 0 && <div style={{ padding: 10, color: "var(--nb-muted)" }}>なし / none</div>}
     </div>

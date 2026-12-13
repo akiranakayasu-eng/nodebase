@@ -1,10 +1,11 @@
 import { tr, useLang } from "./i18n";
 import { useState } from "react";
 import type { DebugInfo } from "./DebugPanel";
+import { seriesPalette, layoutPx } from "./theme";
 
 export const SCOPE_LEN = 300;
 /** One colour per parameter row (same colour for its name bar, value and keys), so rows can be told apart at a glance. */
-const PALETTE = ["#4aa3ff", "#e0a030", "#c77dff", "#ff7a7a", "#4dd0c8", "#9bd24a"];
+const PALETTE = seriesPalette;
 /** Bottom panel: time ruler and a scope of the selected node's first output (mean of the bundle) over the last ~7 s. */
 /** One parameter of the selected node: its current value and, when automated, its keys `[time(s), value]`. */
 export interface ScopeRow { id: string; label: string; values: number[][]; params: ScopeParam[]; onSetParam?(name: string, value: unknown): void; onMoveKey?(name: string, index: number, time: number): void }
@@ -20,7 +21,7 @@ function ScopeOne({ values, label, info, fill, params = [], onSetParam, onMoveKe
   const line = (c: number) => values.map((row, i) => `${(i / (SCOPE_LEN - 1)) * W},${H - 6 - ((row[c] - lo) / span) * (H - 12)}`).join(" ");
   const sec = info.ticks / 44;
   return (
-    <div data-testid="scope" style={{ padding: "6px var(--nb-space-3)", color: "var(--nb-fg)", ...(fill ? { height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column" } : {}) }}>
+    <div data-testid="scope" style={{ padding: "var(--nb-space-2) var(--nb-space-3)", color: "var(--nb-fg)", ...(fill ? { height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column" } : {}) }}>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
         <b>{tr("タイムライン", "Timeline")}</b><span data-testid="scope-time">{sec.toFixed(2)} s ／ {label || "ノードを選ぶと波形が出ます / select a node"}</span>
       </div>
@@ -36,11 +37,11 @@ function ScopeOne({ values, label, info, fill, params = [], onSetParam, onMoveKe
           const isBool = typeof p.value === "boolean", isNum = typeof p.value === "number";
           // colour by kind: ON = accent, OFF = muted, numbers = blue, text = warm; keyed (automated) rows get a diamond marker
           const kindColor = isBool ? (p.value ? "var(--nb-accent)" : "var(--nb-muted)") : PALETTE[pi % PALETTE.length];
-          return <div key={p.name} data-testid="scope-param" data-kind={isBool ? "bool" : isNum ? "number" : "text"} style={{ display: "grid", gridTemplateColumns: "minmax(70px,18%) minmax(64px,14%) 1fr", gap: 8, alignItems: "center", padding: "2px 0 2px 6px", borderLeft: `4px solid ${kindColor}` }}>
+          return <div key={p.name} data-testid="scope-param" data-kind={isBool ? "bool" : isNum ? "number" : "text"} style={{ display: "grid", gridTemplateColumns: `minmax(${layoutPx.colName}px,18%) minmax(${layoutPx.colValue}px,14%) 1fr`, gap: 8, alignItems: "center", padding: "var(--nb-space-1) 0 var(--nb-space-1) var(--nb-space-2)", borderLeft: `var(--nb-space-1) solid ${kindColor}` }}>
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", display: "flex", gap: 6, alignItems: "center", opacity: off ? 0.5 : 1 }} title={p.name}>
               <input type="checkbox" data-testid={`show-${p.name}`} checked={!off} aria-label={`${p.name} の表示 / show`} title="このパラメータの表示 ON / OFF / show or hide" onChange={() => setHidden((h) => { const n = new Set(h); if (n.has(p.name)) n.delete(p.name); else n.add(p.name); return n; })} />{p.name}{ks.length ? " ◆" : ""}</span>
             {off ? <span style={{ gridColumn: "2 / 4", color: "var(--nb-muted)", fontSize: 11 }}>非表示 / hidden</span> : isBool
-              ? <button data-testid={`toggle-${p.name}`} aria-pressed={!!p.value} title="ON / OFF を切り替える / toggle" onClick={() => onSetParam?.(p.name, !p.value)} style={{ padding: "1px var(--nb-space-2)", borderRadius: 10, fontWeight: 700, fontSize: 11, cursor: "pointer", border: `var(--nb-border-w) solid ${kindColor}`, background: p.value ? "var(--nb-accent)" : "transparent", color: p.value ? "var(--nb-on-accent)" : "var(--nb-muted)" }}>{p.value ? "ON" : "OFF"}</button>
+              ? <button data-testid={`toggle-${p.name}`} aria-pressed={!!p.value} title="ON / OFF を切り替える / toggle" onClick={() => onSetParam?.(p.name, !p.value)} style={{ padding: "var(--nb-border-w) var(--nb-space-2)", borderRadius: 10, fontWeight: 700, fontSize: 11, cursor: "pointer", border: `var(--nb-border-w) solid ${kindColor}`, background: p.value ? "var(--nb-accent)" : "transparent", color: p.value ? "var(--nb-on-accent)" : "var(--nb-muted)" }}>{p.value ? "ON" : "OFF"}</button>
               : <span style={{ fontVariantNumeric: "tabular-nums", color: kindColor }}>{isNum ? Number((p.value as number).toFixed(3)) : String(p.value)}</span>}
             {!off && <svg viewBox="0 0 100 10" preserveAspectRatio="none" style={{ width: "100%", height: 14, background: "var(--nb-bg)", borderRadius: 4 }}>
               {ks.length > 0 && <line x1={Math.min(100, ((sec - t0) / (t1 - t0)) * 100)} x2={Math.min(100, ((sec - t0) / (t1 - t0)) * 100)} y1={0} y2={10} stroke="var(--nb-fg)" strokeWidth={0.8} />}
@@ -65,7 +66,7 @@ export function Scope(p: ScopeProps & { rows?: ScopeRow[]; selectedCount?: numbe
   const rows = p.rows ?? [];
   if (rows.length < 2) return <ScopeOne {...p} />;
   return (
-    <div data-testid="scope-multi" style={{ padding: "6px var(--nb-space-3)", color: "var(--nb-fg)", ...(p.fill ? { height: "100%", boxSizing: "border-box", overflow: "auto" } : {}) }}>
+    <div data-testid="scope-multi" style={{ padding: "var(--nb-space-2) var(--nb-space-3)", color: "var(--nb-fg)", ...(p.fill ? { height: "100%", boxSizing: "border-box", overflow: "auto" } : {}) }}>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
         <b>{tr("タイムライン", "Timeline")} ({rows.length})</b>
         <span style={{ color: "var(--nb-muted)" }}>{(p.selectedCount ?? rows.length) > rows.length ? tr(`先頭 ${rows.length} 個を表示（${p.selectedCount} 個選択中）`, `showing the first ${rows.length} of ${p.selectedCount} selected`) : ""}</span>
@@ -73,7 +74,7 @@ export function Scope(p: ScopeProps & { rows?: ScopeRow[]; selectedCount?: numbe
       {rows.map((r) => {
         const f = folded.has(r.id);
         return (
-          <div key={r.id} data-testid="scope-row" style={{ borderTop: "var(--nb-border-w) solid var(--nb-line)", contentVisibility: "auto", containIntrinsicSize: f ? "auto 28px" : "auto 220px" }}>
+          <div key={r.id} data-testid="scope-row" style={{ borderTop: "var(--nb-border-w) solid var(--nb-line)", contentVisibility: "auto", containIntrinsicSize: f ? `auto ${layoutPx.rowFold}px` : `auto ${layoutPx.rowOpen}px` }}>
             <button aria-expanded={!f} title={f ? tr("開く", "Expand") : tr("たたむ", "Collapse")} onClick={() => setFolded((s) => { const n = new Set(s); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n; })}
               style={{ display: "flex", gap: 6, alignItems: "center", width: "100%", background: "none", border: "none", color: "var(--nb-fg)", font: "inherit", fontWeight: 700, padding: "var(--nb-space-1) 0", cursor: "pointer", textAlign: "left" }}>
               <span aria-hidden>{f ? "▸" : "▾"}</span>{r.label}

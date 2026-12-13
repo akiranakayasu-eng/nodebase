@@ -115,7 +115,7 @@ export function NodeCanvas(p: NodeCanvasProps) {
 
   return (
     <div style={{ position: "relative", width: p.width, height: p.height }}>
-    <button onClick={doFit} title="全体表示 / Fit" style={{ position: "absolute", right: 10, top: 10, zIndex: 5, padding: "var(--nb-space-1) 10px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{tr("⤢ 全体表示", "⤢ Fit")}</button>
+    <button onClick={doFit} title="全体表示 / Fit" style={{ position: "absolute", right: 10, top: 10, zIndex: 5, padding: "var(--nb-space-1) var(--nb-space-3)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{tr("⤢ 全体表示", "⤢ Fit")}</button>
     <svg ref={svg} width={p.width} height={p.height} onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onDoubleClick={(e) => { const w = world(e); if (!hitNode(ui.nodes, w) && !hitPort(ui.nodes, w)) p.onAddRequest?.(w, local(e)); }}
       style={{ background: "var(--nb-bg)", touchAction: "none", display: "block" }} data-testid="node-canvas">
       <g transform={`translate(${vp.x},${vp.y}) scale(${vp.zoom})`}>
