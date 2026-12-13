@@ -133,6 +133,14 @@ export function RfCanvas(p: RfCanvasProps) {
     setSelEdges((cur) => { let n: Set<string> | null = null; for (const c of changes) if (c.type === "select") { n ??= new Set(cur); if (c.selected) n.add(c.id); else n.delete(c.id); } return n ?? cur; });
   }, []);
   // Dropping a lone node onto a line puts it in the middle: A -> node -> B (one Undo undoes it).
+  // View keys (sent by the host): fit selection (NumPad .), 100% (Ctrl+1), fit all now (Home / Ctrl+0)
+  useEffect(() => {
+    const sel = () => { const ids = [...pr.current.selection]; if (ids.length) inst.current?.fitView({ ...FIT, nodes: ids.map((id) => ({ id })), duration: 150 }); else inst.current?.fitView(FIT); };
+    const one = () => { const v = inst.current?.getViewport(); if (v) inst.current?.setViewport({ ...v, zoom: 1 }, { duration: 150 }); };
+    const all = () => { auto.current = true; inst.current?.fitView(FIT); };
+    window.addEventListener("nodebase:fit-selection", sel); window.addEventListener("nodebase:zoom-100", one); window.addEventListener("nodebase:fit-all", all);
+    return () => { window.removeEventListener("nodebase:fit-selection", sel); window.removeEventListener("nodebase:zoom-100", one); window.removeEventListener("nodebase:fit-all", all); };
+  }, []);
   // The host asks for a full view after the panel layout changed (the size settles a moment later).
   useEffect(() => { let t: number | undefined; const f = () => { window.clearTimeout(t); t = window.setTimeout(() => { auto.current = true; inst.current?.fitView(FIT); }, 250); }; window.addEventListener("nodebase:fit-view", f); return () => { window.clearTimeout(t); window.removeEventListener("nodebase:fit-view", f); }; }, []);
   const onNodeDragStop = useCallback((_: unknown, dragged: Node) => {
@@ -186,7 +194,7 @@ export function RfCanvas(p: RfCanvasProps) {
         onSelectionContextMenu={(e, ns) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (ns[0]) p.onContextRequest?.({ kind: "node", id: ns[0].id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}
         onPaneContextMenu={(e) => { e.preventDefault(); const ev = e as unknown as MouseEvent; const w = inst.current?.screenToFlowPosition({ x: ev.clientX, y: ev.clientY }); p.onContextRequest?.({ kind: "pane" }, w ?? { x: 0, y: 0 }, { x: ev.clientX, y: ev.clientY }); }}
         onNodesChange={onNodesChange} onNodeDragStop={onNodeDragStop} onEdgesChange={onEdgesChange} onConnect={onConnect} isValidConnection={(c) => !!(c.source && c.target && c.sourceHandle && c.targetHandle) && connectProblem(pr.current.graph, pr.current.registry, { from: [c.source, c.sourceHandle], to: [c.target, c.targetHandle] }) === null} onConnectEnd={(_, st) => { if (!st.isValid && st.fromHandle) pr.current.onNotice?.("線は、出力の丸から入力の丸へつなぎます / Connect an output dot to an input dot"); }} onBeforeDelete={onBeforeDelete}
-        deleteKeyCode={["Backspace", "Delete"]} selectionOnDrag panOnDrag={[1]} multiSelectionKeyCode="Shift" zoomOnDoubleClick={false}
+        deleteKeyCode={["Backspace", "Delete"]} panActivationKeyCode="Space" selectionOnDrag panOnDrag={[1]} multiSelectionKeyCode="Shift" zoomOnDoubleClick={false}
         defaultViewport={dv} fitView={!p.initialView} fitViewOptions={FIT} minZoom={0.1} maxZoom={4}
         onMoveStart={(e) => { if (e) auto.current = false; }} onMove={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })} onMoveEnd={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })}
         onlyRenderVisibleElements nodesConnectable elementsSelectable

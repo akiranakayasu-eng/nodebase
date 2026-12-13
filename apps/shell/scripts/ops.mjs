@@ -289,6 +289,18 @@ await guard("canvas-fits-after-panel-change", async () => {
   if (after !== (await T())) fail(`Canvas did not fit after a panel was folded (${after} vs fit ${await T()})`);
 });
 
+await guard("view-and-selection-keys", async () => {
+  const p = await open(1440, 900); await loadTG(p); const total = await nodeCount(p);
+  const T = async () => p.evaluate(() => document.querySelector(".react-flow__viewport")?.style.transform ?? "");
+  await click(p, "a"); if (await selCount(p) !== 1) fail("could not select one node");
+  await keys(p, "Control+i"); await p.waitForTimeout(150); if (await selCount(p) !== total - 1) fail(`Ctrl+I: ${await selCount(p)} selected, expected ${total - 1}`);
+  await keys(p, "Alt+a"); await p.waitForTimeout(150); if (await selCount(p) !== 0) fail("Alt+A did not clear the selection");
+  await click(p, "a"); await keys(p, "l"); await p.waitForTimeout(150); if (await selCount(p) < 2) fail("L did not widen the selection to the connected nodes");
+  const before = await T(); await keys(p, "."); await p.waitForTimeout(600); const sel = await T(); if (sel === before) fail("NumPad . / . did not zoom to the selection");
+  await keys(p, "Control+1"); await p.waitForTimeout(500); if (!/scale\(1\)/.test(await T())) fail(`Ctrl+1 did not set 100% (${await T()})`);
+  await keys(p, "Home"); await p.waitForTimeout(600); if (await T() === sel) fail("Home did not show everything");
+});
+
 await guard("mute-and-reroute", async () => {
   const p = await open(1440, 900); await loadTG(p);
   await clickBody(p, "c1"); await keys(p, "m");

@@ -87,6 +87,13 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "c" && selection.size) { e.preventDefault(); copySelection(graph, selection); say("コピーしました / Copied"); }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "v") { e.preventDefault(); const ids = pasteClip(graph, history); if (ids.length) { setSelection(new Set(ids) as typeof selection); force(); } }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d" && selection.size) { e.preventDefault(); const ids = duplicateSelection(graph, history, selection); if (ids.length) { setSelection(new Set(ids) as typeof selection); force(); } }
+      if (e.key === "Home" || ((e.metaKey || e.ctrlKey) && e.key === "0")) { e.preventDefault(); window.dispatchEvent(new Event("nodebase:fit-all")); }
+      if (e.key === "." && !e.metaKey && !e.ctrlKey) { window.dispatchEvent(new Event("nodebase:fit-selection")); }
+      if ((e.metaKey || e.ctrlKey) && e.key === "1") { e.preventDefault(); window.dispatchEvent(new Event("nodebase:zoom-100")); }
+      if (e.altKey && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === "a") { e.preventDefault(); setSelection(clear()); }
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "i") { e.preventDefault(); setSelection(new Set(graph.nodes.filter((n) => !selection.has(n.id)).map((n) => n.id)) as typeof selection); }
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "l" && selection.size) { // widen the selection to what is connected after (L) / before (Shift+L)
+        const next = new Set(selection); for (const ed of graph.edges) { if (!e.shiftKey && selection.has(ed.from[0])) next.add(ed.to[0]); if (e.shiftKey && selection.has(ed.to[0])) next.add(ed.from[0]); } setSelection(next as typeof selection); }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") { e.preventDefault(); setSelection(new Set(graph.nodes.map((n) => n.id)) as typeof selection); }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "g" && selection.size > 0) { e.preventDefault(); if (e.shiftKey) doUngroup(); else doGroup(); }
       if (e.key === "Delete" || e.key === "Backspace") { history.batch("delete", () => { for (const id of selection) history.removeNode(id); }); setSelection(clear()); force(); }
