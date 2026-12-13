@@ -21,7 +21,7 @@ async function open(w, h, theme = "dark") {
   if (theme === "light") { await p.getByText("☀ ライト").click(); await p.waitForTimeout(150); }
   return p;
 }
-const guard = async (name, f) => { section = name; try { await f(); } catch (e) { fail(`${name}: test aborted: ${String(e).split("\n").slice(0, 4).join(" | ").slice(0, 400)}`); } };
+const guard = async (name, f) => { section = name; try { await f(); } catch (e) { fail(`${name}: test aborted: ${String(e).split("\n").slice(0, 9).join(" | ").slice(0, 900)}`); } };
 const selectedIds = (p) => p.locator(".react-flow__node.selected [data-node], [data-node].selected").evaluateAll((els) => els.map((e) => e.getAttribute("data-node")).filter(Boolean));
 const selCount = async (p) => (await p.locator(".react-flow__node.selected").count());
 const centre = async (p, id) => { const b = await p.locator(`[data-node="${id}"]`).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, b }; };
