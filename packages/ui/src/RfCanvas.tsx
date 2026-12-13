@@ -81,7 +81,7 @@ export function RfCanvas(p: RfCanvasProps) {
   // A node added outside the visible part (the free spot was elsewhere) is brought into view by fitting the whole graph.
   const nCount = useRef(p.graph.nodes.length); const skipFit = useRef(false);
   useEffect(() => {
-    const n = p.graph.nodes.length; const grew = n > nCount.current; nCount.current = n; if (skipFit.current) { skipFit.current = false; return; } // a node placed by hand keeps the zoom and position const i = inst.current; const last = p.graph.nodes[n - 1];
+    const n = p.graph.nodes.length; const grew = n > nCount.current; nCount.current = n; if (grew && skipFit.current) { skipFit.current = false; return; } /* a node placed by hand keeps the zoom and position */ const i = inst.current; const last = p.graph.nodes[n - 1];
     if (!grew || !i || !last) return; const v = i.getViewport();
     const sx = last.pos[0] * v.zoom + v.x, sy = last.pos[1] * v.zoom + v.y;
     if (sx < 0 || sy < 0 || sx + 150 * v.zoom > p.width || sy + 60 * v.zoom > p.height) i.fitView(FIT);
@@ -130,6 +130,7 @@ export function RfCanvas(p: RfCanvasProps) {
   nodesRef.current = nodes;
   // a connected input's line picked up by the pointer (see startPick)
   const [pick, setPick] = useState<{ id: string; from: [string, string]; x: number; y: number } | null>(null);
+  const [hoverEdge, setHoverEdge] = useState<string | null>(null);
   const edgesKey = [p.graph.edges, p.graph.edges.length, p.graph.nodes.length] as const;
   const edges = useMemo(() => {
     const m = new Map<string, { from: [string, string]; to: [string, string] }>(); const out: Edge[] = [];
@@ -207,7 +208,7 @@ export function RfCanvas(p: RfCanvasProps) {
   }, []);
   // Placing a node picked in the add menu (Blender style): it follows the pointer at the current zoom; click / Enter places it
   // (on a line: between the line's ends), Esc or right-click cancels. Zoom and view do not change.
-  const [ghost, setGhost] = useState<{ x: number; y: number } | null>(null); const [hoverEdge, setHoverEdge] = useState<string | null>(null);
+  const [ghost, setGhost] = useState<{ x: number; y: number } | null>(null);
   const placingRef = useRef(p.placing ?? null); placingRef.current = p.placing ?? null;
   useEffect(() => { if (!p.placing) { setGhost(null); setHoverEdge(null); return; } const r = box.current?.getBoundingClientRect(); setGhost((g) => g ?? (p.placing!.screen ? { x: p.placing!.screen.x, y: p.placing!.screen.y } : r ? { x: r.width / 2, y: r.height / 2 } : { x: 100, y: 100 })); }, [p.placing]);
   const edgeAt = (cx: number, cy: number) => { const el = document.elementFromPoint(cx, cy)?.closest(".react-flow__edge"); return el?.getAttribute("data-id") ?? null; };
