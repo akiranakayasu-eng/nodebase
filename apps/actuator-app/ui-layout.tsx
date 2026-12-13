@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Graph, PanelDef } from "../../packages/core/src";
-import { tr, useLang } from "../../packages/ui/src/i18n";
+import { tr, useLang, getLang } from "../../packages/ui/src/i18n";
 import { canvasActions } from "../../packages/ui/src/canvasActions";
 import type { AppSlots } from "../../packages/ui/src";
 import { toUiCoreRegistry, toHostPanels, saveLayout, loadLayout } from "./bridge";
@@ -44,6 +44,9 @@ export async function loadUiCore(): Promise<UiCore> { return loadCore(await (awa
 
 function Host({ graph, core, slots }: { graph: Graph; core: UiCore; slots: AppSlots }) {
   const root = useRef<HTMLDivElement>(null);
+  const lang = useLang(); const rend = useRef<{ setLang?(l: string): void } | null>(null);
+  // ui-core's own texts follow the app's language (English default); the renderer re-renders its texts on change.
+  useEffect(() => { rend.current?.setLang?.(lang); }, [lang]);
   const [boxes, setBoxes] = useState<Record<string, HTMLElement[]>>({});
   const [failed, setFailed] = useState<string | null>(null);
   const panels = useMemo(() => new Map<string, PanelDef>(SLOTS.map((k) => [k, { id: k, title: TITLES[k], icon: ICONS[k], ...(k === "canvas" ? { actions: canvasActions } : {}), slot: "side", mount: (c) => { setBoxes((b) => ({ ...b, [k]: [...(b[k] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [k]: (b[k] ?? []).filter((x) => x !== c) })); } }])), []);
@@ -63,10 +66,10 @@ function Host({ graph, core, slots }: { graph: Graph; core: UiCore; slots: AppSl
         if (dead || !root.current) return;
         // A layout saved by a newer ui-core is shown as the standard one and never overwritten.
         tooNew = !!loaded.tooNew;
-        r = createRenderer({ core, registry: reg, panels: toHostPanels(panels, () => ({}) as never), root: root.current, layout: loaded.layout, extraItems: [{ id: "reset-layout", icon: "⊞", ja: "配置を最初に戻す", en: "Reset layout", onSelect: () => window.dispatchEvent(new Event(RESET_EVENT)) }], onChange: (l: unknown, op?: { type?: string }) => { if (!tooNew) { saveLayout(graph, APP_ID, l); auto.save(l); } /* a panel was moved/added/closed/folded: ask view panels to show everything (a manual divider drag keeps the zoom) */ if (op?.type && FIT_OPS.has(op.type)) window.dispatchEvent(new Event("nodebase:fit-view")); } });
+        r = rend.current = createRenderer({ lang: getLang(), core, registry: reg, panels: toHostPanels(panels, () => ({}) as never), root: root.current, layout: loaded.layout, extraItems: [{ id: "reset-layout", icon: "⊞", ja: "配置を最初に戻す", en: "Reset layout", onSelect: () => window.dispatchEvent(new Event(RESET_EVENT)) }], onChange: (l: unknown, op?: { type?: string }) => { if (!tooNew) { saveLayout(graph, APP_ID, l); auto.save(l); } /* a panel was moved/added/closed/folded: ask view panels to show everything (a manual divider drag keeps the zoom) */ if (op?.type && FIT_OPS.has(op.type)) window.dispatchEvent(new Event("nodebase:fit-view")); } });
       } catch (e) { setFailed(String(e)); }
     })();
-    return () => { dead = true; window.removeEventListener(RESET_EVENT, reset); window.removeEventListener("nodebase:graph-replaced", reload); r?.destroy(); };
+    return () => { dead = true; rend.current = null; window.removeEventListener(RESET_EVENT, reset); window.removeEventListener("nodebase:graph-replaced", reload); r?.destroy(); };
   }, [graph, core, panels]);
   return <>
     <style>{CSS}</style>
