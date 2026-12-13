@@ -243,7 +243,7 @@ export function RfCanvas(p: RfCanvasProps) {
       else { const e = from.side === "out" ? { from: [from.nodeId, from.port] as [string, string], to: [n, port] as [string, string] } : { from: [n, port] as [string, string], to: [from.nodeId, from.port] as [string, string] }; why = connectProblem(pr.current.graph, pr.current.registry, e); }
       reasons.set(h, why); h.setAttribute("data-conn", why ? "no" : "ok");
     });
-    const move = (ev: PointerEvent) => { const h = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest?.(".react-flow__handle"); const why = h ? reasons.get(h) : null; setConnReason(why ? { x: ev.clientX, y: ev.clientY, text: why } : null); };
+    const move = (ev: PointerEvent) => { const h = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest?.(".react-flow__handle"); const why = h ? reasons.get(h) : null; setConnReason(why ? { x: ev.clientX, y: ev.clientY, text: `つなげません / Cannot connect: ${why}` } : null); };
     window.addEventListener("pointermove", move);
     return () => { window.removeEventListener("pointermove", move); setConnReason(null); root.querySelectorAll(".react-flow__handle[data-conn]").forEach((h) => h.removeAttribute("data-conn")); };
   }, [connecting]);
