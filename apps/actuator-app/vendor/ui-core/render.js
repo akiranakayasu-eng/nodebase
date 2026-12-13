@@ -44,6 +44,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   // Panel contents stay mounted while their tab stays in the layout (tab id in version 2): dividers, tab
   // switches and menus never remount them, so a panel keeps its own view state (zoom, scroll).
   const live = new Map(); // key -> { body, dispose }
+  const areaEls = new Map(); // area path -> element of the current draw
   const tabButtons = new Map(); // area path -> buttons from the current draw
   let menus = []; // the \u22ef menus of the current draw: only one is open at a time
   let draggedTab;
@@ -78,6 +79,19 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   const iconOf = (kind) => panels.get(kind)?.icon ?? '\u25a1';
   const option = (label, value) => Object.assign(el('option', '', label), { value });
 
+  // Moving a whole set of tabs (dragged by the empty part of a tab bar) is a chain of single-tab moves that keeps order and ids.
+  function moveSetToArea(from, count, to, index) {
+    for (let i = 0; i < count; i++) if (!apply({ type: 'moveTab', from, tab: 0, to, index: index + i })) return false;
+    return true;
+  }
+  function moveSetToEdge(from, count, to, axis, side) {
+    const op = { type: 'dropTab', from, tab: 0, to, axis, ratio: 0.5 };
+    if (side === 'before') op.side = side;
+    if (!apply(op)) return false;
+    const made = to + (side === 'before' ? 'a' : 'b');
+    for (let i = 1; i < count; i++) if (!apply({ type: 'moveTab', from, tab: 0, to: made, index: i })) return false;
+    return true;
+  }
   let dropBand;
   function clearDropMarker() {
     if (dropMarker) delete dropMarker.dataset.drop;
@@ -107,9 +121,16 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     box.ondrop = (ev) => {
       if (!draggedTab) return;
       ev.preventDefault();
-      const { path: from, index: tab } = draggedTab;
+      const { path: from, index: tab, set } = draggedTab;
       const zone = dropZone(box.getBoundingClientRect(), ev.clientX, ev.clientY);
       endDrag();
+      if (set) {
+        if (from === path) return;
+        const count = nodeAt(layout.root, from).tabs.length;
+        if (zone === 'center') moveSetToArea(from, count, path, a.tabs.length);
+        else moveSetToEdge(from, count, path, ...ZONE_OP[zone]);
+        return;
+      }
       if (zone === 'center') { if (from !== path) apply({ type: 'moveTab', from, tab, to: path, index: a.tabs.length }); return; }
       const [axis, side] = ZONE_OP[zone];
       apply({ type: 'dropTab', from, tab, to: path, axis, ratio: 0.5, ...(side === 'before' ? { side } : {}) });
@@ -130,9 +151,10 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     bar.ondrop = (ev) => {
       if (!draggedTab) return;
       ev.preventDefault(); ev.stopPropagation();
-      const { path: from, index: tab } = draggedTab;
+      const { path: from, index: tab, set } = draggedTab;
       endDrag();
       const to = first();
+      if (set && to && to !== from) { moveSetToEdge(from, nodeAt(layout.root, from).tabs.length, to, axis, 'before'); return; }
       if (to) apply({ type: 'dropTab', from, tab, to, axis, ratio: 0.5, side: 'before' });
     };
   }
@@ -160,8 +182,9 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       if (!draggedTab) return;
       ev.preventDefault();
       ev.stopPropagation();
-      const { path: from, index: tab } = draggedTab;
+      const { path: from, index: tab, set } = draggedTab;
       const { index: slot } = position(ev);
+      if (set) { endDrag(); if (from !== path) moveSetToArea(from, nodeAt(layout.root, from).tabs.length, path, slot); return; }
       // The core takes an insertion index after removal from the source area.
       const index = from === path && tab < slot ? slot - 1 : slot;
       endDrag();
@@ -260,10 +283,10 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
 
     // Add a panel beside this area: first the direction (right / left / below / above), then which kind goes in.
     const DIRS = [
-      ['h', 'after', '◫', '右にパネルを追加', 'Add panel right'],
-      ['h', 'before', '◨', '左にパネルを追加', 'Add panel left'],
-      ['v', 'after', '⬒', '下にパネルを追加', 'Add panel below'],
-      ['v', 'before', '⬓', '上にパネルを追加', 'Add panel above'],
+      ['h', 'after', '◨', '右にパネルを追加', 'Add panel right'],
+      ['h', 'before', '◧', '左にパネルを追加', 'Add panel left'],
+      ['v', 'after', '⬓', '下にパネルを追加', 'Add panel below'],
+      ['v', 'before', '⬒', '上にパネルを追加', 'Add panel above'],
     ];
     const cls = (ax, side) => `uw-split-${ax}${side === 'before' ? '-before' : ''}`;
     const addRows = (into) => {
@@ -284,7 +307,11 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       const r = el('div', 'uw-row uw-adddirs');
       r.append(el('span', 'uw-ico', '\uff0b'), el('span', 'uw-adddirs-label', 'パネルを追加 / Add panel'));
       for (const [ax, sd, icon, ja, en] of DIRS) {
-        const b = el('button', `${cls(ax, sd)} uw-act uw-dir`, icon);
+        const b = el('button', `${cls(ax, sd)} uw-act uw-dir`);
+        // a small box with the side where the new panel goes filled in (drawn in CSS, so it looks the same on every font)
+        const dirName = ax === 'h' ? (sd === 'before' ? 'left' : 'right') : (sd === 'before' ? 'top' : 'bottom');
+        b.dataset.dir = dirName;
+        b.append(el('span', `uw-dirico uw-dirico-${dirName}`));
         b.type = 'button';
         named(b, ja, en);
         b.disabled = kinds.length === 0;
@@ -298,10 +325,10 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     };
     // Take the shown tab out of a multi-tab area into its own area (the way back after a Join).
     const OUT = [
-      ['h', 'after', '\u25eb', 'このタブを右へ分けて出す', 'Move this tab out to the right'],
-      ['h', 'before', '\u25e8', 'このタブを左へ分けて出す', 'Move this tab out to the left'],
-      ['v', 'after', '\u2b12', 'このタブを下へ分けて出す', 'Move this tab out below'],
-      ['v', 'before', '\u2b13', 'このタブを上へ分けて出す', 'Move this tab out above'],
+      ['h', 'after', '\u25e8', 'このタブを右へ分けて出す', 'Move this tab out to the right'],
+      ['h', 'before', '\u25e7', 'このタブを左へ分けて出す', 'Move this tab out to the left'],
+      ['v', 'after', '\u2b13', 'このタブを下へ分けて出す', 'Move this tab out below'],
+      ['v', 'before', '\u2b12', 'このタブを上へ分けて出す', 'Move this tab out above'],
     ];
     const splitOutRows = (into) => {
       if (a.tabs.length < 2) return;
@@ -328,12 +355,9 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
         let run = op;
         if (kind === current) b.setAttribute('aria-current', 'true');
         else if (!allowed) {
-          // the kind is in use somewhere else and may only exist once: swap places with that area when both hold one panel
+          // a kind that may exist only once and is already shown cannot be chosen: close it first (panels move by dragging tabs)
           const other = where(kind);
-          const swapOp = other && { type: 'swap', a: path, b: other };
-          if (other && a.tabs.length === 1 && nodeAt(layout.root, other).tabs.length === 1 && core.canLayoutOp?.({ layout, registry, op: swapOp }) !== false) {
-            run = swapOp; note = '使用中: 入れ替える / In use: swap places';
-          } else if (other) note = '別の領域で使用中 / In use in another area';
+          if (other) note = '使用中（どこかで閉じると選べます） / In use: close it first';
           else note = 'このパネルは必要数が決まっていて変えられません / Required, cannot change';
         }
         const refused = !allowed && run === op;
@@ -407,10 +431,69 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     return more;
   }
 
+  // Corner handle (bottom-right): drag inward to split this area there, drag into the neighbouring area to join it.
+  const CORNER_MIN = 24;
+  function drawCorner(a, path, box, paths, kinds) {
+    const h = el('div', 'uw-corner');
+    h.title = '角をドラッグ: 内側へ＝分割、隣の領域へ＝結合 / Drag the corner: inward = split, into the neighbour = join';
+    h.setAttribute('aria-hidden', 'true');
+    h.onpointerdown = (ev) => {
+      ev.preventDefault?.(); ev.stopPropagation?.();
+      try { h.setPointerCapture?.(ev.pointerId); } catch {}
+      const x0 = ev.clientX, y0 = ev.clientY;
+      const up = (e) => {
+        doc.removeEventListener('pointerup', up); doc.removeEventListener('pointercancel', up);
+        const dx = e.clientX - x0, dy = e.clientY - y0;
+        const sibling = path ? path.slice(0, -1) + (path.endsWith('a') ? 'b' : 'a') : null;
+        const sibEl = sibling && paths.includes(sibling) ? areaEls.get(sibling) : null;
+        if (sibEl) {
+          const sr = sibEl.getBoundingClientRect();
+          if (e.clientX >= sr.left && e.clientX <= sr.right && e.clientY >= sr.top && e.clientY <= sr.bottom) {
+            apply({ type: 'join', keep: path, remove: sibling });
+            return;
+          }
+        }
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < CORNER_MIN || (dx > 0 && dy > 0)) return;
+        const r = box.getBoundingClientRect();
+        const axis = Math.abs(dx) >= Math.abs(dy) ? 'h' : 'v';
+        const ratio = axis === 'h' ? (e.clientX - r.left) / r.width : (e.clientY - r.top) / r.height;
+        // the new area gets the same kind when the core allows it, else the first kind it allows
+        const want = kindOf(a.tabs[a.active]);
+        const order = [want, ...kinds.filter((k) => k !== want)];
+        for (const kind of order) {
+          if (!kinds.includes(kind)) continue;
+          const op = { type: 'split', area: path, axis, ratio: Math.min(0.95, Math.max(0.05, ratio)), kind };
+          if (!core.canLayoutOp || core.canLayoutOp({ layout, registry, op })) { apply(op); return; }
+        }
+      };
+      doc.addEventListener('pointerup', up); doc.addEventListener('pointercancel', up);
+    };
+    return h;
+  }
+
   function drawArea(a, path, wanted, paths, kinds) {
     const box = el('div', 'uw-area'); box.dataset.path = path;
     allowAreaDrop(box, path, a);
     const bar = el('div', 'uw-tabs');
+    // dragging the empty part of the tab bar moves the whole set of tabs (only when there are several)
+    if (a.tabs.length > 1) {
+      bar.draggable = true;
+      bar.ondragstart = (ev) => {
+        const t = ev.target;
+        const cls = t && typeof t.className === 'string' ? t.className.split(' ') : [];
+        if (!(t === bar || cls.includes('uw-tabs') || cls.includes('uw-tab-list'))) return; // a tab drags by itself
+        draggedTab = { path, index: a.active, set: true };
+        ev.dataTransfer.effectAllowed = 'move';
+        ev.dataTransfer.setData('application/x-ui-web-tab', 'set');
+      };
+      bar.ondragend = endDrag;
+    }
+    // double-click on an empty part of the tab bar: fold / unfold the area
+    bar.ondblclick = (ev) => {
+      const t = ev.target;
+      const cls = t && typeof t.className === 'string' ? t.className.split(' ') : [];
+      if (t === bar || cls.includes('uw-tabs') || cls.includes('uw-tab-list')) apply({ type: 'setCollapsed', area: path, collapsed: !a.collapsed });
+    };
     bar.append(...(a.tabs.length ? [drawControls(a, path, paths, kinds, 'header')] : []), drawTabs(a, path), drawControls(a, path, paths, kinds));
     const body = el('div', 'uw-body');
     const active = a.tabs[a.active];
@@ -431,6 +514,8 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       body.append(mounted.body);
     }
     box.append(bar, body);
+    areaEls.set(path, box);
+    if (!a.collapsed) box.append(drawCorner(a, path, box, paths, kinds));
     return box;
   }
 
@@ -457,11 +542,17 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     const a = drawNode(n.a, path + 'a', wanted, paths, kinds);
     const b = drawNode(n.b, path + 'b', wanted, paths, kinds);
     // a folded area shrinks to its tab row (its height, or its width in a side-by-side split); the other side takes the rest
-    const flexOf = (node, share) => (!node.axis && node.collapsed ? '0 0 auto' : `${share} 1 0`);
-    a.style.flex = flexOf(n.a, n.ratio); b.style.flex = flexOf(n.b, 1 - n.ratio);
+    // (a whole group of folded areas, e.g. two folded panels stacked in one column, shrinks too instead of leaving an empty gap)
+    const allFolded = (node) => (node.axis ? allFolded(node.a) && allFolded(node.b) : Boolean(node.collapsed));
+    const flexOf = (node, share) => (allFolded(node) ? '0 0 auto' : `${share} 1 0`);
+    a.style.flex = allFolded(n.b) && !allFolded(n.a) ? '1 1 0' : flexOf(n.a, n.ratio);
+    b.style.flex = allFolded(n.a) && !allFolded(n.b) ? '1 1 0' : flexOf(n.b, 1 - n.ratio);
     const bar = el('div', 'uw-divider ' + n.axis); bar.dataset.path = path;
     allowDividerDrop(bar, n.axis, path);
+    // double-click: back to an even split (the way Blender / VS Code reset a divider)
+    bar.ondblclick = () => { if (Math.abs(n.ratio - 0.5) > 0.001) apply({ type: 'resize', split: path, ratio: 0.5 }); };
     bar.onpointerdown = (ev) => {
+      if (allFolded(n.a) || allFolded(n.b)) return; // a folded side stays folded: nothing to resize
       try { bar.setPointerCapture?.(ev.pointerId); } catch {}
       ev.preventDefault?.();
       const r = wrap.getBoundingClientRect();
@@ -481,6 +572,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   function draw() {
     endDrag();
     tabButtons.clear();
+    areaEls.clear();
     menus = [];
     const wanted = new Set();
     const tree = drawNode(layout.root, '', wanted, areaPaths(layout.root), core.kinds(registry, context));

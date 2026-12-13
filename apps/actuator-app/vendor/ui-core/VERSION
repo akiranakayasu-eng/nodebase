@@ -1,1 +1,1 @@
-ui-core 5dbf7bc 0.6.0 (wasm: CI run 49049326615). 改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading
+ui-core c497b57 0.6.0 (wasm: CI run 49049326615、以降 wasm 変更なし). 改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading

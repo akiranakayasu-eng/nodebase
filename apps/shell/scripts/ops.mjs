@@ -189,7 +189,7 @@ await guard("select-all-and-notices", async () => {
 });
 
 await guard("narrow-topbar", async () => {
-  const p = await open(830, 690);
+  const p = await open(830, 690); await p.evaluate(() => localStorage.setItem("nodebase-lang", "en")); await p.reload(); await p.waitForTimeout(800); // the real default: English
   const hs = await p.locator(".nb-topbar button").evaluateAll((els) => els.map((e) => [e.innerText.replace(/\n/g, "|"), Math.round(e.getBoundingClientRect().height)]));
   for (const [t, h] of hs) if (h > 48) fail(`top bar button "${t}" wraps its label at 830px (height ${h})`);
   const bar = await p.locator(".nb-topbar").evaluate((e) => e.getBoundingClientRect().height); if (bar > 120) fail(`top bar is ${Math.round(bar)}px tall at 830px`);
@@ -255,7 +255,7 @@ await guard("right-click-menu", async () => {
 await guard("language-default-english-and-switch", async () => {
   const p = await open(1440, 900); await loadTG(p);
   await p.evaluate(() => localStorage.setItem("nodebase-lang", "en")); await p.reload(); await p.waitForTimeout(800);
-  const jaIn = async () => p.evaluate(() => { const bad = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const t = n.nodeValue ?? ""; const pe = n.parentElement; if (pe && /^(STYLE|SCRIPT)$/.test(pe.tagName)) continue; if (/[\u3040-\u30ff\u3400-\u9fff]/.test(t) && !pe?.closest("[data-testid=lang-toggle]")) bad.push(t.trim().slice(0, 40)); } document.querySelectorAll("[title],[aria-label],[placeholder]").forEach((e) => { for (const a of ["title", "aria-label", "placeholder"]) { const v = e.getAttribute(a) ?? ""; if (/[\u3040-\u30ff\u3400-\u9fff]/.test(v) && !e.closest("[data-testid=lang-toggle]")) bad.push(a + ":" + v.slice(0, 40)); } }); return bad; });
+  const jaIn = async () => p.evaluate(() => { const bad = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const t = n.nodeValue ?? ""; const pe = n.parentElement; if (pe && (/^(STYLE|SCRIPT)$/.test(pe.tagName) || getComputedStyle(pe).display === "none")) continue; if (/[\u3040-\u30ff\u3400-\u9fff]/.test(t) && !pe?.closest("[data-testid=lang-toggle]")) bad.push(t.trim().slice(0, 40)); } document.querySelectorAll("[title],[aria-label],[placeholder]").forEach((e) => { for (const a of ["title", "aria-label", "placeholder"]) { const v = e.getAttribute(a) ?? ""; if (/[\u3040-\u30ff\u3400-\u9fff]/.test(v) && !e.closest("[data-testid=lang-toggle]")) bad.push(a + ":" + v.slice(0, 40)); } }); return bad; });
   const bad = await jaIn(); if (bad.length) fail(`English UI still shows Japanese (${bad.length}): ${bad.slice(0, 6).join(" | ")}`);
   await p.getByTestId("lang-toggle").click(); await p.waitForTimeout(300);
   const after = await jaIn(); if (after.length < 3) fail("switching to Japanese changed almost nothing");

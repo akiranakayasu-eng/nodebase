@@ -9,8 +9,10 @@ const KEY = "nodebase-lang";
 const read = (): Lang => { try { const v = localStorage.getItem(KEY); return v === "ja" || v === "both" ? v : "en"; } catch { return "en"; } };
 let lang: Lang = read();
 const subs = new Set<() => void>();
+const mark = () => { if (typeof document !== "undefined") document.documentElement.dataset.nbLang = lang; };
+mark();
 export const getLang = (): Lang => lang;
-export function setLang(l: Lang): void { lang = l; try { localStorage.setItem(KEY, l); } catch { /* private mode */ } translateDom(document.body); subs.forEach((f) => f()); }
+export function setLang(l: Lang): void { lang = l; try { localStorage.setItem(KEY, l); } catch { /* private mode */ } mark(); translateDom(document.body); subs.forEach((f) => f()); }
 /** Re-render a component when the language changes. */
 export const useLang = (): Lang => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, getLang);
 

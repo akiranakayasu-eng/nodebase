@@ -280,12 +280,13 @@
 
 /* a panel's container fills the body, so a panel can use the whole area (flex: 1) */
 .uw-content {
-  flex: 1 1 auto;
-  min-block-size: 0;
+  flex: 1 0 auto; /* never shrinks below its content, so the body scrolls and bottom padding / margin stays reachable */
   display: flex;
   flex-direction: column;
 }
 .uw-content > * { flex: 0 0 auto; }
+/* a little room at the end of the scroll, so the last control does not touch the panel edge */
+.uw-content::after { content: ''; flex: 0 0 var(--uw-scroll-end, 1.5rem); }
 
 /* ---------- dividers: a thin gap that is easy to grab ---------- */
 .uw-divider {
@@ -324,7 +325,16 @@
 .uw-divider:active::after { background: var(--uw-active-text); opacity: 1; }
 
 /* a host may mark the area it considers active (for example the one its menu bar acts on) */
-.uw-area.uw-active { box-shadow: inset 0 0 0 1px var(--uw-accent); }
+.uw-area.uw-active::after {
+  /* drawn on top of the header and body (an inset box-shadow would sit underneath their backgrounds) */
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  border: 2px solid var(--uw-accent);
+  border-radius: inherit;
+}
 
 /* "Add panel": one row with the label and four arrow buttons (right, left, below, above) */
 .uw-adddirs { padding-inline-end: 0.25rem; }
@@ -345,3 +355,24 @@
   border-radius: var(--uw-radius);
 }
 .uw-divider[data-drop='between'] { background: var(--uw-accent); }
+
+/* corner handle: drag inward = split here, drag into the neighbour = join */
+.uw-corner {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-end: 0;
+  inline-size: 14px;
+  block-size: 14px;
+  z-index: 4;
+  cursor: crosshair;
+  background: linear-gradient(135deg, transparent 50%, var(--uw-border-strong) 50% 56%, transparent 56% 70%, var(--uw-border-strong) 70% 76%, transparent 76%);
+  opacity: 0.6;
+}
+.uw-corner:hover { opacity: 1; }
+
+/* "add panel" direction icons: a box with the side where the new panel goes filled */
+.uw-dirico { display: inline-block; inline-size: 16px; block-size: 12px; box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 2px; }
+.uw-dirico-right { background: linear-gradient(to right, transparent 50%, currentColor 50%); }
+.uw-dirico-left { background: linear-gradient(to left, transparent 50%, currentColor 50%); }
+.uw-dirico-bottom { background: linear-gradient(to bottom, transparent 50%, currentColor 50%); }
+.uw-dirico-top { background: linear-gradient(to top, transparent 50%, currentColor 50%); }

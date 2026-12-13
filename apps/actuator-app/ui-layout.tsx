@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Graph, PanelDef } from "../../packages/core/src";
+import { tr, useLang } from "../../packages/ui/src/i18n";
 import type { AppSlots } from "../../packages/ui/src";
 import { toUiCoreRegistry, toHostPanels, saveLayout, loadLayout } from "./bridge";
 // @ts-expect-error plain ES modules pinned from ui-core (see vendor/ui-core/VERSION)
@@ -24,7 +25,8 @@ export const standard = { version: 2, root: { axis: "v", ratio: 0.78, a: { axis:
 
 /** Top-bar button that puts the standard four-part arrangement back. */
 export function ResetLayoutButton() {
-  return <button data-testid="reset-layout" aria-label="配置をリセット / Reset layout" title="配置をリセット / Reset layout" onClick={() => window.dispatchEvent(new Event(RESET_EVENT))} style={{ padding: "6px 10px", color: "var(--nb-fg)", background: "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>⊞ 配置リセット</button>;
+  useLang();
+  return <button data-testid="reset-layout" aria-label="配置をリセット / Reset layout" title="配置をリセット / Reset layout" onClick={() => window.dispatchEvent(new Event(RESET_EVENT))} style={{ padding: "6px 10px", color: "var(--nb-fg)", background: "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>⊞ {tr("配置リセット", "Reset layout")}</button>;
 }
 
 export function makeLayout(graph: Graph, core: UiCore): (slots: AppSlots) => ReactNode {
@@ -70,4 +72,4 @@ function Host({ graph, core, slots }: { graph: Graph; core: UiCore; slots: AppSl
 // ui-core's own stylesheet does the layout; we only map its colour variables to nodebase's theme.
 const CSS = `[data-testid=uicore-root]{--uw-surface:var(--nb-panel);--uw-text:var(--nb-fg);--uw-border:var(--nb-line);--uw-accent:var(--nb-accent);--uw-toolbar:var(--nb-bg);--uw-active-text:var(--nb-on-accent,#0b0d10);color-scheme:inherit}
 [data-testid=uicore-root] .uw-area,[data-testid=uicore-root] .uw-split{color-scheme:inherit}
-[data-testid=uicore-root]>*{flex:1;min-width:0;min-height:0}.uw-content{position:relative;height:100%}[data-testid=uicore-root] .uw-kind-btn .uw-ico{font-size:16px}[data-testid=uicore-root] .uw-kind-btn .uw-caret{font-size:14px;margin-left:2px}`;
+[data-testid=uicore-root]>*{flex:1;min-width:0;min-height:0}.uw-content{position:relative;height:100%}html[data-nb-lang=en] [data-testid=uicore-root] .uw-ja,html[data-nb-lang=ja] [data-testid=uicore-root] .uw-en{display:none}[data-testid=uicore-root] .uw-kind-btn .uw-ico{font-size:16px}[data-testid=uicore-root] .uw-kind-btn .uw-caret{font-size:14px;margin-left:2px}`;
