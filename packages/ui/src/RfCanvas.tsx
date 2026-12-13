@@ -10,7 +10,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReactFlow, MiniMap, Background, BackgroundVariant, Handle, Position, type Node, type Edge, type NodeChange, type EdgeChange, type Connection, type NodeProps, type ReactFlowInstance, NodeResizer, SelectionMode } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { groupPorts, connectProblem, type Graph } from "../../core/src";
-import type { NodeCanvasProps } from "./NodeCanvas";
+import type { NodeCanvasProps, AddFrom } from "./NodeCanvas";
 import { HEADER_H, NODE_WIDTH, PORT_GAP, PORT_R } from "../../ui-model/src";
 import { portColor, layoutPx } from "./theme";
 import { useViewPrefs, getViewPrefs, setViewPrefs, visibleGap } from "./viewPrefs";
@@ -203,6 +203,15 @@ export function RfCanvas(p: RfCanvasProps) {
       onChange(); return;
     }
   }, []);
+  // A line released on empty space opens the add menu, listing only nodes that fit the dragged port (Unreal style).
+  const connectFrom = useRef<AddFrom | null>(null);
+  const onConnectStart = useCallback((_: unknown, p: { nodeId: string | null; handleId: string | null; handleType: string | null }) => { connectFrom.current = p.nodeId && p.handleId ? { nodeId: p.nodeId, port: p.handleId, side: p.handleType === "target" ? "in" : "out" } : null; }, []);
+  const onConnectEnd = useCallback((e: MouseEvent | TouchEvent, st: { isValid: boolean | null }) => {
+    const from = connectFrom.current; connectFrom.current = null; if (!from || st.isValid) return;
+    const t = e.target as HTMLElement | null; if (!t?.classList?.contains("react-flow__pane")) return;
+    const pt = "changedTouches" in e ? e.changedTouches[0] : e; const r = (t.closest(".react-flow") as HTMLElement | null)?.getBoundingClientRect(); if (!r) return;
+    const w = inst.current?.screenToFlowPosition({ x: pt.clientX, y: pt.clientY }); if (w) pr.current.onAddRequest?.(w, { x: pt.clientX - r.left, y: pt.clientY - r.top }, from);
+  }, []);
   const onConnect = useCallback((c: Connection) => {
     if (!c.source || !c.target || !c.sourceHandle || !c.targetHandle) return;
     if (pr.current.history.connect({ from: [c.source, c.sourceHandle], to: [c.target, c.targetHandle] })) pr.current.onChange();
@@ -240,7 +249,7 @@ export function RfCanvas(p: RfCanvasProps) {
         onEdgeContextMenu={(e, ed) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); p.onContextRequest?.({ kind: "edge", id: ed.id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}
         onSelectionContextMenu={(e, ns) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (ns[0]) p.onContextRequest?.({ kind: "node", id: ns[0].id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}
         onPaneContextMenu={(e) => { e.preventDefault(); const ev = e as unknown as MouseEvent; const w = inst.current?.screenToFlowPosition({ x: ev.clientX, y: ev.clientY }); p.onContextRequest?.({ kind: "pane" }, w ?? { x: 0, y: 0 }, { x: ev.clientX, y: ev.clientY }); }}
-        onNodesChange={onNodesChange} onNodeDragStart={dragStart} onSelectionDragStart={dragStart} onSelectionDragStop={dragEnd} onNodeDragStop={onNodeDragStop} onEdgesChange={onEdgesChange} onConnect={onConnect} isValidConnection={(c) => !!(c.source && c.target && c.sourceHandle && c.targetHandle) && connectProblem(pr.current.graph, pr.current.registry, { from: [c.source, c.sourceHandle], to: [c.target, c.targetHandle] }) === null} onConnectEnd={(_, st) => { if (!st.isValid && st.fromHandle) pr.current.onNotice?.("線は、出力の丸から入力の丸へつなぎます / Connect an output dot to an input dot"); }} onBeforeDelete={onBeforeDelete}
+        onNodesChange={onNodesChange} onNodeDragStart={dragStart} onSelectionDragStart={dragStart} onSelectionDragStop={dragEnd} onNodeDragStop={onNodeDragStop} onEdgesChange={onEdgesChange} onConnect={onConnect} onConnectStart={onConnectStart as never} onConnectEnd={onConnectEnd as never} isValidConnection={(c) => !!(c.source && c.target && c.sourceHandle && c.targetHandle) && connectProblem(pr.current.graph, pr.current.registry, { from: [c.source, c.sourceHandle], to: [c.target, c.targetHandle] }) === null} onConnectEnd={(_, st) => { if (!st.isValid && st.fromHandle) pr.current.onNotice?.("線は、出力の丸から入力の丸へつなぎます / Connect an output dot to an input dot"); }} onBeforeDelete={onBeforeDelete}
         snapToGrid={prefs.snap !== shiftDown} snapGrid={[prefs.gridSize, prefs.gridSize]} deleteKeyCode={["Backspace", "Delete"]} panActivationKeyCode="Space" selectionOnDrag selectionMode={altDown ? SelectionMode.Full : SelectionMode.Partial} panOnDrag={[1]} multiSelectionKeyCode="Shift" zoomOnDoubleClick={false}
         defaultViewport={dv} fitView={!p.initialView} fitViewOptions={FIT} minZoom={0.1} maxZoom={4}
         onMoveStart={(e) => { if (e) auto.current = false; }} onMove={(_, v) => { setZoom(Math.round(v.zoom * 20) / 20); p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom }); }} onMoveEnd={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })}

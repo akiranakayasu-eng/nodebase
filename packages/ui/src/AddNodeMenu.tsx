@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { typesCompatible } from "../../core/src";
 import type { Graph, Registry } from "../../core/src";
-import type { History } from "./NodeCanvas";
+import type { History, AddFrom } from "./NodeCanvas";
 import { catalog, matches, recentStore, rememberRecent, favorites } from "./nodeCatalog";
 
 /** A position near (x, y) where a new node does not sit on top of an existing one (node boxes are about 200 x 210 at most). */
@@ -22,15 +23,20 @@ export function nextId(graph: Graph, type: string): string {
 const recent = (): string[] => recentStore.get();
 const remember = (t: string) => rememberRecent(t);
 
-export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onChange }: {
-  graph: Graph; registry: Registry; history: History; at: { x: number; y: number }; screen: { x: number; y: number }; onClose(): void; onChange(): void;
+export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onChange, from }: {
+  graph: Graph; registry: Registry; history: History; at: { x: number; y: number }; screen: { x: number; y: number }; onClose(): void; onChange(): void; from?: AddFrom;
 }) {
   const [q, setQ] = useState(""); const [hi, setHi] = useState(0);
   const all = useMemo(() => [...registry.nodeTypes.keys(), ...(graph.groups as { id: string }[]).map((g) => `group:${g.id}`)].sort(), [registry, graph.groups.length]);
   // flat list in display order: "recent" first (only while not searching), then one block per category (the part before the first dot)
+  // when opened by dragging a line from a port: the port's type, and which new ports would accept / feed it
+  const srcPort = useMemo(() => { if (!from) return null; const n = graph.nodes.find((x) => x.id === from.nodeId); const d = n && registry.nodeTypes.get(n.type); if (!n || !d) return null; return (from.side === "out" ? d.outputs(n.params) : d.inputs(n.params)).find((p) => p.name === from.port) ?? null; }, [from]);
+  const newPorts = (type: string, params: Record<string, unknown>) => { const d = registry.nodeTypes.get(type); if (!d || !srcPort || !from) return []; const list = from.side === "out" ? d.inputs(params) : d.outputs(params); return list.filter((p) => (from.side === "out" ? typesCompatible(registry, srcPort.type, p.type) : typesCompatible(registry, p.type, srcPort.type))); };
+  const defaults = (type: string) => { const d = registry.nodeTypes.get(type); return d ? Object.fromEntries(d.params.map((p) => [p.name, p.default])) : {}; };
+  const fits = (type: string) => !from || !srcPort ? true : newPorts(type, defaults(type)).length > 0;
   const rows = useMemo(() => {
     const cat = catalog(graph, registry); const byType = new Map(cat.map((e) => [e.type, e]));
-    const f = cat.filter((e) => matches(e, q)).map((e) => e.type);
+    const f = cat.filter((e) => matches(e, q) && fits(e.type)).map((e) => e.type);
     const out: { head?: string; type?: string }[] = [];
     if (!q) {
       const fav = favorites.get().filter((t) => all.includes(t)); if (fav.length) { out.push({ head: "★ お気に入り / Favourites" }); fav.forEach((type) => out.push({ type })); }
@@ -48,12 +54,18 @@ export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onC
   const add = (type: string) => {
     const def = registry.nodeTypes.get(type);
     const params = def ? Object.fromEntries(def.params.map((p) => [p.name, p.default])) : {};
-    history.addNode({ id: nextId(graph, type), type, pos: freePos(graph, at.x, at.y), params });
+    const id = nextId(graph, type);
+    history.batch("addNode", () => {
+      history.addNode({ id, type, pos: freePos(graph, at.x, at.y), params });
+      // dragged from a port: connect to the first port of the new node that fits
+      const p = from && srcPort ? newPorts(type, params)[0] : undefined;
+      if (from && p) history.connect(from.side === "out" ? { from: [from.nodeId, from.port], to: [id, p.name] } : { from: [id, p.name], to: [from.nodeId, from.port] });
+    });
     remember(type); onChange(); onClose();
   };
   let n = -1;
   return (
-    <div ref={box} role="dialog" aria-label="ノードを追加 / Add node" style={{ position: "absolute", left: screen.x, top: screen.y + 44, width: 260, maxHeight: 320, overflow: "auto", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 8, zIndex: 10 }}>
+    <div ref={box} role="dialog" aria-label={from ? "つなぐノードを選ぶ / Pick a node to connect" : "ノードを追加 / Add node"} style={{ position: "absolute", left: screen.x, top: screen.y + 44, width: 260, maxHeight: 320, overflow: "auto", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 8, zIndex: 10 }}>
       <input autoFocus placeholder="検索 / Search" value={q} onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Escape") onClose();

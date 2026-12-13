@@ -19,8 +19,11 @@ export interface NodeCanvasProps {
   onNotice?(text: string): void;
   /** right-click on a node / line / empty space: ask the host to open its context menu */
   onContextRequest?(target: { kind: "node" | "edge" | "pane"; id?: string }, world: { x: number; y: number }, screen: { x: number; y: number }): void;
-  onAddRequest?(world: { x: number; y: number }, screen: { x: number; y: number }): void;
+  /** `from` is set when a line was dragged from a port and released on empty space: the menu then lists only nodes that fit that port and connects the new node. */
+  onAddRequest?(world: { x: number; y: number }, screen: { x: number; y: number }, from?: AddFrom): void;
 }
+
+export interface AddFrom { nodeId: string; port: string; side: "out" | "in" }
 
 export function toUi(graph: Graph, registry: Registry): { nodes: UiNode[]; edges: UiEdge[]; types: Map<string, { ins: string[]; outs: string[] }> } {
   const nodes: UiNode[] = []; const types = new Map<string, { ins: string[]; outs: string[] }>();

@@ -6,6 +6,7 @@ import { DebugPanel, type DebugInfo } from "./DebugPanel";
 import { clear, type Selection } from "../../ui-model/src";
 import { RfCanvas as NodeEditor } from "./RfCanvas";
 import { Inspector } from "./Inspector";
+import type { AddFrom } from "./NodeCanvas";
 import { TopBar } from "./TopBar";
 import { AddNodeMenu } from "./AddNodeMenu";
 import { ContextMenu, type ContextItem, type ContextTarget } from "./ContextMenu";
@@ -156,7 +157,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
     for (const it of contextItems?.(t, graph, ids) ?? []) items.push(it);
     setCtx({ items, screen });
   };
-  const [addAt, setAddAt] = useState<{ world: { x: number; y: number }; screen: { x: number; y: number } } | null>(null);
+  const [addAt, setAddAt] = useState<{ world: { x: number; y: number }; screen: { x: number; y: number }; from?: AddFrom } | null>(null);
   const [boxEl, setBoxEl] = useState<HTMLDivElement | null>(null); const [size, setSize] = useState({ w: 0, h: 0 }); // unknown until measured, so the initial fit uses the real size
   // inner size: the card has a border, so getBoundingClientRect would clip two border widths of the canvas
   useEffect(() => { if (!boxEl) return; const ro = new ResizeObserver(() => setSize({ w: boxEl.clientWidth, h: boxEl.clientHeight })); ro.observe(boxEl); return () => ro.disconnect(); }, [boxEl]);
@@ -180,14 +181,14 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const slots: AppSlots = {
     library: <Library graph={graph} registry={registry} history={history} onChange={force} />,
     canvas: <div ref={setBoxEl} style={{ position: "absolute", inset: 0 }}>
-      <NodeEditor colorMode={theme} graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onNotice={say} onAddRequest={(world, screen) => setAddAt({ world, screen })} onContextRequest={openContext} showControls={!layout} />
+      <NodeEditor colorMode={theme} graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onNotice={say} onAddRequest={(world, screen, from) => setAddAt({ world, screen, from })} onContextRequest={openContext} showControls={!layout} />
       {notice && <div role="status" data-testid="notice" style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 16, padding: "var(--nb-space-2) var(--nb-space-3)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-accent)", borderRadius: 8, zIndex: 7, fontSize: 13 }}>{notice}</div>}
       {guide && <div role="note" data-testid="start-guide" style={{ position: "absolute", left: 12, bottom: 12, maxWidth: 320, padding: "var(--nb-space-3) var(--nb-space-3)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-accent)", borderRadius: 8, zIndex: 6, fontSize: 13, lineHeight: 1.5 }}>
         <b>ここから始める / Getting started</b>
         <ul style={{ margin: "var(--nb-space-2) 0", paddingLeft: 18 }}><li>左の一覧からノードをドラッグ（またはクリック）で追加 / drag a node from the list</li><li>空きをダブルクリックで検索して追加 / double-click empty space</li><li>丸から丸へドラッグで線をつなぐ / drag from dot to dot</li><li>選んで M でミュート（ノードを素通しにする） / M mutes</li><li>選んで Delete で削除、↶ で元に戻す / Delete removes, ↶ undoes</li></ul>
         <button onClick={closeGuide} style={{ padding: "var(--nb-space-1) var(--nb-space-3)", color: "var(--nb-fg)", background: "transparent", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>閉じる / Close</button></div>}
       {ctx && <ContextMenu items={ctx.items} screen={ctx.screen} onClose={() => setCtx(null)} />}
-      {addAt && <AddNodeMenu graph={graph} registry={registry} history={history} at={addAt.world} screen={addAt.screen} onClose={() => setAddAt(null)} onChange={force} />}
+      {addAt && <AddNodeMenu graph={graph} registry={registry} history={history} at={addAt.world} screen={addAt.screen} from={addAt.from} onClose={() => setAddAt(null)} onChange={force} />}
     </div>,
     inspector: <div data-testid="inspector-column">
       <div role="tablist" aria-label={tr("右の欄", "Side panel")} style={{ display: "flex", flexWrap: "wrap", gap: "0 var(--nb-space-1)", padding: "var(--nb-space-2) var(--nb-space-2) 0", borderBottom: "var(--nb-border-w) solid var(--nb-line)" }}>
