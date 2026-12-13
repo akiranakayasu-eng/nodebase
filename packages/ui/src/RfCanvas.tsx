@@ -234,7 +234,7 @@ export function RfCanvas(p: RfCanvasProps) {
       <button onClick={() => { auto.current = true; inst.current?.fitView(FIT); }} title="全体表示 / Fit" style={{ padding: "var(--nb-space-1) var(--nb-space-3)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{tr("⤢ 全体表示", "⤢ Fit")}</button>
       
       </div>}
-      <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
+      <ReactFlow connectionRadius={layoutPx.connectRadius} nodes={nodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
         onInit={(i) => { inst.current = i; if (auto.current) requestAnimationFrame(() => i.fitView(FIT)); }}
         onNodeContextMenu={(e, n) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); p.onContextRequest?.({ kind: "node", id: n.id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}
         onEdgeContextMenu={(e, ed) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); p.onContextRequest?.({ kind: "edge", id: ed.id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}
