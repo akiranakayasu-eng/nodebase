@@ -14,3 +14,4 @@ export * from "./i18n";
 export * from "./viewPrefs";
 export * from "./canvasActions";
 export * from "./autolayout";
+export * from "./nodeCatalog";

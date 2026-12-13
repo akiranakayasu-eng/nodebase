@@ -27,4 +27,4 @@ export const selfTestPanel: PanelDef = {
   },
 };
 
-export const testlabPlugin: Plugin = { id: "testlab", version: "0.0.1", register(host) { dummyNodes.forEach((n) => host.registerNodeType(n)); host.registerPanel(selfTestPanel); } };
+export const testlabPlugin: Plugin = { id: "testlab", version: "0.0.1", register(host) { dummyNodes.forEach((n) => host.registerNodeType({ ...n, category: n.type.startsWith("debug.") ? "Test/Debug" : "Test/Dummy", tags: n.timeDependent ? ["timing"] : undefined })); host.registerPanel(selfTestPanel); } };

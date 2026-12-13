@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Graph, Registry } from "../../core/src";
 import type { History } from "./NodeCanvas";
+import { catalog, matches, recentStore, rememberRecent, favorites } from "./nodeCatalog";
 
 /** A position near (x, y) where a new node does not sit on top of an existing one (node boxes are about 200 x 210 at most). */
 export function freePos(graph: Graph, x: number, y: number): [number, number] {
@@ -18,9 +19,8 @@ export function nextId(graph: Graph, type: string): string {
 }
 
 /** Search box listing every registered node type (plugins add to this list). */
-const RECENT_KEY = "nodebase-recent-types";
-const recent = (): string[] => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]"); } catch { return []; } };
-const remember = (t: string) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify([t, ...recent().filter((x) => x !== t)].slice(0, 5))); } catch { /* private mode */ } };
+const recent = (): string[] => recentStore.get();
+const remember = (t: string) => rememberRecent(t);
 
 export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onChange }: {
   graph: Graph; registry: Registry; history: History; at: { x: number; y: number }; screen: { x: number; y: number }; onClose(): void; onChange(): void;
@@ -29,10 +29,14 @@ export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onC
   const all = useMemo(() => [...registry.nodeTypes.keys(), ...(graph.groups as { id: string }[]).map((g) => `group:${g.id}`)].sort(), [registry, graph.groups.length]);
   // flat list in display order: "recent" first (only while not searching), then one block per category (the part before the first dot)
   const rows = useMemo(() => {
-    const f = all.filter((t) => t.toLowerCase().includes(q.toLowerCase()));
+    const cat = catalog(graph, registry); const byType = new Map(cat.map((e) => [e.type, e]));
+    const f = cat.filter((e) => matches(e, q)).map((e) => e.type);
     const out: { head?: string; type?: string }[] = [];
-    if (!q) { const r = recent().filter((t) => all.includes(t)); if (r.length) { out.push({ head: "最近使った / Recent" }); r.forEach((type) => out.push({ type })); } }
-    const cats = new Map<string, string[]>(); for (const t of f) { const k = t.includes(":") ? "group" : t.split(".")[0]; (cats.get(k) ?? cats.set(k, []).get(k)!).push(t); }
+    if (!q) {
+      const fav = favorites.get().filter((t) => all.includes(t)); if (fav.length) { out.push({ head: "★ お気に入り / Favourites" }); fav.forEach((type) => out.push({ type })); }
+      const r = recent().filter((t) => all.includes(t)); if (r.length) { out.push({ head: "最近使った / Recent" }); r.forEach((type) => out.push({ type })); }
+    }
+    const cats = new Map<string, string[]>(); for (const t of f) { const k = byType.get(t)?.path.join(" / ") ?? "Other"; (cats.get(k) ?? cats.set(k, []).get(k)!).push(t); }
     for (const [k, list] of cats) { out.push({ head: k }); list.forEach((type) => out.push({ type })); }
     return out;
   }, [all, q]);

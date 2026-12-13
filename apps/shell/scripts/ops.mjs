@@ -347,6 +347,23 @@ await guard("grid-snap-autolayout", async () => {
   await keys(p, "Control+z"); await p.waitForTimeout(200); for (const id of ids) { const now = await pos(id).catch(() => null); if (before[id] && now && (before[id][0] !== now[0] || before[id][1] !== now[1])) { fail(`Undo of auto layout did not restore ${id}`); break; } }
 });
 
+await guard("library-tree-favorites-tags", async () => {
+  const p = await open(1440, 900); await loadTG(p);
+  const lib = p.getByTestId("library"); const items = async () => lib.locator("button").count();
+  const folders = await lib.getByTestId("folder").count(); if (folders < 3) fail(`Library shows ${folders} category folders, expected a tree (3+)`);
+  const n0 = await items(); await lib.getByTestId("folder").first().click(); await p.waitForTimeout(150); if (await items() >= n0) fail("folding a category folder did not hide its nodes");
+  await lib.getByTestId("folder").first().click(); await p.waitForTimeout(150); if (await items() !== n0) fail("opening the folder again did not bring its nodes back");
+  // search narrows the tree (matching branches only)
+  await lib.getByPlaceholder(/Filter/).fill("clamp"); await p.waitForTimeout(150); const nf = await lib.getByTestId("folder").count(); if (nf !== 1 || await items() !== 1) fail(`search "clamp": ${nf} folders, ${await items()} buttons (expected 1 and 1)`);
+  await lib.getByPlaceholder(/Filter/).fill(""); await p.waitForTimeout(100);
+  // favourite: star a node, it appears in Favourites and survives reload
+  await lib.getByTestId("fav-toggle").first().click(); await p.waitForTimeout(150); if (!(await lib.getByText(/Favourites|お気に入り/).count())) fail("starred node did not appear under Favourites");
+  await p.reload(); await p.waitForTimeout(800); if (!(await p.getByTestId("library").getByText(/Favourites|お気に入り/).count())) fail("favourites were not kept after reload");
+  // tag filter
+  const tagEl = p.getByTestId("tag-filter").locator("[role=checkbox]").first(); await tagEl.click(); await p.waitForTimeout(150);
+  const tagged = await p.getByTestId("library").locator("button").count(); if (tagged < 1 || tagged >= n0) fail(`tag filter shows ${tagged} of ${n0} nodes`);
+});
+
 await guard("mute-and-reroute", async () => {
   const p = await open(1440, 900); await loadTG(p);
   await clickBody(p, "c1"); await keys(p, "m");

@@ -17,6 +17,10 @@ export interface NodeTypeDef {
   params: ParamDef[];
   /** true if the output depends on time (re-evaluated every tick) */
   timeDependent?: boolean;
+  /** Where it sits in the Library tree, e.g. "Signal/Generators" (a plugin decides; default: the part of the type before the first dot). */
+  category?: string;
+  /** Free labels a node can have several of (e.g. "timing"); the Library can filter by them. */
+  tags?: string[];
   evaluate(ctx: EvalCtx): void;
 }
 export interface PortTypeDef { name: string }

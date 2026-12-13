@@ -75,4 +75,9 @@ const nodes: NodeTypeDef[] = [
     } },
 ];
 
-export const stdPlugin: Plugin = { id: "std", version: "0.0.1", register(host) { nodes.forEach((n) => host.registerNodeType(n)); } };
+/** Library placement of the standard nodes. */
+const CATEGORY: Record<string, { category: string; tags?: string[] }> = {
+  "std.const": { category: "Input" }, "std.sine": { category: "Signal/Generators", tags: ["timing"] }, "std.noise": { category: "Signal/Generators" },
+  "std.delay": { category: "Signal/Time", tags: ["timing"] }, "std.mix": { category: "Math" }, "std.clamp": { category: "Math" }, "std.reroute": { category: "Utility" },
+};
+export const stdPlugin: Plugin = { id: "std", version: "0.0.1", register(host) { nodes.forEach((n) => host.registerNodeType({ ...n, ...CATEGORY[n.type] })); } };

@@ -2,29 +2,60 @@ import { useMemo, useState } from "react";
 import type { Graph, Registry } from "../../core/src";
 import type { History } from "./NodeCanvas";
 import { nextId, freePos } from "./AddNodeMenu";
+import { tr, useLang } from "./i18n";
+import { catalog, matches, buildTree, countEntries, favorites, toggleFavorite, recentStore, rememberRecent, closedFolders, toggleFolder, type CatalogEntry, type TreeNode } from "./nodeCatalog";
 
-/** Left panel: searchable list of every node type (plugins add to it). Click to add to the canvas. */
+/** Left panel: the node types as a tree of categories (folders fold), with favourites, recent, tags and a search that narrows the tree. Click or drag to add. */
 export function Library({ graph, registry, history, onChange }: { graph: Graph; registry: Registry; history: History; onChange(): void }) {
-  const [q, setQ] = useState("");
-  const groups = (graph.groups as { id: string }[]).map((g) => `group:${g.id}`);
-  const types = useMemo(() => [...registry.nodeTypes.keys(), ...groups].sort().filter((t) => t.toLowerCase().includes(q.toLowerCase())), [registry, q, groups.join()]);
-  const byPlugin = new Map<string, string[]>();
-  for (const t of types) { const k = t.includes(":") ? "group" : t.split(".")[0]; (byPlugin.get(k) ?? byPlugin.set(k, []).get(k)!).push(t); }
+  useLang();
+  const [q, setQ] = useState(""); const [tag, setTag] = useState<string | null>(null);
+  const favs = favorites.use(); const recent = recentStore.use(); const closed = closedFolders.use();
+  const all = useMemo(() => catalog(graph, registry), [registry, graph.groups.length]);
+  const tags = useMemo(() => [...new Set(all.flatMap((e) => e.tags))].sort(), [all]);
+  const shown = useMemo(() => all.filter((e) => matches(e, q) && (!tag || e.tags.includes(tag))), [all, q, tag]);
+  const tree = useMemo(() => buildTree(shown), [shown]);
+  const byType = useMemo(() => new Map(all.map((e) => [e.type, e])), [all]);
   const add = (type: string) => {
     const def = registry.nodeTypes.get(type);
     const params = def ? Object.fromEntries(def.params.map((p) => [p.name, p.default])) : {};
-    history.addNode({ id: nextId(graph, type), type, pos: freePos(graph, 60, 60), params }); onChange();
+    history.addNode({ id: nextId(graph, type), type, pos: freePos(graph, 60, 60), params }); rememberRecent(type); onChange();
   };
+  const searching = q.trim() !== "" || tag !== null;
+  const row = (e: CatalogEntry, depth: number, key: string) => (
+    <div key={key} style={{ display: "flex", alignItems: "center", paddingLeft: 12 + depth * 14, paddingRight: 8 }}>
+      <button draggable onDragStart={(ev) => { ev.dataTransfer.setData("application/x-nodebase-type", e.type); ev.dataTransfer.effectAllowed = "copy"; }} onClick={() => add(e.type)}
+        title={tr(`${e.type} を追加（クリック）／キャンバスへドラッグ`, `${e.type}: click to add, drag onto the canvas`)}
+        style={{ flex: 1, textAlign: "left", padding: "5px 0", background: "none", border: "none", color: "var(--nb-fg)", cursor: "pointer", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.name}</button>
+      <span role="checkbox" aria-checked={favs.includes(e.type)} tabIndex={0} data-testid="fav-toggle" title={favs.includes(e.type) ? tr("お気に入りから外す", "Remove from favourites") : tr("お気に入りに入れる", "Add to favourites")}
+        onClick={() => toggleFavorite(e.type)} onKeyDown={(k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); toggleFavorite(e.type); } }}
+        style={{ cursor: "pointer", color: favs.includes(e.type) ? "var(--nb-accent)" : "var(--nb-muted)", padding: "0 4px" }}>{favs.includes(e.type) ? "★" : "☆"}</span>
+    </div>
+  );
+  const folder = (n: TreeNode, depth: number): React.ReactNode => {
+    const open = searching || !closed.includes(n.path);
+    return (
+      <div key={n.path}>
+        <div role="treeitem" aria-expanded={open} tabIndex={0} data-testid="folder" onClick={() => toggleFolder(n.path)} onKeyDown={(k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); toggleFolder(n.path); } }}
+          style={{ padding: "5px 12px", paddingLeft: 12 + depth * 14, fontSize: 12, fontWeight: 600, color: "var(--nb-muted)", cursor: "pointer", userSelect: "none" }}>{open ? "▾" : "▸"} {n.name} <span style={{ fontWeight: 400 }}>({countEntries(n)})</span></div>
+        {open && <>{n.children.map((c) => folder(c, depth + 1))}{n.entries.map((e) => row(e, depth + 1, e.type))}</>}
+      </div>
+    );
+  };
+  const section = (label: string, types: string[], key: string) => { const es = types.map((t) => byType.get(t)).filter((e): e is CatalogEntry => !!e && shown.includes(e)); return es.length ? <div key={key}><div style={{ padding: "6px 12px", fontSize: 11, textTransform: "uppercase", color: "var(--nb-muted)" }}>{label}</div>{es.map((e) => row(e, 0, `${key}:${e.type}`))}</div> : null; };
   return (
     <div data-testid="library" style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       <div style={{ padding: "10px 12px", fontWeight: 700, color: "var(--nb-fg)" }}>ノード / Nodes</div>
       <input placeholder="種類を検索 / Filter" value={q} onChange={(e) => setQ(e.target.value)} style={{ margin: "0 12px 8px", padding: 6, borderRadius: 6, border: "1px solid var(--nb-line)", background: "var(--nb-bg)", color: "var(--nb-fg)" }} />
-      <div style={{ overflow: "auto", flex: 1 }}>
-        {[...byPlugin].map(([k, list]) => <div key={k}>
-          <div style={{ padding: "6px 12px", fontSize: 11, textTransform: "uppercase", color: "var(--nb-muted)" }}>{k}</div>
-          {list.map((t) => <button key={t} draggable onDragStart={(e) => { e.dataTransfer.setData("application/x-nodebase-type", t); e.dataTransfer.effectAllowed = "copy"; }} onClick={() => add(t)} title={`${t} を追加（クリック）／キャンバスへドラッグ / click to add, drag onto the canvas`} style={{ display: "block", width: "100%", textAlign: "left", padding: "5px 12px", background: "none", border: "none", color: "var(--nb-fg)", cursor: "pointer" }}>{t.split(/[.:]/).slice(1).join(".") || t}</button>)}
-        </div>)}
+      <div style={{ overflow: "auto", flex: 1 }} role="tree">
+        {section("★ " + tr("お気に入り", "Favourites"), favs, "fav")}
+        {!searching && section(tr("最近使った", "Recent"), recent, "recent")}
+        {tree.children.map((c) => folder(c, 0))}
+        {shown.length === 0 && <div style={{ padding: 12, color: "var(--nb-muted)" }}>なし / none</div>}
       </div>
+      {tags.length > 0 && <div data-testid="tag-filter" style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: "6px 12px", borderTop: "1px solid var(--nb-line)" }}>
+        {tags.map((t) => <span key={t} role="checkbox" aria-checked={tag === t} tabIndex={0} onClick={() => setTag(tag === t ? null : t)} onKeyDown={(k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); setTag(tag === t ? null : t); } }}
+          style={{ cursor: "pointer", fontSize: 11, padding: "2px 8px", borderRadius: 10, border: "1px solid var(--nb-line)", background: tag === t ? "var(--nb-accent)" : "transparent", color: tag === t ? "var(--nb-on-accent)" : "var(--nb-muted)" }}>#{t}</span>)}
+      </div>}
     </div>
   );
 }

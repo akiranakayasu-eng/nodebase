@@ -159,5 +159,5 @@ const ripple: NodeTypeDef = {
 export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
-  register(host: PluginHost) { [sma, joint, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType(n)); host.registerPanel(trainPanel); },
+  register(host: PluginHost) { [sma, joint, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); },
 };
