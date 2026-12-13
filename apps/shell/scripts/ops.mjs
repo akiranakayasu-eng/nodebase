@@ -64,7 +64,7 @@ await guard("delete-keys", async () => {
     const p = await open(1440, 900); await loadTG(p); const n0 = await nodeCount(p);
     await clickBody(p, "c2"); await keys(p, key);
     if (await nodeCount(p) !== n0 - 1) fail(`${key} on a node body-selected node did not delete it (${n0} → ${await nodeCount(p)})`);
-    await keys(p, "Control+z"); if (await nodeCount(p) !== n0) fail(`undo after ${key} did not restore the node`);
+    await keys(p, "ControlOrMeta+z"); if (await nodeCount(p) !== n0) fail(`undo after ${key} did not restore the node`);
     await p.close();
   }
   // marquee-selected nodes are deleted too
@@ -81,7 +81,7 @@ await guard("edge-select-delete", async () => {
   void pb; await p.mouse.click(mid.x, mid.y); await p.waitForTimeout(150);
   if (await p.locator(".react-flow__edge.selected").count() !== 1) fail("clicking a line did not select it");
   await keys(p, "Delete"); if (await edgeCount(p) !== e0 - 1) fail(`Delete of a selected line: ${e0} → ${await edgeCount(p)}`);
-  await keys(p, "Control+z"); if (await edgeCount(p) !== e0) fail("undo of a line delete did not restore it");
+  await keys(p, "ControlOrMeta+z"); if (await edgeCount(p) !== e0) fail("undo of a line delete did not restore it");
   await p.close();
 });
 
@@ -89,14 +89,14 @@ await guard("move-add-group", async () => {
   const p = await open(1440, 900); await loadTG(p);
   const c0 = await centre(p, "c1"); await p.mouse.move(c0.x, c0.y); await p.mouse.down(); await p.mouse.move(c0.x + 60, c0.y + 40, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(120);
   const c1 = await centre(p, "c1"); if (Math.abs(c1.x - c0.x - 60) > 16 || c1.x - c0.x < 40) fail(`dragging a node by its body moved it ${c1.x - c0.x}px instead of 60`);
-  await keys(p, "Control+z"); const c2 = await centre(p, "c1"); if (Math.abs(c2.x - c0.x) > 2) fail("undo of a move did not put the node back");
+  await keys(p, "ControlOrMeta+z"); const c2 = await centre(p, "c1"); if (Math.abs(c2.x - c0.x) > 2) fail("undo of a move did not put the node back");
   const n0 = await nodeCount(p); const cv = await p.getByTestId("node-canvas").boundingBox();
   await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor(); await p.getByPlaceholder("検索 / Search", { exact: true }).fill("std.add"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
   if (await nodeCount(p) !== n0 + 1) fail(`add from the menu: ${n0} → ${await nodeCount(p)}`);
-  await keys(p, "Control+z"); if (await nodeCount(p) !== n0) { const d = await p.evaluate(() => ({ dialog: document.querySelectorAll('[role=dialog]').length, active: document.activeElement?.tagName })); await p.waitForTimeout(500); fail(`undo of add did not remove the node (nodes ${await nodeCount(p)}, ${JSON.stringify(d)})`); }
-  await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift"); await keys(p, "Control+g");
+  await keys(p, "ControlOrMeta+z"); if (await nodeCount(p) !== n0) { const d = await p.evaluate(() => ({ dialog: document.querySelectorAll('[role=dialog]').length, active: document.activeElement?.tagName })); await p.waitForTimeout(500); fail(`undo of add did not remove the node (nodes ${await nodeCount(p)}, ${JSON.stringify(d)})`); }
+  await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift"); await keys(p, "ControlOrMeta+g");
   if (await nodeCount(p) !== n0 - 1) fail(`Ctrl+G group: ${n0} → ${await nodeCount(p)}`);
-  await keys(p, "Control+z"); if (await nodeCount(p) !== n0) fail("undo of grouping did not restore the nodes");
+  await keys(p, "ControlOrMeta+z"); if (await nodeCount(p) !== n0) fail("undo of grouping did not restore the nodes");
   // the top-bar Group button must do the same as Ctrl+G
   const E0 = await edgeCount(p);
   await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift"); await p.getByTestId("group").click({ timeout: 3000 }).catch((e) => fail("Group button click: " + String(e).split("\n")[0])); await p.waitForTimeout(200);
@@ -109,9 +109,9 @@ await guard("move-add-group", async () => {
   await p.getByTestId("ungroup").click({ timeout: 3000 }).catch((e) => fail("Ungroup button click: " + String(e).split("\n")[0])); await p.waitForTimeout(200);
   if (await nodeCount(p) !== n0) fail(`Ungroup: ${n0 - 1} → ${await nodeCount(p)}, expected ${n0}`);
   if (await edgeCount(p) !== E0) fail(`Ungroup lost or added lines: ${E0} → ${await edgeCount(p)}`);
-  await keys(p, "Control+z"); if (await nodeCount(p) !== n0 - 1) fail("undo of Ungroup did not bring the group back");
-  await gn.click({ force: true, timeout: 3000 }).catch(() => {}); await p.waitForTimeout(100); await keys(p, "Control+Shift+g"); await p.waitForTimeout(200); if (await nodeCount(p) !== n0) fail("Ctrl+Shift+G did not ungroup");
-  await keys(p, "Control+z"); await keys(p, "Control+z"); if (await nodeCount(p) !== n0) fail("undo of grouping did not restore the nodes");
+  await keys(p, "ControlOrMeta+z"); if (await nodeCount(p) !== n0 - 1) fail("undo of Ungroup did not bring the group back");
+  await gn.click({ force: true, timeout: 3000 }).catch(() => {}); await p.waitForTimeout(100); await keys(p, "ControlOrMeta+Shift+g"); await p.waitForTimeout(200); if (await nodeCount(p) !== n0) fail("Ctrl+Shift+G did not ungroup");
+  await keys(p, "ControlOrMeta+z"); await keys(p, "ControlOrMeta+z"); if (await nodeCount(p) !== n0) fail("undo of grouping did not restore the nodes");
   await p.close();
 });
 
@@ -194,7 +194,7 @@ await guard("undo-redo-buttons-drag-guide", async () => {
 
 await guard("select-all-and-notices", async () => {
   const p = await open(1440, 900); await loadTG(p); const total = await nodeCount(p);
-  await p.getByTestId("node-canvas").click({ position: { x: 20, y: 300 } }); await keys(p, "Control+a");
+  await p.getByTestId("node-canvas").click({ position: { x: 20, y: 300 } }); await keys(p, "ControlOrMeta+a");
   if (await selCount(p) !== total) fail(`Ctrl+A selected ${await selCount(p)} of ${total} nodes`);
   // connecting from an output dot to empty space tells the user how lines work
   const o = p.locator(".react-flow__handle.source").first(); const ob = await o.boundingBox(); const cv = await p.getByTestId("node-canvas").boundingBox();
@@ -217,12 +217,12 @@ await guard("copy-paste-duplicate-menu-keys", async () => {
   // select two connected nodes, copy, paste: two new nodes and the line between them; one Undo removes all
   await click(p, "a"); await p.keyboard.down("Shift"); await clickBody(p, "c1"); await p.keyboard.up("Shift");
   const sel = await selCount(p); if (sel !== 2) fail(`could not select two nodes (${sel})`);
-  await keys(p, "Control+c"); await keys(p, "Control+v"); await p.waitForTimeout(150);
+  await keys(p, "ControlOrMeta+c"); await keys(p, "ControlOrMeta+v"); await p.waitForTimeout(150);
   if (await nodeCount(p) !== n0 + 2) fail(`paste added ${await nodeCount(p) - n0} nodes, expected 2`);
   if (await selCount(p) !== 2) fail("the pasted nodes are not the selection");
-  await keys(p, "Control+z"); if (await nodeCount(p) !== n0) fail("one Undo did not remove the whole paste");
-  await keys(p, "Control+Shift+z"); if (await nodeCount(p) !== n0 + 2) fail("Redo did not bring the paste back");
-  await keys(p, "Control+d"); await p.waitForTimeout(150); if (await nodeCount(p) !== n0 + 4) fail(`Ctrl+D: ${n0 + 2} → ${await nodeCount(p)}, expected +2`);
+  await keys(p, "ControlOrMeta+z"); if (await nodeCount(p) !== n0) fail("one Undo did not remove the whole paste");
+  await keys(p, "ControlOrMeta+Shift+z"); if (await nodeCount(p) !== n0 + 2) fail("Redo did not bring the paste back");
+  await keys(p, "ControlOrMeta+d"); await p.waitForTimeout(150); if (await nodeCount(p) !== n0 + 4) fail(`Ctrl+D: ${n0 + 2} → ${await nodeCount(p)}, expected +2`);
   if (await edgeCount(p) < e0 + 2) fail(`pasted/duplicated nodes lost their line (${e0} → ${await edgeCount(p)})`);
   // add menu: categories, arrows, Enter on the highlighted row
   const cv = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.click(cv.x + cv.width - 230, cv.y + cv.height - 40);
@@ -243,7 +243,7 @@ await guard("insert-on-line-and-reasons", async () => {
   const mx = (a.x + c1.x) / 2, my = (a.y + c1.y) / 2;
   await p.mouse.move(t.x, t.y - 6); await p.mouse.down(); await p.mouse.move(mx, my - 6, { steps: 10 }); await p.mouse.up(); await p.waitForTimeout(250);
   const e1 = await edgeCount(p); if (e1 !== e0 + 1) fail(`dropping a node on a line: lines ${e0} → ${e1}, expected ${e0 + 1}`);
-  await keys(p, "Control+z"); if (await edgeCount(p) !== e0) fail("one Undo did not undo the insert on the line");
+  await keys(p, "ControlOrMeta+z"); if (await edgeCount(p) !== e0) fail("one Undo did not undo the insert on the line");
   if (await nodeCount(p) !== n0) fail("insert changed the node count");
   await p.close();
 });
@@ -257,7 +257,7 @@ await guard("right-click-menu", async () => {
   await p.getByTestId("ctx-duplicate").click(); await p.waitForTimeout(150);
   if (await nodeCount(p) !== n0 + 1) fail(`menu Duplicate: ${n0} → ${await nodeCount(p)}`);
   if (await p.getByTestId("context-menu").count()) fail("menu stayed open after choosing an item");
-  await keys(p, "Control+z"); if (await nodeCount(p) !== n0) fail("Undo did not undo the menu Duplicate");
+  await keys(p, "ControlOrMeta+z"); if (await nodeCount(p) !== n0) fail("Undo did not undo the menu Duplicate");
   // right-click empty space: add / paste / select all; Esc closes
   const cv = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.click(cv.x + cv.width - 230, cv.y + cv.height - 40, { button: "right" });
   await p.getByTestId("ctx-add").waitFor({ timeout: 3000 }).catch(() => fail("right-click on empty space opened no menu"));
@@ -271,13 +271,13 @@ await guard("align-and-distribute", async () => {
   const p = await open(1440, 900); await loadTG(p);
   const lefts = () => p.evaluate(() => [...document.querySelectorAll(".react-flow__node")].map((e) => Math.round(e.getBoundingClientRect().left)));
   const before = await lefts();
-  await p.locator(".nb-node[data-node='a']").first().click(); await keys(p, "Control+a");
+  await p.locator(".nb-node[data-node='a']").first().click(); await keys(p, "ControlOrMeta+a");
   await p.locator(".nb-node[data-node='a']").first().click({ button: "right" });
   await p.getByTestId("ctx-align-left").waitFor({ timeout: 3000 }).catch(() => fail("multi-select menu lacks Align left"));
   for (const id of ["align-top", "dist-h", "dist-v"]) if (!(await p.getByTestId(`ctx-${id}`).count())) fail(`multi-select menu lacks ${id}`);
   await p.getByTestId("ctx-align-left").click(); await p.waitForTimeout(250);
   const after = await lefts(); if (new Set(after).size !== 1) fail(`Align left left the nodes at ${[...new Set(after)].join(",")}`);
-  await keys(p, "Control+z"); await p.waitForTimeout(250);
+  await keys(p, "ControlOrMeta+z"); await p.waitForTimeout(250);
   const undone = await lefts(); if (JSON.stringify(undone) !== JSON.stringify(before)) fail("one Undo did not restore all nodes after Align left");
 });
 
@@ -307,11 +307,11 @@ await guard("view-and-selection-keys", async () => {
   const p = await open(1440, 900); await loadTG(p); const total = await nodeCount(p);
   const T = async () => p.evaluate(() => document.querySelector(".react-flow__viewport")?.style.transform ?? "");
   await click(p, "a"); if (await selCount(p) !== 1) fail("could not select one node");
-  await keys(p, "Control+i"); await p.waitForTimeout(150); if (await selCount(p) !== total - 1) fail(`Ctrl+I: ${await selCount(p)} selected, expected ${total - 1}`);
+  await keys(p, "ControlOrMeta+i"); await p.waitForTimeout(150); if (await selCount(p) !== total - 1) fail(`Ctrl+I: ${await selCount(p)} selected, expected ${total - 1}`);
   await keys(p, "Alt+a"); await p.waitForTimeout(150); if (await selCount(p) !== 0) fail("Alt+A did not clear the selection");
   await click(p, "a"); await keys(p, "l"); await p.waitForTimeout(150); if (await selCount(p) < 2) fail("L did not widen the selection to the connected nodes");
   const before = await T(); await keys(p, "."); await p.waitForTimeout(600); const sel = await T(); if (sel === before) fail("NumPad . / . did not zoom to the selection");
-  await keys(p, "Control+1"); await p.waitForTimeout(500); if (!/scale\(1\)/.test(await T())) fail(`Ctrl+1 did not set 100% (${await T()})`);
+  await keys(p, "ControlOrMeta+1"); await p.waitForTimeout(500); if (!/scale\(1\)/.test(await T())) fail(`Ctrl+1 did not set 100% (${await T()})`);
   await keys(p, "Home"); await p.waitForTimeout(600); if (await T() === sel) fail("Home did not show everything");
 });
 
@@ -331,7 +331,7 @@ await guard("minimap-toggle-and-multi-timeline", async () => {
   if (tOn !== tOff) fail(`Fit changes with the minimap (${tOn} vs ${tOff})`);
   // Timeline: one node = no rows; several = one row per node (at most 8), each folds
   await click(p, "a"); if (await p.getByTestId("scope-row").count()) fail("one selected node shows several Timeline rows");
-  await keys(p, "Control+a"); await p.waitForTimeout(300); const rows = await p.getByTestId("scope-row").count();
+  await keys(p, "ControlOrMeta+a"); await p.waitForTimeout(300); const rows = await p.getByTestId("scope-row").count();
   if (rows < 2 || rows > 8) fail(`Timeline rows with all selected: ${rows} (expected 2..8)`);
   await p.getByTestId("scope-row").first().getByRole("button").first().evaluate((b) => b.click()); await p.waitForTimeout(150); if ((await p.getByTestId("scope-row").first().getByRole("button").first().getAttribute("aria-expanded")) !== "false") fail("the row did not fold");
   if ((await p.getByTestId("scope-row").first().getAttribute("data-testid")) !== "scope-row") fail("row vanished");
@@ -364,7 +364,7 @@ await guard("grid-snap-autolayout", async () => {
   const edges = await p.evaluate(() => [...document.querySelectorAll(".react-flow__edge")].map((e) => e.getAttribute("data-testid") ?? e.id));
   let ltr = 0, bad = 0; for (const e of edges) { const m = /^(?:rf__edge-)?([^:]+):[^>]*->([^:]+):/.exec(e); if (!m) continue; const f = await pos(m[1]).catch(() => null), t = await pos(m[2]).catch(() => null); if (f && t) { if (f[0] < t[0]) ltr++; else bad++; } }
   if (bad > 0 || ltr === 0) fail(`auto layout: ${bad} lines do not go left to right (${ltr} do)`);
-  await keys(p, "Control+z"); await p.waitForTimeout(200); for (const id of ids) { const now = await pos(id).catch(() => null); if (before[id] && now && (before[id][0] !== now[0] || before[id][1] !== now[1])) { fail(`Undo of auto layout did not restore ${id}`); break; } }
+  await keys(p, "ControlOrMeta+z"); await p.waitForTimeout(200); for (const id of ids) { const now = await pos(id).catch(() => null); if (before[id] && now && (before[id][0] !== now[0] || before[id][1] !== now[1])) { fail(`Undo of auto layout did not restore ${id}`); break; } }
 });
 
 await guard("library-tree-favorites-tags", async () => {
@@ -388,8 +388,8 @@ await guard("mute-and-reroute", async () => {
   const p = await open(1440, 900); await loadTG(p);
   await clickBody(p, "c1"); await keys(p, "m");
   const dashed = await p.locator('[data-node="c1"]').evaluate((e) => getComputedStyle(e).borderTopStyle); if (dashed !== "dashed") fail(`M did not mark the node as muted (border ${dashed})`);
-  await keys(p, "Control+z"); const back = await p.locator('[data-node="c1"]').evaluate((e) => getComputedStyle(e).borderTopStyle); if (back === "dashed") fail("Undo did not unmute");
-  await keys(p, "Control+Shift+z"); await keys(p, "m"); const off = await p.locator('[data-node="c1"]').evaluate((e) => getComputedStyle(e).borderTopStyle); if (off === "dashed") fail("M again did not unmute");
+  await keys(p, "ControlOrMeta+z"); const back = await p.locator('[data-node="c1"]').evaluate((e) => getComputedStyle(e).borderTopStyle); if (back === "dashed") fail("Undo did not unmute");
+  await keys(p, "ControlOrMeta+Shift+z"); await keys(p, "m"); const off = await p.locator('[data-node="c1"]').evaluate((e) => getComputedStyle(e).borderTopStyle); if (off === "dashed") fail("M again did not unmute");
   const n0 = await nodeCount(p); const cv = await p.getByTestId("node-canvas").boundingBox();
   await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor(); await p.getByPlaceholder("検索 / Search", { exact: true }).fill("reroute"); await p.keyboard.press("Enter"); await p.waitForTimeout(250);
   if (await nodeCount(p) !== n0 + 1) fail("could not add a reroute node");
@@ -405,7 +405,7 @@ await guard("scope-shows-parameters", async () => {
   await click(p, "ctr"); await p.waitForTimeout(250);
   const tg = p.getByTestId("toggle-running"); if (!(await tg.count())) fail("a boolean parameter has no ON/OFF switch in the scope");
   else { const was = await tg.innerText(); await tg.click(); await p.waitForTimeout(200); const now = await p.getByTestId("toggle-running").innerText(); if (was === now) fail(`ON/OFF switch did not change (${was})`);
-    await keys(p, "Control+z"); const back = await p.getByTestId("toggle-running").innerText(); if (back !== was) fail(`Undo did not restore the switch (${was} → ${back})`); }
+    await keys(p, "ControlOrMeta+z"); const back = await p.getByTestId("toggle-running").innerText(); if (back !== was) fail(`Undo did not restore the switch (${was} → ${back})`); }
   // each parameter row can be switched off (hidden) and on again
   await click(p, "a"); await p.waitForTimeout(250); const rowsBefore = await p.getByTestId("scope-param").count();
   const cb = p.getByTestId("show-value"); if (!(await cb.count())) fail("no show/hide checkbox for a parameter"); else { await cb.uncheck(); await p.waitForTimeout(150); if (!(await p.getByText("非表示 / hidden").count())) fail("unchecking did not hide the parameter"); await cb.check(); await p.waitForTimeout(150); if (await p.getByText("非表示 / hidden").count()) fail("checking did not show the parameter again"); }
@@ -425,7 +425,7 @@ await guard("drag-key-diamond", async () => {
   await p.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await p.mouse.down(); await p.mouse.move(bx.x + bx.width / 2 + 60, bx.y + bx.height / 2, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(250);
   const moved = await p.getByTestId("scope-key").evaluateAll((els) => els.map((e) => Number(e.getAttribute("x"))));
   if (moved.every((x) => Math.abs(x - Number(x0)) < 0.2)) fail(`dragging a key diamond did not move any key (x ${x0} → ${moved.join(",")})`);
-  await keys(p, "Control+z"); await keys(p, "Control+z"); await p.close();
+  await keys(p, "ControlOrMeta+z"); await keys(p, "ControlOrMeta+z"); await p.close();
 });
 
 await b.close(); srv.close();

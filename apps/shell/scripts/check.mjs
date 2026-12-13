@@ -122,8 +122,8 @@ await guard("connect", async () => {
   if (await nodeCount(p) !== 5) fail(`load: expected 5 nodes, got ${await nodeCount(p)}`);
   const e0 = await edgeCount(p);
   await wire(p, "c1", "c2"); const e1 = await edgeCount(p); if (e1 !== e0 + 1) fail(`connect c1→c2: edges ${e0} → ${e1}`);
-  await keys(p, "Control+z"); if (await edgeCount(p) !== e0) fail("undo of connect did not remove the edge");
-  await keys(p, "Control+Shift+z"); if (await edgeCount(p) !== e1) fail("redo of connect did not restore the edge");
+  await keys(p, "ControlOrMeta+z"); if (await edgeCount(p) !== e0) fail("undo of connect did not remove the edge");
+  await keys(p, "ControlOrMeta+Shift+z"); if (await edgeCount(p) !== e1) fail("redo of connect did not restore the edge");
   await wire(p, "c1", "c2"); if (await edgeCount(p) !== e1) fail(`connecting the same ports twice added a duplicate edge (${await edgeCount(p)})`);
   await wire(p, "c2", "c1"); if (await edgeCount(p) !== e1) fail(`a cycle c1→c2→c1 was accepted (${await edgeCount(p)} edges)`);
   if (await p.getByTestId("engine-error").count()) fail("a cycle made the engine show an error instead of being refused");
@@ -135,8 +135,8 @@ await guard("delete-undo", async () => {
   const n0 = await nodeCount(p), e0 = await edgeCount(p);
   await click(p, "c2"); await keys(p, "Delete");
   if (await nodeCount(p) !== n0 - 1 || await edgeCount(p) !== e0 - 1) fail(`Delete of a connected node: nodes ${n0}→${await nodeCount(p)}, edges ${e0}→${await edgeCount(p)}`);
-  await keys(p, "Control+z"); if (await nodeCount(p) !== n0 || await edgeCount(p) !== e0) fail("undo of Delete did not restore node and edge");
-  await keys(p, "Control+Shift+z"); if (await nodeCount(p) !== n0 - 1) fail("redo of Delete did not remove the node again");
+  await keys(p, "ControlOrMeta+z"); if (await nodeCount(p) !== n0 || await edgeCount(p) !== e0) fail("undo of Delete did not restore node and edge");
+  await keys(p, "ControlOrMeta+Shift+z"); if (await nodeCount(p) !== n0 - 1) fail("redo of Delete did not remove the node again");
   await p.close();
 });
 await guard("typing-safety", async () => {
@@ -150,7 +150,7 @@ await guard("drag-one-undo", async () => {
   const before = await p.locator('[data-node="a"]').boundingBox();
   await p.mouse.move(before.x + 40, before.y + 8); await p.mouse.down(); await p.mouse.move(before.x + 200, before.y + 120, { steps: 12 }); await p.mouse.up(); await p.waitForTimeout(100);
   const moved = await p.locator('[data-node="a"]').boundingBox(); if (Math.abs(moved.x - before.x) < 50) fail("dragging a node did not move it");
-  await keys(p, "Control+z"); const after = await p.locator('[data-node="a"]').boundingBox();
+  await keys(p, "ControlOrMeta+z"); const after = await p.locator('[data-node="a"]').boundingBox();
   if (Math.abs(after.x - before.x) > 1 || Math.abs(after.y - before.y) > 1) fail(`one undo after one drag did not return the node (off by ${Math.round(after.x - before.x)},${Math.round(after.y - before.y)})`);
   await p.close();
 });
@@ -159,7 +159,7 @@ await guard("param-edit", async () => {
   const val = () => p.locator("body").innerText();
   await p.getByRole("button", { name: "1", exact: true }).first().click(); const inp = p.locator("input:focus"); await inp.fill("5"); await keys(p, "Enter");
   if (!(await p.getByRole("button", { name: "5", exact: true }).count())) fail("click-to-edit: value did not become 5 after Enter");
-  await keys(p, "Control+z"); if (await p.getByRole("button", { name: "5", exact: true }).count()) fail("undo of a parameter edit did not restore the old value");
+  await keys(p, "ControlOrMeta+z"); if (await p.getByRole("button", { name: "5", exact: true }).count()) fail("undo of a parameter edit did not restore the old value");
   // engine state must survive a parameter edit (time/state not reset)
   await p.waitForTimeout(500); const read = async () => Number((await p.locator("[data-debug-node=ctr]").innerText()).match(/out: ([\d.]+)/)?.[1]);
   const v1 = await read(); await p.getByRole("button", { name: "1", exact: true }).first().click(); await p.locator("input:focus").fill("3"); await keys(p, "Enter"); const v2 = await read();
