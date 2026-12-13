@@ -133,6 +133,8 @@ export function RfCanvas(p: RfCanvasProps) {
     setSelEdges((cur) => { let n: Set<string> | null = null; for (const c of changes) if (c.type === "select") { n ??= new Set(cur); if (c.selected) n.add(c.id); else n.delete(c.id); } return n ?? cur; });
   }, []);
   // Dropping a lone node onto a line puts it in the middle: A -> node -> B (one Undo undoes it).
+  // While the user has not moved the view, keep everything in view when the canvas size changes (panels settle after the first draw)
+  useEffect(() => { if (!auto.current || !p.width || !p.height) return; const t = window.setTimeout(() => { if (auto.current) inst.current?.fitView(FIT); }, 120); return () => window.clearTimeout(t); }, [p.width, p.height]);
   // Minimap: shown by default; button + Shift+M toggle it; the choice is kept. It is not part of the Fit calculation (nodes may sit under it).
   const [mini, setMini] = useState(() => { try { return localStorage.getItem("nodebase-minimap") !== "off"; } catch { return true; } });
   const toggleMini = useCallback(() => setMini((m) => { const n = !m; try { localStorage.setItem("nodebase-minimap", n ? "on" : "off"); } catch { /* private mode */ } return n; }), []);
