@@ -55,7 +55,11 @@ export interface PanelInstance {
  * so a host can register it without translation. `slot` is the pre-0.2 placement hint: still accepted for one version
  * (the default editor shows "side" panels in its inspector column), to be removed in 0.3.
  */
+/** A button a panel shows at the right of its tab row (the host draws it). Names are given in both languages; the UI picks one. */
+export interface PanelAction { id: string; icon: string; ja: string; en: string; run(): void; disabled?: boolean; why?: string; pressed?: boolean }
 export interface PanelDef {
+  /** Buttons for this panel's own operations (shown at the right of the tab row). */
+  actions?(): PanelAction[];
   id: string;
   title: string;
   icon?: string;

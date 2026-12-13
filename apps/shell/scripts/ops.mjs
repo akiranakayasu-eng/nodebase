@@ -304,7 +304,7 @@ await guard("view-and-selection-keys", async () => {
 await guard("minimap-toggle-and-multi-timeline", async () => {
   const p = await open(1440, 900); await p.evaluate(() => { localStorage.setItem("nb-test-minimap-default", "1"); localStorage.removeItem("nodebase-minimap"); }); await p.reload(); await p.waitForTimeout(800); await loadTG(p);
   if (!(await p.locator(".react-flow__minimap").count())) fail("minimap is not shown by default");
-  await p.getByTestId("minimap-toggle").click(); await p.waitForTimeout(150); if (await p.locator(".react-flow__minimap").count()) fail("the minimap button did not hide it");
+  await p.locator(".uw-pa-minimap").click(); await p.waitForTimeout(150); if (await p.locator(".react-flow__minimap").count()) fail("the minimap button did not hide it");
   await p.reload(); await p.waitForTimeout(800); if (await p.locator(".react-flow__minimap").count()) fail("the hidden minimap came back after reload (the choice is not kept)");
   await loadTG(p); await keys(p, "Shift+M"); await p.waitForTimeout(150); if (!(await p.locator(".react-flow__minimap").count())) fail("Shift+M did not show the minimap");
   // Fit does not leave room for the minimap: with it on or off the fitted view is the same
@@ -322,6 +322,29 @@ await guard("minimap-toggle-and-multi-timeline", async () => {
   const f8 = await fps(); await p.keyboard.press("Escape"); await click(p, "a"); await p.waitForTimeout(300); const f1 = await fps();
   console.log(`timeline load (headless, software rendering): 1 node ${f1} fps, 8 rows ${f8} fps`);
   if (f8 < 5) fail(`8 Timeline rows: only ${f8} fps`);
+});
+
+await guard("grid-snap-autolayout", async () => {
+  const p = await open(1440, 900); await loadTG(p);
+  const pos = async (id) => p.locator(`.react-flow__node[data-id="${id}"]`).evaluate((e) => { const m = /translate\(([-0-9.]+)px,\s*([-0-9.]+)px\)/.exec(e.style.transform); return m ? [Number(m[1]), Number(m[2])] : null; });
+  if (!(await p.locator(".react-flow__background").count())) fail("no background grid by default");
+  await p.locator(".uw-pa-grid").click(); await p.waitForTimeout(150); if (await p.locator(".react-flow__background").count()) fail("the grid button did not hide the grid");
+  await p.locator(".uw-pa-grid").click(); await p.waitForTimeout(150); if (!(await p.locator(".react-flow__background").count())) fail("the grid button did not show the grid again");
+  // snap: drag a node, it lands on the 20 px grid
+  await p.locator(".uw-pa-snap").click(); await p.waitForTimeout(100); if ((await p.locator(".uw-pa-snap").getAttribute("aria-pressed")) !== "true") fail("snap button is not pressed");
+  const b = await p.locator(".react-flow__node[data-id=\"a\"]").boundingBox(); await p.mouse.move(b.x + 40, b.y + 8); await p.mouse.down(); await p.mouse.move(b.x + 77, b.y + 41, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(200);
+  const [sx, sy] = await pos("a"); if (sx % 20 !== 0 || sy % 20 !== 0) fail(`snap on: the node is at ${sx},${sy} (not on the 20 grid)`);
+  // grid size cycles and is kept after reload
+  await p.locator(".uw-pa-gridsize").click(); await p.waitForTimeout(100); await p.reload(); await p.waitForTimeout(800); await loadTG(p);
+  if (!/40/.test((await p.locator(".uw-pa-gridsize").getAttribute("title")) ?? "")) fail("grid size was not kept after reload");
+  if ((await p.locator(".uw-pa-snap").getAttribute("aria-pressed")) !== "true") fail("snap setting was not kept after reload");
+  // auto layout: every line goes left to right; one Undo brings the old positions back
+  const ids = ["a", "b", "c1", "c2"]; const before = {}; for (const id of ids) before[id] = await pos(id).catch(() => null);
+  await p.locator(".uw-pa-autolayout").click(); await p.waitForTimeout(500);
+  const edges = await p.evaluate(() => [...document.querySelectorAll(".react-flow__edge")].map((e) => e.getAttribute("data-testid") ?? e.id));
+  let ltr = 0, bad = 0; for (const e of edges) { const m = /^(?:rf__edge-)?([^:]+):[^>]*->([^:]+):/.exec(e); if (!m) continue; const f = await pos(m[1]).catch(() => null), t = await pos(m[2]).catch(() => null); if (f && t) { if (f[0] < t[0]) ltr++; else bad++; } }
+  if (bad > 0 || ltr === 0) fail(`auto layout: ${bad} lines do not go left to right (${ltr} do)`);
+  await keys(p, "Control+z"); await p.waitForTimeout(200); for (const id of ids) { const now = await pos(id).catch(() => null); if (before[id] && now && (before[id][0] !== now[0] || before[id][1] !== now[1])) { fail(`Undo of auto layout did not restore ${id}`); break; } }
 });
 
 await guard("mute-and-reroute", async () => {

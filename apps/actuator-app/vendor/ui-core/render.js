@@ -1,6 +1,6 @@
 // Reference browser renderer for ui-core layouts (app-neutral, plain ES module, no dependencies).
 // The renderer owns DOM only. Layout changes go through the core; panel contents come from the host:
-//   panels.get(kind) -> { title, mount(container, ctx) -> dispose }, ctx = { kind, area, tabId } (tabId is null for version 1 layouts)   (docs/spec/embedding.md section 2)
+//   panels.get(kind) -> { title, mount(container, ctx) -> dispose, actions?(ctx) -> [{ id, icon, ja, en, run(ctx), disabled?, why?, pressed? }] }, ctx = { kind, area, tabId } (tabId is null for version 1 layouts)   (docs/spec/embedding.md section 2)
 
 /** Path of every area ("" is the root, then 'a'/'b' per split), in reading order. Pure. */
 /** Where in an area a dragged tab would land: the nearest edge when the pointer is within 25% of it, else the centre. Pure. */
@@ -47,6 +47,10 @@ export function clampRatio(ratio, size, minA, minB) {
  * createRenderer({ core, registry, panels, root, layout, context?, onChange? }) -> { layout, setLayout(l), destroy() }
  * - registry: ui-core PanelDef list; panels: Map kind -> { title, mount }.
  * - onChange(layout, op) is called after each user operation the core accepted.
+ * - Panel actions: a panel may list buttons for the shown tab with `actions(ctx)`; they appear at the right of the tab row, next to the \u22ef menu
+ *   When they do not fit, only that part scrolls sideways (mouse wheel, Shift+wheel or Ctrl+wheel over it, like a Blender header; the tab names stay put)
+ *   and a faint fade marks the hidden side. `disabled` + `why` grey one out and say why (in its tooltip); `pressed` marks a toggle.
+ *   After a run the renderer re-reads them; call `refreshPanelActions()` when the host's state changes by itself.
  * - Maximize: setMaximized(path | null) shows one area over the whole window (the others stay mounted, only hidden); `maximized` reads it;
  *   onMaximize(path | null) is called when the user toggles it in an area's \u22ef menu.
  * - Narrow windows (root narrower than 640px): areas stack in one column, each a readable height, and the window scrolls.
@@ -114,19 +118,6 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   const iconOf = (kind) => panels.get(kind)?.icon ?? '\u25a1';
   const option = (label, value) => Object.assign(el('option', '', label), { value });
 
-  // Moving a whole set of tabs (dragged by the empty part of a tab bar) is a chain of single-tab moves that keeps order and ids.
-  function moveSetToArea(from, count, to, index) {
-    for (let i = 0; i < count; i++) if (!apply({ type: 'moveTab', from, tab: 0, to, index: index + i })) return false;
-    return true;
-  }
-  function moveSetToEdge(from, count, to, axis, side) {
-    const op = { type: 'dropTab', from, tab: 0, to, axis, ratio: 0.5 };
-    if (side === 'before') op.side = side;
-    if (!apply(op)) return false;
-    const made = to + (side === 'before' ? 'a' : 'b');
-    for (let i = 1; i < count; i++) if (!apply({ type: 'moveTab', from, tab: 0, to: made, index: i })) return false;
-    return true;
-  }
   let dropBand;
   function clearDropMarker() {
     if (dropMarker) delete dropMarker.dataset.drop;
@@ -156,30 +147,15 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     box.ondrop = (ev) => {
       if (!draggedTab) return;
       ev.preventDefault();
-      const { path: from, index: tab, set } = draggedTab;
+      const { path: from, index: tab } = draggedTab;
       const zone = dropZone(box.getBoundingClientRect(), ev.clientX, ev.clientY);
       endDrag();
-      if (set) {
-        if (from === path) return;
-        const count = nodeAt(layout.root, from).tabs.length;
-        if (zone === 'center') moveSetToArea(from, count, path, a.tabs.length);
-        else moveSetToEdge(from, count, path, ...ZONE_OP[zone]);
-        return;
-      }
       if (zone === 'center') { if (from !== path) apply({ type: 'moveTab', from, tab, to: path, index: a.tabs.length }); return; }
       const [axis, side] = ZONE_OP[zone];
       apply({ type: 'dropTab', from, tab, to: path, axis, ratio: 0.5, ...(side === 'before' ? { side } : {}) });
     };
   }
   // The outer edge of the whole window also accepts a dragged tab: it becomes a new area along that whole edge (a quarter of the window).
-  function moveToWindowEdge(from, count, zone) {
-    const [axis, side] = ZONE_OP[zone];
-    const op = { type: 'dropTabWindow', from, tab: 0, axis, ratio: side === 'before' ? 0.25 : 0.75, side };
-    if (!apply(op)) return false;
-    const made = side === 'before' ? 'a' : 'b';
-    for (let i = 1; i < count; i++) if (!apply({ type: 'moveTab', from, tab: 0, to: made, index: i })) return false;
-    return true;
-  }
   root.addEventListener('dragover', (ev) => {
     if (!draggedTab) return;
     const zone = windowZone(root.getBoundingClientRect(), ev.clientX, ev.clientY);
@@ -195,9 +171,8 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     const zone = windowZone(root.getBoundingClientRect(), ev.clientX, ev.clientY);
     if (!zone) return;
     ev.preventDefault(); ev.stopPropagation();
-    const { path: from, index: tab, set } = draggedTab;
+    const { path: from, index: tab } = draggedTab;
     endDrag();
-    if (set) { moveToWindowEdge(from, nodeAt(layout.root, from).tabs.length, zone); return; }
     const [axis, side] = ZONE_OP[zone];
     apply({ type: 'dropTabWindow', from, tab, axis, ratio: side === 'before' ? 0.25 : 0.75, side });
   }, true);
@@ -217,10 +192,9 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     bar.ondrop = (ev) => {
       if (!draggedTab) return;
       ev.preventDefault(); ev.stopPropagation();
-      const { path: from, index: tab, set } = draggedTab;
+      const { path: from, index: tab } = draggedTab;
       endDrag();
       const to = first();
-      if (set && to && to !== from) { moveSetToEdge(from, nodeAt(layout.root, from).tabs.length, to, axis, 'before'); return; }
       if (to) apply({ type: 'dropTab', from, tab, to, axis, ratio: 0.5, side: 'before' });
     };
   }
@@ -248,9 +222,8 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       if (!draggedTab) return;
       ev.preventDefault();
       ev.stopPropagation();
-      const { path: from, index: tab, set } = draggedTab;
+      const { path: from, index: tab } = draggedTab;
       const { index: slot } = position(ev);
-      if (set) { endDrag(); if (from !== path) moveSetToArea(from, nodeAt(layout.root, from).tabs.length, path, slot); return; }
       // The core takes an insertion index after removal from the source area.
       const index = from === path && tab < slot ? slot - 1 : slot;
       endDrag();
@@ -566,26 +539,24 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     if (a.collapsed) box.dataset.collapsed = 'true';
     allowAreaDrop(box, path, a);
     const bar = el('div', 'uw-tabs');
-    // dragging the empty part of the tab bar moves the whole set of tabs
-    if (a.tabs.length > 0) {
-      bar.draggable = true;
-      bar.ondragstart = (ev) => {
-        const t = ev.target;
-        const cls = t && typeof t.className === 'string' ? t.className.split(' ') : [];
-        if (!(t === bar || cls.includes('uw-tabs') || cls.includes('uw-tab-list'))) return; // a tab drags by itself
-        draggedTab = { path, index: a.active, set: true };
-        ev.dataTransfer.effectAllowed = 'move';
-        ev.dataTransfer.setData('application/x-ui-web-tab', 'set');
-      };
-      bar.ondragend = endDrag;
-    }
+    // (the empty part of the tab row is not a drag handle: tabs move by dragging the tab itself)
     // double-click on an empty part of the tab bar: fold / unfold the area
     bar.ondblclick = (ev) => {
       const t = ev.target;
       const cls = t && typeof t.className === 'string' ? t.className.split(' ') : [];
       if (t === bar || cls.includes('uw-tabs') || cls.includes('uw-tab-list')) apply({ type: 'setCollapsed', area: path, collapsed: !a.collapsed });
     };
-    bar.append(...(a.tabs.length ? [drawControls(a, path, paths, kinds, 'header')] : []), drawTabs(a, path), drawControls(a, path, paths, kinds));
+    const pa = { inline: el('div', 'uw-pa-inline') };
+    // Blender-style header scrolling: wheel (or Shift/Ctrl + wheel) over the buttons slides only them sideways
+    pa.inline.onwheel = (ev) => {
+      if (pa.inline.scrollWidth <= pa.inline.clientWidth) return; // everything fits: leave the wheel alone
+      const d = Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY;
+      pa.inline.scrollLeft += d;
+      ev.preventDefault?.();
+    };
+    pa.inline.onscroll = () => fadeActions(pa.inline);
+    actionHosts.set(path, pa);
+    bar.append(...(a.tabs.length ? [drawControls(a, path, paths, kinds, 'header')] : []), drawTabs(a, path), pa.inline, drawControls(a, path, paths, kinds));
     const body = el('div', 'uw-body');
     const active = a.tabs[a.active];
     const activeKey = active === undefined ? null : keyOf(active, path);
@@ -606,6 +577,9 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     }
     box.append(bar, body);
     areaEls.set(path, box);
+    fillActions(path);
+    fadeActions(pa.inline);
+    areaRO?.observe?.(box);
     if (!a.collapsed) box.append(drawCorner(a, path, box, paths, kinds));
     return box;
   }
@@ -691,6 +665,9 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   function draw() {
     endDrag();
     closeTabMenu();
+    actionHosts.clear();
+    areaRO?.disconnect?.();
+    if (typeof doc.defaultView?.ResizeObserver === 'function') areaRO = new doc.defaultView.ResizeObserver((entries) => { for (const e of entries) { const h = actionHosts.get(e.target.dataset?.path); if (h) fadeActions(h.inline); } });
     tabButtons.clear();
     areaEls.clear();
     menus = [];
@@ -704,6 +681,38 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   }
   // Tab menu (right click, or the menu key / Shift+F10 on a tab): close, close others, close to the right, change type,
   // move this tab out beside its area, maximize. What the core refuses is greyed with the reason.
+  // --- panel actions (see the header comment) ---
+  const actionHosts = new Map(); // area path -> { inline }
+  let areaRO = null;
+  // faint fade on the side(s) where buttons are hidden
+  function fadeActions(inline) {
+    const max = inline.scrollWidth - inline.clientWidth, x = inline.scrollLeft;
+    inline.classList?.toggle('uw-fade-start', max > 1 && x > 1);
+    inline.classList?.toggle('uw-fade-end', max > 1 && x < max - 1);
+  }
+  function fillActions(path) {
+    const h = actionHosts.get(path);
+    if (!h) return;
+    h.inline.textContent = '';
+    const a = nodeAt(layout.root, path);
+    const tab = a && a.tabs[a.active];
+    const def = tab !== undefined ? panels.get(kindOf(tab)) : undefined;
+    if (!def || typeof def.actions !== 'function') return;
+    const ctx = { kind: kindOf(tab), area: path, tabId: typeof tab === 'string' ? null : tab.id };
+    let list = [];
+    try { list = def.actions(ctx) || []; } catch { list = []; }
+    for (const act of list) {
+      const name = `${act.ja} / ${act.en}`;
+      const why = act.disabled ? (act.why || '') : '';
+      const tip = why ? `${name} \u2014 ${why}` : name;
+      const go = () => { act.run(ctx); refreshPanelActions(); };
+      const b = el('button', `uw-pa uw-pa-${act.id}`, act.icon); b.type = 'button'; b.title = tip; b.setAttribute('aria-label', tip);
+      if (act.pressed !== undefined) b.setAttribute('aria-pressed', String(Boolean(act.pressed)));
+      if (act.disabled) b.disabled = true; else b.onclick = go;
+      h.inline.append(b);
+    }
+  }
+  function refreshPanelActions() { for (const path of actionHosts.keys()) fillActions(path); for (const h of actionHosts.values()) fadeActions(h.inline); }
   let tabMenu = null;
   function closeTabMenu() { if (tabMenu) { tabMenu.remove?.(); tabMenu = null; } }
   function openTabMenu(path, index, x, y) {
@@ -801,6 +810,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     doc.removeEventListener?.('pointerdown', onDocPointer, true);
     doc.removeEventListener?.('keydown', onDocKey);
     ro?.disconnect?.();
+    areaRO?.disconnect?.();
     endDrag();
     tabButtons.clear();
     for (const m of live.values()) m.dispose();
@@ -825,7 +835,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   let ro;
   if (typeof doc.defaultView?.ResizeObserver === 'function') { ro = new doc.defaultView.ResizeObserver(fit); ro.observe(root); }
   fit();
-  return { get layout() { return layout; }, get maximized() { return maximized; }, setMaximized, reopenClosedTab,
+  return { get layout() { return layout; }, get maximized() { return maximized; }, setMaximized, reopenClosedTab, refreshPanelActions,
     /** Panel Undo / Redo (layout only; the host's own Undo is separate). Return true when something changed. */
     undoLayout: () => stepHistory(past, future, 'undoLayout'),
     redoLayout: () => stepHistory(future, past, 'redoLayout'),

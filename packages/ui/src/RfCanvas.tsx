@@ -7,12 +7,14 @@ import { tr, useLang } from "./i18n";
 // 基盤は汎用の描画部品だけ。アプリ名は入れない（プラグインで色・ポート色・枠を足す）。
 import { nextId, freePos } from "./AddNodeMenu";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ReactFlow, MiniMap, Handle, Position, type Node, type Edge, type NodeChange, type EdgeChange, type Connection, type NodeProps, type ReactFlowInstance } from "@xyflow/react";
+import { ReactFlow, MiniMap, Background, BackgroundVariant, Handle, Position, type Node, type Edge, type NodeChange, type EdgeChange, type Connection, type NodeProps, type ReactFlowInstance } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { groupPorts, connectProblem, type Graph } from "../../core/src";
 import type { NodeCanvasProps } from "./NodeCanvas";
 import { HEADER_H, NODE_WIDTH, PORT_GAP, PORT_R } from "../../ui-model/src";
 import { portColor } from "./theme";
+import { useViewPrefs, getViewPrefs, setViewPrefs, visibleGap } from "./viewPrefs";
+import { autoLayout } from "./autolayout";
 
 /** What a plugin can add to the canvas (no app names in the base). */
 export interface RfPlugin {
@@ -26,6 +28,8 @@ export interface RfCanvasProps extends NodeCanvasProps {
   rev?: number;
   plugin?: RfPlugin;
   colorMode?: "light" | "dark";
+  /** Draw the Fit / minimap buttons inside the canvas. A host that shows panel actions at the tab row turns this off. Default: true. */
+  showControls?: boolean;
 }
 
 interface PortV { name: string; color: string }
@@ -75,6 +79,9 @@ export function RfCanvas(p: RfCanvasProps) {
     if (sx < 0 || sy < 0 || sx + 150 * v.zoom > p.width || sy + 60 * v.zoom > p.height) i.fitView(FIT);
   });
   const cache = useRef(new Map<string, { x: number; y: number; sel: boolean; sig: string; node: Node }>());
+  const nodesRef = useRef<Node[]>([]);
+  const prefs = useViewPrefs(); const [zoom, setZoom] = useState(1); const [shiftDown, setShiftDown] = useState(false);
+  useEffect(() => { const d = (e: KeyboardEvent) => { if (e.key === "Shift") setShiftDown(true); }; const u = (e: KeyboardEvent) => { if (e.key === "Shift") setShiftDown(false); }; const b = () => setShiftDown(false); window.addEventListener("keydown", d); window.addEventListener("keyup", u); window.addEventListener("blur", b); return () => { window.removeEventListener("keydown", d); window.removeEventListener("keyup", u); window.removeEventListener("blur", b); }; }, []);
   const [selEdges, setSelEdges] = useState<Set<string>>(new Set());
   const edgeById = useRef(new Map<string, { from: [string, string]; to: [string, string] }>());
 
@@ -106,6 +113,7 @@ export function RfCanvas(p: RfCanvasProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.graph, p.registry, p.selection, p.plugin, p.rev ?? {}]);
 
+  nodesRef.current = nodes;
   const edgesKey = [p.graph.edges, p.graph.edges.length, p.graph.nodes.length] as const;
   const edges = useMemo(() => {
     const m = new Map<string, { from: [string, string]; to: [string, string] }>(); const out: Edge[] = [];
@@ -136,9 +144,7 @@ export function RfCanvas(p: RfCanvasProps) {
   // While the user has not moved the view, keep everything in view when the canvas size changes (panels settle after the first draw)
   useEffect(() => { if (!auto.current || !p.width || !p.height) return; const t = window.setTimeout(() => { if (auto.current) inst.current?.fitView(FIT); }, 120); return () => window.clearTimeout(t); }, [p.width, p.height]);
   // Minimap: shown by default; button + Shift+M toggle it; the choice is kept. It is not part of the Fit calculation (nodes may sit under it).
-  const [mini, setMini] = useState(() => { try { return localStorage.getItem("nodebase-minimap") !== "off"; } catch { return true; } });
-  const toggleMini = useCallback(() => setMini((m) => { const n = !m; try { localStorage.setItem("nodebase-minimap", n ? "on" : "off"); } catch { /* private mode */ } return n; }), []);
-  useEffect(() => { window.addEventListener("nodebase:toggle-minimap", toggleMini); return () => window.removeEventListener("nodebase:toggle-minimap", toggleMini); }, [toggleMini]);
+  const mini = prefs.minimap; const toggleMini = () => setViewPrefs({ minimap: !getViewPrefs().minimap });
   // View keys (sent by the host): fit selection (NumPad .), 100% (Ctrl+1), fit all now (Home / Ctrl+0)
   useEffect(() => {
     const sel = () => { const ids = [...pr.current.selection]; if (ids.length) inst.current?.fitView({ ...FIT, nodes: ids.map((id) => ({ id })), duration: 150 }); else inst.current?.fitView(FIT); };
@@ -146,6 +152,20 @@ export function RfCanvas(p: RfCanvasProps) {
     const all = () => { auto.current = true; inst.current?.fitView(FIT); };
     window.addEventListener("nodebase:fit-selection", sel); window.addEventListener("nodebase:zoom-100", one); window.addEventListener("nodebase:fit-all", all);
     return () => { window.removeEventListener("nodebase:fit-selection", sel); window.removeEventListener("nodebase:zoom-100", one); window.removeEventListener("nodebase:fit-all", all); };
+  }, []);
+  // Auto layout (button / menu): left to right along the connections. Selected nodes only, or all. One Undo step; snaps to the grid when snap is on.
+  useEffect(() => {
+    const run = () => {
+      const { graph, history, selection, onChange, onNotice } = pr.current; const sel = new Set([...selection]);
+      const all = nodesRef.current.filter((n) => n.type === "nb"); const target = sel.size > 1 || (sel.size === 1 && false) ? all.filter((n) => sel.has(n.id)) : all;
+      if (!target.length) return;
+      const ln = target.map((n) => ({ id: n.id, w: NODE_WIDTH, h: nodeH(n.data as NbData), x: n.position.x, y: n.position.y }));
+      const pos = autoLayout(ln, graph.edges.map((e) => ({ from: e.from[0], to: e.to[0] })), getViewPrefs().snap ? getViewPrefs().gridSize : 0);
+      history.batch("autolayout", () => { for (const [id, [x, y]] of pos) history.moveNode(id, [x, y]); });
+      onChange(); onNotice?.(sel.size > 1 ? "選んだノードを整理しました / Arranged the selected nodes" : "ノードを整理しました / Arranged the nodes");
+      auto.current = true; window.setTimeout(() => inst.current?.fitView(FIT), 150);
+    };
+    window.addEventListener("nodebase:auto-layout", run); return () => window.removeEventListener("nodebase:auto-layout", run);
   }, []);
   // The host asks for a full view after the panel layout changed (the size settles a moment later).
   useEffect(() => { let t: number | undefined; const f = () => { window.clearTimeout(t); t = window.setTimeout(() => { auto.current = true; inst.current?.fitView(FIT); }, 250); }; window.addEventListener("nodebase:fit-view", f); return () => { window.clearTimeout(t); window.removeEventListener("nodebase:fit-view", f); }; }, []);
@@ -192,11 +212,11 @@ export function RfCanvas(p: RfCanvasProps) {
       onDoubleClick={(e) => { if (!(e.target as HTMLElement).classList.contains("react-flow__pane")) return; const r = e.currentTarget.getBoundingClientRect();
         const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (w) p.onAddRequest?.(w, { x: e.clientX - r.left, y: e.clientY - r.top }); }}>
       <style>{`.react-flow__attribution{background:var(--nb-panel)!important;opacity:.9}.react-flow__attribution a{color:var(--nb-fg)!important}.react-flow__edge.selected .react-flow__edge-path{stroke:var(--nb-fg)!important;stroke-width:3.5}.react-flow__edge-interaction{stroke-width:20}.react-flow__handle.connectingto.valid{box-shadow:0 0 0 4px var(--nb-accent);transform:scale(1.35)}.react-flow__handle.connectingto:not(.valid){box-shadow:0 0 0 4px var(--nb-warn)}`}</style>
-      <div style={{ position: "absolute", right: 10, top: 10, zIndex: 5, display: "flex", gap: 6 }}>
+      {p.showControls !== false && <div style={{ position: "absolute", right: 10, top: 10, zIndex: 5, display: "flex", gap: 6 }}>
       <button data-testid="minimap-toggle" aria-pressed={mini} onClick={toggleMini} title="ミニマップの表示 / 非表示 (Shift+M) / Show or hide the minimap (Shift+M)" style={{ padding: "4px 10px", background: "var(--nb-panel)", color: mini ? "var(--nb-accent)" : "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>▣</button>
       <button onClick={() => { auto.current = true; inst.current?.fitView(FIT); }} title="全体表示 / Fit" style={{ padding: "4px 10px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{tr("⤢ 全体表示", "⤢ Fit")}</button>
       
-      </div>
+      </div>}
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
         onInit={(i) => { inst.current = i; if (auto.current) requestAnimationFrame(() => i.fitView(FIT)); }}
         onNodeContextMenu={(e, n) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); p.onContextRequest?.({ kind: "node", id: n.id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}
@@ -204,11 +224,12 @@ export function RfCanvas(p: RfCanvasProps) {
         onSelectionContextMenu={(e, ns) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (ns[0]) p.onContextRequest?.({ kind: "node", id: ns[0].id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}
         onPaneContextMenu={(e) => { e.preventDefault(); const ev = e as unknown as MouseEvent; const w = inst.current?.screenToFlowPosition({ x: ev.clientX, y: ev.clientY }); p.onContextRequest?.({ kind: "pane" }, w ?? { x: 0, y: 0 }, { x: ev.clientX, y: ev.clientY }); }}
         onNodesChange={onNodesChange} onNodeDragStop={onNodeDragStop} onEdgesChange={onEdgesChange} onConnect={onConnect} isValidConnection={(c) => !!(c.source && c.target && c.sourceHandle && c.targetHandle) && connectProblem(pr.current.graph, pr.current.registry, { from: [c.source, c.sourceHandle], to: [c.target, c.targetHandle] }) === null} onConnectEnd={(_, st) => { if (!st.isValid && st.fromHandle) pr.current.onNotice?.("線は、出力の丸から入力の丸へつなぎます / Connect an output dot to an input dot"); }} onBeforeDelete={onBeforeDelete}
-        deleteKeyCode={["Backspace", "Delete"]} panActivationKeyCode="Space" selectionOnDrag panOnDrag={[1]} multiSelectionKeyCode="Shift" zoomOnDoubleClick={false}
+        snapToGrid={prefs.snap !== shiftDown} snapGrid={[prefs.gridSize, prefs.gridSize]} deleteKeyCode={["Backspace", "Delete"]} panActivationKeyCode="Space" selectionOnDrag panOnDrag={[1]} multiSelectionKeyCode="Shift" zoomOnDoubleClick={false}
         defaultViewport={dv} fitView={!p.initialView} fitViewOptions={FIT} minZoom={0.1} maxZoom={4}
-        onMoveStart={(e) => { if (e) auto.current = false; }} onMove={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })} onMoveEnd={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })}
+        onMoveStart={(e) => { if (e) auto.current = false; }} onMove={(_, v) => { setZoom(Math.round(v.zoom * 20) / 20); p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom }); }} onMoveEnd={(_, v) => p.onViewChange?.({ x: v.x, y: v.y, zoom: v.zoom })}
         onlyRenderVisibleElements nodesConnectable elementsSelectable
         colorMode={p.colorMode ?? "dark"} style={{ background: "var(--nb-bg)" }}>
+        {prefs.grid && <Background variant={BackgroundVariant.Dots} gap={visibleGap(prefs.gridSize, zoom)} size={1.6} color="var(--nb-muted)" />}
         {mini && <MiniMap pannable zoomable position="bottom-right" style={{ width: 140, height: 90, background: "var(--nb-panel)", border: "1px solid var(--nb-line)", borderRadius: 6 }} maskColor="rgba(0,0,0,0.35)" nodeColor={() => "#2d8cff"} ariaLabel="Minimap" />}
       </ReactFlow>
     </div>

@@ -1,3 +1,4 @@
+import { setViewPrefs, getViewPrefs } from "./viewPrefs";
 import { useLang, startDomTranslation } from "./i18n";
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { GROUP_PREFIX, createEngine, createHistory, createHost, expandGroups, expandGroupsEx, groupPorts, type Graph, type Registry, type HostEvent, type JobFn } from "../../core/src";
@@ -94,7 +95,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "c" && selection.size) { e.preventDefault(); copySelection(graph, selection); say("コピーしました / Copied"); }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "v") { e.preventDefault(); const ids = pasteClip(graph, history); if (ids.length) { setSelection(new Set(ids) as typeof selection); force(); } }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d" && selection.size) { e.preventDefault(); const ids = duplicateSelection(graph, history, selection); if (ids.length) { setSelection(new Set(ids) as typeof selection); force(); } }
-      if (e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "m") { window.dispatchEvent(new Event("nodebase:toggle-minimap")); return; }
+      if (e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "m") { setViewPrefs({ minimap: !getViewPrefs().minimap }); return; }
       if (e.key === "Home" || ((e.metaKey || e.ctrlKey) && e.key === "0")) { e.preventDefault(); window.dispatchEvent(new Event("nodebase:fit-all")); }
       if (e.key === "." && !e.metaKey && !e.ctrlKey) { window.dispatchEvent(new Event("nodebase:fit-selection")); }
       if ((e.metaKey || e.ctrlKey) && e.key === "1") { e.preventDefault(); window.dispatchEvent(new Event("nodebase:zoom-100")); }
@@ -130,6 +131,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
     } else {
       items.push(
         { id: "add", label: "ノードを追加… / Add node…", run: () => setAddAt({ world, screen: { x: screen.x - (boxEl?.getBoundingClientRect().left ?? 0), y: screen.y - (boxEl?.getBoundingClientRect().top ?? 0) } }) },
+        { id: "autolayout", label: "自動整理 / Auto layout", run: () => window.dispatchEvent(new Event("nodebase:auto-layout")) },
         { id: "paste", label: "貼り付け / Paste", run: () => { const n = pasteClip(graph, history); if (n.length) { setSelection(new Set(n) as typeof selection); force(); } } },
         { id: "selectall", label: "すべて選択 / Select all", run: () => setSelection(new Set(graph.nodes.map((n) => n.id)) as typeof selection) },
       );
@@ -155,7 +157,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const slots: AppSlots = {
     library: <Library graph={graph} registry={registry} history={history} onChange={force} />,
     canvas: <div ref={setBoxEl} style={{ position: "absolute", inset: 0 }}>
-      <NodeEditor colorMode={theme} graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onNotice={say} onAddRequest={(world, screen) => setAddAt({ world, screen })} onContextRequest={openContext} />
+      <NodeEditor colorMode={theme} graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onNotice={say} onAddRequest={(world, screen) => setAddAt({ world, screen })} onContextRequest={openContext} showControls={!layout} />
       {notice && <div role="status" data-testid="notice" style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 16, padding: "8px 14px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-accent)", borderRadius: 8, zIndex: 7, fontSize: 13 }}>{notice}</div>}
       {guide && <div role="note" data-testid="start-guide" style={{ position: "absolute", left: 12, bottom: 12, maxWidth: 320, padding: "10px 12px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-accent)", borderRadius: 8, zIndex: 6, fontSize: 13, lineHeight: 1.5 }}>
         <b>ここから始める / Getting started</b>

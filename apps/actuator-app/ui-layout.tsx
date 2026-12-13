@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Graph, PanelDef } from "../../packages/core/src";
 import { tr, useLang } from "../../packages/ui/src/i18n";
+import { canvasActions } from "../../packages/ui/src/canvasActions";
 import type { AppSlots } from "../../packages/ui/src";
 import { toUiCoreRegistry, toHostPanels, saveLayout, loadLayout } from "./bridge";
 // @ts-expect-error plain ES modules pinned from ui-core (see vendor/ui-core/VERSION)
@@ -43,7 +44,7 @@ function Host({ graph, core, slots }: { graph: Graph; core: UiCore; slots: AppSl
   const root = useRef<HTMLDivElement>(null);
   const [boxes, setBoxes] = useState<Record<string, HTMLElement[]>>({});
   const [failed, setFailed] = useState<string | null>(null);
-  const panels = useMemo(() => new Map<string, PanelDef>(SLOTS.map((k) => [k, { id: k, title: TITLES[k], icon: ICONS[k], slot: "side", mount: (c) => { setBoxes((b) => ({ ...b, [k]: [...(b[k] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [k]: (b[k] ?? []).filter((x) => x !== c) })); } }])), []);
+  const panels = useMemo(() => new Map<string, PanelDef>(SLOTS.map((k) => [k, { id: k, title: TITLES[k], icon: ICONS[k], ...(k === "canvas" ? { actions: canvasActions } : {}), slot: "side", mount: (c) => { setBoxes((b) => ({ ...b, [k]: [...(b[k] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [k]: (b[k] ?? []).filter((x) => x !== c) })); } }])), []);
   useEffect(() => {
     let dead = false; let r: { destroy(): void; setLayout(l: unknown): void } | undefined; let tooNew = false;
     const reset = () => { if (!r) return; const s = core.loadLayout({ input: standard, registry: toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 } }), standard }).layout; tooNew = false; r.setLayout(s); saveLayout(graph, APP_ID, s); };

@@ -8,7 +8,7 @@ import type { PanelDef, PanelApi, Graph } from "../../packages/core/src";
 export const kindOf = (id: string): string => id.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[^a-z0-9]+/, "");
 
 export interface UiCorePanelDef { icon?: string; kind: string; title: string; minSize: { w: number; h: number }; minInstances: number; maxInstances: number | null; regions: string[]; poll: string | null }
-export interface HostPanel { title: string; icon?: string; mount(container: unknown, ctx: { kind: string; area: string }): () => void }
+export interface HostPanel { title: string; icon?: string; actions?(ctx: { kind: string; area: string }): { id: string; icon: string; ja: string; en: string; run(): void; disabled?: boolean; why?: string; pressed?: boolean }[]; mount(container: unknown, ctx: { kind: string; area: string }): () => void }
 
 /** ui-core registration list. `overrides` lets the app decide minSize / instance limits per kind (default: 1 instance, 160x120). */
 export function toUiCoreRegistry(panels: Map<string, PanelDef>, overrides: Record<string, Partial<UiCorePanelDef>> = {}): UiCorePanelDef[] {
@@ -17,7 +17,7 @@ export function toUiCoreRegistry(panels: Map<string, PanelDef>, overrides: Recor
 
 /** Host panel table: kind -> { title, mount }. Each mount gets its own PanelApi from `apiFor`; the previous instance is disposed first by the renderer. */
 export function toHostPanels(panels: Map<string, PanelDef>, apiFor: (kind: string, area: string) => PanelApi): Map<string, HostPanel> {
-  return new Map([...panels.values()].map((p) => [kindOf(p.id), { title: p.title, icon: p.icon, mount: (container, ctx) => p.mount(container, apiFor(ctx.kind, ctx.area)) }]));
+  return new Map([...panels.values()].map((p) => [kindOf(p.id), { title: p.title, icon: p.icon, ...(p.actions ? { actions: () => p.actions!() } : {}), mount: (container, ctx) => p.mount(container, apiFor(ctx.kind, ctx.area)) }]));
 }
 
 /** The layout tree lives in the app's own field: app[appId].layout (on a Project, or on a v2 Graph). nodebase never interprets it. */

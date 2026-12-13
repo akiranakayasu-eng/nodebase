@@ -11,3 +11,6 @@ export * from "./Library";
 export * from "./Scope";
 export * from "./clipboard";
 export * from "./i18n";
+export * from "./viewPrefs";
+export * from "./canvasActions";
+export * from "./autolayout";
