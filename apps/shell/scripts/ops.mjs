@@ -141,7 +141,7 @@ await guard("layout-reset-and-menu", async () => {
   await p.keyboard.press("Escape"); await p.waitForTimeout(100); if (await p.locator(".uw-more[open]").count()) fail("Esc did not close the ⋯ menu");
   await p.locator(".uw-more-btn:not(.uw-kind-btn)").first().click(); await p.mouse.click(700, 880); await p.waitForTimeout(100); if (await p.locator(".uw-more[open]").count()) fail("clicking outside did not close the ⋯ menu");
   await p.locator(".uw-more-btn:not(.uw-kind-btn)").first().click(); await p.locator(".uw-more[open] .uw-split-h").click({ timeout: 3000 }).catch((e) => { throw new Error("split-h click: " + String(e).split("\n").slice(0, 6).join(" | ")); }); await p.waitForTimeout(100);
-  const sel = p.locator(".uw-more[open] .uw-add").first(); await sel.selectOption({ index: 1 }).catch(() => fail("no panel list after choosing a direction")); await p.waitForTimeout(200);
+  const sel = p.locator(".uw-more[open] .uw-add").first(); await sel.selectOption(await sel.evaluate((e) => [...e.options].find((o) => o.value && !o.disabled)?.value ?? "")).catch(() => fail("no panel list after choosing a direction")); await p.waitForTimeout(200);
   const lib = async () => p.getByText("ノード / Nodes", { exact: true }).count();
   const libSplit = await lib(); if (libSplit < 1) fail("Library lost its content after Split");
   if (!(await p.locator(".uw-more-btn:not(.uw-kind-btn)").count())) fail("menu gone"); await p.keyboard.press("Escape"); await p.waitForTimeout(100); await p.locator(".uw-more-btn:not(.uw-kind-btn)").first().click(); await p.locator(".uw-more[open] .uw-extra-reset-layout").click({ timeout: 3000 }).catch((e) => { throw new Error("reset click: " + String(e).split("\n").slice(0, 6).join(" | ")); }); await p.waitForTimeout(300);
