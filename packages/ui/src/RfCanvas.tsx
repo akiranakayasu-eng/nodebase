@@ -128,6 +128,8 @@ export function RfCanvas(p: RfCanvasProps) {
   }, [p.graph, p.registry, p.selection, p.plugin, p.rev ?? {}]);
 
   nodesRef.current = nodes;
+  // a connected input's line picked up by the pointer (see startPick)
+  const [pick, setPick] = useState<{ id: string; from: [string, string]; x: number; y: number } | null>(null);
   const edgesKey = [p.graph.edges, p.graph.edges.length, p.graph.nodes.length] as const;
   const edges = useMemo(() => {
     const m = new Map<string, { from: [string, string]; to: [string, string] }>(); const out: Edge[] = [];
@@ -205,7 +207,6 @@ export function RfCanvas(p: RfCanvasProps) {
   }, []);
   // Pick up a connected input's line (Blender style): press on the input dot, the line comes off and follows the pointer;
   // drop on another input dot to move it there, on empty space to delete it, Esc to put it back. One Undo step.
-  const [pick, setPick] = useState<{ id: string; from: [string, string]; x: number; y: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const startPick = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
