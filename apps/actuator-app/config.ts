@@ -26,8 +26,8 @@ export function extend(graph: Graph): void {
 }
 
 import { createHistory } from "../../packages/core/src";
-import { createElement } from "react";
-import { makeLayout, loadUiCore, ResetLayoutButton } from "./ui-layout";
+import { createElement, Fragment } from "react";
+import { makeLayout, loadUiCore, ResetLayoutButton, VersionLabel } from "./ui-layout";
 import { createOneUndo } from "./undo";
 
 /** What the editor needs from ui-core: the layout, and ONE undo sequence (ui-core keeps the order, each document's history is an owner). */
@@ -36,7 +36,7 @@ export async function makeHost(graph: Graph) {
   const one = createOneUndo(core);
   return {
     layout: makeLayout(graph, core),
-    toolbarExtra: createElement(ResetLayoutButton),
+    toolbarExtra: createElement(Fragment, null, createElement(VersionLabel), createElement(ResetLayoutButton)),
     historyFor: (g: Graph, owner: string) => { const h = createHistory(g, { max: Infinity, onStep: one.onStep(owner) }); one.detach(owner); one.attach(owner, h); return h; },
     undoRedo: (redo: boolean) => { if (redo) one.redo(); else one.undo(); },
   };

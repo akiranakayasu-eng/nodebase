@@ -12,6 +12,7 @@ import { toUiCoreRegistry, toHostPanels, saveLayout, loadLayout } from "./bridge
 import { loadCore } from "./vendor/ui-core/core.js";
 // @ts-expect-error plain ES module pinned from ui-core
 import { createAutosave } from "./vendor/ui-core/presets.js";
+import uiCoreVersionText from "./vendor/ui-core/VERSION?raw";
 // @ts-expect-error
 import { createRenderer } from "./vendor/ui-core/render.js";
 import wasmUrl from "./vendor/ui-core/ui_core.wasm?url";
@@ -27,6 +28,13 @@ const ICONS: Record<(typeof SLOTS)[number], string> = { library: "☰", canvas: 
 const area = (tab: string) => ({ tabs: [{ id: `t-${tab}`, kind: tab }], active: 0, collapsed: false });
 /** Standard arrangement: [library | canvas | inspector] over scope. */
 export const standard = { version: 2, root: { axis: "v", ratio: 0.78, a: { axis: "h", ratio: 0.8, a: { axis: "h", ratio: 0.22, a: area("library"), b: area("canvas") }, b: area("inspector") }, b: area("scope") } };
+
+/** Which build is running: the commit it was built from and the pinned ui-core version (shown in the top bar). */
+export function VersionLabel() {
+  const rev = typeof __BUILD_REV__ === "string" ? __BUILD_REV__ : "dev";
+  const m = /\b(\d+\.\d+\.\d+)\b/.exec(uiCoreVersionText); const core = m ? m[1] : "?";
+  return <span data-testid="build-version" title={`Build ${rev} · ui-core ${core}`} style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-1)", whiteSpace: "nowrap" }}>{rev} · ui-core {core}</span>;
+}
 
 /** Top-bar button that puts the standard four-part arrangement back. */
 export function ResetLayoutButton() {

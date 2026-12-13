@@ -291,6 +291,11 @@ await guard("unsaved-changes-confirm", async () => {
   await choose(); if (await p.getByTestId("replace-dialog").count()) fail("opening a file over an unchanged graph asked a question");
 });
 
+await guard("build-version-shown", async () => {
+  const p = await open(1440, 900); const t = (await p.getByTestId("build-version").first().textContent().catch(() => "")) ?? "";
+  if (!/^[0-9a-f]{7}\+? · ui-core \d+\.\d+\.\d+$/.test(t.trim()) && !/^dev\+? · ui-core \d+\.\d+\.\d+$/.test(t.trim())) fail(`the top bar does not show the build (commit · ui-core version): "${t}"`);
+});
+
 await guard("language-default-english-and-switch", async () => {
   const p = await open(1440, 900); await loadTG(p);
   await p.evaluate(() => localStorage.setItem("nodebase-lang", "en")); await p.reload(); await p.waitForTimeout(800);
