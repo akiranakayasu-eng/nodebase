@@ -338,6 +338,16 @@ await guard("reconnect-like-blender", async () => {
   await p.close();
 });
 
+await guard("canvas-cursors", async () => {
+  const p = await open(1440, 900); await loadTG(p);
+  const cur = (sel) => p.evaluate((q) => { const e = document.querySelector(q); return e ? getComputedStyle(e).cursor : "none"; }, sel);
+  const want = { ".react-flow__pane": "default", ".react-flow__node": "default", ".react-flow__handle": "crosshair" };
+  for (const [sel, c] of Object.entries(want)) { const got = await cur(sel); if (got !== c) fail(`cursor over ${sel} should be ${c}, is ${got}`); }
+  await p.keyboard.down("Space"); await p.waitForTimeout(100);
+  const g = await cur(".react-flow__pane"); if (g !== "grab") fail(`cursor with Space held should be grab, is ${g}`);
+  await p.keyboard.up("Space"); await p.close();
+});
+
 await guard("inspector-tabs", async () => {
   const p = await open(1440, 900);
   const vis = async (t) => p.getByTestId(t).isVisible();
