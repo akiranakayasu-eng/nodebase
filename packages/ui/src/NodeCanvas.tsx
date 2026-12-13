@@ -16,6 +16,8 @@ export interface NodeCanvasProps {
   initialView?: Viewport; onViewChange?(v: Viewport): void;
   /** A short message for the user (a connection that could not be made, ...). */
   onNotice?(text: string): void;
+  /** right-click on a node / line / empty space: ask the host to open its context menu */
+  onContextRequest?(target: { kind: "node" | "edge" | "pane"; id?: string }, world: { x: number; y: number }, screen: { x: number; y: number }): void;
   onAddRequest?(world: { x: number; y: number }, screen: { x: number; y: number }): void;
 }
 

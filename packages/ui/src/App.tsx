@@ -6,6 +6,8 @@ import { RfCanvas as NodeEditor } from "./RfCanvas";
 import { Inspector } from "./Inspector";
 import { TopBar } from "./TopBar";
 import { AddNodeMenu } from "./AddNodeMenu";
+import { ContextMenu, type ContextItem, type ContextTarget } from "./ContextMenu";
+export type { ContextItem, ContextTarget } from "./ContextMenu";
 import { copySelection, pasteClip, duplicateSelection } from "./clipboard";
 import { Library } from "./Library";
 import { Scope, SCOPE_LEN } from "./Scope";
@@ -20,6 +22,8 @@ export interface AppProps {
   layout?: (slots: AppSlots) => ReactNode;
   /** Optional extra controls shown in the top bar (the host app decides what). */
   toolbarExtra?: ReactNode;
+  /** Optional: items the app adds to the right-click menu (the base shows the common ones). */
+  contextItems?: (target: ContextTarget, graph: Graph, selection: string[]) => ContextItem[];
   /** Optional: how the host makes a document's history (e.g. with `onStep`, so the host can keep ONE undo sequence for several documents). */
   historyFor?: (graph: Graph, owner: string) => ReturnType<typeof createHistory>;
   /** Optional: the host's one Undo/Redo (replaces this editor's own Ctrl+Z handling). */
@@ -28,7 +32,7 @@ export interface AppProps {
 export interface AppSlots { library: ReactNode; canvas: ReactNode; inspector: ReactNode; scope: ReactNode }
 
 /** Whole editor: top bar, node canvas, inspector, and the registered panels (slot "side"/"bottom"). */
-export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, historyFor, undoRedo }: AppProps) {
+export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo }: AppProps) {
   const [theme, setTheme] = useState<ThemeName>(themeProp);
   // Tell the desktop shell (if any) so the window title bar matches.
   useEffect(() => { (globalThis as unknown as { nodebaseWindow?: { setTheme(t: string): void } }).nodebaseWindow?.setTheme(theme); }, [theme]);
@@ -65,7 +69,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const host = useMemo(() => createHost(graph, engine ?? { setParam: (id, k, v) => { const n = graph.nodes.find((x) => x.id === id); if (n) n.params[k] = v; force(); }, output: (id, port) => engRef.current?.output(id, port) }, jobs), [graph, engine, jobs]);
   useEffect(() => host.api.on((e) => setLog((l) => [...l.slice(-99), e])), [host]);
   useEffect(() => host.api.on((e: HostEvent) => { if (e.type === "mode") setMode(e.mode); }), [host]);
-  const doGroup = () => { if (selection.size === 0) return; const t = Date.now().toString(36); const inst = history.groupNodes([...selection], `g${t}`, `grp${t}`); if (inst) setSelection(new Set([inst]) as typeof selection); force(); };
+  const doGroup = (list?: string[]) => { const ids = list ?? [...selection]; if (ids.length === 0) return; const t = Date.now().toString(36); const inst = history.groupNodes(ids, `g${t}`, `grp${t}`); if (inst) setSelection(new Set([inst]) as typeof selection); force(); };
   const [notice, setNotice] = useState<string | null>(null); const noticeT = useRef<number | undefined>(undefined);
   const say = (t: string) => { setNotice(t); window.clearTimeout(noticeT.current); noticeT.current = window.setTimeout(() => setNotice(null), 3500); };
   const doUndo = (redo: boolean) => { if (undoRedo) undoRedo(redo); else if (redo) history.redo(); else history.undo(); force(); };
@@ -85,6 +89,34 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
     };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, [history, selection, graph]);
+  const [ctx, setCtx] = useState<{ items: ContextItem[]; screen: { x: number; y: number } } | null>(null);
+  const openContext = (t: ContextTarget, world: { x: number; y: number }, screen: { x: number; y: number }) => {
+    const ids = t.kind === "node" ? (selection.has(t.id!) ? [...selection] : [t.id!]) : [...selection];
+    if (t.kind === "node" && !selection.has(t.id!)) setSelection(new Set([t.id!]) as typeof selection);
+    const items: ContextItem[] = [];
+    if (t.kind === "node") {
+      const muted = ids.every((id) => graph.nodes.find((n) => n.id === id)?.params["$mute"] === true);
+      const doDel = () => { history.batch("delete", () => { for (const id of ids) history.removeNode(id); }); setSelection(clear()); force(); };
+      items.push(
+        { id: "copy", label: "コピー / Copy", run: () => { copySelection(graph, new Set(ids) as typeof selection); say("コピーしました / Copied"); } },
+        { id: "duplicate", label: "複製 / Duplicate", run: () => { const n = duplicateSelection(graph, history, new Set(ids) as typeof selection); if (n.length) { setSelection(new Set(n) as typeof selection); force(); } } },
+        { id: "mute", label: muted ? "ミュートを解除 / Unmute" : "ミュート / Mute", run: () => { history.batch("mute", () => { for (const id of ids) history.setParam(id, "$mute", !muted); }); force(); } },
+        { id: "group", label: "グループにする / Group", run: () => doGroup(ids) },
+        { id: "delete", label: "削除 / Delete", danger: true, sep: true, run: doDel },
+      );
+    } else if (t.kind === "edge") {
+      const e = graph.edges.find((x) => `${x.from[0]}:${x.from[1]}->${x.to[0]}:${x.to[1]}` === t.id);
+      items.push({ id: "cut", label: "線を切る / Cut the line", danger: true, disabled: !e, reason: "線が見つかりません / not found", run: () => { if (e) { history.disconnect(e); force(); } } });
+    } else {
+      items.push(
+        { id: "add", label: "ノードを追加… / Add node…", run: () => setAddAt({ world, screen: { x: screen.x - (boxEl?.getBoundingClientRect().left ?? 0), y: screen.y - (boxEl?.getBoundingClientRect().top ?? 0) } }) },
+        { id: "paste", label: "貼り付け / Paste", run: () => { const n = pasteClip(graph, history); if (n.length) { setSelection(new Set(n) as typeof selection); force(); } } },
+        { id: "selectall", label: "すべて選択 / Select all", run: () => setSelection(new Set(graph.nodes.map((n) => n.id)) as typeof selection) },
+      );
+    }
+    for (const it of contextItems?.(t, graph, ids) ?? []) items.push(it);
+    setCtx({ items, screen });
+  };
   const [addAt, setAddAt] = useState<{ world: { x: number; y: number }; screen: { x: number; y: number } } | null>(null);
   const [boxEl, setBoxEl] = useState<HTMLDivElement | null>(null); const [size, setSize] = useState({ w: 0, h: 0 }); // unknown until measured, so the initial fit uses the real size
   // inner size: the card has a border, so getBoundingClientRect would clip 2px of the canvas
@@ -103,12 +135,13 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const slots: AppSlots = {
     library: <Library graph={graph} registry={registry} history={history} onChange={force} />,
     canvas: <div ref={setBoxEl} style={{ position: "absolute", inset: 0 }}>
-      <NodeEditor colorMode={theme} graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onNotice={say} onAddRequest={(world, screen) => setAddAt({ world, screen })} />
+      <NodeEditor colorMode={theme} graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onNotice={say} onAddRequest={(world, screen) => setAddAt({ world, screen })} onContextRequest={openContext} />
       {notice && <div role="status" data-testid="notice" style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 16, padding: "8px 14px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-accent)", borderRadius: 8, zIndex: 7, fontSize: 13 }}>{notice}</div>}
       {guide && <div role="note" data-testid="start-guide" style={{ position: "absolute", left: 12, bottom: 12, maxWidth: 320, padding: "10px 12px", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "1px solid var(--nb-accent)", borderRadius: 8, zIndex: 6, fontSize: 13, lineHeight: 1.5 }}>
         <b>ここから始める / Getting started</b>
         <ul style={{ margin: "6px 0", paddingLeft: 18 }}><li>左の一覧からノードをドラッグ（またはクリック）で追加 / drag a node from the list</li><li>空きをダブルクリックで検索して追加 / double-click empty space</li><li>丸から丸へドラッグで線をつなぐ / drag from dot to dot</li><li>選んで M でミュート（ノードを素通しにする）/ M mutes</li><li>選んで Delete で削除、↶ で元に戻す / Delete removes, ↶ undoes</li></ul>
         <button onClick={closeGuide} style={{ padding: "4px 10px", color: "var(--nb-fg)", background: "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>閉じる / Close</button></div>}
+      {ctx && <ContextMenu items={ctx.items} screen={ctx.screen} onClose={() => setCtx(null)} />}
       {addAt && <AddNodeMenu graph={graph} registry={registry} history={history} at={addAt.world} screen={addAt.screen} onClose={() => setAddAt(null)} onChange={force} />}
     </div>,
     inspector: <div>

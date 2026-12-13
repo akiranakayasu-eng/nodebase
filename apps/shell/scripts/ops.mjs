@@ -233,6 +233,25 @@ await guard("insert-on-line-and-reasons", async () => {
   await p.close();
 });
 
+await guard("right-click-menu", async () => {
+  const p = await open(1440, 900); await loadTG(p); const n0 = await nodeCount(p);
+  // right-click a node: common items; Duplicate adds a node; Mute is undoable
+  await p.locator("[data-node='a'] .nb-node, .nb-node[data-node='a']").first().click({ button: "right" });
+  await p.getByTestId("context-menu").waitFor({ timeout: 3000 }).catch(() => fail("right-click on a node opened no menu"));
+  for (const id of ["copy", "duplicate", "mute", "group", "delete"]) if (!(await p.getByTestId(`ctx-${id}`).count())) fail(`node menu lacks ${id}`);
+  await p.getByTestId("ctx-duplicate").click(); await p.waitForTimeout(150);
+  if (await nodeCount(p) !== n0 + 1) fail(`menu Duplicate: ${n0} → ${await nodeCount(p)}`);
+  if (await p.getByTestId("context-menu").count()) fail("menu stayed open after choosing an item");
+  await keys(p, "Control+z"); if (await nodeCount(p) !== n0) fail("Undo did not undo the menu Duplicate");
+  // right-click empty space: add / paste / select all; Esc closes
+  const cv = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.click(cv.x + cv.width - 60, cv.y + cv.height - 40, { button: "right" });
+  await p.getByTestId("ctx-add").waitFor({ timeout: 3000 }).catch(() => fail("right-click on empty space opened no menu"));
+  await p.keyboard.press("Escape"); await p.waitForTimeout(100); if (await p.getByTestId("context-menu").count()) fail("Esc did not close the menu");
+  // right-click a node then Delete from the menu
+  await p.locator(".nb-node[data-node='a']").first().click({ button: "right" }); await p.getByTestId("ctx-delete").click(); await p.waitForTimeout(150);
+  if (await nodeCount(p) !== n0 - 1) fail("menu Delete did not remove the node");
+});
+
 await guard("mute-and-reroute", async () => {
   const p = await open(1440, 900); await loadTG(p);
   await clickBody(p, "c1"); await keys(p, "m");
