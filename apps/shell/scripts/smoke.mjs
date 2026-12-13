@@ -62,7 +62,7 @@ const t2 = Number((await p.getByTestId("debug-ticks").innerText()).match(/tick (
 if (!(t2 > t1)) { console.log("engine not ticking", t1, t2); process.exit(1); }
 const probe = await p.locator("[data-debug-node=probeMix]").innerText(); if (!/length: 16\.000/.test(probe)) { console.log("probe", probe); process.exit(1); }
 // self-test panel: run all checks
-await p.getByText("全機能テストを実行").click();
+await p.getByTestId("side-tab-tools").click(); await p.getByText("全機能テストを実行").click();
 await p.waitForFunction(() => /成功 \d+ \/ 失敗 \d+/.test(document.querySelector("[data-testid=selftest-summary]")?.textContent ?? ""), null, { timeout: 60000 });
 const summary = await p.getByTestId("selftest-summary").innerText(); const list = await p.getByTestId("selftest-list").innerText();
 console.log(summary); if (!/失敗 0/.test(summary)) { console.log(list); process.exit(1); }
