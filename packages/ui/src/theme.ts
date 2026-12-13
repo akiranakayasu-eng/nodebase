@@ -18,4 +18,4 @@ export const tokens = {
 /** Series colours for the timeline rows (fixed hues so a row keeps its colour across themes). */
 export const seriesPalette = ["#4aa3ff", "#e0a030", "#c77dff", "#ff7a7a", "#4dd0c8", "#9bd24a"] as const;
 /** Layout measurements that are not look values: breakpoints and the room kept free around a fitted view. */
-export const layoutPx = { narrow: 1200, fitTop: 56, fitSide: 24, rowFold: 28, rowOpen: 220, colName: 70, colValue: 64 } as const;
+export const layoutPx = { narrow: 1200, fitTop: 56, fitSide: 24, rowFold: 28, rowOpen: 220, colName: 70, colValue: 64, portHit: 22 } as const;
