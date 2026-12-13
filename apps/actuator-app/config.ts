@@ -3,9 +3,15 @@
 import type { Graph, Plugin } from "../../packages/core/src";
 import { stdPlugin } from "../../packages/std/src";
 import { actuatorPlugin, actuatorJobs } from "../../packages/actuator/src";
+import { portColor } from "../../packages/ui/src/theme";
 import { testlabPlugin } from "../../packages/testlab/src";
 
-export const plugins: Plugin[] = [stdPlugin, actuatorPlugin, testlabPlugin];
+/** This app's rule: wires connect only when their colours match (number/bundle/vec share blue). The base only asks; the rule lives here. */
+const sameColourPlugin: Plugin = {
+  id: "app.same-colour", version: "1.0.0",
+  register(host) { host.setTypeRule((a, b) => (portColor[a] ?? portColor.bundle) === (portColor[b] ?? portColor.bundle)); },
+};
+export const plugins: Plugin[] = [stdPlugin, actuatorPlugin, testlabPlugin, sameColourPlugin];
 export const jobIds: string[] = Object.keys(actuatorJobs);
 /** Training runs in a Web Worker so progress streams and Cancel terminates it. */
 export const spawnWorker = (): Worker => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
