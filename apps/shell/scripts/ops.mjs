@@ -349,13 +349,15 @@ await guard("grid-snap-autolayout", async () => {
   await p.locator(".uw-pa-grid").click(); await p.waitForTimeout(150); if (await p.locator(".react-flow__background").count()) fail("the grid button did not hide the grid");
   await p.locator(".uw-pa-grid").click(); await p.waitForTimeout(150); if (!(await p.locator(".react-flow__background").count())) fail("the grid button did not show the grid again");
   // snap: drag a node, it lands on the 20 px grid
-  await p.locator(".uw-pa-snap").click(); await p.waitForTimeout(100); if ((await p.locator(".uw-pa-snap").getAttribute("aria-pressed")) !== "true") fail("snap button is not pressed");
+  if ((await p.locator(".uw-pa-snap").getAttribute("aria-pressed")) !== "true") fail("snap is not on by default");
   const b = await p.locator(".react-flow__node[data-id=\"a\"]").boundingBox(); await p.mouse.move(b.x + 40, b.y + 8); await p.mouse.down(); await p.mouse.move(b.x + 77, b.y + 41, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(200);
   const [sx, sy] = await pos("a"); if (sx % 20 !== 0 || sy % 20 !== 0) fail(`snap on: the node is at ${sx},${sy} (not on the 20 grid)`);
   // grid size cycles and is kept after reload
   await p.locator(".uw-pa-gridsize").click(); await p.waitForTimeout(100); await p.reload(); await p.waitForTimeout(800); await loadTG(p);
   if (!/40/.test((await p.locator(".uw-pa-gridsize").getAttribute("title")) ?? "")) fail("grid size was not kept after reload");
-  if ((await p.locator(".uw-pa-snap").getAttribute("aria-pressed")) !== "true") fail("snap setting was not kept after reload");
+  await p.locator(".uw-pa-snap").click(); await p.waitForTimeout(100); await p.reload(); await p.waitForTimeout(800); await loadTG(p);
+  if ((await p.locator(".uw-pa-snap").getAttribute("aria-pressed")) !== "false") fail("turning snap off was not kept after reload");
+  await p.locator(".uw-pa-snap").click(); await p.waitForTimeout(100);
   // auto layout: every line goes left to right; one Undo brings the old positions back
   const ids = ["a", "b", "c1", "c2"]; const before = {}; for (const id of ids) before[id] = await pos(id).catch(() => null);
   await p.locator(".uw-pa-autolayout").click(); await p.waitForTimeout(500);

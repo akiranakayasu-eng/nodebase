@@ -7,7 +7,7 @@ import { tr, useLang } from "./i18n";
 // 基盤は汎用の描画部品だけ。アプリ名は入れない（プラグインで色・ポート色・枠を足す）。
 import { nextId, freePos } from "./AddNodeMenu";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ReactFlow, MiniMap, Background, BackgroundVariant, Handle, Position, type Node, type Edge, type NodeChange, type EdgeChange, type Connection, type NodeProps, type ReactFlowInstance } from "@xyflow/react";
+import { ReactFlow, MiniMap, Background, BackgroundVariant, Handle, Position, type Node, type Edge, type NodeChange, type EdgeChange, type Connection, type NodeProps, type ReactFlowInstance, NodeResizer } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { groupPorts, connectProblem, type Graph } from "../../core/src";
 import type { NodeCanvasProps } from "./NodeCanvas";
@@ -35,6 +35,7 @@ export interface RfCanvasProps extends NodeCanvasProps {
 interface PortV { name: string; color: string }
 interface NbData extends Record<string, unknown> { type: string; ins: PortV[]; outs: PortV[]; headerColor?: string; missing: boolean; muted?: boolean }
 interface FrameData extends Record<string, unknown> { label: string; color?: string }
+interface UserFrameData extends Record<string, unknown> { label: string; onResize(id: string, w: number, h: number): void }
 
 const nodeH = (d: { ins: unknown[]; outs: unknown[] }) => HEADER_H + Math.max(d.ins.length, d.outs.length, 1) * PORT_GAP + 8;
 
@@ -56,7 +57,14 @@ const FrameNode = memo(function FrameNode({ data }: NodeProps) {
   return <div className="nb-frame" style={{ width: "100%", height: "100%", border: `2px dashed ${d.color ?? "var(--nb-muted)"}`, borderRadius: 10, background: "rgba(128,128,128,.08)", pointerEvents: "none", boxSizing: "border-box" }}>
     <span style={{ position: "absolute", left: 10, top: 4, fontSize: 12, color: d.color ?? "var(--nb-muted)" }}>{d.label}</span></div>;
 });
-const nodeTypes = { nb: NbNode, frame: FrameNode };
+/** A Frame node the user adds from the add menu: a labelled box drawn behind other nodes. Drag by its label bar, resize with the handles when selected. */
+const UserFrame = memo(function UserFrame({ id, data, selected }: NodeProps) {
+  const d = data as UserFrameData;
+  return <div className="nb-userframe" data-node={id} style={{ width: "100%", height: "100%", border: `calc(var(--nb-border-w) * 2) dashed ${selected ? "var(--nb-accent)" : "var(--nb-muted)"}`, borderRadius: 10, background: "rgba(128,128,128,.08)", boxSizing: "border-box", pointerEvents: "none" }}>
+    <NodeResizer isVisible={!!selected} minWidth={120} minHeight={80} onResizeEnd={(_, s) => d.onResize(id, Math.round(s.width), Math.round(s.height))} />
+    <div style={{ position: "absolute", left: 0, top: 0, right: 0, height: 26, lineHeight: 26 + "px", padding: "0 var(--nb-space-3)", fontSize: 12, color: "var(--nb-muted)", cursor: "grab", pointerEvents: "all", whiteSpace: "nowrap", overflow: "hidden" }}>{d.label}</div></div>;
+});
+const nodeTypes = { nb: NbNode, frame: FrameNode, userframe: UserFrame };
 const edgeStyle = { stroke: "var(--nb-accent)", strokeWidth: 2 };
 const FRAME_PAD = 24;
 /** Fit with room at the top for the "fit" button so it never covers a node. */
@@ -95,6 +103,12 @@ export function RfCanvas(p: RfCanvasProps) {
       const sel = p.selection.has(n.id);
       const muted = n.params["$mute"] === true; const sig = (muted ? "M" : "") + n.type + "|" + ins.map((x) => x.name + x.type).join(",") + "|" + outs.map((x) => x.name + x.type).join(",");
       const hit = c.get(n.id); seen.add(n.id);
+      if (n.type === "std.frame") {
+        const w = Number(n.params.width ?? 320), h = Number(n.params.height ?? 200);
+        const fsig = sig + `|F${w}x${h}${String(n.params.label ?? "")}`; if (hit && hit.sig === fsig && hit.x === n.pos[0] && hit.y === n.pos[1] && hit.sel === sel) { out.push(hit.node); continue; }
+        const fnode: Node = { id: n.id, type: "userframe", position: { x: n.pos[0], y: n.pos[1] }, selected: sel, zIndex: -1, style: { width: w, height: h }, data: { label: String(n.params.label ?? "Frame"), onResize: (id: string, nw: number, nh: number) => { const { history, onChange } = pr.current; history.batch("resizeFrame", () => { history.setParam(id, "width", nw); history.setParam(id, "height", nh); }); onChange(); } } as UserFrameData };
+        c.set(n.id, { x: n.pos[0], y: n.pos[1], sel, sig: fsig, node: fnode }); out.push(fnode); continue;
+      }
       if (hit && hit.x === n.pos[0] && hit.y === n.pos[1] && hit.sel === sel && hit.sig === sig) { out.push(hit.node); continue; }
       const colorOf = (side: "in" | "out", q: { name: string; type: string }) => pl?.portColor?.({ id: n.id, type: n.type }, side, q) ?? portColor[q.type] ?? portColor.bundle;
       const data: NbData = { type: n.type, ins: ins.map((q) => ({ name: q.name, color: colorOf("in", q) })), outs: outs.map((q) => ({ name: q.name, color: colorOf("out", q) })), headerColor: pl?.nodeColor?.(n.type), missing: !def && !gp, muted };

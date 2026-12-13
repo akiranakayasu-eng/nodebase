@@ -17,6 +17,7 @@ function binary(type: string, f: (a: number, b: number) => number): NodeTypeDef 
 const nodes: NodeTypeDef[] = [
   { type: "std.const", params: [{ name: "value", default: 0 }, { name: "length", default: 1 }], inputs: () => [], outputs: () => out,
     evaluate: (c) => { c.outputs.out = new Float32Array(Math.max(1, Number(c.params.length ?? 1))).fill(Number(c.params.value ?? 0)); } },
+  { type: "std.frame", params: [{ name: "label", default: "Frame" }, { name: "width", default: 320 }, { name: "height", default: 200 }], inputs: () => [], outputs: () => [], evaluate: () => { /* a visual box only: groups nodes on the canvas, does nothing at run time */ } },
   { type: "std.reroute", params: [], inputs: () => [bundle("in", one(0))], outputs: () => out, evaluate: (c) => { c.outputs.out = c.inputs.in; } },
   binary("std.add", (a, b) => a + b),
   binary("std.mul", (a, b) => a * b),
@@ -78,6 +79,6 @@ const nodes: NodeTypeDef[] = [
 /** Library placement of the standard nodes. */
 const CATEGORY: Record<string, { category: string; tags?: string[] }> = {
   "std.const": { category: "Input" }, "std.sine": { category: "Signal/Generators", tags: ["timing"] }, "std.noise": { category: "Signal/Generators" },
-  "std.delay": { category: "Signal/Time", tags: ["timing"] }, "std.mix": { category: "Math" }, "std.clamp": { category: "Math" }, "std.reroute": { category: "Utility" },
+  "std.delay": { category: "Signal/Time", tags: ["timing"] }, "std.mix": { category: "Math" }, "std.clamp": { category: "Math" }, "std.reroute": { category: "Utility" }, "std.frame": { category: "Utility", tags: ["layout"] },
 };
 export const stdPlugin: Plugin = { id: "std", version: "0.0.1", register(host) { nodes.forEach((n) => host.registerNodeType({ ...n, ...CATEGORY[n.type] })); } };

@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 export interface ViewPrefs { minimap: boolean; grid: boolean; gridSize: number; snap: boolean }
 export const GRID_SIZES = [10, 20, 40, 80] as const;
 const KEY = "nodebase-view-prefs", OLD_MINIMAP = "nodebase-minimap";
-const defaults: ViewPrefs = { minimap: true, grid: true, gridSize: 20, snap: false };
+const defaults: ViewPrefs = { minimap: true, grid: true, gridSize: 20, snap: true };
 function load(): ViewPrefs {
   let p = { ...defaults };
   try { const raw = localStorage.getItem(KEY); if (raw) p = { ...p, ...JSON.parse(raw) }; const m = localStorage.getItem(OLD_MINIMAP); if (!raw && m) p.minimap = m !== "off"; } catch { /* private mode */ }
