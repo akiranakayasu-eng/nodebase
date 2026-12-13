@@ -136,11 +136,11 @@ export function RfCanvas(p: RfCanvasProps) {
       // wire colour = the signal type of the output it comes from (same colour as that port's dot)
       const sn = p.graph.nodes.find((n) => n.id === e.from[0]); const sd = sn && p.registry.nodeTypes.get(sn.type); const sp = sd?.outputs(sn!.params).find((q) => q.name === e.from[1]);
       const color = sp ? (p.plugin?.portColor?.({ id: sn!.id, type: sn!.type }, "out", sp) ?? portColor[sp.type] ?? portColor.bundle) : portColor.bundle;
-      out.push({ id, source: e.from[0], sourceHandle: e.from[1], target: e.to[0], targetHandle: e.to[1], selected: selEdges.has(id), style: { ...edgeStyle, stroke: color } });
+      out.push({ id, source: e.from[0], sourceHandle: e.from[1], target: e.to[0], targetHandle: e.to[1], hidden: id === pick?.id, selected: selEdges.has(id), style: { ...edgeStyle, stroke: color } });
     }
     edgeById.current = m; return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...edgesKey, selEdges]);
+  }, [...edgesKey, selEdges, pick?.id]);
 
   const onNodesChange = useCallback((changes: NodeChange[]) => {
     const { history, graph, onChange, onSelection, selection } = pr.current; let moved = false; let sel: Set<string> | null = null;
@@ -203,6 +203,46 @@ export function RfCanvas(p: RfCanvasProps) {
       onChange(); return;
     }
   }, []);
+  // Pick up a connected input's line (Blender style): press on the input dot, the line comes off and follows the pointer;
+  // drop on another input dot to move it there, on empty space to delete it, Esc to put it back. One Undo step.
+  const [pick, setPick] = useState<{ id: string; from: [string, string]; x: number; y: number } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const startPick = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    const h = (e.target as HTMLElement).closest?.(".react-flow__handle.target") as HTMLElement | null; if (!h) return;
+    const nodeId = h.getAttribute("data-nodeid"), port = h.getAttribute("data-handleid"); if (!nodeId || !port) return;
+    const old = pr.current.graph.edges.find((x) => x.to[0] === nodeId && x.to[1] === port); if (!old) return;
+    e.stopPropagation(); e.preventDefault();
+    const id = `${old.from[0]}:${old.from[1]}->${old.to[0]}:${old.to[1]}`;
+    setPick({ id, from: old.from, x: e.clientX, y: e.clientY });
+    const move = (ev: PointerEvent) => setPick((c) => (c ? { ...c, x: ev.clientX, y: ev.clientY } : c));
+    const done = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("keydown", key, true); setPick(null); };
+    const key = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); done(); } };
+    const up = (ev: PointerEvent) => {
+      done();
+      const { history, graph, registry, onChange, onNotice } = pr.current;
+      // the nearest input dot within the snap radius
+      let best: { n: string; p: string; d: number } | null = null;
+      document.querySelectorAll<HTMLElement>(".react-flow__handle.target").forEach((el) => { const r = el.getBoundingClientRect(); if (r.width === 0) return; const d = Math.hypot(ev.clientX - (r.x + r.width / 2), ev.clientY - (r.y + r.height / 2)); const n = el.getAttribute("data-nodeid"), p = el.getAttribute("data-handleid"); if (n && p && d <= layoutPx.connectRadius && (!best || d < best.d)) best = { n, p, d }; });
+      const tgt = best as { n: string; p: string } | null;
+      if (tgt) {
+        if (tgt.n === old.to[0] && tgt.p === old.to[1]) return; // put back where it was
+        const ne = { from: old.from, to: [tgt.n, tgt.p] as [string, string] };
+        const problem = connectProblem(graph, registry, ne); if (problem) { onNotice?.(problem); return; }
+        history.batch("reconnect", () => { history.disconnect(old); history.connect(ne); }); onChange(); return;
+      }
+      const under = document.elementFromPoint(ev.clientX, ev.clientY);
+      if (under?.classList.contains("react-flow__pane")) { history.disconnect(old); onChange(); }
+    };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("keydown", key, true);
+  };
+  const pickPath = (() => {
+    if (!pick || !box.current) return null;
+    const src = box.current.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(pick.from[0])}"] .react-flow__handle.source[data-handleid="${CSS.escape(pick.from[1])}"]`); if (!src) return null;
+    const b = box.current.getBoundingClientRect(), r = src.getBoundingClientRect();
+    const sx = r.x + r.width / 2 - b.x, sy = r.y + r.height / 2 - b.y, ex = pick.x - b.x, ey = pick.y - b.y; const k = Math.max(40, Math.abs(ex - sx) / 2);
+    return `M ${sx} ${sy} C ${sx + k} ${sy}, ${ex - k} ${ey}, ${ex} ${ey}`;
+  })();
   // A line released on empty space opens the add menu, listing only nodes that fit the dragged port (Unreal style).
   const connectFrom = useRef<AddFrom | null>(null);
   const onConnectStart = useCallback((_: unknown, p: { nodeId: string | null; handleId: string | null; handleType: string | null }) => { connectFrom.current = p.nodeId && p.handleId ? { nodeId: p.nodeId, port: p.handleId, side: p.handleType === "target" ? "in" : "out" } : null; }, []);
@@ -230,7 +270,7 @@ export function RfCanvas(p: RfCanvasProps) {
 
   const dv = p.initialView ?? { x: 40, y: 40, zoom: 1 };
   return (
-    <div style={{ position: "relative", width: p.width, height: p.height }} data-testid="node-canvas"
+    <div ref={box} onPointerDownCapture={startPick} style={{ position: "relative", width: p.width, height: p.height }} data-testid="node-canvas"
       onDragOver={(e) => { if (e.dataTransfer.types.includes("application/x-nodebase-type")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }}
       onDrop={(e) => { const type = e.dataTransfer.getData("application/x-nodebase-type"); if (!type) return; e.preventDefault();
         const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (!w) return; const { graph, registry, history, onChange } = pr.current;
@@ -244,6 +284,7 @@ export function RfCanvas(p: RfCanvasProps) {
       <button onClick={() => { auto.current = true; inst.current?.fitView(FIT); }} title="全体表示 / Fit" style={{ padding: "var(--nb-space-1) var(--nb-space-3)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{tr("⤢ 全体表示", "⤢ Fit")}</button>
       
       </div>}
+      {pickPath && <svg aria-hidden data-testid="picked-wire" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 5 }}><path d={pickPath} fill="none" stroke="var(--nb-accent)" strokeWidth={2} /></svg>}
       <ReactFlow connectionRadius={layoutPx.connectRadius} nodes={nodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
         onInit={(i) => { inst.current = i; if (auto.current) requestAnimationFrame(() => i.fitView(FIT)); }}
         onNodeContextMenu={(e, n) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); p.onContextRequest?.({ kind: "node", id: n.id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}

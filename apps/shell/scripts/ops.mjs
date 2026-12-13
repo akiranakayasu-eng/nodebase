@@ -314,6 +314,30 @@ await guard("inspector-number-columns", async () => {
   await p.close();
 });
 
+await guard("reconnect-like-blender", async () => {
+  const p = await open(1440, 900); await loadTG(p);
+  const ecount = () => p.locator(".react-flow__edge").count();
+  const first = await p.evaluate(() => { for (const e of document.querySelectorAll(".react-flow__edge")) { const id = e.getAttribute("data-id") ?? ""; const m = id.match(/^(.+?):(.+?)->(.+?):(.+)$/); if (!m) continue; const h = document.querySelector(`.react-flow__node[data-id="${m[3]}"] .react-flow__handle.target[data-handleid="${m[4]}"]`); if (!h) continue; const r = h.getBoundingClientRect(); if (r.width > 0 && r.x > 300) return { id, x: r.x + r.width / 2, y: r.y + r.height / 2 }; } return null; });
+  if (!first) fail("no connected input dot found to test reconnecting"); else {
+    const n0 = await ecount(); const cv = await p.getByTestId("node-canvas").boundingBox();
+    const empty = await p.evaluate(({ x, y, w, h }) => { for (let yy = y + h - 15; yy > y + h / 2; yy -= 30) for (let xx = x + 15; xx < x + w - 15; xx += 30) { const e = document.elementFromPoint(xx, yy); if (e && e.classList.contains("react-flow__pane")) return { x: xx, y: yy }; } return null; }, { x: cv.x, y: cv.y, w: cv.width, h: cv.height });
+    if (!empty) fail("no empty canvas spot for the reconnect test"); else {
+      // Esc puts the line back
+      await p.mouse.move(first.x, first.y); await p.mouse.down(); await p.mouse.move(empty.x, empty.y, { steps: 6 });
+      if (!(await p.getByTestId("picked-wire").count())) fail("pressing a connected input dot should pick the line up (a line follows the pointer)");
+      await p.keyboard.press("Escape"); await p.mouse.up(); await p.waitForTimeout(150);
+      if (await ecount() !== n0) fail(`Esc should put the picked line back (${n0} → ${await ecount()})`);
+      // dropping on empty space deletes it, one Undo brings it back
+      await p.mouse.move(first.x, first.y); await p.mouse.down(); await p.mouse.move(empty.x, empty.y, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(200);
+      if (await ecount() !== n0 - 1) fail(`dropping a picked line on empty space should delete it (${n0} → ${await ecount()})`);
+      if (await p.locator("[role=dialog]").count()) fail("a picked line dropped on empty space must not open the add menu");
+      await keys(p, "ControlOrMeta+z"); await p.waitForTimeout(150);
+      if (await ecount() !== n0) fail(`one Undo should bring the deleted line back (${n0} → ${await ecount()})`);
+    }
+  }
+  await p.close();
+});
+
 await guard("inspector-tabs", async () => {
   const p = await open(1440, 900);
   const vis = async (t) => p.getByTestId(t).isVisible();
