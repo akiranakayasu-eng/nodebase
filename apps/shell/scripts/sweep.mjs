@@ -11,7 +11,7 @@ const port = srv.address().port;
 const b = await chromium.launch(); const fails = [];
 const errors = [];
 for (const w of [900, 1024, 1180, 1280, 1440, 1600, 1920]) {
-  const p = await b.newPage({ viewport: { width: w, height: 800 } }); if (!process.env.NB_GUIDE) await p.addInitScript(() => localStorage.setItem("nodebase-guide-done", "1"));
+  const p = await b.newPage({ viewport: { width: w, height: 800 } }); await p.addInitScript(() => { if (localStorage.getItem("nodebase-lang") === null) localStorage.setItem("nodebase-lang", "both"); }); if (!process.env.NB_GUIDE) await p.addInitScript(() => localStorage.setItem("nodebase-guide-done", "1"));
   p.on("pageerror", (e) => errors.push(`${w}: ${e}`)); p.on("console", (m) => { if (m.type() === "error") errors.push(`${w}: ${m.text()}`); });
   await p.goto(`http://localhost:${port}/`); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(400);
   const ov = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

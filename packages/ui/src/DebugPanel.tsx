@@ -1,3 +1,4 @@
+import { tr, useLang } from "./i18n";
 import { groupPorts, type Graph, type HostEvent, type Registry } from "../../core/src";
 
 export interface DebugInfo { ticks: number; lastMs: number; avgMs: number; running: boolean; nodeCount: number }
@@ -9,9 +10,10 @@ const fmt = (v: unknown): string => {
 
 /** Live view of every node output, tick statistics and the host event log. */
 export function DebugPanel({ graph, registry, output, info, log, errors }: { graph: Graph; registry: Registry; output(id: string, port: string): unknown; info: DebugInfo; log: HostEvent[]; errors?: Map<string, string> }) {
+  useLang();
   return (
     <div data-testid="debug-panel" style={{ fontFamily: "ui-monospace, monospace", fontSize: 12, color: "var(--nb-fg)", padding: 8 }}>
-      <div data-testid="debug-ticks">tick {info.ticks} ／ {info.lastMs.toFixed(2)} ms（平均 {info.avgMs.toFixed(2)}）／ {info.running ? "実行中" : "停止"} ／ ノード {info.nodeCount}</div>
+      <div data-testid="debug-ticks">tick {info.ticks} ／ {info.lastMs.toFixed(2)} ms{tr(`（平均 ${info.avgMs.toFixed(2)}）／ ${info.running ? "実行中" : "停止"} ／ ノード ${info.nodeCount}`, ` (avg ${info.avgMs.toFixed(2)}) / ${info.running ? "running" : "stopped"} / ${info.nodeCount} nodes`)}</div>
       <div style={{ marginTop: 6, color: "var(--nb-muted)" }}>出力 / outputs</div>
       {graph.nodes.map((n) => { const def = registry.nodeTypes.get(n.type); const outs = def ? def.outputs(n.params) : (groupPorts(graph, n.type)?.outputs ?? []).map((name) => ({ name }));
         return <div key={n.id} data-debug-node={n.id} style={{ borderTop: "1px solid var(--nb-line)", padding: "2px 0" }}>
@@ -20,7 +22,7 @@ export function DebugPanel({ graph, registry, output, info, log, errors }: { gra
           {outs.map((p) => <div key={p.name} style={{ paddingLeft: 10 }}>{p.name}: {fmt(output(n.id, p.name))}</div>)}
         </div>; })}
       <div style={{ marginTop: 6, color: "var(--nb-muted)" }}>イベント / events</div>
-      <div data-testid="debug-log" style={{ whiteSpace: "pre-wrap", maxHeight: 120, overflow: "auto" }}>{log.slice(-30).map((e) => JSON.stringify(e).slice(0, 120)).join("\n") || "（なし）"}</div>
+      <div data-testid="debug-log" style={{ whiteSpace: "pre-wrap", maxHeight: 120, overflow: "auto" }}>{log.slice(-30).map((e) => JSON.stringify(e).slice(0, 120)).join("\n") || tr("（なし）", "(none)")}</div>
     </div>
   );
 }

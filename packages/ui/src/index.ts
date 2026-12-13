@@ -10,3 +10,4 @@ export * from "./DebugPanel";
 export * from "./Library";
 export * from "./Scope";
 export * from "./clipboard";
+export * from "./i18n";

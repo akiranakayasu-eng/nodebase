@@ -1,3 +1,4 @@
+import { tr, useLang } from "./i18n";
 import { useState } from "react";
 import { GROUP_PREFIX, type Graph, type GroupDef, type Registry } from "../../core/src";
 import type { History } from "./NodeCanvas";
@@ -11,6 +12,7 @@ function NumberField({ value, onCommit }: { value: number; onCommit(v: number): 
 }
 
 export function Inspector({ graph, registry, history, selectedId, onChange, getTime }: { getTime?(): number; graph: Graph; registry: Registry; history: History; selectedId?: string; onChange(): void }) {
+  useLang();
   const node = graph.nodes.find((n) => n.id === selectedId);
   if (!node) return <div style={{ padding: 12, color: "var(--nb-muted)" }}>ノードを選ぶとパラメータが出ます / Select a node</div>;
   const def = registry.nodeTypes.get(node.type);
@@ -18,7 +20,7 @@ export function Inspector({ graph, registry, history, selectedId, onChange, getT
   return (
     <div style={{ padding: 12, color: "var(--nb-fg)" }}>
       <div style={{ fontWeight: 700, marginBottom: 8 }}>{node.type} <span style={{ color: "var(--nb-muted)" }}>{node.id}</span></div>
-      {group && <div style={{ color: "var(--nb-muted)", marginBottom: 6 }}>グループ「{group.id}」のインスタンス。内側のノードのパラメータをこのインスタンスだけ上書きできます / Group instance: override inner parameters for this copy only</div>}
+      {group && <div style={{ color: "var(--nb-muted)", marginBottom: 6 }}>{tr(`グループ「${group.id}」のインスタンス。内側のノードのパラメータをこのインスタンスだけ上書きできます`, "Group instance: override inner parameters for this copy only")}</div>}
       {group && group.nodes.flatMap((inner) => {
         const idef = registry.nodeTypes.get(inner.type);
         return (idef?.params ?? []).filter((pd) => typeof (inner.params[pd.name] ?? pd.default) === "number").map((pd) => {
@@ -38,7 +40,7 @@ export function Inspector({ graph, registry, history, selectedId, onChange, getT
           <button title="既定値に戻す / reset" onClick={() => { history.setParam(node.id, pd.name, pd.default); onChange(); }} style={{ background: "none", border: "none", color: "var(--nb-muted)", cursor: "pointer" }}>↺</button>
         </div>; })}
       {node.tracks && Object.entries(node.tracks).map(([param, keys]) => <div key={param} data-testid="keys" style={{ marginTop: 8, fontSize: 12 }}>
-        <b>◆ {param}</b>（キー {keys.length} / keys）
+        <b>◆ {param}</b>{tr(`（キー ${keys.length}）`, ` (${keys.length} keys)`)}
         {keys.map(([t, val], i) => <div key={i} style={{ display: "flex", justifyContent: "space-between" }}><span>{t.toFixed(2)} s</span><span>{val}</span>
           <button title="キーを消す / delete key" onClick={() => { history.removeKey(node.id, param, i); onChange(); }} style={{ background: "none", border: "none", color: "var(--nb-muted)", cursor: "pointer" }}>×</button></div>)}
       </div>)}

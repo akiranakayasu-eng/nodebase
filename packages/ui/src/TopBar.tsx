@@ -1,12 +1,14 @@
+import { tr, getLang, setLang, useLang } from "./i18n";
 import type { createHost } from "../../core/src";
 type Host = ReturnType<typeof createHost>;
-const modes: { id: "sim" | "device" | "both"; label: string; tip: string }[] = [{ id: "sim", label: "シミュレーション", tip: "シミュレーション: 画面の中だけで動かす / Run on screen only" }, { id: "device", label: "実機", tip: "実機: つないだ機器だけを動かす / Drive the connected device only" }, { id: "both", label: "両方", tip: "両方: 画面と機器を同時に動かす / Screen and device together" }];
+const modes: { id: "sim" | "device" | "both"; label: string; tip: string }[] = [{ id: "sim", label: "シミュレーション / Simulation", tip: "シミュレーション: 画面の中だけで動かす / Run on screen only" }, { id: "device", label: "実機 / Device", tip: "実機: つないだ機器だけを動かす / Drive the connected device only" }, { id: "both", label: "両方 / Both", tip: "両方: 画面と機器を同時に動かす / Screen and device together" }];
 
 /** Japanese label with an English part that is hidden when the window is narrow (the tooltip keeps both). */
-const L = (ja: string, en: string) => <>{ja}<span className="nb-en"> / {en}</span></>;
+const L = (ja: string, en: string) => <>{tr(ja, en)}</>;
 
 /** Top bar: simulation/device/both switch and an always-visible Stop All. */
 export function TopBar({ onUndo, onRedo, extra, host, mode, onSave, onOpen, running, onToggle, onStep, theme, onTheme, onGroup, canGroup, onStopAll }: { onUndo?(): void; onRedo?(): void; extra?: React.ReactNode; onStopAll?(): void; onGroup?(): void; canGroup?: boolean; theme?: string; onTheme?(): void; host: Host; mode: "sim" | "device" | "both"; onSave?(): void; onOpen?(): void; running?: boolean; onToggle?(): void; onStep?(): void }) {
+  useLang();
   const btn = { padding: "6px 12px", color: "var(--nb-fg)", background: "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer", whiteSpace: "nowrap" } as const;
   return (
     <div className="nb-topbar" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", padding: 8, background: "var(--nb-panel)", borderBottom: "1px solid var(--nb-line)" }}>
@@ -19,7 +21,8 @@ export function TopBar({ onUndo, onRedo, extra, host, mode, onSave, onOpen, runn
       {onStep && <button style={btn} onClick={onStep} title="1 ステップだけ進める / Advance one step">{L("⏭ 1 ステップ", "Step")}</button>}
       <div style={{ flex: 1 }} />
       {extra}
-      {onTheme && <button style={btn} onClick={onTheme} title="ライト／ダーク / Light-Dark">{theme === "dark" ? "☀ ライト" : "☾ ダーク"}</button>}
+      <button style={btn} data-testid="lang-toggle" aria-label="Language / 言語" title="Language / 言語" onClick={() => setLang(getLang() === "ja" ? "en" : "ja")}>{getLang() === "ja" ? "English" : "日本語"}</button>
+      {onTheme && <button style={btn} onClick={onTheme} title="ライト／ダーク / Light-Dark">{theme === "dark" ? tr("☀ ライト", "☀ Light") : tr("☾ ダーク", "☾ Dark")}</button>}
       {onOpen && <button style={btn} onClick={onOpen} title="ファイルを開く / Open a file">{L("開く", "Open")}</button>}
       {onSave && <button style={btn} onClick={onSave} title="ファイルに保存 / Save to a file">{L("保存", "Save")}</button>}
       <button title="選択をグループにまとめる / Group selection (Ctrl+G)" disabled={!canGroup} onClick={onGroup} style={{ ...btn, cursor: canGroup ? "pointer" : "default", opacity: canGroup ? 1 : 0.4 }}>{L("⧉ グループ", "Group")}</button>

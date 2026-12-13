@@ -1,3 +1,4 @@
+import { tr, useLang } from "./i18n";
 import { useState } from "react";
 import type { DebugInfo } from "./DebugPanel";
 
@@ -9,6 +10,7 @@ const PALETTE = ["#4aa3ff", "#e0a030", "#c77dff", "#ff7a7a", "#4dd0c8", "#9bd24a
 export interface ScopeParam { name: string; value: unknown; keys?: [number, number][] }
 
 export function Scope({ values, label, info, fill, params = [], onSetParam, onMoveKey }: { values: number[][]; label: string; info: DebugInfo; fill?: boolean; params?: ScopeParam[]; onSetParam?(name: string, value: unknown): void; onMoveKey?(name: string, index: number, time: number): void }) {
+  useLang();
   const [hidden, setHidden] = useState<Set<string>>(new Set()); // parameters whose row is switched off (per name; it is a view setting, not part of the graph)
   const W = 900, H = 90;
   const flat = values.flat(); const lo = Math.min(...flat, 0), hi = Math.max(...flat, 1e-9), span = hi - lo || 1;
@@ -18,7 +20,7 @@ export function Scope({ values, label, info, fill, params = [], onSetParam, onMo
   return (
     <div data-testid="scope" style={{ padding: "6px 12px", color: "var(--nb-fg)", ...(fill ? { height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column" } : {}) }}>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
-        <b>タイムライン / スコープ</b><span data-testid="scope-time">{sec.toFixed(2)} s ／ {label || "ノードを選ぶと波形が出ます / select a node"}</span>
+        <b>{tr("タイムライン", "Timeline")}</b><span data-testid="scope-time">{sec.toFixed(2)} s ／ {label || "ノードを選ぶと波形が出ます / select a node"}</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ width: "100%", ...(fill ? { flex: 1, minHeight: 20 } : { height: 100 }), display: "block", background: "var(--nb-bg)", borderRadius: 8, marginTop: 4 }}>
         {[0.25, 0.5, 0.75].map((f) => <line key={f} x1={0} x2={W} y1={H * f} y2={H * f} stroke="var(--nb-line)" strokeWidth={1} />)}
@@ -26,7 +28,7 @@ export function Scope({ values, label, info, fill, params = [], onSetParam, onMo
         <line x1={W - 1} x2={W - 1} y1={0} y2={H} stroke="var(--nb-fg)" strokeWidth={2} />
       </svg>
       {params.length > 0 && <div data-testid="scope-params" style={{ marginTop: 6, maxHeight: fill ? 110 : 160, overflow: "auto", fontSize: 12 }}>
-        <div style={{ color: "var(--nb-muted)", fontSize: 11 }}>パラメータ / Parameters（◆ = キー / key、色 = パラメータごと / colour per parameter）</div>
+        <div style={{ color: "var(--nb-muted)", fontSize: 11 }}>{tr("パラメータ（◆ = キー、色 = パラメータごと）", "Parameters (◆ = key, colour = per parameter)")}</div>
         {params.map((p, pi) => {
           const off = hidden.has(p.name); const ks = p.keys ?? []; const t0 = ks.length ? Math.min(0, ks[0][0]) : 0, t1 = ks.length ? Math.max(sec, ks[ks.length - 1][0], 1) : 1;
           const isBool = typeof p.value === "boolean", isNum = typeof p.value === "number";
@@ -48,7 +50,7 @@ export function Scope({ values, label, info, fill, params = [], onSetParam, onMo
           </div>;
         })}
       </div>}
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--nb-muted)" }}><span>-6.8 s</span><span>{lo.toFixed(2)} … {hi.toFixed(2)}（{chs} ch、先頭 8 本）</span><span>now</span></div>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--nb-muted)" }}><span>-6.8 s</span><span>{lo.toFixed(2)} … {hi.toFixed(2)}{tr(`（${chs} ch、先頭 8 本）`, ` (${chs} ch, first 8)`)}</span><span>now</span></div>
     </div>
   );
 }
