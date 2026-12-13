@@ -74,6 +74,8 @@ export interface PluginHost {
   registerNodeType(def: NodeTypeDef): void;
   registerIO(def: IODef): void;
   registerPanel(def: PanelDef): void;
+  /** Decide which signal types may be connected (e.g. strict: same type only). Without it: same type or a built-in conversion. */
+  setTypeRule(rule: (from: string, to: string) => boolean): void;
 }
 export interface Plugin { id: string; version: string; register(host: PluginHost): void }
 
@@ -82,6 +84,8 @@ export class Registry implements PluginHost {
   portTypes = new Map<string, PortTypeDef>();
   ios = new Map<string, IODef>();
   panels = new Map<string, PanelDef>();
+  /** An app (through a plugin) decides which signal types may be connected. Default: same type, or a built-in conversion exists. */
+  typeRule?: (from: string, to: string) => boolean;
   registerPortType(d: PortTypeDef) { this.portTypes.set(d.name, d); }
   registerNodeType(d: NodeTypeDef) {
     if (this.nodeTypes.has(d.type)) throw new Error(`duplicate node type ${d.type}`);
@@ -89,5 +93,6 @@ export class Registry implements PluginHost {
   }
   registerIO(d: IODef) { this.ios.set(d.id, d); }
   registerPanel(d: PanelDef) { this.panels.set(d.id, d); }
+  setTypeRule(rule: (from: string, to: string) => boolean) { this.typeRule = rule; }
   use(p: Plugin) { p.register(this); }
 }

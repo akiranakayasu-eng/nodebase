@@ -13,7 +13,7 @@ export function connectProblem(graph: Graph, registry: Registry, e: EdgeData): s
     return list.find((p) => p.name === name);
   };
   const a = port(e.from[0], e.from[1], "out"), b = port(e.to[0], e.to[1], "in");
-  if (a && b && a.type !== b.type && !typeConversions[`${a.type}->${b.type}`]) return `型が合いません: ${a.type} → ${b.type} / Types do not match`;
+  if (a && b && a.type !== b.type && !(registry.typeRule ? registry.typeRule(a.type, b.type) : !!typeConversions[`${a.type}->${b.type}`])) return `型が合いません: ${a.type} → ${b.type} / Types do not match`;
   const seen = new Set<string>(); const stack = [e.to[0]];
   while (stack.length) { const id = stack.pop()!; if (id === e.from[0]) return "輪になってしまいます / This would make a loop"; if (seen.has(id)) continue; seen.add(id); for (const x of graph.edges) if (x.from[0] === id) stack.push(x.to[0]); }
   return null;
