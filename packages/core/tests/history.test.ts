@@ -4,6 +4,18 @@ const g = (): Graph => ({ schemaVersion: 1, plugins: [], groups: [], assets: [],
   nodes: [{ id: "a", type: "t", pos: [0, 0], params: { v: 1 } }, { id: "b", type: "t", pos: [1, 1], params: {} }],
   edges: [{ from: ["a", "out"], to: ["b", "in"] }] });
 let T = 0; const now = () => T;
+describe("history batch", () => {
+  it("groups edits into one undo step and merges drag frames with a key", () => {
+    const gr = g(); const s0 = saveGraph(gr); const h = createHistory(gr, { now });
+    T = 0; h.batch("move", () => { h.moveNode("a", [1, 1]); h.moveNode("b", [2, 2]); });
+    T = 100; h.batch("move", () => { h.moveNode("a", [5, 5]); h.moveNode("b", [6, 6]); });
+    expect(gr.nodes[0].pos).toEqual([5, 5]); expect(gr.nodes[1].pos).toEqual([6, 6]);
+    h.undo(); expect(saveGraph(gr)).toBe(s0); expect(h.canUndo).toBe(false);
+    h.redo(); expect(gr.nodes[1].pos).toEqual([6, 6]);
+    T = 5000; h.batch("del", () => { h.removeNode("a"); h.removeNode("b"); });
+    expect(gr.nodes.length).toBe(0); h.undo(); expect(gr.nodes.length).toBe(2);
+  });
+});
 describe("history", () => {
   it("undoes and redoes every command", () => {
     const gr = g(); const s0 = saveGraph(gr); const h = createHistory(gr, { now });
