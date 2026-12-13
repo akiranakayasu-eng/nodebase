@@ -61,7 +61,9 @@ export function AddNodeMenu({ graph, registry, history, at, screen, onClose, onC
   const fits = (type: string) => !from || !srcPort ? true : newPorts(type, defaults(type)).length > 0;
   const rows = useMemo((): { head?: string; type?: string }[] => {
     const cat = catalog(graph, registry); const byType = new Map(cat.map((e) => [e.type, e]));
-    const f = cat.filter((e) => matches(e, q) && fits(e.type)).map((e) => e.type);
+    // typed search matches the name only (not tags or category), so the result always agrees with what was typed
+    const nameHit = (e: CatalogEntry) => { const t = q.trim().toLowerCase(); return [e.name, e.type].some((x) => x.toLowerCase().includes(t)); };
+    const f = cat.filter((e) => (q.trim() ? nameHit(e) : matches(e, q)) && fits(e.type)).map((e) => e.type);
     const out: { head?: string; type?: string }[] = [];
     if (!q) {
       const fav = favorites.get().filter((t) => all.includes(t)); if (fav.length) { out.push({ head: "★ お気に入り / Favourites" }); fav.forEach((type) => out.push({ type })); }

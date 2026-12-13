@@ -392,6 +392,9 @@ await guard("context-menu-type-to-search", async () => {
     await input.pressSequentially("erout", { delay: 30 }); await p.waitForTimeout(150);
     const first = await dlg.locator("button").first().innerText(); if (!/reroute/i.test(first)) fail(`the best match should be first, found "${first}"`);
     if (!(await dlg.locator("button b").count())) fail("the matching letters should be highlighted");
+    await input.fill("h"); await p.waitForTimeout(150);
+    const names = await dlg.locator("button").allInnerTexts(); const bad = names.filter((n) => !/h/i.test(n));
+    if (bad.length) fail(`typing "h" listed names without an "h": ${bad.slice(0, 4).join(", ")}`);
   }
   await p.close();
 });
