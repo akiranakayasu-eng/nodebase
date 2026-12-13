@@ -3,6 +3,14 @@
 //   panels.get(kind) -> { title, mount(container, ctx) -> dispose }, ctx = { kind, area, tabId } (tabId is null for version 1 layouts)   (docs/spec/embedding.md section 2)
 
 /** Path of every area ("" is the root, then 'a'/'b' per split), in reading order. Pure. */
+/** Where in an area a dragged tab would land: the nearest edge when the pointer is within 25% of it, else the centre. Pure. */
+export function dropZone(rect, x, y) {
+  const fx = (x - rect.left) / rect.width, fy = (y - rect.top) / rect.height;
+  const d = [['left', fx], ['right', 1 - fx], ['top', fy], ['bottom', 1 - fy]].sort((p, q) => p[1] - q[1])[0];
+  return d[1] < 0.25 ? d[0] : 'center';
+}
+const ZONE_OP = { left: ['h', 'before'], right: ['h', 'after'], top: ['v', 'before'], bottom: ['v', 'after'] };
+
 export function areaPaths(node, path = '') {
   return node.axis ? [...areaPaths(node.a, path + 'a'), ...areaPaths(node.b, path + 'b')] : [path];
 }
@@ -16,6 +24,12 @@ export function nodeAt(node, path) {
 export function ratioFromDrag(pos, start, size) {
   const r = (pos - start) / size;
   return Math.min(0.95, Math.max(0.05, r));
+}
+
+/** Keep both sides of a dragged divider at least minA / minB pixels; when they cannot both fit, fall back to 0.05-0.95. Pure. */
+export function clampRatio(ratio, size, minA, minB) {
+  if (!(size > 0) || minA + minB >= size) return Math.min(0.95, Math.max(0.05, ratio));
+  return Math.min(1 - minB / size, Math.max(minA / size, ratio));
 }
 
 /**
@@ -64,9 +78,63 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   const iconOf = (kind) => panels.get(kind)?.icon ?? '\u25a1';
   const option = (label, value) => Object.assign(el('option', '', label), { value });
 
+  let dropBand;
   function clearDropMarker() {
     if (dropMarker) delete dropMarker.dataset.drop;
     dropMarker = undefined;
+    if (dropBand) { dropBand.remove?.(); dropBand = undefined; }
+  }
+  // Translucent band that shows where a dragged tab would land: half the area for an edge, the whole area for the centre.
+  function showBand(host, zone) {
+    if (dropBand && dropBand.parentNode !== host) { dropBand.remove?.(); dropBand = undefined; }
+    if (!dropBand) { dropBand = el('div', 'uw-dropband'); host.append(dropBand); }
+    const r = { left: [0, 0, 50, 100], right: [50, 0, 50, 100], top: [0, 0, 100, 50], bottom: [0, 50, 100, 50], center: [0, 0, 100, 100], between: [0, 0, 100, 100] }[zone];
+    dropBand.dataset.zone = zone;
+    Object.assign(dropBand.style, { left: r[0] + '%', top: r[1] + '%', width: r[2] + '%', height: r[3] + '%' });
+  }
+  // The whole area accepts a dragged tab: edge = new area beside it, centre = the tab joins this area.
+  function allowAreaDrop(box, path, a) {
+    box.ondragover = (ev) => {
+      if (!draggedTab) return;
+      ev.preventDefault();
+      ev.dataTransfer.dropEffect = 'move';
+      const zone = dropZone(box.getBoundingClientRect(), ev.clientX, ev.clientY);
+      if (dropMarker) delete dropMarker.dataset.drop;
+      dropMarker = undefined;
+      showBand(box, zone);
+    };
+    box.ondragleave = (ev) => { if (!box.contains(ev.relatedTarget)) clearDropMarker(); };
+    box.ondrop = (ev) => {
+      if (!draggedTab) return;
+      ev.preventDefault();
+      const { path: from, index: tab } = draggedTab;
+      const zone = dropZone(box.getBoundingClientRect(), ev.clientX, ev.clientY);
+      endDrag();
+      if (zone === 'center') { if (from !== path) apply({ type: 'moveTab', from, tab, to: path, index: a.tabs.length }); return; }
+      const [axis, side] = ZONE_OP[zone];
+      apply({ type: 'dropTab', from, tab, to: path, axis, ratio: 0.5, ...(side === 'before' ? { side } : {}) });
+    };
+  }
+  // A divider accepts a dragged tab too: it becomes a new area between the two neighbours.
+  function allowDividerDrop(bar, axis, path) {
+    let leaf = path + 'b';
+    const first = () => { let q = leaf; for (;;) { const nd = nodeAt(layout.root, q); if (!nd) return null; if (!nd.axis) return q; q += 'a'; } };
+    bar.ondragover = (ev) => {
+      if (!draggedTab) return;
+      ev.preventDefault(); ev.stopPropagation();
+      ev.dataTransfer.dropEffect = 'move';
+      clearDropMarker();
+      dropMarker = bar; bar.dataset.drop = 'between';
+    };
+    bar.ondragleave = () => { if (dropMarker === bar) clearDropMarker(); };
+    bar.ondrop = (ev) => {
+      if (!draggedTab) return;
+      ev.preventDefault(); ev.stopPropagation();
+      const { path: from, index: tab } = draggedTab;
+      endDrag();
+      const to = first();
+      if (to) apply({ type: 'dropTab', from, tab, to, axis, ratio: 0.5, side: 'before' });
+    };
   }
 
   function endDrag() {
@@ -203,19 +271,27 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       const kindPick = picker('uw-add', 'どのパネルを追加する？', 'Which panel?', (kind) => apply(side === 'before'
         ? { type: 'split', area: path, axis, ratio: 0.5, kind, side }
         : { type: 'split', area: path, axis, ratio: 0.5, kind }));
-      for (const kind of kinds) kindPick.append(option(title(kind), kind));
+      const inUse = (kind) => areaPaths(layout.root).some((q) => nodeAt(layout.root, q).tabs.some((t) => kindOf(t) === kind));
+      for (const kind of kinds) {
+        const def = registry.find((d) => d.kind === kind) || {};
+        const full = def.maxInstances === 1 && inUse(kind);
+        const o = option(full ? `${title(kind)}（すでに開いています / already open）` : title(kind), kind);
+        if (full) o.disabled = true;
+        kindPick.append(o);
+      }
       kindPick.hidden = true;
+      // one row: the label, then 4 arrow buttons (right, left, below, above); pick a direction, then the panel type
+      const r = el('div', 'uw-row uw-adddirs');
+      r.append(el('span', 'uw-ico', '\uff0b'), el('span', 'uw-adddirs-label', 'パネルを追加 / Add panel'));
       for (const [ax, sd, icon, ja, en] of DIRS) {
-        const r = row(icon);
-        const b = el('button', `${cls(ax, sd)} uw-act`);
+        const b = el('button', `${cls(ax, sd)} uw-act uw-dir`, icon);
         b.type = 'button';
-        b.append(el('span', 'uw-ja', ja), el('span', 'uw-en', en));
         named(b, ja, en);
         b.disabled = kinds.length === 0;
         b.onclick = () => { axis = ax; side = sd; kindPick.hidden = false; kindPick.focus?.(); };
         r.append(b);
-        into.append(r);
       }
+      into.append(r);
       const pickRow = el('div', 'uw-row uw-pick');
       pickRow.append(kindPick);
       into.append(pickRow);
@@ -239,6 +315,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       // the header menu: panel type list, then add / split-out
       controls.append(el('div', 'uw-head', 'パネルの種類 / Panel type'));
       const current = kindOf(a.tabs[a.active]);
+      const where = (kind) => areaPaths(layout.root).find((q) => q !== path && nodeAt(layout.root, q).tabs.some((t) => kindOf(t) === kind));
       for (const kind of kinds.length ? registry.map((d) => d.kind) : []) {
         const r = row(iconOf(kind));
         const b = el('button', 'uw-kindrow uw-act');
@@ -247,29 +324,28 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
         b.append(el('span', 'uw-ja', title(kind)), el('span', 'uw-en', kind));
         const op = { type: 'setKind', area: path, index: a.active, kind };
         const allowed = kind === current || (core.canLayoutOp ? core.canLayoutOp({ layout, registry, op }) : true);
-        b.disabled = !allowed;
-        if (!allowed) b.title = '使えません: 核が拒否します（必須・上限など）/ Not available: refused by the core (required or at its limit)';
+        let note = '';
+        let run = op;
         if (kind === current) b.setAttribute('aria-current', 'true');
-        b.onclick = () => apply(op);
+        else if (!allowed) {
+          // the kind is in use somewhere else and may only exist once: swap places with that area when both hold one panel
+          const other = where(kind);
+          const swapOp = other && { type: 'swap', a: path, b: other };
+          if (other && a.tabs.length === 1 && nodeAt(layout.root, other).tabs.length === 1 && core.canLayoutOp?.({ layout, registry, op: swapOp }) !== false) {
+            run = swapOp; note = '使用中: 入れ替える / In use: swap places';
+          } else if (other) note = '別の領域で使用中 / In use in another area';
+          else note = 'このパネルは必要数が決まっていて変えられません / Required, cannot change';
+        }
+        const refused = !allowed && run === op;
+        b.disabled = refused;
+        if (note) { b.append(el('span', 'uw-why', note)); b.title = note; }
+        b.onclick = () => apply(run);
         r.append(b);
         controls.append(r);
       }
-      controls.append(el('div', 'uw-sep'));
-      addRows(controls);
-      if (a.tabs.length > 1) { controls.append(el('div', 'uw-sep')); splitOutRows(controls); }
     } else {
     addRows(controls);
     splitOutRows(controls);
-    // Change the open panel's kind in place (the header menu does the same with a list).
-    if (kinds.length > 0 && a.tabs.length > 0) {
-      const r = row('\u21bb');
-      const sw = picker('uw-kind', 'このパネルの種類を変える', 'Change panel type…', (kind) => apply({ type: 'setKind', area: path, index: a.active, kind }));
-      for (const kind of kinds) sw.append(option(title(kind), kind));
-      r.append(sw);
-      controls.append(r);
-    }
-
-
     const sibling = path.slice(0, -1) + (path.endsWith('a') ? 'b' : 'a');
     if (path && paths.includes(sibling)) {
       controls.append(action('uw-join', '\u29c9', '隣と結合', 'Join with neighbour', { type: 'join', keep: path, remove: sibling }).r);
@@ -290,7 +366,16 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       : action('uw-collapse', '\u25be', '折りたたむ', 'Collapse', { type: 'setCollapsed', area: path, collapsed: true });
     col.b.setAttribute('aria-expanded', String(!a.collapsed));
     controls.append(col.r);
-    controls.append(action('uw-close', '\u2715', 'このパネルを閉じる', 'Close this panel', { type: 'close', area: path }).r);
+    {
+      const closeOp = { type: 'close', area: path };
+      const c = action('uw-close', '\u2715', 'このパネルを閉じる', 'Close this panel', closeOp);
+      if (core.canLayoutOp && !core.canLayoutOp({ layout, registry, op: closeOp })) {
+        const k = title(kindOf(a.tabs[a.active]));
+        const why = `「${k}」は必要なので閉じられません / "${k}" is required, so it cannot be closed`;
+        c.b.disabled = true; c.b.title = why; c.b.append(el('span', 'uw-why', why));
+      }
+      controls.append(c.r);
+    }
     for (const item of extraItems) {
       const r = row(item.icon || '\u2022');
       const b = el('button', `uw-extra uw-extra-${item.id} uw-act`);
@@ -324,6 +409,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
 
   function drawArea(a, path, wanted, paths, kinds) {
     const box = el('div', 'uw-area'); box.dataset.path = path;
+    allowAreaDrop(box, path, a);
     const bar = el('div', 'uw-tabs');
     bar.append(...(a.tabs.length ? [drawControls(a, path, paths, kinds, 'header')] : []), drawTabs(a, path), drawControls(a, path, paths, kinds));
     const body = el('div', 'uw-body');
@@ -348,20 +434,41 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     return box;
   }
 
+  // Smallest size (px) of a subtree along an axis: the registry minSize of its panels, at least enough for a tab row and the menu buttons.
+  const MIN_PX = 96;
+  function minAlong(node, axis) {
+    if (!node.axis) {
+      let m = MIN_PX;
+      for (const t of node.tabs) {
+        const d = registry.find((x) => x.kind === kindOf(t));
+        const v = d?.minSize?.[axis === 'h' ? 'w' : 'h'];
+        if (typeof v === 'number' && v > m) m = v;
+      }
+      return m;
+    }
+    const x = minAlong(node.a, axis), y = minAlong(node.b, axis);
+    return node.axis === axis ? x + y : Math.max(x, y);
+  }
+
   function drawNode(n, path, wanted, paths, kinds) {
     if (!n.axis) return drawArea(n, path, wanted, paths, kinds);
     const wrap = el('div', 'uw-split ' + (n.axis === 'h' ? 'uw-flow-h' : 'uw-flow-v'));
     wrap.style.display = 'flex'; wrap.style.flexDirection = n.axis === 'h' ? 'row' : 'column';
     const a = drawNode(n.a, path + 'a', wanted, paths, kinds);
     const b = drawNode(n.b, path + 'b', wanted, paths, kinds);
-    a.style.flex = `${n.ratio} 1 0`; b.style.flex = `${1 - n.ratio} 1 0`;
+    // a folded area shrinks to its tab row (its height, or its width in a side-by-side split); the other side takes the rest
+    const flexOf = (node, share) => (!node.axis && node.collapsed ? '0 0 auto' : `${share} 1 0`);
+    a.style.flex = flexOf(n.a, n.ratio); b.style.flex = flexOf(n.b, 1 - n.ratio);
     const bar = el('div', 'uw-divider ' + n.axis); bar.dataset.path = path;
+    allowDividerDrop(bar, n.axis, path);
     bar.onpointerdown = (ev) => {
       try { bar.setPointerCapture?.(ev.pointerId); } catch {}
       ev.preventDefault?.();
       const r = wrap.getBoundingClientRect();
       const move = (e) => {
-        const ratio = n.axis === 'h' ? ratioFromDrag(e.clientX, r.left, r.width) : ratioFromDrag(e.clientY, r.top, r.height);
+        const size = n.axis === 'h' ? r.width : r.height;
+        const raw = n.axis === 'h' ? ratioFromDrag(e.clientX, r.left, r.width) : ratioFromDrag(e.clientY, r.top, r.height);
+        const ratio = clampRatio(raw, size, minAlong(n.a, n.axis), minAlong(n.b, n.axis));
         a.style.flex = `${ratio} 1 0`; b.style.flex = `${1 - ratio} 1 0`; bar._ratio = ratio;
       };
       const up = () => { doc.removeEventListener('pointermove', move); doc.removeEventListener('pointerup', up); doc.removeEventListener('pointercancel', up); if (bar._ratio != null) apply({ type: 'resize', split: path, ratio: bar._ratio }); };
