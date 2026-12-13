@@ -8,7 +8,7 @@ const KEY = "nodebase-view-prefs", OLD_MINIMAP = "nodebase-minimap";
 const defaults: ViewPrefs = { minimap: true, grid: true, gridSize: 20, snap: true };
 function load(): ViewPrefs {
   let p = { ...defaults };
-  try { const raw = localStorage.getItem(KEY); if (raw) p = { ...p, ...JSON.parse(raw) }; const m = localStorage.getItem(OLD_MINIMAP); if (!raw && m) p.minimap = m !== "off"; } catch { /* private mode */ }
+  try { const raw = localStorage.getItem(KEY); const saved = raw ? JSON.parse(raw) : {}; p = { ...p, ...saved }; const m = localStorage.getItem(OLD_MINIMAP); if (!("minimap" in saved) && m) p.minimap = m !== "off"; } catch { /* private mode */ }
   if (!GRID_SIZES.includes(p.gridSize as never)) p.gridSize = defaults.gridSize;
   return p;
 }
