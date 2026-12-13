@@ -315,7 +315,7 @@ await guard("minimap-toggle-and-multi-timeline", async () => {
   await click(p, "a"); if (await p.getByTestId("scope-row").count()) fail("one selected node shows several Timeline rows");
   await keys(p, "Control+a"); await p.waitForTimeout(300); const rows = await p.getByTestId("scope-row").count();
   if (rows < 2 || rows > 8) fail(`Timeline rows with all selected: ${rows} (expected 2..8)`);
-  await p.getByTestId("scope-row").first().getByRole("button").first().click(); await p.waitForTimeout(150);
+  await p.getByTestId("scope-row").first().getByRole("button").first().evaluate((b) => b.click()); await p.waitForTimeout(150); if ((await p.getByTestId("scope-row").first().getByRole("button").first().getAttribute("aria-expanded")) !== "false") fail("the row did not fold");
   if ((await p.getByTestId("scope-row").first().getAttribute("data-testid")) !== "scope-row") fail("row vanished");
   // load: frames per second with 1, 4 and 8 rows (printed, informational; fails only if the page nearly freezes)
   const fps = async () => p.evaluate(() => new Promise((res) => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 1500) requestAnimationFrame(f); else res(Math.round((n * 1000) / (performance.now() - t0))); }; requestAnimationFrame(f); }));
