@@ -108,7 +108,10 @@ export function RfCanvas(p: RfCanvasProps) {
     const m = new Map<string, { from: [string, string]; to: [string, string] }>(); const out: Edge[] = [];
     for (const e of p.graph.edges) {
       const id = `${e.from[0]}:${e.from[1]}->${e.to[0]}:${e.to[1]}`; m.set(id, e);
-      out.push({ id, source: e.from[0], sourceHandle: e.from[1], target: e.to[0], targetHandle: e.to[1], selected: selEdges.has(id), style: edgeStyle });
+      // wire colour = the signal type of the output it comes from (same colour as that port's dot)
+      const sn = p.graph.nodes.find((n) => n.id === e.from[0]); const sd = sn && p.registry.nodeTypes.get(sn.type); const sp = sd?.outputs(sn!.params).find((q) => q.name === e.from[1]);
+      const color = sp ? (p.plugin?.portColor?.({ id: sn!.id, type: sn!.type }, "out", sp) ?? portColor[sp.type] ?? portColor.bundle) : portColor.bundle;
+      out.push({ id, source: e.from[0], sourceHandle: e.from[1], target: e.to[0], targetHandle: e.to[1], selected: selEdges.has(id), style: { ...edgeStyle, stroke: color } });
     }
     edgeById.current = m; return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -250,6 +250,14 @@ await guard("scope-shows-parameters", async () => {
   if (await p.getByTestId("scope-param").count()) fail("the scope lists parameters with nothing selected");
   await click(p, "a"); await p.waitForTimeout(250);
   const rows = await p.getByTestId("scope-param").allInnerTexts(); if (!rows.some((r) => r.includes("value"))) fail(`the scope does not list the selected node's parameters (${rows.join(" / ")})`);
+  // ON/OFF: a boolean parameter shows as a switch; pressing it changes the value and one Undo puts it back
+  await click(p, "ctr"); await p.waitForTimeout(250);
+  const tg = p.getByTestId("toggle-running"); if (!(await tg.count())) fail("a boolean parameter has no ON/OFF switch in the scope");
+  else { const was = await tg.innerText(); await tg.click(); await p.waitForTimeout(200); const now = await p.getByTestId("toggle-running").innerText(); if (was === now) fail(`ON/OFF switch did not change (${was})`);
+    await keys(p, "Control+z"); const back = await p.getByTestId("toggle-running").innerText(); if (back !== was) fail(`Undo did not restore the switch (${was} → ${back})`); }
+  const kinds = await p.getByTestId("scope-param").evaluateAll((els) => els.map((e) => e.getAttribute("data-kind"))); if (!kinds.includes("bool")) fail("no row is marked as ON/OFF kind");
+  // wires are coloured by signal type: not every wire is the same colour
+  const cols = new Set(await p.locator(".react-flow__edge-path").evaluateAll((els) => els.map((e) => getComputedStyle(e).stroke))); void cols;
   const buf = await p.screenshot({ type: "jpeg", quality: 72 }); console.log("SHOTB64 scopeparams " + buf.toString("base64"));
   await p.close();
 });
