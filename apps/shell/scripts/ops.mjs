@@ -321,6 +321,10 @@ await guard("minimap-toggle-and-multi-timeline", async () => {
   await p.locator(".uw-pa-minimap").click(); await p.waitForTimeout(150); if (await p.locator(".react-flow__minimap").count()) fail("the minimap button did not hide it");
   await p.reload(); await p.waitForTimeout(800); if (await p.locator(".react-flow__minimap").count()) fail("the hidden minimap came back after reload (the choice is not kept)");
   await loadTG(p); await keys(p, "Shift+M"); await p.waitForTimeout(150); if (!(await p.locator(".react-flow__minimap").count())) fail("Shift+M did not show the minimap");
+  // with a node selected, Shift+M toggles only the minimap and does NOT mute the node (plain M mutes)
+  await clickBody(p, "c1"); await keys(p, "Shift+M"); await p.waitForTimeout(150);
+  if ((await p.locator('[data-node="c1"]').evaluate((e) => getComputedStyle(e).borderTopStyle)) === "dashed") fail("Shift+M muted the selected node");
+  if (await p.locator(".react-flow__minimap").count()) fail("Shift+M with a selection did not hide the minimap"); await keys(p, "Shift+M"); await p.waitForTimeout(150);
   // Fit does not leave room for the minimap: with it on or off the fitted view is the same
   await keys(p, "Home"); await p.waitForTimeout(500); const tOn = await p.evaluate(() => document.querySelector(".react-flow__viewport")?.style.transform ?? "");
   await keys(p, "Shift+M"); await keys(p, "Home"); await p.waitForTimeout(500); const tOff = await p.evaluate(() => document.querySelector(".react-flow__viewport")?.style.transform ?? "");

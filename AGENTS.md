@@ -5,7 +5,7 @@
 ## 日本語
 - 日本語・英語どちらでも可。公開向け文書は和英併記。
 - 触ってよいのは Issue に書かれたファイルだけ。他のディレクトリは変更しない。
-- コマンド: `npm ci`、`npm test`、`npm run typecheck`、`tools/check-base-neutral.sh`、`tools/check-tokens.sh`（見た目の直書きを増やさない）。
+- コマンド: `npm install`、`npm test`、`npm run typecheck`、`tools/check-base-neutral.sh`、`tools/check-tokens.sh`（見た目の直書きを増やさない）。
 - 合格条件は Issue に書かれたテストが通ること。
 
 ### 絶対ルール: 基盤とアプリの境界（2026-12-11 Akira さん決定、例外なし）
@@ -21,7 +21,7 @@ nodebase と ui-core は、今後つくる各アプリに**パッケージとし
 ## English
 - Japanese or English is fine. Public-facing docs are bilingual.
 - Touch only the files named in the Issue; change no other directory.
-- Commands: `npm ci`, `npm test`, `npm run typecheck`, `tools/check-base-neutral.sh`, `tools/check-tokens.sh` (no new hard-coded look values).
+- Commands: `npm install`, `npm test`, `npm run typecheck`, `tools/check-base-neutral.sh`, `tools/check-tokens.sh` (no new hard-coded look values).
 - Acceptance: the tests named in the Issue pass.
 
 ### Hard rule: base vs. apps (Akira, 2026-12-11, no exceptions)

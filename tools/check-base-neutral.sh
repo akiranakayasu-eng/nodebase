@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.." || exit 1
 BAD='actuator|soft-actuator|lighting|syncplayer|sync-player|syncmapper|paperforge|typeset|miseru|DMX|sACN|GDTF|tentacle'
 BASE='packages/core packages/ui-model packages/ui packages/std'
 fail=0
-hits=$(grep -rniE "$BAD" $BASE --include='*.ts' --include='*.tsx' --include='*.json' --include='*.mjs' --exclude-dir=node_modules)
+hits=$(grep -rniE "$BAD" $BASE --include='*.ts' --include='*.tsx' --include='*.json' --include='*.mjs' --include='*.md' --include='*.css' --include='*.html' --exclude-dir=node_modules)
 if [ -n "$hits" ]; then echo "$hits"; echo "NG: app-specific words in the base"; fail=1; fi
 imp=$(grep -rnE "from ['\"][^'\"]*(packages/(actuator|lighting|syncplayer|paperforge)|@nodebase/(actuator|lighting|syncplayer|paperforge))" $BASE --include='*.ts' --include='*.tsx' --exclude-dir=node_modules)
 if [ -n "$imp" ]; then echo "$imp"; echo "NG: the base imports an app package"; fail=1; fi
