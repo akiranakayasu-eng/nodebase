@@ -233,7 +233,7 @@ await guard("copy-paste-duplicate-menu-keys", async () => {
   const cv = await p.getByTestId("node-canvas").boundingBox(); await p.mouse.click(cv.x + cv.width - 230, cv.y + cv.height - 40);
   await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor();
   const heads = await p.getByRole("dialog").locator("div").allInnerTexts(); if (heads.filter((h) => h.trim() && !h.includes("\n")).length < 2) fail("add menu shows no category headings");
-  const before = await nodeCount(p); await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("Enter"); await p.waitForTimeout(150); await p.keyboard.press("Enter"); await p.waitForTimeout(200); // pick, then place
+  const before = await nodeCount(p); await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("Enter"); await p.waitForTimeout(150); await p.mouse.move(cv.x + cv.width - 120, cv.y + cv.height - 120, { steps: 4 }); await p.keyboard.press("Enter"); await p.waitForTimeout(200); // pick, move away from the menu spot, place
   if (await nodeCount(p) !== before + 1) fail("ArrowDown ×2 + Enter did not add one node");
   const added = (await p.locator("[data-node]").evaluateAll((els) => els.map((e) => e.getAttribute("data-node")))).length; void added;
   await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor();
