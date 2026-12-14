@@ -1,7 +1,7 @@
 import { langOf, pick } from './lang.js';
 // Command palette: a search box over a list of commands (type, ↑↓, Enter, Esc). App-neutral: the host supplies the commands.
 // createCommandPalette({ doc, commands, keys? }) -> { open(), close(), destroy() }
-//   commands(): [{ id, label, hint?, disabled? , run() }] — called each time the palette opens, so availability is current.
+//   commands(): [{ id, label, hint?, keys?, disabled? , run() }] — called each time the palette opens, so availability is current.
 //   keys (default true): Ctrl/Cmd+Shift+P, Ctrl/Cmd+K, Ctrl/Cmd+P and F3 open it.
 
 /** Rank commands for a query. Every space-separated term must appear (case-insensitive) in label, id or hint; earlier matches first. Pure. */
@@ -10,7 +10,7 @@ export function searchCommands(list, query) {
   if (!terms.length) return list.slice();
   const scored = [];
   list.forEach((c, i) => {
-    const hay = `${c.label} ${c.id} ${c.hint || ''}`.toLowerCase();
+    const hay = `${c.label} ${c.id} ${c.hint || ''} ${c.keys || ''}`.toLowerCase();
     let score = 0;
     for (const t of terms) {
       const at = hay.indexOf(t);
@@ -49,6 +49,7 @@ export function createCommandPalette({ doc, commands, keys = true, placeholder }
         const li = el('li', 'uw-palette-item'); li.setAttribute('role', 'option');
         li.setAttribute('aria-selected', String(i === sel)); if (c.disabled) li.setAttribute('aria-disabled', 'true');
         li.append(el('span', 'uw-palette-label', c.label), el('span', 'uw-palette-hint', c.hint || ''));
+        if (c.keys) li.append(el('kbd', 'uw-palette-keys', c.keys));
         li.onclick = () => run(c);
         list.append(li);
       });
