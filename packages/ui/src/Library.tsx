@@ -19,7 +19,7 @@ export function Library({ graph, registry }: { graph: Graph; registry: Registry;
     <div key={key} style={{ display: "flex", alignItems: "center", paddingLeft: 12 + depth * 14, paddingRight: 8 }}>
       <button draggable onDragStart={(ev) => { rememberRecent(e.type); ev.dataTransfer.setData("application/x-nodebase-type", e.type); ev.dataTransfer.effectAllowed = "copy"; }}
         title={tr(`${e.type}: キャンバスへドラッグして追加`, `${e.type}: drag onto the canvas to add`)}
-        style={{ flex: 1, textAlign: "left", padding: "var(--nb-space-1) 0", background: "none", border: "none", color: "var(--nb-fg)", cursor: "grab", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.name}</button>
+        style={{ flex: 1, textAlign: "left", padding: "var(--nb-space-1) var(--nb-space-2)", minHeight: "var(--nb-space-5)", margin: "var(--nb-border-w) 0", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "var(--nb-fg)", cursor: "grab", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.name}</button>
       <span role="checkbox" aria-checked={favs.includes(e.type)} tabIndex={0} data-testid="fav-toggle" title={favs.includes(e.type) ? tr("お気に入りから外す", "Remove from favourites") : tr("お気に入りに入れる", "Add to favourites")}
         onClick={() => toggleFavorite(e.type)} onKeyDown={(k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); toggleFavorite(e.type); } }}
         style={{ cursor: "pointer", color: favs.includes(e.type) ? "var(--nb-accent)" : "var(--nb-muted)", padding: "0 var(--nb-space-1)" }}>{favs.includes(e.type) ? "★" : "☆"}</span>
