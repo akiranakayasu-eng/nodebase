@@ -2,6 +2,7 @@ import type { GdtfMode } from "../../gdtf/src/types";
 import { makeFixtureNodeType } from "./fixtureNode";
 import { universeNodeType } from "./universeNode";
 import { stagePanel } from "./stagePanel";
+import { makeFixturesPanel } from "./fixturesPanel";
 import type { Plugin, PluginHost } from "./types";
 
 export function createLightingPlugin(): Plugin {
@@ -11,6 +12,7 @@ export function createLightingPlugin(): Plugin {
     register(host: PluginHost) {
       host.registerNodeType(universeNodeType);
       host.registerPanel(stagePanel);
+      host.registerPanel(makeFixturesPanel(host));
     },
   };
 }
