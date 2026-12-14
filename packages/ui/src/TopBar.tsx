@@ -1,3 +1,4 @@
+import { Fixed } from "./Controls";
 import { tr, getLang, setLang, useLang } from "./i18n";
 import type { createHost } from "../../core/src";
 import { layoutPx } from "./theme";
@@ -22,7 +23,7 @@ export function TopBar({ onUndo, onRedo, extra, host, mode, onSave, onOpen, runn
         style={{ whiteSpace: "nowrap", padding: "var(--nb-space-2) var(--nb-space-3)", color: mode === m.id ? "var(--nb-on-accent)" : "var(--nb-fg)", background: mode === m.id ? "var(--nb-accent)" : "transparent", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{m.label}</button>)}
       {onUndo && <button aria-label="元に戻す / Undo" title="元に戻す / Undo (Ctrl+Z)" onClick={onUndo} style={btn}>↶</button>}
       {onRedo && <button aria-label="やり直す / Redo" title="やり直す / Redo (Ctrl+Shift+Z)" onClick={onRedo} style={btn}>↷</button>}
-      {onToggle && <button style={btn} onClick={onToggle} title={tr("実行 / 一時停止", "Run / Pause")}>{running ? L("⏸ 一時停止", "Pause") : L("▶ 実行", "Run")}</button>}
+      {onToggle && <button style={btn} onClick={onToggle} title={tr("実行 / 一時停止", "Run / Pause")}><Fixed all={[L("⏸ 一時停止", "Pause"), L("▶ 実行", "Run")]}>{running ? L("⏸ 一時停止", "Pause") : L("▶ 実行", "Run")}</Fixed></button>}
       {onStep && <button style={btn} onClick={onStep} title={tr("1 ステップだけ進める", "Advance one step")}>{L("⏭ 1 ステップ", "Step")}</button>}
       <div style={{ flex: 1 }} />
       {extra}

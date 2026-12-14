@@ -14,6 +14,14 @@ type Common = { testId?: string; title?: string; disabled?: boolean };
 const frame = { minHeight: "var(--nb-space-5)", padding: "0 var(--nb-space-2)", font: "inherit", cursor: "pointer", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "var(--nb-fg)", whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)" } as const;
 const raised = { background: "color-mix(in srgb, var(--nb-fg) 10%, var(--nb-panel))", boxShadow: "0 var(--nb-border-w) 0 var(--nb-line)" } as const;
 
+/** Reserves the width of the widest of `all` so a label that changes (Pause / Run) never moves its neighbours. */
+export function Fixed({ all, children }: { all: React.ReactNode[]; children: React.ReactNode }) {
+  return <span style={{ display: "inline-grid", justifyItems: "center" }}>
+    {all.map((x, i) => <span key={i} aria-hidden="true" style={{ gridArea: "1 / 1", visibility: "hidden", whiteSpace: "nowrap" }}>{x}</span>)}
+    <span style={{ gridArea: "1 / 1", whiteSpace: "nowrap" }}>{children}</span>
+  </span>;
+}
+
 export function ActionButton({ children, onClick, testId, title, disabled }: Common & { children: React.ReactNode; onClick(): void }) {
   return <button data-testid={testId} data-kind="action" title={title} disabled={disabled} onClick={onClick} style={{ ...frame, ...raised, opacity: disabled ? 0.5 : 1, cursor: disabled ? "default" : "pointer" }}>{children}</button>;
 }
@@ -38,7 +46,7 @@ export function ChoiceButton<T extends string | number>({ value, options, onChan
       onClick={() => setOpen(!open)}
       onKeyDown={(e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setOpen(true); } }}
       style={{ ...frame, ...raised, paddingRight: 0, opacity: disabled ? 0.5 : 1, cursor: disabled ? "default" : "pointer" }}>
-      {leading}<span>{cur?.label}</span>
+      {leading}<span style={{ display: "inline-grid" }}>{options.map((o) => <span key={String(o.value)} aria-hidden={o === cur ? undefined : true} style={{ gridArea: "1 / 1", visibility: o === cur ? "visible" : "hidden", whiteSpace: "nowrap" }}>{o.label}</span>)}</span>
       <span aria-hidden="true" style={{ alignSelf: "stretch", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-1)", marginLeft: "var(--nb-space-1)", borderLeft: "var(--nb-border-w) solid var(--nb-line)" }}>▾</span>
     </button>
     {open && <div role="listbox" data-testid={testId ? `${testId}-list` : undefined} style={{ position: "absolute", top: "100%", left: 0, zIndex: 70, minWidth: "100%", marginTop: "var(--nb-space-1)", padding: "var(--nb-space-1)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)" }}>

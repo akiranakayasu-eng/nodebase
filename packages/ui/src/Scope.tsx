@@ -1,5 +1,5 @@
 import { tr, useLang } from "./i18n";
-import { ActionButton, ToggleButton, ChoiceButton } from "./Controls";
+import { ActionButton, ToggleButton, ChoiceButton, Fixed } from "./Controls";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { detectPeriod, autoWindow, triggerStart, smooth, derivative } from "../../analysis/src";
 import type { DebugInfo } from "./DebugPanel";
@@ -93,25 +93,29 @@ function ScopeOne({ values, label, info, fill, wide, params = [], extra = [], on
   useEffect(() => { if (!big) return; const f = (e: KeyboardEvent) => { if (e.key === "Escape") setBig(false); }; window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, [big]);
   return (
     <div ref={rootEl} data-testid="scope" style={{ padding: "var(--nb-space-2) var(--nb-space-3)", color: "var(--nb-fg)", ...(big ? { position: "fixed", inset: "var(--nb-space-5)", zIndex: 60, background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-lg)", boxShadow: "var(--nb-shadow)", boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "auto" } : fill ? { height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "auto" } : {}) }}>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
+      <div style={{ display: "flex", alignItems: "flex-start", fontSize: 12 }}>
         <span style={{ display: "flex", alignItems: "center" }}><b>{tr("タイムライン", "Timeline")}</b>
-          {pages > 1 && <div style={{ display: "flex", gap: 4, marginLeft: 8 }}>{Array.from({ length: pages }, (_, i) => <ToggleButton key={i} testId={`legend-page-${i}`} on={pg === i} onToggle={() => setPage(i)}>{i * PAGE + 1}–{Math.min(chs, (i + 1) * PAGE)}</ToggleButton>)}</div>}
-</span><span style={{ display: "flex", gap: "var(--nb-space-2)", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
+</span>
+        <span data-testid="timeline-info" style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", flex: "1 1 0", minWidth: 0, marginLeft: "var(--nb-space-3)", marginRight: "var(--nb-space-3)" }}>
+        {pages > 1 ? <div style={{ display: "flex", gap: 4, }}>{Array.from({ length: pages }, (_, i) => <ToggleButton key={i} testId={`legend-page-${i}`} on={pg === i} onToggle={() => setPage(i)}>{i * PAGE + 1}–{Math.min(chs, (i + 1) * PAGE)}</ToggleButton>)}</div> : null}
+        <span style={{ display: "inline-block", minWidth: "18ch", whiteSpace: "nowrap", flex: "0 0 auto" }}>{per && <span data-testid="timeline-period" title={tr("検出した周期（自己相関）", "Detected period (autocorrelation)")} style={{ color: "var(--nb-muted)", fontVariantNumeric: "tabular-nums", display: "inline-block", minWidth: "18ch", whiteSpace: "nowrap" }}>T {per.seconds.toFixed(2)} s · {per.hz.toFixed(2)} Hz</span>}</span>
+        <span data-testid="scope-time" style={{ display: "flex", gap: "var(--nb-space-1)", whiteSpace: "nowrap", flex: "1 1 0", minWidth: 0, justifyContent: "flex-end" }}><span data-testid="scope-time-num" style={{ display: "inline-block", flex: "0 0 auto", minWidth: "11ch", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{sec.toFixed(2)} s</span><span title={label || undefined} style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>／ {label || "ノードを選ぶと波形が出ます / select a node"}</span></span>
+      </span>
+<span style={{ flex: "0 1 auto", display: "flex", gap: "var(--nb-space-2)", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
           <ToggleButton testId="timeline-mode" on={rec} onToggle={() => setRec(!rec)} title={tr("記録：最大 60 秒をためる（止めて読む用）。切ると、直近の窓が流れるライブ", "Record: keep up to 60 s (to stop and read). Off = Live, a scrolling window of the latest seconds")}>{tr("記録", "Record")}</ToggleButton>
-          {!rec && <>
-            <ToggleButton testId="timeline-auto" on={auto} onToggle={() => setAuto(!auto)} title={tr("自動＝周期を検出して窓の幅を合わせる（窓を選ぶと手動に切り替わる）", "Auto = detect the period and fit the window width (choosing a window switches to manual)")}>{tr("自動", "Auto")}</ToggleButton>
-            <ToggleButton testId="timeline-trigger" on={trig} onToggle={() => setTrig(!trig)} title={tr("トリガー固定：窓を立ち上がり（平均を上向きに横切る点）から始め、周期的な動きを止めて見せる（0 s = 窓の右端）", "Trigger: start the window at a rising crossing of the mean so periodic motion stands still (0 s = right edge of the window)")}>{tr("トリガー", "Trigger")}</ToggleButton>
-            <ChoiceButton testId="timeline-window" value={effWin} options={(WINS.includes(effWin) ? WINS : [...WINS, effWin].sort((a, b) => a - b)).map((w) => ({ value: w, label: `${w} s` }))} onChange={(w) => setWin(w)} title={tr("窓の幅（直近 何秒）", "Window width (latest seconds)")} />
-            {per && <span data-testid="timeline-period" title={tr("検出した周期（自己相関）", "Detected period (autocorrelation)")} style={{ color: "var(--nb-muted)", fontVariantNumeric: "tabular-nums", display: "inline-block", minWidth: "18ch", whiteSpace: "nowrap" }}>T {per.seconds.toFixed(2)} s · {per.hz.toFixed(2)} Hz</span>}
-          </>}
-          <ToggleButton testId="timeline-pause" on={paused} onToggle={() => setPaused(!paused)} title={tr("止めて読む（もう一度で再開）", "Pause to read (again to resume)")}>{paused ? tr("▶ 再開", "▶ Run") : tr("⏸ 停止", "⏸ Pause")}</ToggleButton>
+          <>
+            <ToggleButton testId="timeline-auto" disabled={rec} on={auto} onToggle={() => setAuto(!auto)} title={tr("自動＝周期を検出して窓の幅を合わせる（窓を選ぶと手動に切り替わる）", "Auto = detect the period and fit the window width (choosing a window switches to manual)")}>{tr("自動", "Auto")}</ToggleButton>
+            <ToggleButton testId="timeline-trigger" disabled={rec} on={trig} onToggle={() => setTrig(!trig)} title={tr("トリガー固定：窓を立ち上がり（平均を上向きに横切る点）から始め、周期的な動きを止めて見せる（0 s = 窓の右端）", "Trigger: start the window at a rising crossing of the mean so periodic motion stands still (0 s = right edge of the window)")}>{tr("トリガー", "Trigger")}</ToggleButton>
+            <ChoiceButton testId="timeline-window" disabled={rec} value={effWin} options={(WINS.includes(effWin) ? WINS : [...WINS, effWin].sort((a, b) => a - b)).map((w) => ({ value: w, label: `${w} s` }))} onChange={(w) => setWin(w)} title={tr("窓の幅（直近 何秒）", "Window width (latest seconds)")} />
+          </>
+          <ToggleButton testId="timeline-pause" on={paused} onToggle={() => setPaused(!paused)} title={tr("止めて読む（もう一度で再開）", "Pause to read (again to resume)")}><Fixed all={[tr("▶ 再開", "▶ Run"), tr("⏸ 停止", "⏸ Pause")]}>{paused ? tr("▶ 再開", "▶ Run") : tr("⏸ 停止", "⏸ Pause")}</Fixed></ToggleButton>
           <ChoiceButton testId="chart-transform" value={xf} options={[{ value: "raw", label: tr("生", "Raw") }, { value: "smooth", label: tr("平滑", "Smooth") }, { value: "deriv", label: "d/dt" }]} onChange={(v) => setXf(v)} title={tr("表示する値：そのまま／平滑（5 点移動平均）／微分（1 秒あたりの変化）", "What is drawn: raw / smoothed (5-sample moving average) / derivative (change per second)")} />
           <ToggleButton testId="chart-robust" on={robust} onToggle={() => setRobust(!robust)} title={tr("縦軸を外れ値に引っ張られない範囲（1〜99 %）にする", "Vertical range ignores outliers (1st–99th percentile)")}>{tr("外れ値除外", "Robust")}</ToggleButton>
           <ActionButton testId="export-csv" onClick={exportCsv} title={tr("表示中の線を CSV で保存", "Save the shown lines as CSV")}>CSV</ActionButton>
           <ActionButton testId="export-png" onClick={exportPng} title={tr("グラフを画像（PNG）で保存", "Save the chart as an image (PNG)")}>PNG</ActionButton>
           <ChoiceButton testId="chart-mode" value={mode === "heat" && !hasWide ? "overlay" : mode} options={[{ value: "overlay" as ChartMode, label: tr("重ね", "Overlay") }, { value: "stacked" as ChartMode, label: tr("積み上げ", "Stacked") }, { value: "fold" as ChartMode, label: tr("周期重ね", "Cycles") }, ...(hasWide ? [{ value: "heat" as ChartMode, label: tr("ヒートマップ", "Heat map") }] : []), { value: "spectrum" as ChartMode, label: tr("スペクトル", "Spectrum") }]} onChange={(m) => setMode(m)} title={tr("表示の種類：重ね／積み上げ（線ごとの縦軸）／周期重ね／（多 ch ならヒートマップ）／スペクトル", "View: overlay / stacked (one axis per line) / cycles / (heat map for many channels) / spectrum")} />
-          <ToggleButton testId="scope-expand" on={big} onToggle={() => setBig(!big)} title={tr("大きく表示（Esc で戻す）", "Enlarge (Esc to close)")}>{big ? "✕" : "⤢"}</ToggleButton>
-          <span data-testid="scope-time" style={{ display: "inline-flex", gap: "var(--nb-space-1)", whiteSpace: "nowrap" }}><span data-testid="scope-time-num" style={{ display: "inline-block", minWidth: "9ch", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{sec.toFixed(2)} s</span><span>／ {label || "ノードを選ぶと波形が出ます / select a node"}</span></span></span>
+          <ToggleButton testId="scope-expand" on={big} onToggle={() => setBig(!big)} title={tr("大きく表示（Esc で戻す）", "Enlarge (Esc to close)")}><Fixed all={["✕", "⤢"]}>{big ? "✕" : "⤢"}</Fixed></ToggleButton>
+</span>
       </div>
       <div style={{ display: "flex", gap: "var(--nb-space-2)", marginTop: 4, ...(fill ? { flex: "1 0 auto", minHeight: big ? 0 : 100 } : {}) }}>
         {series.length > 0 && <div data-testid="scope-legend" style={{ flex: "0 0 auto", width: legW, overflow: "auto", maxHeight: fill || big ? undefined : 160, fontSize: 11, display: "flex", flexDirection: "column", gap: 1 }}>
