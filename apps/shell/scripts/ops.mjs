@@ -43,6 +43,13 @@ const click = (p, id) => p.locator(`[data-node="${id}"]`).click({ position: { x:
 const keys = async (p, k) => { await p.keyboard.press(k); await p.waitForTimeout(120); };
 const clickBody = async (p, id) => { const c = await centre(p, id); await p.mouse.click(c.x, c.y); await p.waitForTimeout(120); };
 
+// pick "std.add" in the open add menu and wait until the node follows the pointer (CI runners differ in speed)
+async function pickAdd(p) {
+  await p.getByPlaceholder("検索 / Search", { exact: true }).fill("std.add");
+  await p.getByRole("dialog").locator("button").first().waitFor({ timeout: 4000 }).catch(() => undefined); await p.waitForTimeout(250);
+  await p.keyboard.press("Enter"); await p.getByTestId("placing-ghost").waitFor({ timeout: 4000 }).catch(() => undefined);
+}
+
 await guard("select", async () => {
   const p = await open(1440, 900); await loadTG(p);
   await clickBody(p, "c1"); if (await selCount(p) !== 1) fail(`click on the node body did not select it (${await selCount(p)} selected)`);
@@ -95,7 +102,7 @@ await guard("move-add-group", async () => {
   const c1 = await centre(p, "c1"); if (Math.abs(c1.x - c0.x - 60) > 16 || c1.x - c0.x < 40) fail(`dragging a node by its body moved it ${c1.x - c0.x}px instead of 60`);
   await keys(p, "ControlOrMeta+z"); const c2 = await centre(p, "c1"); if (Math.abs(c2.x - c0.x) > 2) fail("undo of a move did not put the node back");
   const n0 = await nodeCount(p); const cv = await p.getByTestId("node-canvas").boundingBox();
-  await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor(); await p.getByPlaceholder("検索 / Search", { exact: true }).fill("std.add"); await p.keyboard.press("Enter"); await p.waitForTimeout(150); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
+  await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor(); await pickAdd(p); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
   if (await nodeCount(p) !== n0 + 1) fail(`add from the menu: ${n0} → ${await nodeCount(p)}`);
   await keys(p, "ControlOrMeta+z"); if (await nodeCount(p) !== n0) { const d = await p.evaluate(() => ({ dialog: document.querySelectorAll('[role=dialog]').length, active: document.activeElement?.tagName })); await p.waitForTimeout(500); fail(`undo of add did not remove the node (nodes ${await nodeCount(p)}, ${JSON.stringify(d)})`); }
   await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift"); await keys(p, "ControlOrMeta+g");
@@ -361,7 +368,7 @@ await guard("place-like-blender", async () => {
   const view = async () => p.evaluate(() => (document.querySelector(".react-flow__viewport")?.getAttribute("style") ?? ""));
   const n0 = await nodeCount(p); const v0 = await view(); const cv = await p.getByTestId("node-canvas").boundingBox();
   await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor();
-  await p.getByPlaceholder("検索 / Search", { exact: true }).fill("std.add"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
+  await pickAdd(p);
   if (await nodeCount(p) !== n0) fail("the picked node must not be added until it is placed");
   if (!(await p.getByTestId("placing-ghost").count())) fail("the picked node should follow the pointer before it is placed");
   await p.mouse.move(cv.x + cv.width / 2, cv.y + cv.height - 120, { steps: 5 }); await p.waitForTimeout(100);
@@ -373,7 +380,7 @@ await guard("place-like-blender", async () => {
   // Esc cancels, right-click cancels
   for (const cancel of ["Escape", "right"]) {
     await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor();
-    await p.getByPlaceholder("検索 / Search", { exact: true }).fill("std.add"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
+    await pickAdd(p);
     if (cancel === "Escape") await p.keyboard.press("Escape"); else await p.mouse.click(cv.x + cv.width / 2, cv.y + cv.height - 120, { button: "right" });
     await p.waitForTimeout(200);
     if (await nodeCount(p) !== n0) fail(`${cancel} should cancel the placing without adding a node`);
