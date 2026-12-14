@@ -1,4 +1,5 @@
 import type { NodeTypeDef } from "./types";
+import { universeFrames } from "./sacnAdapter";
 
 const MAX_COUNT = 32;
 
@@ -11,6 +12,7 @@ function countOf(params: Record<string, unknown>): number {
 export const universeNodeType: NodeTypeDef = {
   type: "lighting.universe",
   params: [
+    { name: "universe", default: 1, min: 1, max: 63999 }, // sACN の宇宙番号 / sACN universe number
     { name: "count", default: 1, min: 1, max: MAX_COUNT },
     { name: "addresses", default: [1] },
   ],
@@ -33,5 +35,7 @@ export const universeNodeType: NodeTypeDef = {
     }
     ctx.state.errors = errors;
     ctx.outputs.slots = out;
+    const uni = Math.floor(Number(ctx.params.universe ?? 1));
+    if (Number.isInteger(uni) && uni >= 1 && uni <= 63999) universeFrames.set(uni, out);
   },
 };

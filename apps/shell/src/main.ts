@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, nativeTheme } from "electron";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 
 const filters = [{ name: "nodebase", extensions: ["nodebase.json", "json"] }];
 
@@ -28,6 +28,8 @@ type IOHandler = (payload: unknown) => void;
 let ioHandlers: Record<string, IOHandler> = {};
 function loadAppMain() {
   try {
+    const built = path.join(__dirname, "app-main.cjs"); // build 時に NODEBASE_APP_MAIN を指定したとき
+    if (existsSync(built)) { ioHandlers = (createRequire(__filename)(built) as { ioHandlers?: Record<string, IOHandler> }).ioHandlers ?? {}; return; }
     const root = app.getAppPath(); const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as { nodebaseAppMain?: string };
     if (!pkg.nodebaseAppMain) return;
     const mod = createRequire(__filename)(path.resolve(root, pkg.nodebaseAppMain)) as { ioHandlers?: Record<string, IOHandler> };

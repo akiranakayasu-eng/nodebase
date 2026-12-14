@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/ui/tsconfig.json && tsc --noEmit -p apps/shell/tsconfig.json && tsc --noEmit -p packages/output/tsconfig.json && tsc --noEmit -p apps/lighting-app/tsconfig.json",
     "build:demo": "vite build -c apps/actuator-app/demo/vite.config.ts",
     "build:shell": "npm run build -w @nodebase/shell",
-    "build:shell:lighting": "NODEBASE_APP=../lighting-app/config.ts npm run build -w @nodebase/shell"
+    "build:shell:lighting": "NODEBASE_APP=../lighting-app/config.ts NODEBASE_APP_MAIN=../lighting-app/main-io.ts npm run build -w @nodebase/shell"
   },
   "devDependencies": {
     "typescript": "^5.6.3",

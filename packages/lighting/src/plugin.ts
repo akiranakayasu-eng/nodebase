@@ -3,6 +3,7 @@ import { makeFixtureNodeType } from "./fixtureNode";
 import { universeNodeType } from "./universeNode";
 import { stagePanel } from "./stagePanel";
 import { makeFixturesPanel } from "./fixturesPanel";
+import { createSacnAdapter } from "./sacnAdapter";
 import type { Plugin, PluginHost } from "./types";
 
 export function createLightingPlugin(): Plugin {
@@ -11,6 +12,7 @@ export function createLightingPlugin(): Plugin {
     version: "0.0.1",
     register(host: PluginHost) {
       host.registerNodeType(universeNodeType);
+      host.registerIO(createSacnAdapter());
       host.registerPanel(stagePanel);
       host.registerPanel(makeFixturesPanel(host));
     },

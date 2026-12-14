@@ -1,4 +1,5 @@
 export * from "./types";
+export { createSacnAdapter, universeFrames, SACN_ADAPTER_ID, type SacnFrame } from "./sacnAdapter";
 export { makeFixtureNodeType } from "./fixtureNode";
 export { universeNodeType } from "./universeNode";
 export { createLightingPlugin, registerFixtureMode } from "./plugin";
