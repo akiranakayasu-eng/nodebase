@@ -313,7 +313,10 @@ await guard("unsaved-changes-confirm", async () => {
 
 await guard("build-version-shown", async () => {
   const p = await open(1440, 900); const t = (await p.getByTestId("build-version").first().textContent().catch(() => "")) ?? "";
-  if (!/^[0-9a-f]{7}\+? · ui-core \d+\.\d+\.\d+$/.test(t.trim()) && !/^dev\+? · ui-core \d+\.\d+\.\d+$/.test(t.trim())) fail(`the top bar does not show the build (commit · ui-core version): "${t}"`);
+  const vis = await p.getByTestId("build-version").first().isVisible().catch(() => false); const title = await p.title(); const ds = await p.evaluate(() => document.documentElement.dataset.build ?? "");
+  if (!/^[0-9a-f]{7}\+? · ui-core \d+\.\d+\.\d+$/.test(t.trim()) && !/^dev\+? · ui-core \d+\.\d+\.\d+$/.test(t.trim())) fail(`the build text (commit · ui-core version) is missing: "${t}"`);
+  if (vis || (await p.getByTestId("build-rev").count()) > 0) fail("the build is drawn in the top bar (it belongs in the OS Window menu)");
+  if (!title.startsWith("nodebase ") || ds !== t.trim()) fail(`the build is not in the window title / html data-build: "${title}" / "${ds}"`);
 });
 
 await guard("inspector-number-columns", async () => {

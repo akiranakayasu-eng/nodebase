@@ -68,7 +68,8 @@ const nodeTypes = { nb: NbNode, frame: FrameNode, userframe: UserFrame };
 const edgeStyle = { stroke: "var(--nb-accent)", strokeWidth: 2 };
 const FRAME_PAD = 24;
 /** Fit with room at the top for the "fit" button so it never covers a node. */
-const FIT = { padding: { top: `${layoutPx.fitTop}px`, right: `${layoutPx.fitSide}px`, bottom: `${layoutPx.fitSide}px`, left: `${layoutPx.fitSide}px` } } as const;
+// Equal margins on all sides so the whole graph is centred and fills the canvas (the limiting side gets only fitV / fitSide of margin).
+const FIT = { padding: { top: `${layoutPx.fitV}px`, right: `${layoutPx.fitSide}px`, bottom: `${layoutPx.fitV}px`, left: `${layoutPx.fitSide}px` } } as const;
 
 export function RfCanvas(p: RfCanvasProps) {
   useLang();
