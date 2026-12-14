@@ -19,7 +19,8 @@ nodebase と ui-core は、今後つくる各アプリに**パッケージとし
 - 仕様: `docs/integration-spec-v0.md`。
 
 ### UI の欄とボタンの規則（2026-12-14 Akira さん決定）
-- パラメータ欄は「左にラベル、同じ行の右に操作」、ラベルは短く、ラベル列の幅をそろえる。ボタンは一目でボタンと分かる見た目（地が周囲より明るい・枠・ホバー・押下・無効は薄く・主操作は強調色）。詳細と試験: `docs/ui-layout-rules.md`（LAB1・BTN1）。
+- パラメータ欄は「左にラベル、同じ行の右に操作」、ラベルは短く、ラベル列の幅をそろえる。ボタンは一目でボタンと分かる見た目（地が周囲より明るい・枠・ホバー・押下・無効は薄く・主操作は強調色）。詳細と試験: `docs/ui-layout-rules.md`（LAB1・BTN1・BTN2）。
+- 操作部品は 3 種を見た目で分ける（BTN2）: ボタン（浮いた見た目、1 回動作）／切り替え（入で強調色の塗り＋ランプ）／選択式（3 種以上。▾つき。クリックで順送り、**長押しか Alt+↓ で一覧**）。部品は `packages/ui/src/Controls.tsx`（ActionButton・ToggleButton・ChoiceButton）。素の `<button>` を新しく作らず、これを使う。
 
 ## English
 - Japanese or English is fine. Public-facing docs are bilingual.
@@ -38,7 +39,8 @@ nodebase and ui-core are bases that every future app **embeds as a package**.
 - Spec: `docs/integration-spec-v0.md`.
 
 ### UI field and button rules (Akira, 2026-12-14)
-- A parameter field is "label left, control on the right of the same row"; labels short; label column aligned. Buttons must look like buttons (lighter fill than the surroundings, border, hover, pressed, faded when disabled, accent for the main action). Details and tests: `docs/ui-layout-rules.md` (LAB1, BTN1).
+- A parameter field is "label left, control on the right of the same row"; labels short; label column aligned. Buttons must look like buttons (lighter fill than the surroundings, border, hover, pressed, faded when disabled, accent for the main action). Details and tests: `docs/ui-layout-rules.md` (LAB1, BTN1, BTN2).
+- Controls come in three looks that must be told apart (BTN2): button (raised, acts once) / toggle (accent fill + lit dot when on) / choice (three or more; ▾ tab; a click steps, **holding or Alt+↓ opens the list**). Components: `packages/ui/src/Controls.tsx` (ActionButton, ToggleButton, ChoiceButton). Do not write new bare `<button>`s; use these.
 
 ## Pro・実機での確認は画面を出さない / Do not steal the foreground (2026-12-11 Akira)
 - 日本語: 起動・動作確認は CI の実 Chromium（ヘッドレス）と、窓を出さない起動（Electron の `show:false`／オフスクリーン、または仮想ディスプレイ）で行う。Pro の前面には出さない。入れ替え直後の自動確認も窓なしでできる範囲で済ませる。前面に出すのは、Akira さんが目で見る必要がある確認の直前だけで、出す前に 1 行で伝える。理由: 確認のたびに前面に出ると Akira さんの作業の邪魔になる。

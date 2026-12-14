@@ -35,7 +35,8 @@ export function Library({ graph, registry }: { graph: Graph; registry: Registry;
       </div>
     );
   };
-  const section = (label: string, types: string[], key: string) => { const es = types.map((t) => byType.get(t)).filter((e): e is CatalogEntry => !!e && shown.includes(e)); return es.length ? <div key={key}><div style={{ padding: "var(--nb-space-2) var(--nb-space-3)", fontSize: 11, textTransform: "uppercase", color: "var(--nb-muted)" }}>{label}</div>{es.map((e) => row(e, 0, `${key}:${e.type}`))}</div> : null; };
+  const section = (label: string, types: string[], key: string) => { const es = types.map((t) => byType.get(t)).filter((e): e is CatalogEntry => !!e && shown.includes(e)); if (!es.length) return null; const path = `__${key}`; const open = searching || !closed.includes(path); // Favourites / Recent fold like folders (state remembered)
+    return <div key={key}><div role="treeitem" aria-expanded={open} tabIndex={0} data-testid={`section-${key}`} title={open ? tr("クリックで閉じる", "Click to collapse") : tr("クリックで開く", "Click to expand")} onClick={() => toggleFolder(path)} onKeyDown={(k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); toggleFolder(path); } }} style={{ padding: "var(--nb-space-2) var(--nb-space-3)", fontSize: 11, textTransform: "uppercase", color: "var(--nb-muted)", cursor: "pointer", userSelect: "none" }}>{open ? "▾" : "▸"} {label} <span style={{ fontWeight: 400 }}>({es.length})</span></div>{open && es.map((e) => row(e, 0, `${key}:${e.type}`))}</div>; };
   return (
     <div data-testid="library" style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       <div style={{ padding: "var(--nb-space-3) var(--nb-space-3)", fontWeight: 700, color: "var(--nb-fg)" }}>ノード / Nodes</div>

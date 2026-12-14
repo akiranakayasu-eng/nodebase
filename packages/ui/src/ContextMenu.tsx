@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 export interface ContextTarget { kind: "node" | "edge" | "pane"; id?: string }
 export interface ContextItem { id: string; label: string; run(): void; disabled?: boolean; reason?: string; danger?: boolean; sep?: boolean }
 
-export function ContextMenu({ items, screen, onClose, onType }: { items: ContextItem[]; screen: { x: number; y: number }; onClose(): void; onType?(ch: string): void }) {
+export function ContextMenu({ items, screen, onClose, onType, title }: { title?: string; items: ContextItem[]; screen: { x: number; y: number }; onClose(): void; onType?(ch: string): void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const down = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
@@ -14,11 +14,12 @@ export function ContextMenu({ items, screen, onClose, onType }: { items: Context
     return () => { window.removeEventListener("pointerdown", down, true); window.removeEventListener("keydown", key); };
   }, [onClose, onType]);
   // keep the menu inside the window
-  const W = 240, H = items.length * 30 + 12;
+  const W = 240, H = items.length * 30 + 12 + (title ? 28 : 0);
   const left = Math.max(4, Math.min(screen.x, window.innerWidth - W - 4)), top = Math.max(4, Math.min(screen.y, window.innerHeight - H - 4));
   return (
     <div ref={ref} role="menu" data-testid="context-menu" style={{ position: "fixed", left, top, width: W, zIndex: 50, padding: 4, background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 8, boxShadow: "var(--nb-shadow)", fontSize: 13 }}
       onContextMenu={(e) => e.preventDefault()}>
+      {title && <div data-testid="ctx-title" style={{ padding: "var(--nb-space-1) var(--nb-space-3) var(--nb-space-2)", color: "var(--nb-muted)", fontSize: "var(--nb-font-1)", borderBottom: "var(--nb-border-w) solid var(--nb-line)", marginBottom: "var(--nb-space-1)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div>}
       {items.map((it) => (
         <div key={it.id}>
           {it.sep && <div style={{ height: 1, background: "var(--nb-line)", margin: "var(--nb-space-1) 0" }} />}

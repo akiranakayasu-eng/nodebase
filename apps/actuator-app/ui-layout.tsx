@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import type { Graph, PanelDef } from "../../packages/core/src";
 import { tr, useLang, getLang } from "../../packages/ui/src/i18n";
 import { canvasActions } from "../../packages/ui/src/canvasActions";
+import { panelMin } from "../../packages/ui/src/theme";
 import type { AppSlots } from "../../packages/ui/src";
 import { toUiCoreRegistry, toHostPanels, saveLayout, loadLayout } from "./bridge";
 // @ts-expect-error plain ES modules pinned from ui-core (see vendor/ui-core/VERSION)
@@ -57,7 +58,7 @@ function Host({ graph, core, slots }: { graph: Graph; core: UiCore; slots: AppSl
   useEffect(() => { rend.current?.setLang?.(lang); }, [lang]);
   const [boxes, setBoxes] = useState<Record<string, HTMLElement[]>>({});
   const [failed, setFailed] = useState<string | null>(null);
-  const panels = useMemo(() => new Map<string, PanelDef>(SLOTS.map((k) => [k, { id: k, title: TITLES[k], icon: ICONS[k], ...(k === "canvas" ? { actions: canvasActions } : {}), slot: "side", mount: (c) => { setBoxes((b) => ({ ...b, [k]: [...(b[k] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [k]: (b[k] ?? []).filter((x) => x !== c) })); } }])), []);
+  const panels = useMemo(() => new Map<string, PanelDef>(SLOTS.map((k) => [k, { id: k, title: TITLES[k], icon: ICONS[k], minSize: { ...panelMin[k] }, ...(k === "canvas" ? { actions: canvasActions } : {}), slot: "side", mount: (c) => { setBoxes((b) => ({ ...b, [k]: [...(b[k] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [k]: (b[k] ?? []).filter((x) => x !== c) })); } }])), []);
   useEffect(() => {
     let dead = false; let r: { destroy(): void; setLayout(l: unknown): void } | undefined; let tooNew = false;
     // ui-core's autosave: the arrangement survives a reload even before any file is saved (a layout stored in the opened file wins).
