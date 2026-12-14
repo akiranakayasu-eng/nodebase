@@ -84,6 +84,7 @@ await check("TL7", "Timeline: 選び直しても記録が残る・CSV/PNG 保存
   const [d1] = await Promise.all([p.waitForEvent("download"), p.getByTestId("export-csv").click()]); const [d2] = await Promise.all([p.waitForEvent("download"), p.getByTestId("export-png").click()]);
   await p.getByTestId("chart-robust").click(); const rob = (await p.getByTestId("chart-robust").getAttribute("aria-pressed")) === "true";
   const ch = await p.getByTestId("chart").boundingBox(); await p.mouse.move(ch.x + ch.width / 2, ch.y + ch.height / 2); await p.mouse.wheel(0, -300); await p.waitForTimeout(200); const pan = await p.getByTestId("panner").count();
+  if (await p.getByTestId("chart-fit").isEnabled()) await p.getByTestId("chart-fit").click(); await p.waitForTimeout(200);
   await pickChoice(p, "chart-mode", "fold"); for (let w = 0; w < 80 && (await p.getByTestId("fold-cycle").count()) < 2; w++) await p.waitForTimeout(250); const cyc = await p.getByTestId("fold-cycle").count(); const mean = await p.getByTestId("fold-mean").count(); await p.close();
   return { ok: kept > 150 && d1.suggestedFilename().endsWith(".csv") && d2.suggestedFilename().endsWith(".png") && rob && pan === 1 && cyc >= 2 && mean >= 1, detail: `選び直し後の点 ${kept}、CSV ${d1.suggestedFilename()}、PNG ${d2.suggestedFilename()}、外れ値除外 ${rob}、帯 ${pan}、周期重ね 線 ${cyc} 平均 ${mean}` }; });
 await check("TL8", "Timeline: チャンネルが多い信号はヒートマップ、トリガー固定、縦ズーム（Shift+ホイール）、周期重ねのずれなし", async () => { const p = await open(); await pickNode(p, 0); await p.waitForTimeout(400);
