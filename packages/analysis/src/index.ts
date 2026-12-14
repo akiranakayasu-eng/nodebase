@@ -116,3 +116,48 @@ export function robustRange(vals: ArrayLike<number>, i0 = 0, i1 = vals.length - 
   const at = (q: number) => xs[Math.min(xs.length - 1, Math.max(0, Math.round(q * (xs.length - 1))))];
   const a = at(lo), b = at(hi), d = (b - a) * pad; return [a - d, b + d];
 }
+
+/** In-place radix-2 FFT (length must be a power of two). */
+export function fft(re: Float64Array, im: Float64Array): void {
+  const n = re.length; if (n & (n - 1)) throw new Error("fft: length must be a power of two");
+  for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  for (let len = 2; len <= n; len <<= 1) { const ang = (-2 * Math.PI) / len, wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let k = 0; k < len / 2; k++) { const a = i + k, b = a + len / 2, tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr; re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti; const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr; } } }
+}
+
+export interface Spectrum { /** Hz, 0 … rate/2 */ freqs: number[]; /** amplitude (a sine of amplitude 1 shows 1) */ mag: number[]; /** samples used */ n: number }
+
+/** Amplitude spectrum of the most recent `maxSamples` (rounded down to a power of two) samples: mean removed, Hann window. Null with fewer than 8 finite samples. */
+export function powerSpectrum(vals: ArrayLike<number>, rateHz: number, maxSamples = 2048): Spectrum | null {
+  let n = 8; while (n * 2 <= Math.min(maxSamples, vals.length)) n *= 2; if (vals.length < 8) return null;
+  const re = new Float64Array(n), im = new Float64Array(n); let m = 0; for (let i = 0; i < n; i++) { const v = vals[vals.length - n + i]; if (!Number.isFinite(v)) return null; re[i] = v; m += v; } m /= n;
+  let g = 0; for (let i = 0; i < n; i++) { const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n); re[i] = (re[i] - m) * w; g += w; }
+  fft(re, im);
+  const freqs: number[] = [], mag: number[] = []; for (let k = 0; k <= n / 2; k++) { freqs.push((k * rateHz) / n); mag.push(((k === 0 || k === n / 2 ? 1 : 2) * Math.hypot(re[k], im[k])) / g); }
+  return { freqs, mag, n };
+}
+
+/** Centred moving average over `win` samples (odd; the window shrinks at the ends). NaN samples are skipped. */
+export function smooth(vals: ArrayLike<number>, win: number): number[] {
+  const h = Math.max(0, Math.floor(win / 2)); const out: number[] = [];
+  for (let i = 0; i < vals.length; i++) { let s = 0, n = 0; for (let k = Math.max(0, i - h); k <= Math.min(vals.length - 1, i + h); k++) if (Number.isFinite(vals[k])) { s += vals[k]; n++; } out.push(Number.isFinite(vals[i]) && n ? s / n : NaN); }
+  return out;
+}
+
+/** Derivative per second by central differences (one-sided at the ends). */
+export function derivative(vals: ArrayLike<number>, rateHz: number): number[] {
+  const n = vals.length, out: number[] = [];
+  for (let i = 0; i < n; i++) { const a = vals[Math.max(0, i - 1)], b = vals[Math.min(n - 1, i + 1)], d = Math.min(n - 1, i + 1) - Math.max(0, i - 1); out.push(Number.isFinite(a) && Number.isFinite(b) && d ? ((b - a) / d) * rateHz : NaN); }
+  return out;
+}
+
+/** Local maxima: indices of peaks that stand at least `minProminence` above the lower of the two valleys on either side, at least `minDistance` apart (higher peak wins). Highest first. */
+export function peaks(vals: ArrayLike<number>, opts: { minProminence?: number; minDistance?: number } = {}): number[] {
+  const prom = opts.minProminence ?? 0, dist = opts.minDistance ?? 1, cand: number[] = [];
+  for (let i = 1; i < vals.length - 1; i++) if (vals[i] > vals[i - 1] && vals[i] >= vals[i + 1]) {
+    let l = i, lmin = vals[i]; for (let k = i - 1; k >= 0 && vals[k] <= vals[i]; k--) { lmin = Math.min(lmin, vals[k]); l = k; }
+    let rmin = vals[i]; for (let k = i + 1; k < vals.length && vals[k] <= vals[i]; k++) rmin = Math.min(rmin, vals[k]);
+    if (vals[i] - Math.max(lmin, rmin) >= prom) cand.push(i); void l; }
+  cand.sort((a, b) => vals[b] - vals[a]); const out: number[] = []; for (const c of cand) if (out.every((o) => Math.abs(o - c) >= dist)) out.push(c);
+  return out;
+}

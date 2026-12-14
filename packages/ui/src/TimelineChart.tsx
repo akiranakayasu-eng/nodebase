@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { tr } from "./i18n";
 import { HeatChart } from "./HeatChart";
-import { niceTicks, statsOf, foldByPeriod, robustRange } from "../../analysis/src";
+import { niceTicks, statsOf, foldByPeriod, robustRange, powerSpectrum, peaks } from "../../analysis/src";
 
 export const TICK_HZ = 44;
 /** One drawn line: its values per sample (oldest first, NaN = no sample), colour and label. `norm` = drawn normalised to its own range (a parameter among channels). */
 export interface ChartSeries { key: string; label: string; color: string; vals: number[]; unit?: string; norm?: boolean; dash?: string }
-export type ChartMode = "overlay" | "stacked" | "fold" | "heat";
+export type ChartMode = "overlay" | "stacked" | "fold" | "heat" | "spectrum";
 
 const fmt = (v: number) => (Number.isFinite(v) ? String(Number(v.toPrecision(4))) : "—");
 const M = { l: 46, r: 6, t: 4, b: 16 };
@@ -143,7 +143,36 @@ function FoldChart({ series, period, hov, setHov, robust }: { series: ChartSerie
   </div>;
 }
 
+/** Frequency view: amplitude spectrum (FFT, Hann window, mean removed) of the latest samples of each line, with its strongest peaks labelled. */
+function SpectrumChart({ series, hov, setHov }: { series: ChartSeries[]; hov: string | null; setHov(k: string | null): void }) {
+  const box = useRef<HTMLDivElement>(null); const [size, setSize] = useState({ w: 600, h: 120 });
+  useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setSize({ w: Math.max(80, el.clientWidth), h: Math.max(48, el.clientHeight) })); ro.observe(el); setSize({ w: Math.max(80, el.clientWidth), h: Math.max(48, el.clientHeight) }); return () => ro.disconnect(); }, []);
+  const pw = size.w - M.l - M.r, ph = size.h - M.t - M.b;
+  const sp = series.map((s) => ({ s, sp: powerSpectrum(s.vals, TICK_HZ) })).filter((x) => x.sp);
+  const nyq = TICK_HZ / 2; const top = Math.max(1e-9, ...sp.flatMap((x) => x.sp!.mag.slice(1))) * 1.1; // the DC bin is removed with the mean, so skip it
+  const xOf = (f: number) => M.l + (f / nyq) * pw, yOf = (v: number) => M.t + ph - 2 - (v / top) * (ph - 4);
+  const info = sp.length ? `${sp[0].sp!.n} ${tr("点", "samples")} · ${(TICK_HZ / sp[0].sp!.n).toFixed(2)} Hz/bin` : "";
+  return <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0, minHeight: 0 }}>
+    <div ref={box} data-testid="chart" style={{ position: "relative", flex: 1, minHeight: 64 }}>
+      <svg width={size.w} height={size.h} style={{ position: "absolute", inset: 0, display: "block", background: "var(--nb-bg)", borderRadius: "var(--nb-radius)" }}>
+        <rect x={M.l} y={M.t} width={Math.max(0, pw)} height={Math.max(0, ph)} fill="none" stroke="var(--nb-line)" />
+        {niceTicks(0, nyq, Math.max(2, Math.floor(pw / 70))).map((f) => <g key={f}><line x1={xOf(f)} x2={xOf(f)} y1={M.t} y2={M.t + ph} stroke="var(--nb-line)" strokeOpacity={0.5} /><text x={xOf(f)} y={size.h - 3} textAnchor="middle" fontSize={10} fill="var(--nb-muted)">{f} Hz</text></g>)}
+        {niceTicks(0, top, Math.max(2, Math.floor(ph / 28))).map((v) => <g key={v}><line x1={M.l} x2={M.l + pw} y1={yOf(v)} y2={yOf(v)} stroke="var(--nb-line)" strokeOpacity={0.5} /><text x={M.l - 4} y={yOf(v) + 3} textAnchor="end" fontSize={10} fill="var(--nb-muted)">{fmt(v)}</text></g>)}
+        <clipPath id="spec-clip"><rect x={M.l} y={M.t} width={Math.max(0, pw)} height={Math.max(0, ph)} /></clipPath>
+        <g clipPath="url(#spec-clip)">{sp.map(({ s, sp: z }) => { const m = z!.mag; const d = m.map((v, k) => `${k ? "L" : "M"}${xOf(z!.freqs[k]).toFixed(1)} ${yOf(k === 0 ? 0 : v).toFixed(1)}`).join(""); const pk = peaks(m.slice(1), { minProminence: top * 0.08, minDistance: 2 }).slice(0, 3).map((i) => i + 1);
+          return <g key={s.key} onMouseEnter={() => setHov(s.key)} onMouseLeave={() => setHov(null)}>
+            <path data-testid="spectrum-trace" data-key={s.key} d={d} fill="none" stroke={s.color} strokeWidth={hov === s.key ? 3 : 1.5} strokeDasharray={s.dash} />
+            {pk.map((i) => <g key={i} data-testid="spectrum-peak"><circle cx={xOf(z!.freqs[i])} cy={yOf(m[i])} r={3} fill={s.color} /><text x={xOf(z!.freqs[i]) + 5} y={yOf(m[i]) - 4} fontSize={10} fill={s.color}>{z!.freqs[i].toFixed(2)} Hz · {fmt(m[i])}</text></g>)}
+          </g>; })}</g>
+      </svg>
+      {sp.length === 0 && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "var(--nb-muted)", fontSize: "var(--nb-font-1)" }}>{tr("データがたまるまで待ってください（8 点以上）", "Wait for data (8 samples or more)")}</div>}
+    </div>
+    <div style={{ flex: "0 0 auto", color: "var(--nb-muted)", fontSize: "var(--nb-font-1)", marginTop: "var(--nb-space-1)" }} data-testid="spectrum-help">{tr("周波数スペクトル（FFT）：横 = 周波数、縦 = 振幅（振幅 1 の正弦波が 1）。強い山を 3 つまで表示。", "Frequency spectrum (FFT): x = frequency, y = amplitude (a sine of amplitude 1 reads 1). The three strongest peaks are labelled.")} {info}</div>
+  </div>;
+}
+
 export function TimelineChart(p: { series: ChartSeries[]; n: number; mode: ChartMode; hov: string | null; setHov(k: string | null): void; sampleDots?: boolean; help?: boolean; period?: number; robust?: boolean; wide?: Float32Array[]; span?: number }) {
+  if (p.mode === "spectrum") return <SpectrumChart series={p.series} hov={p.hov} setHov={p.setHov} />;
   if (p.mode === "heat" && p.wide && p.wide.length) return <HeatChart rows={p.wide} span={p.span ?? p.wide.length} />;
-  return p.mode === "fold" ? <FoldChart series={p.series} period={p.period} hov={p.hov} setHov={p.setHov} robust={p.robust} /> : <MeasureChart {...p} mode={p.mode === "heat" ? "overlay" : p.mode} />;
+  return p.mode === "fold" ? <FoldChart series={p.series} period={p.period} hov={p.hov} setHov={p.setHov} robust={p.robust} /> : <MeasureChart {...p} mode={p.mode === "stacked" ? "stacked" : "overlay"} />;
 }
