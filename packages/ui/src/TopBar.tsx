@@ -7,8 +7,6 @@ const modes: { id: "sim" | "device" | "both"; label: string; tip: string }[] = [
 
 /** Japanese label with an English part that is hidden when the window is narrow (the tooltip keeps both). */
 /** Short commit of this build, put in at build time by the bundler (vite `define`); "dev" when not defined. */
-declare const __BUILD_REV__: string | undefined;
-const BUILD_REV = typeof __BUILD_REV__ === "string" ? __BUILD_REV__ : "dev";
 const L = (ja: string, en: string) => <>{tr(ja, en)}</>;
 
 /** Top bar: simulation/device/both switch and an always-visible Stop All. */
@@ -18,7 +16,7 @@ export function TopBar({ onUndo, onRedo, extra, host, mode, onSave, onOpen, runn
   return (
     <div className="nb-topbar" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", padding: 8, background: "var(--nb-panel)", borderBottom: "var(--nb-border-w) solid var(--nb-line)" }}>
       <style>{`@media (max-width:${layoutPx.narrow}px){.nb-topbar .nb-en{display:none}}`}</style>
-      <span data-testid="brand" style={{ display: "inline-flex", alignItems: "center", gap: "var(--nb-space-2)", whiteSpace: "nowrap" }}><b>nodebase</b><span data-testid="build-rev" title={tr(`このビルドのコミット ${BUILD_REV}（末尾の + = 未コミットの変更あり）`, `Commit of this build: ${BUILD_REV} (a trailing + means uncommitted changes)`)} style={{ background: BUILD_REV.endsWith("+") || BUILD_REV === "dev" ? "var(--nb-warn)" : "var(--nb-accent)", color: BUILD_REV.endsWith("+") || BUILD_REV === "dev" ? "var(--nb-on-warn)" : "var(--nb-on-accent)", padding: "0 var(--nb-space-2)", borderRadius: "var(--nb-radius-sm)", fontSize: "var(--nb-font-1)", fontVariantNumeric: "tabular-nums" }}>{BUILD_REV}</span></span>
+      <span data-testid="brand" style={{ display: "inline-flex", alignItems: "center", gap: "var(--nb-space-2)", whiteSpace: "nowrap" }}><b>nodebase</b></span>
       {modes.map((m) => <button key={m.id} title={m.tip} aria-pressed={mode === m.id} onClick={() => host.send({ type: "setMode", mode: m.id })}
         style={{ whiteSpace: "nowrap", padding: "var(--nb-space-2) var(--nb-space-3)", color: mode === m.id ? "var(--nb-on-accent)" : "var(--nb-fg)", background: mode === m.id ? "var(--nb-accent)" : "transparent", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{m.label}</button>)}
       {onUndo && <button aria-label="元に戻す / Undo" title="元に戻す / Undo (Ctrl+Z)" onClick={onUndo} style={btn}>↶</button>}

@@ -28,4 +28,4 @@ export const channelPalette = ["#3ddc97", "#4aa3ff", "#e0a030", "#c77dff", "#ff7
 /** Layout measurements that are not look values: breakpoints and the room kept free around a fitted view. */
 /** Smallest size (px) a panel may be dragged to. One rule for every panel: wide enough that its labels and fields read in full. Apps pass these to the layout registry as `minSize`. */
 export const panelMin = { library: { w: 200, h: 120 }, canvas: { w: 320, h: 200 }, inspector: { w: 300, h: 120 }, scope: { w: 380, h: 150 } } as const;
-export const layoutPx = { narrow: 1200, fitTop: 56, fitSide: 24, rowFold: 28, rowOpen: 220, colName: 70, colValue: 64, portHit: 22, connectRadius: 36, ghostW: 160, ghostH: 64 } as const;
+export const layoutPx = { narrow: 1200, fitV: 28, fitSide: 24, rowFold: 28, rowOpen: 220, colName: 70, colValue: 64, portHit: 22, connectRadius: 36, ghostW: 160, ghostH: 64 } as const;

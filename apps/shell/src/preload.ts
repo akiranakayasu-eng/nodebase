@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld("nodebaseFile", {
 });
 contextBridge.exposeInMainWorld("nodebaseWindow", {
   setTheme: (theme: string): void => ipcRenderer.send("nb:theme", theme),
+  setBuild: (b: { rev: string; core: string }): void => ipcRenderer.send("nb:build", b),
 });
 // Output adapters: the renderer sends a payload to the app's handler in this process. The base does not know what the adapter does.
 contextBridge.exposeInMainWorld("nodebaseIO", {

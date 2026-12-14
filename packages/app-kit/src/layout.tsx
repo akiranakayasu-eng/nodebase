@@ -26,11 +26,18 @@ const SLOTS = ["library", "canvas", "inspector", "scope"] as const;
 const TITLES: Record<(typeof SLOTS)[number], string> = { library: "Library", canvas: "Canvas", inspector: "Inspector", scope: "Timeline" };
 const ICONS: Record<(typeof SLOTS)[number], string> = { library: "☰", canvas: "⧉", inspector: "⚙", scope: "∿" };
 
-/** Which build is running: the commit it was built from and the pinned ui-core version (shown in the top bar). */
+/** Which build is running: the commit it was built from and the pinned ui-core version. Not drawn in the top bar any more (Akira 2026-12-15):
+ *  it goes to the OS Window menu (an item you can click to copy) through `nodebaseWindow.setBuild`, to the window title, and to `<html data-build>`
+ *  (browser builds, tests). A hidden `build-version` node keeps the text readable for tests. */
 export function VersionLabel() {
   const rev = typeof __BUILD_REV__ === "string" ? __BUILD_REV__ : "dev";
   const m = /\b(\d+\.\d+\.\d+)\b/.exec(uiCoreVersionText); const core = m ? m[1] : "?";
-  return <span data-testid="build-version" title={`Build ${rev} · ui-core ${core}`} style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-1)", whiteSpace: "nowrap" }}>{rev} · ui-core {core}</span>;
+  const text = `${rev} · ui-core ${core}`;
+  useEffect(() => {
+    document.title = `nodebase ${rev}`; document.documentElement.dataset.build = text;
+    (window as unknown as { nodebaseWindow?: { setBuild?(b: { rev: string; core: string }): void } }).nodebaseWindow?.setBuild?.({ rev, core });
+  }, [rev, core]);
+  return <span data-testid="build-version" hidden>{text}</span>;
 }
 
 /** Top-bar button that puts the standard four-part arrangement back. */
