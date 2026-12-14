@@ -11,7 +11,7 @@ import { tr } from "./i18n";
  */
 
 type Common = { testId?: string; title?: string; disabled?: boolean };
-const frame = { minHeight: "var(--nb-space-5)", padding: "0 var(--nb-space-2)", font: "inherit", cursor: "pointer", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "var(--nb-fg)", whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)" } as const;
+const frame = { boxSizing: "border-box", minHeight: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", font: "inherit", cursor: "pointer", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "var(--nb-fg)", whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)" } as const;
 const raised = { background: "color-mix(in srgb, var(--nb-fg) 10%, var(--nb-panel))", boxShadow: "0 var(--nb-border-w) 0 var(--nb-line)" } as const;
 
 /** Reserves the width of the widest of `all` so a label that changes (Pause / Run) never moves its neighbours. */

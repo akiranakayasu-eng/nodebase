@@ -18,7 +18,7 @@ ipcMain.on("nb:build", (e, b: { rev?: unknown; core?: unknown }) => {
   const label = `nodebase ${rev} · ui-core ${core}`; const dirty = rev.endsWith("+") || rev === "dev";
   const tpl: Electron.MenuItemConstructorOptions[] = [
     ...(process.platform === "darwin" ? [{ role: "appMenu" } as Electron.MenuItemConstructorOptions] : []),
-    { role: "fileMenu" }, { role: "editMenu" }, { role: "viewMenu" },
+    { label: "File", submenu: [{ label: "Preferences…", click: () => BrowserWindow.getFocusedWindow()?.webContents.send("nb:prefs") }, { type: "separator" }, { role: "close" }] }, { role: "editMenu" }, { role: "viewMenu" },
     { label: "Window", submenu: [{ role: "minimize" }, { role: "zoom" }, { type: "separator" }, { label: dirty ? `${label}  (uncommitted)` : label, toolTip: "Click to copy", click: () => clipboard.writeText(label) }, { type: "separator" }, { role: "close" }] },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(tpl));
