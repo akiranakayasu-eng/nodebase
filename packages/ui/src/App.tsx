@@ -65,6 +65,8 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const groupMap = useMemo(() => expandGroupsEx(graph).outputs, [key]);
   /** Output of a node as seen by the engine (a group instance's output lives on an inner node). */
   const outOf = (id: string, port: string) => { const m = groupMap.get(id)?.[port]; return engRef.current?.output(m ? m[0] : id, m ? m[1] : port); };
+  /** The first sample of a new recording is taken at selection time, so the Timeline (channel count, pages, heat map) is right in the same frame instead of after the next tick. */
+  const seed = (id: string | undefined, port: string | undefined): number[][] => { if (!id || !port) return []; const v = outOf(id, port); return v instanceof Float32Array ? [Array.from(v.slice(0, SCOPE_MAX_CH))] : typeof v === "number" ? [[v]] : []; };
   const scopeRef = useRef<{ id?: string; port?: string; buf: number[][] }>({ buf: [] });
   // Recordings are kept per node for the last few selected nodes (they keep recording while not selected), so re-selecting a node shows what happened meanwhile.
   const keepRef = useRef(new Map<string, { id: string; port: string; buf: number[][] }>());
@@ -88,13 +90,14 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const selNode = graph.nodes.find((n) => n.id === selId);
   const selOut = selNode ? (registry.nodeTypes.get(selNode.type)?.outputs(selNode.params)[0]?.name ?? groupPorts(graph, selNode.type)?.outputs[0]) : undefined;
   for (const [k, e2] of [...keepRef.current]) if (!graph.nodes.some((n) => n.id === e2.id)) keepRef.current.delete(k);
-  if (selId && selOut) { const k = `${selId}\t${selOut}`; let e2 = keepRef.current.get(k); if (!e2) e2 = { id: selId, port: selOut, buf: [] }; keepRef.current.delete(k); keepRef.current.set(k, e2); while (keepRef.current.size > 4) keepRef.current.delete(keepRef.current.keys().next().value as string); scopeRef.current = { id: selId, port: selOut, buf: e2.buf }; }
-  else if (scopeRef.current.id !== selId || scopeRef.current.port !== selOut) scopeRef.current = { id: selId, port: selOut, buf: [] };
+  if (selId && selOut) { const k = `${selId}\t${selOut}`; let e2 = keepRef.current.get(k); if (!e2) e2 = { id: selId, port: selOut, buf: seed(selId, selOut) }; keepRef.current.delete(k); keepRef.current.set(k, e2); while (keepRef.current.size > 4) keepRef.current.delete(keepRef.current.keys().next().value as string); scopeRef.current = { id: selId, port: selOut, buf: e2.buf }; }
+  else if (scopeRef.current.id !== selId || scopeRef.current.port !== selOut) scopeRef.current = { id: selId, port: selOut, buf: seed(selId, selOut) };
+  { const wk = `${selId}\t${selOut}`; if (selId && selOut && wideRef.current.key !== wk) { wideRef.current.key = wk; const v = outOf(selId, selOut); wideRef.current.rows = v instanceof Float32Array && v.length > SCOPE_MAX_CH ? [v.slice(0, 4096)] : []; } }
   const firstOut = (n: { type: string; params: Record<string, unknown> }) => registry.nodeTypes.get(n.type)?.outputs(n.params)[0]?.name ?? groupPorts(graph, n.type)?.outputs[0];
   const multiNodes = [...selection].map((id) => graph.nodes.find((n) => n.id === id)).filter((n): n is NonNullable<typeof n> => !!n);
   const rowNodes = multiNodes.length > 1 ? multiNodes.slice(0, SCOPE_MAX_ROWS) : [];
   for (const id of [...scopesRef.current.keys()]) if (!rowNodes.some((n) => n.id === id)) scopesRef.current.delete(id);
-  for (const n of rowNodes) { const port = firstOut(n); const cur = scopesRef.current.get(n.id); if (!cur || cur.port !== port) scopesRef.current.set(n.id, { port, buf: [] }); }
+  for (const n of rowNodes) { const port = firstOut(n); const cur = scopesRef.current.get(n.id); if (!cur || cur.port !== port) scopesRef.current.set(n.id, { port, buf: seed(n.id, port) }); }
   const [log, setLog] = useState<HostEvent[]>([]);
   const host = useMemo(() => createHost(graph, engine ?? { setParam: (id, k, v) => { const n = graph.nodes.find((x) => x.id === id); if (n) n.params[k] = v; force(); }, output: (id, port) => engRef.current?.output(id, port) }, jobs), [graph, engine, jobs]);
   useEffect(() => host.api.on((e) => setLog((l) => [...l.slice(-99), e])), [host]);
