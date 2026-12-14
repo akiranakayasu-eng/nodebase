@@ -63,7 +63,7 @@ export function TimelineChart({ series, n, mode, hov, setHov, sampleDots, help }
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0, minHeight: 0 }}>
       <div style={{ display: "flex", gap: "var(--nb-space-2)", alignItems: "center", fontSize: "var(--nb-font-1)", color: "var(--nb-muted)", marginBottom: 2 }}>
-        <button data-testid="chart-fit" disabled={!view} onClick={() => setView(null)} style={{ font: "inherit", cursor: view ? "pointer" : "default", background: "none", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "inherit" }}>{tr("全体", "Fit")}</button>
+        <button data-testid="chart-fit" disabled={!view} onClick={() => setView(null)} style={{ minHeight: "var(--nb-space-5)", padding: "0 var(--nb-space-2)", font: "inherit", cursor: view ? "pointer" : "default", background: "none", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "inherit" }}>{tr("全体", "Fit")}</button>
         {help && <span>{tr("ホイール: 横に拡大縮小 / ドラッグ: 区間を拡大 / クリック: カーソル A、Shift+クリック: B / ダブルクリック: 全体", "Wheel: zoom time / drag: zoom to range / click: cursor A, Shift+click: B / double-click: fit")}</span>}
         {(A !== null || B !== null) && <button data-testid="chart-clear-cursors" onClick={() => setCur({ a: null, b: null })} style={{ font: "inherit", cursor: "pointer", background: "none", border: "none", color: "inherit" }}>{tr("カーソルを消す ×", "Clear cursors ×")}</button>}
       </div>
