@@ -26,7 +26,21 @@ export interface NodeTypeDef {
   evaluate(ctx: EvalCtx): void;
 }
 export interface PortTypeDef { name: string }
-export interface IODef { id: string }
+/** What an IO adapter sees after every engine tick. */
+export interface IOTickContext {
+  /** Engine time in seconds. */
+  time: number;
+  /** The value a node output port holds now (undefined if the node or port does not exist). */
+  output(nodeId: string, port: string): unknown;
+  /** Send a structured-cloneable payload to this adapter's handler in the app's main process (`nodebaseIO.send(id, payload)` in the desktop shell). A no-op where there is no desktop shell. */
+  send(payload: unknown): void;
+}
+/** An output / input adapter an app registers (a device or network output). The base knows nothing about what it does. */
+export interface IODef {
+  id: string;
+  /** Called after every engine tick, in the renderer. An error here is reported and does not stop the engine. */
+  onTick?(ctx: IOTickContext): void;
+}
 /** Messages a panel may send to the engine host. */
 export type EngineMessage =
   | { type: "setParam"; node: string; key: string; value: unknown }

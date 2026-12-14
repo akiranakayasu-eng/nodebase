@@ -1,7 +1,7 @@
 import { setViewPrefs, getViewPrefs } from "./viewPrefs";
 import { tr, useLang, startDomTranslation } from "./i18n";
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { GROUP_PREFIX, createEngine, createHistory, createHost, saveGraph, expandGroups, expandGroupsEx, groupPorts, type Graph, type Registry, type HostEvent, type JobFn } from "../../core/src";
+import { GROUP_PREFIX, runIOTick, createEngine, createHistory, createHost, saveGraph, expandGroups, expandGroupsEx, groupPorts, type Graph, type Registry, type HostEvent, type JobFn } from "../../core/src";
 import { DebugPanel, type DebugInfo } from "./DebugPanel";
 import { clear, type Selection } from "../../ui-model/src";
 import { RfCanvas as NodeEditor } from "./RfCanvas";
@@ -76,7 +76,8 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const plotRef = useRef(new Map<string, number[]>());
   const togglePlot = (id: string, name: string) => { const k = `${id}\t${name}`; plotRef.current.delete(k); setPlotted((l) => (l.includes(k) ? l.filter((x) => x !== k) : [...l, k])); };
   const extraFor = (id: string): ScopeExtra[] => plotted.filter((k) => k.startsWith(`${id}\t`)).map((k) => ({ key: `p:${k}`, label: k.split("\t")[1], values: plotRef.current.get(k) ?? [], unit: registry.nodeTypes.get(graph.nodes.find((n) => n.id === id)?.type ?? "")?.params.find((d) => d.name === k.split("\t")[1])?.unit }));
-  const tickOnce = () => { const e = engRef.current; if (!e) return; const t0 = performance.now(); e.tick(); const ms = performance.now() - t0; const s = stat.current; s.ticks++; s.last = ms; s.sum += ms;
+  const ioErr = useRef(new Set<string>()); // report each failing adapter once, not 44 times a second
+  const tickOnce = () => { const e = engRef.current; if (!e) return; const t0 = performance.now(); e.tick(); const ms = performance.now() - t0; runIOTick(registry.ios.values(), e, (globalThis as { nodebaseIO?: { send(id: string, p: unknown): void } }).nodebaseIO?.send, (id, err) => { if (!ioErr.current.has(id)) { ioErr.current.add(id); say(`IO ${id}: ${String(err)}`); } }); const s = stat.current; s.ticks++; s.last = ms; s.sum += ms;
     for (const k of plotted) { const [pid, pn] = k.split("\t"); const pv = graph.nodes.find((n) => n.id === pid)?.params[pn]; const b = plotRef.current.get(k) ?? []; b.push(typeof pv === "number" ? pv : typeof pv === "boolean" ? (pv ? 1 : 0) : 0); if (b.length > SCOPE_LEN) b.shift(); plotRef.current.set(k, b); }
     { const sc = scopeRef.current; const w = wideRef.current; const wk = `${sc.id}\t${sc.port}`; if (w.key !== wk) { w.key = wk; w.rows = []; } if (sc.id && sc.port) { const v = outOf(sc.id, sc.port); if (v instanceof Float32Array && v.length > SCOPE_MAX_CH) { w.rows.push(v.slice(0, 4096)); if (w.rows.length > 660) w.rows.shift(); } else if (w.rows.length) w.rows = []; } }
     for (const e2 of keepRef.current.values()) { const v = outOf(e2.id, e2.port); e2.buf.push(v instanceof Float32Array ? Array.from(v.slice(0, SCOPE_MAX_CH)) : typeof v === "number" ? [v] : [0]); if (e2.buf.length > SCOPE_LEN) e2.buf.shift(); }

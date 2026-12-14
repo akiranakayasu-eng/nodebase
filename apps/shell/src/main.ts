@@ -1,6 +1,8 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme } from "electron";
 import path from "node:path";
 import fs from "node:fs/promises";
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 
 const filters = [{ name: "nodebase", extensions: ["nodebase.json", "json"] }];
 
@@ -21,5 +23,17 @@ ipcMain.handle("nb:open", async () => {
   if (r.canceled || !r.filePaths[0]) return null;
   return fs.readFile(r.filePaths[0], "utf8");
 });
-app.whenReady().then(() => { createWindow(); app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); });
+// App-specific main-process code: `nodebaseAppMain` in package.json names a file (relative to the app folder) that exports `ioHandlers: Record<string, (payload) => void>`, one per IO adapter id the renderer sends to (`nodebaseIO.send(id, payload)`). The base only routes; it does not know what a handler does.
+type IOHandler = (payload: unknown) => void;
+let ioHandlers: Record<string, IOHandler> = {};
+function loadAppMain() {
+  try {
+    const root = app.getAppPath(); const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as { nodebaseAppMain?: string };
+    if (!pkg.nodebaseAppMain) return;
+    const mod = createRequire(__filename)(path.resolve(root, pkg.nodebaseAppMain)) as { ioHandlers?: Record<string, IOHandler> };
+    ioHandlers = mod.ioHandlers ?? {};
+  } catch (e) { console.error("nodebase: could not load the app's main-process code:", e); }
+}
+ipcMain.on("nb:io", (_e, id: unknown, payload: unknown) => { if (typeof id !== "string") return; const h = Object.prototype.hasOwnProperty.call(ioHandlers, id) ? ioHandlers[id] : undefined; if (!h) return; try { h(payload); } catch (e) { console.error(`nodebase: IO handler ${id} failed:`, e); } });
+app.whenReady().then(() => { loadAppMain(); createWindow(); app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); });
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
