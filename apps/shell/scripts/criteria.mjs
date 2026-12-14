@@ -14,7 +14,7 @@ const rows = [];
 const check = async (id, name, f) => { let ok = false, detail = ""; try { const r = await f(); ok = !!r.ok; detail = r.detail ?? ""; } catch (e) { detail = `aborted: ${String(e).split("\n")[0].slice(0, 80)}`; } rows.push({ id, name, ok, detail }); console.log(ok ? "✓" : "✗", id, name, detail); };
 async function open(w = 1400, h = 800) {
   const p = await b.newPage({ viewport: { width: w, height: h } }); p.setDefaultTimeout(5000);
-  await p.addInitScript(() => { if (localStorage.getItem("nodebase-lang") === null) localStorage.setItem("nodebase-lang", "ja"); });
+  await p.addInitScript(() => { if (localStorage.getItem("nodebase-lang") === null) localStorage.setItem("nodebase-lang", "ja"); });  if (!process.env.NB_GUIDE) await p.addInitScript(() => localStorage.setItem("nodebase-guide-done", "1"));
   await p.goto(url); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(500); return p;
 }
 // A choice control (3 or more options): hold to open the list, then pick; read its current value from data-value.
