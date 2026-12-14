@@ -3,7 +3,7 @@ import { tr } from "./i18n";
 
 export const TICK_HZ = 44;
 /** One drawn line: its values per sample (oldest first, NaN = no sample), colour and label. `norm` = drawn normalised to its own range (a parameter among channels). */
-export interface ChartSeries { key: string; label: string; color: string; vals: number[]; unit?: string; norm?: boolean }
+export interface ChartSeries { key: string; label: string; color: string; vals: number[]; unit?: string; norm?: boolean; dash?: string }
 export type ChartMode = "overlay" | "stacked";
 
 /** Round tick positions (1-2-5 steps) inside [lo, hi]. */
@@ -29,7 +29,7 @@ export function TimelineChart({ series, n, mode, hov, setHov, sampleDots, help }
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 600, h: 120 });
   useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setSize({ w: Math.max(80, el.clientWidth), h: Math.max(48, el.clientHeight) })); ro.observe(el); setSize({ w: Math.max(80, el.clientWidth), h: Math.max(48, el.clientHeight) }); return () => ro.disconnect(); }, []);
-  const tFull0 = -(Math.max(n, 2) - 1) / TICK_HZ;
+  const tFull0 = -(Math.max(n, 300) - 1) / TICK_HZ; // at least 6.8 s wide, so the axis has real ticks even with no signal
   const [view, setView] = useState<[number, number] | null>(null);
   const [cur, setCur] = useState<{ a: number | null; b: number | null }>({ a: null, b: null });
   const [hoverT, setHoverT] = useState<number | null>(null);
@@ -63,7 +63,7 @@ export function TimelineChart({ series, n, mode, hov, setHov, sampleDots, help }
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0, minHeight: 0 }}>
       <div style={{ display: "flex", gap: "var(--nb-space-2)", alignItems: "center", fontSize: "var(--nb-font-1)", color: "var(--nb-muted)", marginBottom: 2 }}>
-        <button data-testid="chart-fit" disabled={!view} onClick={() => setView(null)} style={{ font: "inherit", cursor: view ? "pointer" : "default", background: "none", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "inherit" }}>{tr("全体", "Fit")}</button>
+        <button data-testid="chart-fit" disabled={!view} onClick={() => setView(null)} style={{ minHeight: "var(--nb-space-5)", padding: "0 var(--nb-space-2)", font: "inherit", cursor: view ? "pointer" : "default", background: "none", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "inherit" }}>{tr("全体", "Fit")}</button>
         {help && <span>{tr("ホイール: 横に拡大縮小 / ドラッグ: 区間を拡大 / クリック: カーソル A、Shift+クリック: B / ダブルクリック: 全体", "Wheel: zoom time / drag: zoom to range / click: cursor A, Shift+click: B / double-click: fit")}</span>}
         {(A !== null || B !== null) && <button data-testid="chart-clear-cursors" onClick={() => setCur({ a: null, b: null })} style={{ font: "inherit", cursor: "pointer", background: "none", border: "none", color: "inherit" }}>{tr("カーソルを消す ×", "Clear cursors ×")}</button>}
       </div>
@@ -87,7 +87,7 @@ export function TimelineChart({ series, n, mode, hov, setHov, sampleDots, help }
           <clipPath id="tl-clip"><rect x={M.l} y={M.t} width={Math.max(0, pw)} height={Math.max(0, ph)} /></clipPath>
           <g clipPath="url(#tl-clip)">
             {series.map((s, k) => <g key={s.key}>
-              <path data-testid="scope-trace" data-key={s.key} d={pathOf(s, geo[k])} fill="none" stroke={s.color} strokeWidth={hov === s.key ? 3 : 1.5} strokeOpacity={hov && hov !== s.key ? 0.45 : 1} />
+              <path data-testid="scope-trace" data-key={s.key} d={pathOf(s, geo[k])} fill="none" stroke={s.color} strokeWidth={hov === s.key ? 3 : 1.5} strokeDasharray={s.dash} strokeOpacity={hov && hov !== s.key ? 0.45 : 1} />
               <path d={pathOf(s, geo[k])} fill="none" stroke="transparent" strokeWidth={10} pointerEvents="stroke" onMouseEnter={() => setHov(s.key)} onMouseLeave={() => setHov(null)} />
               {(sampleDots ?? true) && pw / Math.max(1, i1 - i0) >= 6 && Array.from({ length: i1 - i0 + 1 }, (_, j) => i0 + j).map((i) => Number.isFinite(s.vals[i]) ? <circle key={i} cx={xOf(tOfIdx(i))} cy={geo[k].yOf(s.vals[i])} r={2} fill={s.color} /> : null)}
             </g>)}
