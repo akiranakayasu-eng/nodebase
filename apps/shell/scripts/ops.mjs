@@ -44,8 +44,8 @@ const keys = async (p, k) => { await p.keyboard.press(k); await p.waitForTimeout
 const clickBody = async (p, id) => { const c = await centre(p, id); await p.mouse.click(c.x, c.y); await p.waitForTimeout(120); };
 
 // pick "std.add" in the open add menu and wait until the node follows the pointer (CI runners differ in speed)
-async function pickAdd(p) {
-  await p.getByPlaceholder("検索 / Search", { exact: true }).fill("std.add");
+async function pickAdd(p, text = "std.add") {
+  await p.getByPlaceholder("検索 / Search", { exact: true }).fill(text);
   await p.getByRole("dialog").locator("button").first().waitFor({ timeout: 4000 }).catch(() => undefined); await p.waitForTimeout(250);
   await p.keyboard.press("Enter"); await p.getByTestId("placing-ghost").waitFor({ timeout: 4000 }).catch(() => undefined);
 }
@@ -543,7 +543,7 @@ await guard("mute-and-reroute", async () => {
   await keys(p, "ControlOrMeta+z"); const back = await p.locator('[data-node="c1"]').evaluate((e) => getComputedStyle(e).borderTopStyle); if (back === "dashed") fail("Undo did not unmute");
   await keys(p, "ControlOrMeta+Shift+z"); await keys(p, "m"); const off = await p.locator('[data-node="c1"]').evaluate((e) => getComputedStyle(e).borderTopStyle); if (off === "dashed") fail("M again did not unmute");
   const n0 = await nodeCount(p); const cv = await p.getByTestId("node-canvas").boundingBox();
-  await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor(); await p.getByPlaceholder("検索 / Search", { exact: true }).fill("reroute"); await p.keyboard.press("Enter"); await p.getByTestId("placing-ghost").waitFor({ timeout: 4000 }).catch(() => undefined); await p.waitForTimeout(150); await p.keyboard.press("Enter"); await p.waitForTimeout(250);
+  await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor(); await pickAdd(p, "reroute"); await p.keyboard.press("Enter"); await p.waitForTimeout(250);
   if (await nodeCount(p) !== n0 + 1) fail("could not add a reroute node");
   await p.close();
 });
