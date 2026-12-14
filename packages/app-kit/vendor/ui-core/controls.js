@@ -1,14 +1,12 @@
 // The three kinds of small control, told apart at a glance (rule BTN2, Akira 2026-12-14). DOM only; no app knowledge.
 //  - action button: raised; does something once when pressed.
 //  - toggle button: on / off. Flat when off; accent fill and a lit dot when on (aria-pressed).
-//  - choice button: one of three or more. Raised, shows the current choice and a ▾ tab. A click steps to the next choice;
-//    holding the pointer (HOLD_MS) or Alt+↓ opens the list to pick directly; ↑/↓ step.
+//  - choice button: one of three or more. Raised, shows the current choice and a ▾ tab.
+//    a click (or Alt+↓) opens the list to pick from; a click never switches the value by itself. ↑/↓ on the focused button step.
 // Every control carries data-kind="action" | "toggle" | "choice" so tests and assistive tech can tell them apart.
 // 日本語: 操作部品は 3 種を見た目で分ける。ボタン（浮いた見た目・1 回動作）／切り替え（入で強調色の塗りとランプ）／
-// 選択式（3 種以上。▾つき。クリックで順送り、長押しか Alt+↓ で一覧）。素の <button> を新しく作らず、これを使う。
+// 選択式（3 種以上。▾つき。クリックか Alt+↓ で一覧が開いて選ぶ。クリックだけで値は切り替わらない）。素の <button> を新しく作らず、これを使う。
 import { langOf, pick } from './lang.js';
-
-export const HOLD_MS = 450;
 
 /** Index after stepping `dir` (+1 / -1) through `options` ([{ value, label }]) from `value`, wrapping at both ends. */
 export function nextChoice(options, value, dir = 1) {
@@ -62,11 +60,10 @@ export function createChoiceButton(opts) {
   b.setAttribute('aria-haspopup', 'listbox'); b.setAttribute('aria-expanded', 'false');
   const hint = pick(lang, 'クリックで次へ、長押しか Alt+↓ で一覧', 'click = next, hold or Alt+↓ = list');
   b.title = opts.title ? `${opts.title} — ${hint}` : hint;
-  let value = opts.value, list = null, timer = null, held = false;
+  let value = opts.value, list = null;
   const options = () => opts.options;
   const show = () => { const o = options().find((x) => x.value === value); label.textContent = o ? o.label : ''; b.dataset.value = String(value); };
   const set = (v) => { if (v === value) return; value = v; show(); opts.onChange(v); };
-  const clear = () => { if (timer) { clearTimeout(timer); timer = null; } };
   function close() {
     if (!list) return;
     list.remove(); list = null; b.setAttribute('aria-expanded', 'false');
@@ -96,16 +93,7 @@ export function createChoiceButton(opts) {
     doc.addEventListener('pointerdown', outside, true); doc.addEventListener('keydown', esc, true);
     (list.querySelector('[aria-selected="true"]') || list.firstChild)?.focus();
   }
-  b.onpointerdown = (e) => {
-    if (e.button !== 0 || b.disabled) return;
-    held = false; clear(); timer = setTimeout(() => { held = true; open(); }, opts.holdMs ?? HOLD_MS);
-  };
-  b.onpointerup = clear; b.onpointerleave = clear; b.onpointercancel = clear;
-  b.onclick = () => {
-    if (held) { held = false; return; }
-    if (list) { close(); return; }
-    const i = nextChoice(options(), value, 1); if (i >= 0) set(options()[i].value);
-  };
+  b.onclick = () => { if (list) close(); else open(); };
   b.onkeydown = (e) => {
     if (e.altKey && e.key === 'ArrowDown') { e.preventDefault(); open(); }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
