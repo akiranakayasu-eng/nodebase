@@ -421,7 +421,9 @@ await guard("inspector-tabs", async () => {
 
 await guard("plugin-panels-reachable", async () => {
   const p = await open(1440, 900); await p.getByRole("tab", { name: "Bench" }).click(); await p.waitForTimeout(200); const t = await p.locator("body").innerText();
-  for (const w of ["Bench", "SMA A", "SMA B", "SMA C", "LED"]) if (!t.includes(w)) fail(`a plugin panel (Bench) is not shown: "${w}" is missing from the page`);
+  const labels = await p.locator(".nb-label").allInnerTexts(); // short labels, one row each (UI rule LAB1)
+  if (!t.includes("Bench")) fail('a plugin panel (Bench) is not shown: "Bench" is missing from the page');
+  for (const w of ["A", "B", "C", "LED"]) if (!labels.includes(w)) fail(`a plugin panel (Bench) is not shown: label "${w}" is missing (${labels.join(",")})`);
 });
 
 await guard("language-default-english-and-switch", async () => {
