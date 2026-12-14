@@ -32,7 +32,11 @@ for (let k = 0; k < 3; k++) { await p.waitForTimeout(300); await p.mouse.dblclic
 await search.fill("std.add"); await p.keyboard.press("Enter"); await p.getByTestId("placing-ghost").waitFor({ timeout: 4000 }).catch(() => undefined); await p.mouse.move(spot.x + 2, spot.y + 2); await p.waitForTimeout(150); await p.keyboard.press("Enter"); // pick in the menu, then place at the pointer
 await p.waitForFunction((n) => document.querySelectorAll("[data-node]").length > n, before, { timeout: 4000 }).catch(() => undefined); // a slow machine may take longer than a fixed wait
 const after = await p.locator("[data-node]").count();
-if (after !== before + 1) { console.log("add-node failed", before, after); process.exit(1); }
+if (after !== before + 1) {
+  const d = await p.evaluate(() => ({ dialog: !!document.querySelector("[role=dialog]"), ghost: !!document.querySelector("[data-testid=placing-ghost]"), rows: [...document.querySelectorAll("[role=dialog] button")].slice(0, 3).map((b) => b.textContent), input: document.querySelector("[role=dialog] input")?.value ?? null, focus: document.activeElement?.tagName }));
+  console.log("add-node failed", before, after, JSON.stringify(d), JSON.stringify(spot), "errors:", JSON.stringify(errors.slice(0, 3)));
+  await p.keyboard.press("Enter"); await p.waitForTimeout(500); console.log("after a second Enter:", await p.locator("[data-node]").count(), "ghost:", await p.getByTestId("placing-ghost").count());
+  process.exit(1); }
 // save then open (browser fallback: download / file chooser)
 const [dl] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "保存 / Save", exact: true }).click()]);
 const saved = await (await import("node:fs/promises")).readFile(await dl.path(), "utf8");
