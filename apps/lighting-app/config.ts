@@ -31,18 +31,17 @@ export function extend(graph: Graph): void {
   );
 }
 
-// 配置・Undo の部品は actuator-app のものをそのまま使う（暫定。基盤側の共通パッケージに切り出す依頼を nodebase スレッドに出した）。
-// Layout/undo helpers are reused from actuator-app for now (a request to extract them into a shared package went to the nodebase thread).
+// 配置・Undo の部品は共通パッケージ packages/app-kit のもの。このアプリの名前と既定の配置だけをここで渡す。
+// Layout / undo parts come from packages/app-kit; only this app's id and standard arrangement are given here.
 import { createHistory } from "../../packages/core/src";
 import { createElement, Fragment } from "react";
-import { makeLayout, loadUiCore, ResetLayoutButton, VersionLabel } from "../actuator-app/ui-layout";
-import { createOneUndo } from "../actuator-app/undo";
+import { makeLayout, standardFourPanel, loadUiCore, ResetLayoutButton, VersionLabel, createOneUndo } from "../../packages/app-kit/src";
 
 export async function makeHost(graph: Graph) {
   const core = await loadUiCore();
   const one = createOneUndo(core);
   return {
-    layout: makeLayout(graph, core),
+    layout: makeLayout(graph, core, { appId: "lighting-lab", standard: standardFourPanel }),
     toolbarExtra: createElement(Fragment, null, createElement(VersionLabel), createElement(ResetLayoutButton)),
     historyFor: (g: Graph, owner: string) => { const h = createHistory(g, { max: Infinity, onStep: one.onStep(owner) }); one.detach(owner); one.attach(owner, h); return h; },
     undoRedo: (redo: boolean) => { if (redo) one.redo(); else one.undo(); },

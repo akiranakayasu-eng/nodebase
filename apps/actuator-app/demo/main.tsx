@@ -10,11 +10,11 @@ import { toUiCoreRegistry, toHostPanels, saveLayout, loadLayout } from "../bridg
 import { createOneUndo } from "../undo";
 import type { Selection } from "../../../packages/ui-model/src";
 // @ts-expect-error plain ES modules pinned from ui-core (see vendor/ui-core/VERSION)
-import { loadCore } from "../vendor/ui-core/core.js";
+import { loadCore } from "../../../packages/app-kit/vendor/ui-core/core.js";
 // @ts-expect-error
-import { createRenderer } from "../vendor/ui-core/render.js";
-import wasmUrl from "../vendor/ui-core/ui_core.wasm?url";
-import "../vendor/ui-core/ui-web.css";
+import { createRenderer } from "../../../packages/app-kit/vendor/ui-core/render.js";
+import wasmUrl from "../../../packages/app-kit/vendor/ui-core/ui_core.wasm?url";
+import "../../../packages/app-kit/vendor/ui-core/ui-web.css";
 
 const APP_ID = "demo";
 const core = await loadCore(await (await fetch(wasmUrl)).arrayBuffer());
