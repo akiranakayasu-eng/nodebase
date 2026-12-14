@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.2.0 (2026-12-14)
+- 日本語: 選択式（`ChoiceButton`）はクリックで値を変えず、一覧を開いて選ぶ（ui-core 0.14.1 と同じ）。Timeline（ライブ／記録、周期の自動検出、周期重ね、ヒートマップ、スペクトル、記録の保持と書き出し）、新パッケージ `analysis`、Inspector の検索・折りたたみ、Library の折りたたみ、Canvas の真ん中ボタン移動、版の表示を追加。保存形式は変わらない。 / English: `ChoiceButton` opens a list on click and never changes the value on click alone (same as ui-core 0.14.1). Added the Timeline (live/record, auto period, cycle fold, heat map, spectrum, kept recordings, export), the `analysis` package, Inspector search/sections, Library folds, middle-button pan on the Canvas and a build badge. The file format is unchanged.
+- 移行 / Migration: 選択式の onChange は一覧から選んだときだけ呼ばれる / `onChange` of a choice fires only when an item is picked from the list.
+
 ## 0.2.0 (2026-12-12) — core: breaking
 - 日本語: `PanelDef` を ui-core の登録に合わせた（`icon`・`minSize`・`regions`・`minInstances`・`maxInstances`・`poll`）。`slot` は旧形式として 0.2 の間だけ受け付け、0.3 で削除。`mount(container, api, instance?)` の第 3 引数に `PanelInstance`（graphId と状態）。保存形式は v3（`Project`: `graphs`・`docs`・`app`）。v0〜v2 のファイルは読み込み時に `graphs.main` へ自動移行。 / English: `PanelDef` now matches ui-core's registration (`icon`, `minSize`, `regions`, `minInstances`, `maxInstances`, `poll`). `slot` is accepted only during 0.2 and removed in 0.3. `mount(container, api, instance?)` gets a `PanelInstance` (graphId + state). File format v3 (`Project`: `graphs`, `docs`, `app`); v0-v2 files migrate to `graphs.main` on load.
 - 移行 / Migration: プラグインは `slot` を消し、必要なら `maxInstances` などを足す。ファイルは `loadProject` で読む（単一グラフは `loadGraph` のまま使える）。/ Plugins drop `slot` and add limits as needed; read files with `loadProject` (`loadGraph` still reads one graph).

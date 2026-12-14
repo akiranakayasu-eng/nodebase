@@ -29,7 +29,8 @@ jobs:
         working-directory: apps/shell
       - run: node scripts/ops.mjs
         working-directory: apps/shell
-      - run: node scripts/criteria.mjs   # 基準表の ID ごとの確認（現状を出すだけ。落ちても止めない）
+      - run: node scripts/criteria.mjs   # 基準表の ID ごとの確認。✗ があれば CI を赤にする（STRICT）
+        env: { CRITERIA_STRICT: "1" }
         working-directory: apps/shell
       - run: node apps/actuator-app/demo/check.mjs
       - run: npm run build:shell:lighting   # 照明アプリがビルドできること（他の確認のあとに実行）
