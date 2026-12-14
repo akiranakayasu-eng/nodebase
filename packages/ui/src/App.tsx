@@ -190,7 +190,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   // Right column tabs: Inspector (selected node) / Debug (state and outputs) / one tab per plugin panel (Training, Bench, Self-test, ...). The choice is remembered.
   const sidePanels = panels.filter((p) => p.slot === "side" || p.slot === "bottom");
   const shortTitle = (t: string) => { const [ja, en] = t.split(" / "); return en ? tr(ja, en) : t; };
-  const sideTabs = [{ id: "inspector", label: tr("インスペクター", "Inspector") }, { id: "debug", label: tr("デバッグ", "Debug") }, ...sidePanels.map((p) => ({ id: `panel:${p.id}`, label: shortTitle(p.title) }))];
+  const sideTabs = [{ id: "inspector", label: "Inspector" }, { id: "debug", label: "Debug" }, ...sidePanels.map((p) => ({ id: `panel:${p.id}`, label: shortTitle(p.title) }))];
   const [sideTabRaw, setSideTabRaw] = useState<string>(() => { try { return localStorage.getItem("nodebase-side-tab") ?? "inspector"; } catch { return "inspector"; } });
   const sideTab = sideTabs.some((t) => t.id === sideTabRaw) ? sideTabRaw : "inspector";
   const chooseSideTab = (id: string) => { setSideTabRaw(id); try { localStorage.setItem("nodebase-side-tab", id); } catch { /* private mode */ } };
