@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
+ipcRenderer.on("nb:prefs", () => { window.dispatchEvent(new Event("nodebase:preferences")); }); // OS menu → Preferences pop-up
 contextBridge.exposeInMainWorld("nodebaseFile", {
   save: (text: string): Promise<boolean> => ipcRenderer.invoke("nb:save", text),
   open: (): Promise<string | null> => ipcRenderer.invoke("nb:open"),
