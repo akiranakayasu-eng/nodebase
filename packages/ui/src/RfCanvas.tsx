@@ -219,15 +219,17 @@ export function RfCanvas(p: RfCanvasProps) {
     let x = w.x - layoutPx.ghostW / 2, y = w.y - layoutPx.ghostH / 2; if (snap) { x = Math.round(x / gs) * gs; y = Math.round(y / gs) * gs; }
     skipFit.current = true; void g; pr.current.onPlaceAt?.(pl.type, [x, y], { from: pl.from, edge: edge ? { from: edge.from, to: edge.to } : undefined });
   };
+  // Esc / Enter while a node follows the pointer. Registered once (not per placing) so the key is never missed in the gap before an effect re-runs.
+  const placeAtRef = useRef(placeAt); placeAtRef.current = placeAt;
+  const onCancelRef = useRef(p.onPlaceCancel); onCancelRef.current = p.onPlaceCancel;
   useEffect(() => {
-    if (!p.placing) return;
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); pr.current.onPlaceCancel?.(); }
-      else if (e.key === "Enter") { const r = box.current?.getBoundingClientRect(); const g = ghostRef.current; if (r && g) { e.stopPropagation(); e.preventDefault(); placeAt(r.left + g.x, r.top + g.y); } }
+      if (!placingRef.current) return;
+      if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); onCancelRef.current?.(); }
+      else if (e.key === "Enter") { const r = box.current?.getBoundingClientRect(); const g = ghostRef.current ?? (placingRef.current.screen ? { x: placingRef.current.screen.x, y: placingRef.current.screen.y } : null); if (r && g) { e.stopPropagation(); e.preventDefault(); placeAtRef.current(r.left + g.x, r.top + g.y); } }
     };
     window.addEventListener("keydown", key, true); return () => window.removeEventListener("keydown", key, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.placing, prefs.snap, shiftDown]);
+  }, []);
   const ghostRef = useRef<{ x: number; y: number } | null>(null); ghostRef.current = ghost;
   // While a line is dragged from a port: ports it can connect to glow, the others dim, and the reason shows when the pointer is over one that cannot.
   const [connReason, setConnReason] = useState<{ x: number; y: number; text: string } | null>(null);
