@@ -29,7 +29,7 @@ export function TimelineChart({ series, n, mode, hov, setHov, sampleDots, help }
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 600, h: 120 });
   useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setSize({ w: Math.max(80, el.clientWidth), h: Math.max(48, el.clientHeight) })); ro.observe(el); setSize({ w: Math.max(80, el.clientWidth), h: Math.max(48, el.clientHeight) }); return () => ro.disconnect(); }, []);
-  const tFull0 = -(Math.max(n, 2) - 1) / TICK_HZ;
+  const tFull0 = -(Math.max(n, 300) - 1) / TICK_HZ; // at least 6.8 s wide, so the axis has real ticks even with no signal
   const [view, setView] = useState<[number, number] | null>(null);
   const [cur, setCur] = useState<{ a: number | null; b: number | null }>({ a: null, b: null });
   const [hoverT, setHoverT] = useState<number | null>(null);
