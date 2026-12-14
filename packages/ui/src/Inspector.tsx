@@ -1,5 +1,6 @@
 import { ContextMenu, type ContextItem } from "./ContextMenu";
 import { ToggleButton } from "./Controls";
+import { panelMin } from "./theme";
 import { tr, useLang } from "./i18n";
 import { useRef, useState } from "react";
 import { GROUP_PREFIX, type Graph, type GroupDef, type ParamDef, type Registry } from "../../core/src";
@@ -9,16 +10,16 @@ import type { History } from "./NodeCanvas";
 const stepOf = (v: number) => (Number.isInteger(v) ? 1 : 0.01);
 const clean = (v: number) => Number(v.toFixed(6));
 /** Drag the label left/right to change the value (Adobe "scrubby"): Shift = x10, Alt = x0.1. Clicking does nothing. */
-function ScrubLabel({ value, onCommit, min, max, children }: { value: number; onCommit(v: number): void; min?: number; max?: number; children: React.ReactNode }) {
+function ScrubLabel({ value, onCommit, min, max, children, full }: { full?: string; value: number; onCommit(v: number): void; min?: number; max?: number; children: React.ReactNode }) {
   const d = useRef<{ x: number; v: number; moved: boolean } | null>(null);
   const lim = (v: number) => (typeof min === "number" && typeof max === "number" && max > min ? Math.min(max, Math.max(min, v)) : v);
-  return <span data-testid="scrub-label" title={tr("左右にドラッグで値を変更 (Shift = 10 倍, Alt = 0.1 倍)", "Drag left/right to change the value (Shift = x10, Alt = x0.1)")} style={{ cursor: "ew-resize", touchAction: "none", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", userSelect: "none" }}
+  return <span data-testid="scrub-label" title={`${full ? `${full} — ` : ""}${tr("左右にドラッグで値を変更 (Shift = 10 倍, Alt = 0.1 倍)", "Drag left/right to change the value (Shift = x10, Alt = x0.1)")}`} style={{ minWidth: 0, cursor: "ew-resize", touchAction: "none", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", userSelect: "none" }}
     onPointerDown={(e) => { if (e.button !== 0) return; d.current = { x: e.clientX, v: value, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }}
     onPointerMove={(e) => { const s = d.current; if (!s) return; const dx = e.clientX - s.x; if (!s.moved && Math.abs(dx) < 3) return; s.moved = true; const k = e.shiftKey ? 10 : e.altKey ? 0.1 : 1; onCommit(lim(clean(s.v + Math.round(dx / 2) * stepOf(s.v) * k))); }}
     onPointerUp={(e) => { d.current = null; (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId); }}>{children}</span>;
 }
 /** One parameter row: name | value (fixed share, so numbers line up down the column) | key button | reset button. */
-const rowStyle: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(var(--nb-field-min), var(--nb-field-max)) var(--nb-space-5) var(--nb-space-5) var(--nb-space-5)", alignItems: "center", fontVariantNumeric: "tabular-nums", columnGap: "var(--nb-space-2)", padding: "var(--nb-space-1) 0" };
+const rowStyle: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(var(--nb-label-min), 1fr) minmax(var(--nb-field-min), var(--nb-field-max)) var(--nb-space-5) var(--nb-space-5) var(--nb-space-5)", alignItems: "center", fontVariantNumeric: "tabular-nums", columnGap: "var(--nb-space-2)", padding: "var(--nb-space-1) 0" };
 const miniBtn: React.CSSProperties = { background: "none", border: "none", cursor: "pointer", padding: 0 };
 /** A parameter with both min and max shows its value as a bar (Blender style): the filled part is the share of the range. */
 function NumberField({ value, onCommit, mixed, min, max, onReset, name }: { name?: string; value: number; onCommit(v: number): void; mixed?: boolean; min?: number; max?: number; onReset?(): void }) {
@@ -51,7 +52,7 @@ function NumberField({ value, onCommit, mixed, min, max, onReset, name }: { name
   return withMenu(<input autoFocus data-nf="1" onDoubleClick={() => { if (onReset) { onReset(); setEditing(false); } }} onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Tab") { const all = [...document.querySelectorAll<HTMLElement>("[data-testid=number-field], input[data-nf]")]; const i = all.indexOf(e.currentTarget), t = all[i + (e.shiftKey ? -1 : 1)]; if (t && t.tagName === "BUTTON") { e.preventDefault(); commit(); window.setTimeout(() => t.click(), 0); } else commit(); } else if (e.key === "Enter") commit(); else if (e.key === "Escape") setEditing(false); else if (e.key === "ArrowUp") { e.preventDefault(); bump(1, e); } else if (e.key === "ArrowDown") { e.preventDefault(); bump(-1, e); } }} style={{ width: "100%", boxSizing: "border-box", textAlign: "center", ...(menu ? { outline: "calc(var(--nb-border-w) * 2) solid var(--nb-accent)", outlineOffset: "var(--nb-border-w)" } : {}) }} />);
 }
 
-export function Inspector({ graph, registry, history, selectedId, selectedIds, onChange, getTime, plotted, onTogglePlot }: { plotted?: string[]; onTogglePlot?(nodeId: string, param: string): void; getTime?(): number; graph: Graph; registry: Registry; history: History; selectedId?: string; selectedIds?: string[]; onChange(): void }) {
+function InspectorInner({ graph, registry, history, selectedId, selectedIds, onChange, getTime, plotted, onTogglePlot }: { plotted?: string[]; onTogglePlot?(nodeId: string, param: string): void; getTime?(): number; graph: Graph; registry: Registry; history: History; selectedId?: string; selectedIds?: string[]; onChange(): void }) {
   useLang();
   const multi = (selectedIds ?? []).map((id) => graph.nodes.find((n) => n.id === id)).filter((n): n is NonNullable<typeof n> => !!n);
   if (multi.length > 1) return <MultiInspector nodes={multi} registry={registry} history={history} onChange={onChange} />;
@@ -68,7 +69,7 @@ function NodeInspector({ node, graph, registry, history, onChange, getTime, plot
   const saveCollapsed = (c: string[]) => { setCollapsed(c); try { localStorage.setItem("nodebase-inspector-collapsed", JSON.stringify(c)); } catch { /* private mode */ } };
   const renderParam = (pd: ParamDef) => { const v = node.params[pd.name] ?? pd.default;
         return <div key={pd.name} data-testid="param-row" style={rowStyle}>
-          {typeof v === "number" ? <ScrubLabel value={v} min={pd.min} max={pd.max} onCommit={(x) => { history.setParam(node.id, pd.name, x); onChange(); }}>{pd.name}{pd.unit ? ` (${pd.unit})` : ""}</ScrubLabel> : <span>{pd.name}{pd.unit ? ` (${pd.unit})` : ""}</span>}
+          {typeof v === "number" ? <ScrubLabel value={v} min={pd.min} max={pd.max} onCommit={(x) => { history.setParam(node.id, pd.name, x); onChange(); }} full={pd.unit ? `${pd.name} (${pd.unit})` : pd.name}>{pd.name}{pd.unit ? ` (${pd.unit})` : ""}</ScrubLabel> : <span title={pd.name} style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pd.name}{pd.unit ? ` (${pd.unit})` : ""}</span>}
           {typeof v === "number" ? <NumberField name={pd.unit ? `${pd.name} (${pd.unit})` : pd.name} value={v} min={pd.min} max={pd.max} onReset={() => { history.setParam(node.id, pd.name, pd.default); onChange(); }} onCommit={(x) => { history.setParam(node.id, pd.name, x); onChange(); }} /> : <span style={{ textAlign: "center" }}>{String(v)}</span>}
           {typeof v === "number" ? <button title="いまの時間にキーを打つ / add a key at the current time" data-testid={`key-${pd.name}`} onClick={() => { history.setKey(node.id, pd.name, [Math.round((getTime?.() ?? 0) * 100) / 100, v]); onChange(); }} style={{ ...miniBtn, color: node.tracks?.[pd.name] ? "var(--nb-accent)" : "var(--nb-muted)" }}>◆</button> : <span />}
           <button title="既定値に戻す / reset" onClick={() => { history.setParam(node.id, pd.name, pd.default); onChange(); }} style={{ ...miniBtn, color: "var(--nb-muted)" }}>↺</button>
@@ -147,4 +148,11 @@ function MultiInspector({ nodes, registry, history, onChange }: { nodes: { id: s
         </div>; })}
     </div>
   );
+}
+
+/** The panel never crushes its labels: when it is narrow (window resizes do not go through the layout's drag limits) the row's side buttons (key, reset, plot) hide and the label keeps its minimum; the number field shrinks first. */
+export function Inspector(p: Parameters<typeof InspectorInner>[0]) {
+  return <div className="nb-insp" style={{ height: "100%", containerType: "inline-size", overflowY: "auto" }}>
+    <style>{`@container (max-width: ${panelMin.inspector.w - 50}px){.nb-insp [data-testid=param-row]>:nth-child(n+3){display:none}.nb-insp [data-testid=param-row]{grid-template-columns:minmax(var(--nb-label-min),1fr) minmax(var(--nb-field-min),var(--nb-field-max)) !important}}`}</style>
+    <InspectorInner {...p} /></div>;
 }
