@@ -15,13 +15,14 @@ export const spawnWorker = (): Worker => new Worker(new URL("./worker.ts", impor
 
 /** App-side additions to the neutral demo graph: three sliders -> one RGB fixture -> universe 1. */
 export function extend(graph: Graph): void {
+  graph.nodes.length = 0; graph.edges.length = 0; graph.groups.length = 0; // 照明専用の初期画面: 中立なデモのノードは消す / lighting-only start screen: drop the neutral demo nodes
   const n = (id: string, type: string, pos: [number, number], params: Record<string, unknown> = {}) => graph.nodes.push({ id, type, pos, params });
-  n("lx.dim", "std.const", [20, 540], { value: 1 });
-  n("lx.r", "std.const", [20, 640], { value: 1 });
-  n("lx.g", "std.const", [20, 740], { value: 0.4 });
-  n("lx.b", "std.const", [20, 840], { value: 0.1 });
-  n("lx.fixture", "lighting.fixture.rgb4", [260, 600]);
-  n("lx.universe", "lighting.universe", [560, 620], { count: 1, addresses: [1] });
+  n("lx.dim", "std.const", [40, 60], { value: 1 });
+  n("lx.r", "std.const", [40, 160], { value: 1 });
+  n("lx.g", "std.const", [40, 260], { value: 0.4 });
+  n("lx.b", "std.const", [40, 360], { value: 0.1 });
+  n("lx.fixture", "lighting.fixture.rgb4", [320, 200]);
+  n("lx.universe", "lighting.universe", [620, 200], { count: 1, addresses: [1] });
   graph.edges.push(
     { from: ["lx.dim", "out"], to: ["lx.fixture", "Dimmer"] },
     { from: ["lx.r", "out"], to: ["lx.fixture", "ColorAdd_R"] },
