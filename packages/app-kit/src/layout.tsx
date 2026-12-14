@@ -10,14 +10,14 @@ import { panelMin } from "../../ui/src/theme";
 import type { AppSlots } from "../../ui/src";
 import { toUiCoreRegistry, toHostPanels, saveLayout, loadLayout } from "./bridge";
 // @ts-expect-error plain ES modules pinned from ui-core (see vendor/ui-core/VERSION)
-import { loadCore } from "./vendor/ui-core/core.js";
+import { loadCore } from "../vendor/ui-core/core.js";
 // @ts-expect-error plain ES module pinned from ui-core
-import { createAutosave } from "./vendor/ui-core/presets.js";
-import uiCoreVersionText from "./vendor/ui-core/VERSION?raw";
+import { createAutosave } from "../vendor/ui-core/presets.js";
+import uiCoreVersionText from "../vendor/ui-core/VERSION?raw";
 // @ts-expect-error
-import { createRenderer } from "./vendor/ui-core/render.js";
-import wasmUrl from "./vendor/ui-core/ui_core.wasm?url";
-import "./vendor/ui-core/ui-web.css";
+import { createRenderer } from "../vendor/ui-core/render.js";
+import wasmUrl from "../vendor/ui-core/ui_core.wasm?url";
+import "../vendor/ui-core/ui-web.css";
 
 /** Layout operations that move or resize panels (view panels show everything again after these). A divider drag ("resize") and tab activation are not in the list. */
 const FIT_OPS = new Set(["moveTab", "dropTab", "dropTabWindow", "split", "splitTab", "join", "close", "closeTab", "setCollapsed", "swap", "setKind", "addTab"]);
