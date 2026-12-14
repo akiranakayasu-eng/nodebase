@@ -1,0 +1,50 @@
+// 照明ノードアプリ（アプリ側）: どのプラグインを組み込むか。基盤・シェルはここを知らない。
+// Lighting node app (app side): which plugins to embed. The base and the shell do not know this file.
+// 使い方 / Build: NODEBASE_APP=../lighting-app/config.ts npm run build -w @nodebase/shell
+import type { Graph, Plugin } from "../../packages/core/src";
+import { stdPlugin } from "../../packages/std/src";
+import { createLightingPlugin, registerFixtureMode, sampleRgbMode } from "../../packages/lighting/src";
+
+const sampleFixturePlugin: Plugin = {
+  id: "app.sample-fixtures", version: "0.1.0",
+  register(host) { registerFixtureMode(host, "lighting.fixture.rgb4", sampleRgbMode); },
+};
+export const plugins: Plugin[] = [stdPlugin, createLightingPlugin(), sampleFixturePlugin];
+export const jobIds: string[] = [];
+export const spawnWorker = (): Worker => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+
+/** App-side additions to the neutral demo graph: three sliders -> one RGB fixture -> universe 1. */
+export function extend(graph: Graph): void {
+  const n = (id: string, type: string, pos: [number, number], params: Record<string, unknown> = {}) => graph.nodes.push({ id, type, pos, params });
+  n("lx.dim", "std.const", [20, 540], { value: 1 });
+  n("lx.r", "std.const", [20, 640], { value: 1 });
+  n("lx.g", "std.const", [20, 740], { value: 0.4 });
+  n("lx.b", "std.const", [20, 840], { value: 0.1 });
+  n("lx.fixture", "lighting.fixture.rgb4", [260, 600]);
+  n("lx.universe", "lighting.universe", [560, 620], { count: 1, addresses: [1] });
+  graph.edges.push(
+    { from: ["lx.dim", "out"], to: ["lx.fixture", "Dimmer"] },
+    { from: ["lx.r", "out"], to: ["lx.fixture", "ColorAdd_R"] },
+    { from: ["lx.g", "out"], to: ["lx.fixture", "ColorAdd_G"] },
+    { from: ["lx.b", "out"], to: ["lx.fixture", "ColorAdd_B"] },
+    { from: ["lx.fixture", "slots"], to: ["lx.universe", "f1"] },
+  );
+}
+
+// 配置・Undo の部品は actuator-app のものをそのまま使う（暫定。基盤側の共通パッケージに切り出す依頼を nodebase スレッドに出した）。
+// Layout/undo helpers are reused from actuator-app for now (a request to extract them into a shared package went to the nodebase thread).
+import { createHistory } from "../../packages/core/src";
+import { createElement, Fragment } from "react";
+import { makeLayout, loadUiCore, ResetLayoutButton, VersionLabel } from "../actuator-app/ui-layout";
+import { createOneUndo } from "../actuator-app/undo";
+
+export async function makeHost(graph: Graph) {
+  const core = await loadUiCore();
+  const one = createOneUndo(core);
+  return {
+    layout: makeLayout(graph, core),
+    toolbarExtra: createElement(Fragment, null, createElement(VersionLabel), createElement(ResetLayoutButton)),
+    historyFor: (g: Graph, owner: string) => { const h = createHistory(g, { max: Infinity, onStep: one.onStep(owner) }); one.detach(owner); one.attach(owner, h); return h; },
+    undoRedo: (redo: boolean) => { if (redo) one.redo(); else one.undo(); },
+  };
+}

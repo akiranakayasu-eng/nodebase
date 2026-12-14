@@ -32,6 +32,7 @@ jobs:
       - run: node scripts/criteria.mjs   # 基準表の ID ごとの確認（現状を出すだけ。落ちても止めない）
         working-directory: apps/shell
       - run: node apps/actuator-app/demo/check.mjs
+      - run: npm run build:shell:lighting   # 照明アプリがビルドできること（他の確認のあとに実行）
       - uses: actions/upload-artifact@v4
         if: always()
         with:
