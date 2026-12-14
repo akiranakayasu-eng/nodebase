@@ -1,5 +1,6 @@
 {
-  "name": "nodebase", "license": "MIT OR Apache-2.0",
+  "name": "nodebase",
+  "license": "MIT OR Apache-2.0",
   "private": true,
   "workspaces": [
     "packages/*",
@@ -7,7 +8,7 @@
   ],
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/ui/tsconfig.json && tsc --noEmit -p apps/shell/tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/ui/tsconfig.json && tsc --noEmit -p apps/shell/tsconfig.json && tsc --noEmit -p packages/output/tsconfig.json",
     "build:demo": "vite build -c apps/actuator-app/demo/vite.config.ts",
     "build:shell": "npm run build -w @nodebase/shell"
   },
@@ -22,6 +23,8 @@
     "vite": "^5.4.11",
     "electron": "^33.2.0",
     "@types/node": "^22.10.0",
-    "playwright": "^1.49.0"
+    "playwright": "^1.49.0",
+    "fast-xml-parser": "^4.5.0",
+    "fflate": "^0.8.2"
   }
 }

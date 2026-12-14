@@ -1,0 +1,19 @@
+import type { GdtfMode } from "../../gdtf/src/types";
+import { makeFixtureNodeType } from "./fixtureNode";
+import { universeNodeType } from "./universeNode";
+import type { Plugin, PluginHost } from "./types";
+
+export function createLightingPlugin(): Plugin {
+  return {
+    id: "lighting",
+    version: "0.0.1",
+    register(host: PluginHost) {
+      host.registerNodeType(universeNodeType);
+    },
+  };
+}
+
+/** Register one GDTF fixture mode as a node type. */
+export function registerFixtureMode(host: PluginHost, typeName: string, mode: GdtfMode): void {
+  host.registerNodeType(makeFixtureNodeType(typeName, mode));
+}
