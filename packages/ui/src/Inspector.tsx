@@ -150,7 +150,9 @@ function MultiInspector({ nodes, registry, history, onChange }: { nodes: { id: s
   );
 }
 
-/** The panel never crushes its labels: below the panel's minimum width it scrolls sideways instead (window resizes do not go through the layout's drag limits). */
+/** The panel never crushes its labels: when it is narrow (window resizes do not go through the layout's drag limits) the row's side buttons (key, reset, plot) hide and the label keeps its minimum; the number field shrinks first. */
 export function Inspector(p: Parameters<typeof InspectorInner>[0]) {
-  return <div style={{ height: "100%", overflow: "auto" }}><div style={{ minWidth: panelMin.inspector.w }}><InspectorInner {...p} /></div></div>;
+  return <div className="nb-insp" style={{ height: "100%", containerType: "inline-size", overflowY: "auto" }}>
+    <style>{`@container (max-width: ${panelMin.inspector.w - 50}px){.nb-insp [data-testid=param-row]>:nth-child(n+3){display:none}.nb-insp [data-testid=param-row]{grid-template-columns:minmax(var(--nb-label-min),1fr) minmax(var(--nb-field-min),var(--nb-field-max)) !important}}`}</style>
+    <InspectorInner {...p} /></div>;
 }
