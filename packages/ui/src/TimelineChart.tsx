@@ -25,6 +25,7 @@ function MeasureChart({ series, n, mode, hov, setHov, sampleDots, help, period, 
   const [hoverT, setHoverT] = useState<number | null>(null);
   const [sel, setSel] = useState<{ x0: number; x1: number } | null>(null);
   const drag = useRef<{ x: number; moved: boolean } | null>(null);
+  const pan = useRef<{ x: number; v0: number; v1: number } | null>(null); // middle-button drag moves the zoomed view sideways
   const [v0, v1] = view ? [Math.max(tFull0, view[0]), Math.min(0, view[1])] : [tFull0, 0];
   const pw = size.w - M.l - M.r, ph = size.h - M.t - M.b;
   const xOf = (t: number) => M.l + ((t - v0) / (v1 - v0)) * pw;
@@ -60,10 +61,10 @@ function MeasureChart({ series, n, mode, hov, setHov, sampleDots, help, period, 
       </div>
       <div ref={box} data-testid="chart" tabIndex={0} style={{ position: "relative", flex: 1, minHeight: 64, outline: "none", overscrollBehavior: "none" }}
         onWheel={(e) => { if (e.shiftKey && mode === "overlay") { const r = box.current!.getBoundingClientRect(); const v = shared[0] + ((M.t + band - 2 - (e.clientY - r.top)) / Math.max(1, band - 4)) * (shared[1] - shared[0]); const f = (e.deltaY || e.deltaX) > 0 ? 1.25 : 0.8; setYv([v - (v - shared[0]) * f, v + (shared[1] - v) * f]); return; } const x = local(e); const f = e.deltaY > 0 ? 1.25 : 0.8; const tc = tOf(x); const a = tc - (tc - v0) * f, b = tc + (v1 - tc) * f; if (f > 1 && (a <= tFull0 && b >= 0)) setView(null); else zoomTo(Math.max(tFull0, a), Math.min(0, b)); }}
-        onPointerDown={(e) => { if (e.button !== 0) return; box.current?.focus(); (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); drag.current = { x: local(e), moved: false }; }}
-        onPointerMove={(e) => { const x = local(e); setHoverT(clampT(tOf(x))); const d = drag.current; if (d) { if (!d.moved && Math.abs(x - d.x) < 4) return; d.moved = true; setSel({ x0: d.x, x1: x }); } }}
+        onPointerDown={(e) => { if (e.button === 1) { e.preventDefault(); (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); pan.current = { x: local(e), v0, v1 }; return; } if (e.button !== 0) return; box.current?.focus(); (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); drag.current = { x: local(e), moved: false }; }}
+        onPointerMove={(e) => { const x = local(e); const pn = pan.current; if (pn) { const w = pn.v1 - pn.v0; const a = Math.max(tFull0, Math.min(-w, pn.v0 - ((x - pn.x) / Math.max(1, pw)) * w)); setView(w >= -tFull0 - 1e-9 ? null : [a, a + w]); return; } setHoverT(clampT(tOf(x))); const d = drag.current; if (d) { if (!d.moved && Math.abs(x - d.x) < 4) return; d.moved = true; setSel({ x0: d.x, x1: x }); } }}
         onPointerLeave={() => setHoverT(null)}
-        onPointerUp={(e) => { const d = drag.current; drag.current = null; setSel(null); if (!d) return; const x = local(e); if (d.moved) zoomTo(tOf(Math.min(d.x, x)), tOf(Math.max(d.x, x))); else if (e.shiftKey) setCur((c) => ({ ...c, b: tOfIdx(idxOf(tOf(x))) })); else setCur((c) => ({ ...c, a: tOfIdx(idxOf(tOf(x))) })); }}
+        onPointerUp={(e) => { pan.current = null; const d = drag.current; drag.current = null; setSel(null); if (!d) return; const x = local(e); if (d.moved) zoomTo(tOf(Math.min(d.x, x)), tOf(Math.max(d.x, x))); else if (e.shiftKey) setCur((c) => ({ ...c, b: tOfIdx(idxOf(tOf(x))) })); else setCur((c) => ({ ...c, a: tOfIdx(idxOf(tOf(x))) })); }}
         onDoubleClick={() => { setYv(null); setView(null); setCur({ a: null, b: null }); }}
         onKeyDown={(e) => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; e.preventDefault(); const d = e.key === "ArrowLeft" ? -1 : 1; const k = e.shiftKey ? "b" : "a"; setCur((c) => { const base = c[k] !== null ? idxOf(c[k]!) : n - 1; return { ...c, [k]: tOfIdx(Math.max(0, Math.min(n - 1, base + d))) }; }); }}>
         <svg width={size.w} height={size.h} style={{ position: "absolute", inset: 0, display: "block", background: "var(--nb-bg)", borderRadius: "var(--nb-radius)", userSelect: "none" }}>

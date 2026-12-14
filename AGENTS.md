@@ -20,7 +20,7 @@ nodebase と ui-core は、今後つくる各アプリに**パッケージとし
 
 ### UI の欄とボタンの規則（2026-12-14 Akira さん決定）
 - パラメータ欄は「左にラベル、同じ行の右に操作」、ラベルは短く、ラベル列の幅をそろえる。ボタンは一目でボタンと分かる見た目（地が周囲より明るい・枠・ホバー・押下・無効は薄く・主操作は強調色）。詳細と試験: `docs/ui-layout-rules.md`（LAB1・BTN1・BTN2）。
-- 操作部品は 3 種を見た目で分ける（BTN2）: ボタン（浮いた見た目、1 回動作）／切り替え（入で強調色の塗り＋ランプ）／選択式（3 種以上。▾つき。クリックで順送り、**長押しか Alt+↓ で一覧**）。部品は `packages/ui/src/Controls.tsx`（ActionButton・ToggleButton・ChoiceButton）。素の `<button>` を新しく作らず、これを使う。
+- 操作部品は 3 種を見た目で分ける（BTN2）: ボタン（浮いた見た目、1 回動作）／切り替え（入で強調色の塗り＋ランプ）／選択式（3 種以上。▾つき。**クリックで一覧を開いて選ぶ。クリックで値は変わらない**）。部品は `packages/ui/src/Controls.tsx`（ActionButton・ToggleButton・ChoiceButton）。素の `<button>` を新しく作らず、これを使う。
 
 ## English
 - Japanese or English is fine. Public-facing docs are bilingual.

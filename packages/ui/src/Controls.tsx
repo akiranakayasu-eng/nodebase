@@ -5,8 +5,8 @@ import { tr } from "./i18n";
  * The three kinds of small control, told apart at a glance (Akira, 2026-12-14; rule BTN2 in docs/ui-layout-rules.md):
  *  - ActionButton: raised, does something once when pressed (CSV, Fit …).
  *  - ToggleButton: on / off. Flat when off, filled with the accent colour and a lit dot when on.
- *  - ChoiceButton: one of three or more. Raised, shows the current choice with a ▾ tab; a click steps to the next choice,
- *    holding the pointer (or Alt+↓) opens the list to pick directly.
+ *  - ChoiceButton: one of three or more. Raised, shows the current choice with a ▾ tab; a click (or Enter / ↓) opens the
+ *    list and the choice is made there. A click never changes the value by itself, so it cannot be switched by accident.
  * Every control carries data-kind so tests (and users of assistive tech) can tell them apart.
  */
 
@@ -26,23 +26,17 @@ export function ToggleButton({ on, onToggle, children, testId, title, disabled }
 }
 
 export interface ChoiceOption<T extends string | number> { value: T; label: string }
-const HOLD_MS = 450;
 
 export function ChoiceButton<T extends string | number>({ value, options, onChange, testId, title, disabled, leading }: Common & { value: T; options: ChoiceOption<T>[]; onChange(v: T): void; leading?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null); const held = useRef(false); const box = useRef<HTMLSpanElement>(null);
-  const idx = Math.max(0, options.findIndex((o) => o.value === value)); const cur = options[idx];
-  const step = (d: number) => { if (options.length) onChange(options[(idx + d + options.length) % options.length].value); };
-  const clear = () => { if (timer.current) { clearTimeout(timer.current); timer.current = null; } };
+  const box = useRef<HTMLSpanElement>(null);
+  const cur = options.find((o) => o.value === value) ?? options[0];
   useEffect(() => { if (!open) return; const down = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); }; const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }; window.addEventListener("pointerdown", down, true); window.addEventListener("keydown", key); return () => { window.removeEventListener("pointerdown", down, true); window.removeEventListener("keydown", key); }; }, [open]);
-  useEffect(() => clear, []);
   return <span ref={box} style={{ position: "relative", display: "inline-flex" }}>
     <button data-testid={testId} data-kind="choice" data-value={String(value)} aria-haspopup="listbox" aria-expanded={open} disabled={disabled}
-      title={`${title ?? ""}${title ? " — " : ""}${tr("クリックで次へ、長押しで一覧", "click = next, hold = list")}`}
-      onPointerDown={(e) => { if (e.button !== 0 || disabled) return; held.current = false; clear(); timer.current = setTimeout(() => { held.current = true; setOpen(true); }, HOLD_MS); }}
-      onPointerUp={clear} onPointerLeave={clear} onPointerCancel={clear}
-      onClick={() => { if (held.current) { held.current = false; return; } if (open) { setOpen(false); return; } step(1); }}
-      onKeyDown={(e) => { if (e.altKey && e.key === "ArrowDown") { e.preventDefault(); setOpen(true); } else if (e.key === "ArrowDown") { e.preventDefault(); step(1); } else if (e.key === "ArrowUp") { e.preventDefault(); step(-1); } }}
+      title={`${title ?? ""}${title ? " — " : ""}${tr("クリックで一覧を開いて選ぶ", "click to open the list and pick")}`}
+      onClick={() => setOpen(!open)}
+      onKeyDown={(e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setOpen(true); } }}
       style={{ ...frame, ...raised, paddingRight: 0, opacity: disabled ? 0.5 : 1, cursor: disabled ? "default" : "pointer" }}>
       {leading}<span>{cur?.label}</span>
       <span aria-hidden="true" style={{ alignSelf: "stretch", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-1)", marginLeft: "var(--nb-space-1)", borderLeft: "var(--nb-border-w) solid var(--nb-line)" }}>▾</span>
