@@ -1,31 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { tr } from "./i18n";
+import { niceTicks, statsOf } from "../../analysis/src";
 
 export const TICK_HZ = 44;
 /** One drawn line: its values per sample (oldest first, NaN = no sample), colour and label. `norm` = drawn normalised to its own range (a parameter among channels). */
 export interface ChartSeries { key: string; label: string; color: string; vals: number[]; unit?: string; norm?: boolean; dash?: string }
 export type ChartMode = "overlay" | "stacked";
 
-/** Round tick positions (1-2-5 steps) inside [lo, hi]. */
-export function niceTicks(lo: number, hi: number, target = 5): number[] {
-  const span = hi - lo; if (!(span > 0) || !Number.isFinite(span)) return [lo];
-  const raw = span / Math.max(1, target); const p = Math.pow(10, Math.floor(Math.log10(raw))); const f = raw / p;
-  const step = (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p;
-  const out: number[] = []; for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(Number(v.toFixed(10)));
-  return out;
-}
 const fmt = (v: number) => (Number.isFinite(v) ? String(Number(v.toPrecision(4))) : "—");
 const M = { l: 46, r: 6, t: 4, b: 16 };
 
-export interface CursorStats { min: number; max: number; mean: number; rms: number }
-export function statsOf(vals: number[], i0: number, i1: number): CursorStats | null {
-  let n = 0, mn = Infinity, mx = -Infinity, s = 0, s2 = 0;
-  for (let i = Math.max(0, Math.min(i0, i1)); i <= Math.min(vals.length - 1, Math.max(i0, i1)); i++) { const v = vals[i]; if (!Number.isFinite(v)) continue; n++; if (v < mn) mn = v; if (v > mx) mx = v; s += v; s2 += v * v; }
-  return n ? { min: mn, max: mx, mean: s / n, rms: Math.sqrt(s2 / n) } : null;
-}
-
 /** Measuring chart: time axis (seconds, 0 = now), value axes with ticks, wheel zoom, drag-select zoom, cursors A/B (click / Shift+click, arrow keys), overlay or stacked display. */
-export function TimelineChart({ series, n, mode, hov, setHov, sampleDots, help }: { help?: boolean; series: ChartSeries[]; n: number; mode: ChartMode; hov: string | null; setHov(k: string | null): void; sampleDots?: boolean }) {
+export function TimelineChart({ series, n, mode, hov, setHov, sampleDots, help, period }: { period?: number; help?: boolean; series: ChartSeries[]; n: number; mode: ChartMode; hov: string | null; setHov(k: string | null): void; sampleDots?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 600, h: 120 });
   useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setSize({ w: Math.max(80, el.clientWidth), h: Math.max(48, el.clientHeight) })); ro.observe(el); setSize({ w: Math.max(80, el.clientWidth), h: Math.max(48, el.clientHeight) }); return () => ro.disconnect(); }, []);
@@ -86,6 +72,7 @@ export function TimelineChart({ series, n, mode, hov, setHov, sampleDots, help }
             <text x={M.l + 4} y={geo[k].y0 + 11} fontSize={10} fill={colour(s.color)}>{s.label}{s.unit ? ` (${s.unit})` : ""}</text></g>)}
           <clipPath id="tl-clip"><rect x={M.l} y={M.t} width={Math.max(0, pw)} height={Math.max(0, ph)} /></clipPath>
           <g clipPath="url(#tl-clip)">
+            {period && period * TICK_HZ >= 3 ? Array.from({ length: Math.min(200, Math.floor(-v0 / period) + 1) }, (_, k) => -k * period).filter((t) => t >= v0 && t <= v1 && t !== 0).map((t, k) => <line key={`per${k}`} data-testid="period-mark" x1={xOf(t)} x2={xOf(t)} y1={M.t} y2={M.t + ph} stroke="var(--nb-accent)" strokeOpacity={0.55} strokeDasharray="2 3" />) : null}
             {series.map((s, k) => <g key={s.key}>
               <path data-testid="scope-trace" data-key={s.key} d={pathOf(s, geo[k])} fill="none" stroke={s.color} strokeWidth={hov === s.key ? 3 : 1.5} strokeDasharray={s.dash} strokeOpacity={hov && hov !== s.key ? 0.45 : 1} />
               <path d={pathOf(s, geo[k])} fill="none" stroke="transparent" strokeWidth={10} pointerEvents="stroke" onMouseEnter={() => setHov(s.key)} onMouseLeave={() => setHov(null)} />
