@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { detectPeriod, autoWindow, niceTicks, statsOf, risingTrigger, lastRising, foldByPeriod, robustRange } from "../src";
+import { detectPeriod, autoWindow, niceTicks, statsOf, risingTrigger, lastRising, foldByPeriod, robustRange, triggerStart, risingCrossings } from "../src";
 const sine = (hz: number, rate: number, n: number, ph = 0) => Array.from({ length: n }, (_, i) => Math.sin(2 * Math.PI * hz * (i / rate) + ph));
 describe("analysis", () => {
   it("detects the period of sines, to within 2 %", () => {
@@ -30,5 +30,15 @@ describe("analysis", () => {
   it("robust range ignores a single outlier", () => {
     const v = Array.from({ length: 200 }, (_, i) => Math.sin(i / 5)); v[100] = 1000;
     const [a, b] = robustRange(v)!; expect(b).toBeLessThan(2); expect(a).toBeGreaterThan(-2); expect(robustRange([NaN])).toBeNull();
+  });
+  it("cycles do not drift even when the period estimate is 3 % off", () => {
+    const x = sine(2, 44, 1320, 0.3); const f = foldByPeriod(x, (44 / 2) * 1.03)!;
+    const dev = Math.max(...f.cycles.map((c) => Math.max(...c.map((v, j) => Math.abs(v - f.mean[j])))));
+    expect(dev).toBeLessThan(0.05);
+  });
+  it("trigger start lands on a rising crossing and leaves room for the window", () => {
+    const x = sine(2, 44, 1000); const a = triggerStart(x, 88); expect(a).toBeGreaterThan(0); expect(a + 88).toBeLessThanOrEqual(1000);
+    expect(x[a - 1]).toBeLessThan(0.1); expect(x[a]).toBeGreaterThanOrEqual(-0.01); expect(triggerStart(new Array(50).fill(1), 88)).toBe(-1);
+    expect(risingCrossings([-1, 1, -1, 1], 0).length).toBe(2);
   });
 });

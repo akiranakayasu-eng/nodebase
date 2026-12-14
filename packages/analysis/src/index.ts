@@ -72,25 +72,41 @@ export function lastRising(vals: ArrayLike<number>, level: number): number {
 
 export interface Folded { /** one resampled cycle each, newest first; every cycle has `points` values */ cycles: number[][]; /** point-wise mean over all cycles */ mean: number[]; points: number }
 
+/** Sub-sample positions of every rising crossing of `level`, oldest first. */
+export function risingCrossings(vals: ArrayLike<number>, level: number): number[] {
+  const out: number[] = [];
+  for (let i = 1; i < vals.length; i++) { const a = vals[i - 1], b = vals[i]; if (a < level && b >= level) out.push(i - 1 + (level - a) / (b - a || 1)); }
+  return out;
+}
+
 /**
- * Cut `vals` into whole cycles of `periodSamples`, aligned to the last rising crossing of the signal mean
- * (an oscilloscope-style trigger, so a periodic motion stands still), resample each to `points`, and average.
- * Returns null when fewer than `minCycles` whole cycles fit before the trigger.
+ * Cut `vals` into whole cycles, each from one rising crossing of the signal mean to the next (an oscilloscope-style
+ * trigger, so a periodic motion stands still and a slightly wrong period estimate cannot make the cycles drift),
+ * resample each to `points`, and average. Crossings closer than 0.5 x `periodSamples` are treated as noise.
+ * Falls back to fixed-length cycles when there are too few crossings. Returns null with fewer than `minCycles` cycles.
  */
 export function foldByPeriod(vals: ArrayLike<number>, periodSamples: number, opts: { points?: number; maxCycles?: number; minCycles?: number } = {}): Folded | null {
   const points = opts.points ?? Math.max(8, Math.min(400, Math.round(periodSamples))), maxCycles = opts.maxCycles ?? 12, minCycles = opts.minCycles ?? 2;
   let sum = 0, cnt = 0; for (let i = 0; i < vals.length; i++) if (Number.isFinite(vals[i])) { sum += vals[i]; cnt++; }
   if (!cnt || !(periodSamples >= 2)) return null;
-  const a = lastRising(vals, sum / cnt); if (a < 0) return null;
+  const level = sum / cnt;
+  const at = (x: number) => { const i0 = Math.floor(x), f = x - i0, v0 = vals[i0], v1 = vals[Math.min(vals.length - 1, i0 + 1)]; return Number.isFinite(v0) && Number.isFinite(v1) ? v0 + (v1 - v0) * f : NaN; };
+  const cut = (s: number, len: number) => Array.from({ length: points }, (_, j) => at(s + (j / points) * len));
+  const cs = risingCrossings(vals, level); const ok: number[] = []; for (const c of cs) { if (!ok.length || c - ok[ok.length - 1] >= periodSamples * 0.5) ok.push(c); }
   const cycles: number[][] = [];
-  for (let k = 1; k <= maxCycles; k++) {
-    const s = a - k * periodSamples; if (s < 0) break;
-    const row: number[] = []; for (let j = 0; j < points; j++) { const x = s + (j / points) * periodSamples, i0 = Math.floor(x), f = x - i0, v0 = vals[i0], v1 = vals[Math.min(vals.length - 1, i0 + 1)]; row.push(Number.isFinite(v0) && Number.isFinite(v1) ? v0 + (v1 - v0) * f : NaN); }
-    cycles.push(row);
-  }
+  if (ok.length >= minCycles + 1) for (let k = ok.length - 1; k >= 1 && cycles.length < maxCycles; k--) { const len = ok[k] - ok[k - 1]; if (len < periodSamples * 0.5 || len > periodSamples * 1.8) continue; cycles.push(cut(ok[k - 1], len)); }
+  if (cycles.length < minCycles) { cycles.length = 0; const a = lastRising(vals, level); if (a < 0) return null; for (let k = 1; k <= maxCycles; k++) { const st = a - k * periodSamples; if (st < 0) break; cycles.push(cut(st, periodSamples)); } }
   if (cycles.length < minCycles) return null;
-  const mean = Array.from({ length: points }, (_, j) => { let s = 0, n = 0; for (const c of cycles) if (Number.isFinite(c[j])) { s += c[j]; n++; } return n ? s / n : NaN; });
+  const mean = Array.from({ length: points }, (_, j) => { let s2 = 0, n = 0; for (const c of cycles) if (Number.isFinite(c[j])) { s2 += c[j]; n++; } return n ? s2 / n : NaN; });
   return { cycles, mean, points };
+}
+
+/** Start index for a triggered window: the latest rising crossing of the mean at which a whole window of `win` samples still fits, or -1. */
+export function triggerStart(vals: ArrayLike<number>, win: number): number {
+  let sum = 0, cnt = 0; for (let i = 0; i < vals.length; i++) if (Number.isFinite(vals[i])) { sum += vals[i]; cnt++; }
+  if (!cnt) return -1; const cs = risingCrossings(vals, sum / cnt);
+  for (let k = cs.length - 1; k >= 0; k--) { const a = Math.ceil(cs[k]); if (a + win <= vals.length) return a; }
+  return -1;
 }
 
 /** Robust value range: the [lo, hi] percentiles (default 1 % / 99 %), padded by `pad` of the span, so one outlier does not squash the trace. */
