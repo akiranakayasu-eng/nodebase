@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { detectPeriod, autoWindow, niceTicks, statsOf, risingTrigger } from "../src";
+import { detectPeriod, autoWindow, niceTicks, statsOf, risingTrigger, lastRising, foldByPeriod, robustRange } from "../src";
 const sine = (hz: number, rate: number, n: number, ph = 0) => Array.from({ length: n }, (_, i) => Math.sin(2 * Math.PI * hz * (i / rate) + ph));
 describe("analysis", () => {
   it("detects the period of sines, to within 2 %", () => {
@@ -19,4 +19,16 @@ describe("analysis", () => {
   it("auto window shows about 4 periods on a 1-2-5 step", () => { expect(autoWindow(1)).toBe(5); expect(autoWindow(0.25)).toBe(2); expect(autoWindow(5)).toBe(20); expect(autoWindow(100)).toBe(60); });
   it("nice ticks use 1-2-5 steps", () => { expect(niceTicks(0, 10, 5)).toEqual([0, 2, 4, 6, 8, 10]); expect(niceTicks(-1, 1, 4)).toEqual([-1, -0.5, 0, 0.5, 1]); });
   it("stats skip NaN, trigger finds rising crossing", () => { expect(statsOf([1, NaN, 3], 0, 2)).toEqual({ min: 1, max: 3, mean: 2, rms: Math.sqrt(5) }); expect(risingTrigger([-1, -0.5, 0.2, 1], 0)).toBe(2); expect(risingTrigger([1, 2], 0)).toBe(-1); });
+  it("folds a periodic signal into aligned cycles and a mean that matches", () => {
+    const x = sine(2, 44, 1320, 0.7); const per = detectPeriod(x, 44)!; const f = foldByPeriod(x, per.samples)!;
+    expect(f.cycles.length).toBeGreaterThanOrEqual(8); expect(f.mean.length).toBe(f.points);
+    const dev = Math.max(...f.cycles.map((c) => Math.max(...c.map((v, j) => Math.abs(v - f.mean[j])))));
+    expect(dev).toBeLessThan(0.1); // cycles line up: the trigger makes the motion stand still
+    expect(foldByPeriod(sine(2, 44, 30), 22)).toBeNull(); // too short for 2 cycles
+    expect(lastRising([-1, 1, -1, 1], 0)).toBe(3);
+  });
+  it("robust range ignores a single outlier", () => {
+    const v = Array.from({ length: 200 }, (_, i) => Math.sin(i / 5)); v[100] = 1000;
+    const [a, b] = robustRange(v)!; expect(b).toBeLessThan(2); expect(a).toBeGreaterThan(-2); expect(robustRange([NaN])).toBeNull();
+  });
 });

@@ -66,6 +66,8 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   /** Output of a node as seen by the engine (a group instance's output lives on an inner node). */
   const outOf = (id: string, port: string) => { const m = groupMap.get(id)?.[port]; return engRef.current?.output(m ? m[0] : id, m ? m[1] : port); };
   const scopeRef = useRef<{ id?: string; port?: string; buf: number[][] }>({ buf: [] });
+  // Recordings are kept per node for the last few selected nodes (they keep recording while not selected), so re-selecting a node shows what happened meanwhile.
+  const keepRef = useRef(new Map<string, { id: string; port: string; buf: number[][] }>());
   const scopesRef = useRef(new Map<string, { port?: string; buf: number[][] }>()); // one buffer per selected node (several selected: one Timeline row each)
   // Parameters drawn on the Timeline ("node-id\tparam"): a view setting. Their values over time are kept here, one buffer each.
   const [plotted, setPlotted] = useState<string[]>([]);
@@ -74,14 +76,16 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const extraFor = (id: string): ScopeExtra[] => plotted.filter((k) => k.startsWith(`${id}\t`)).map((k) => ({ key: `p:${k}`, label: k.split("\t")[1], values: plotRef.current.get(k) ?? [] }));
   const tickOnce = () => { const e = engRef.current; if (!e) return; const t0 = performance.now(); e.tick(); const ms = performance.now() - t0; const s = stat.current; s.ticks++; s.last = ms; s.sum += ms;
     for (const k of plotted) { const [pid, pn] = k.split("\t"); const pv = graph.nodes.find((n) => n.id === pid)?.params[pn]; const b = plotRef.current.get(k) ?? []; b.push(typeof pv === "number" ? pv : typeof pv === "boolean" ? (pv ? 1 : 0) : 0); if (b.length > SCOPE_LEN) b.shift(); plotRef.current.set(k, b); }
-    const sc = scopeRef.current; if (sc.id && sc.port) { const v = outOf(sc.id, sc.port); const row = v instanceof Float32Array ? Array.from(v.slice(0, SCOPE_MAX_CH)) : typeof v === "number" ? [v] : [0]; sc.buf.push(row); if (sc.buf.length > SCOPE_LEN) sc.buf.shift(); }
+    for (const e2 of keepRef.current.values()) { const v = outOf(e2.id, e2.port); e2.buf.push(v instanceof Float32Array ? Array.from(v.slice(0, SCOPE_MAX_CH)) : typeof v === "number" ? [v] : [0]); if (e2.buf.length > SCOPE_LEN) e2.buf.shift(); }
     for (const [id, s2] of scopesRef.current) if (s2.port) { const v = outOf(id, s2.port); s2.buf.push(v instanceof Float32Array ? Array.from(v.slice(0, SCOPE_MAX_CH)) : typeof v === "number" ? [v] : [0]); if (s2.buf.length > SCOPE_LEN) s2.buf.shift(); } };
   useEffect(() => { if (!running) return; const h = setInterval(tickOnce, 1000 / 44); return () => clearInterval(h); }, [running, key, plotted]);
   useEffect(() => { const h = setInterval(() => { const s = stat.current; setInfo({ ticks: s.ticks, lastMs: s.last, avgMs: s.ticks ? s.sum / s.ticks : 0, running, nodeCount: graph.nodes.length }); }, 100); return () => clearInterval(h); }, [running, graph]);
   const selId = [...selection][0];
   const selNode = graph.nodes.find((n) => n.id === selId);
   const selOut = selNode ? (registry.nodeTypes.get(selNode.type)?.outputs(selNode.params)[0]?.name ?? groupPorts(graph, selNode.type)?.outputs[0]) : undefined;
-  if (scopeRef.current.id !== selId || scopeRef.current.port !== selOut) scopeRef.current = { id: selId, port: selOut, buf: [] };
+  for (const [k, e2] of [...keepRef.current]) if (!graph.nodes.some((n) => n.id === e2.id)) keepRef.current.delete(k);
+  if (selId && selOut) { const k = `${selId}\t${selOut}`; let e2 = keepRef.current.get(k); if (!e2) e2 = { id: selId, port: selOut, buf: [] }; keepRef.current.delete(k); keepRef.current.set(k, e2); while (keepRef.current.size > 4) keepRef.current.delete(keepRef.current.keys().next().value as string); scopeRef.current = { id: selId, port: selOut, buf: e2.buf }; }
+  else if (scopeRef.current.id !== selId || scopeRef.current.port !== selOut) scopeRef.current = { id: selId, port: selOut, buf: [] };
   const firstOut = (n: { type: string; params: Record<string, unknown> }) => registry.nodeTypes.get(n.type)?.outputs(n.params)[0]?.name ?? groupPorts(graph, n.type)?.outputs[0];
   const multiNodes = [...selection].map((id) => graph.nodes.find((n) => n.id === id)).filter((n): n is NonNullable<typeof n> => !!n);
   const rowNodes = multiNodes.length > 1 ? multiNodes.slice(0, SCOPE_MAX_ROWS) : [];
