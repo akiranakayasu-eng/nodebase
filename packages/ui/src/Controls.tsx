@@ -45,7 +45,7 @@ export function ChoiceButton<T extends string | number>({ value, options, onChan
       onKeyDown={(e) => { if (e.altKey && e.key === "ArrowDown") { e.preventDefault(); setOpen(true); } else if (e.key === "ArrowDown") { e.preventDefault(); step(1); } else if (e.key === "ArrowUp") { e.preventDefault(); step(-1); } }}
       style={{ ...frame, ...raised, paddingRight: 0, opacity: disabled ? 0.5 : 1, cursor: disabled ? "default" : "pointer" }}>
       {leading}<span>{cur?.label}</span>
-      <span aria-hidden="true" style={{ alignSelf: "stretch", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-1)", marginLeft: "var(--nb-space-1)", borderLeft: "var(--nb-border-w) solid var(--nb-line)", color: "var(--nb-muted)" }}>▾</span>
+      <span aria-hidden="true" style={{ alignSelf: "stretch", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-1)", marginLeft: "var(--nb-space-1)", borderLeft: "var(--nb-border-w) solid var(--nb-line)" }}>▾</span>
     </button>
     {open && <div role="listbox" data-testid={testId ? `${testId}-list` : undefined} style={{ position: "absolute", top: "100%", left: 0, zIndex: 70, minWidth: "100%", marginTop: "var(--nb-space-1)", padding: "var(--nb-space-1)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)" }}>
       {options.map((o) => <button key={String(o.value)} role="option" aria-selected={o.value === value} data-testid={testId ? `${testId}-opt-${o.value}` : undefined} onClick={() => { setOpen(false); if (o.value !== value) onChange(o.value); }}
