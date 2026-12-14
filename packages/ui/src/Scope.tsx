@@ -1,5 +1,5 @@
 import { tr, useLang } from "./i18n";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DebugInfo } from "./DebugPanel";
 import { TimelineChart, type ChartSeries, type ChartMode } from "./TimelineChart";
 import { seriesPalette, channelPalette, layoutPx } from "./theme";
@@ -52,6 +52,19 @@ function ScopeOne({ values, label, info, fill, params = [], extra = [], onSetPar
     const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const [mode, setModeRaw] = useState<ChartMode>(() => { try { return localStorage.getItem("nodebase-scope-mode") === "stacked" ? "stacked" : "overlay"; } catch { return "overlay"; } });
   const setMode = (m: ChartMode) => { setModeRaw(m); try { localStorage.setItem("nodebase-scope-mode", m); } catch { /* private mode */ } };
+  const [rec, setRecRaw] = useState<boolean>(() => { try { return localStorage.getItem("nodebase-scope-rec") === "record"; } catch { return false; } }); // Live = scrolling window of the last N seconds (default); Record = everything kept (up to 60 s)
+  const setRec = (v: boolean) => { setRecRaw(v); try { localStorage.setItem("nodebase-scope-rec", v ? "record" : "live"); } catch { /* private mode */ } };
+  const WINS = [5, 10, 30, 60];
+  const [win, setWinRaw] = useState<number>(() => { try { const v = Number(localStorage.getItem("nodebase-scope-win")); return WINS.includes(v) ? v : 10; } catch { return 10; } });
+  const setWin = (v: number) => { setWinRaw(v); try { localStorage.setItem("nodebase-scope-win", String(v)); } catch { /* private mode */ } };
+  const [paused, setPaused] = useState(false);
+  const frozen = useRef<{ shown: typeof shown; n: number } | null>(null);
+  const winN = win * 44;
+  const liveShown = rec ? shown : shown.map((x) => ({ ...x, vals: x.vals.slice(-winN) }));
+  const liveN = rec ? values.length : winN;
+  if (!paused) frozen.current = null; else if (!frozen.current) frozen.current = { shown: liveShown, n: liveN };
+  const chartSeries = paused && frozen.current ? frozen.current.shown : liveShown;
+  const chartN = paused && frozen.current ? frozen.current.n : liveN;
   const [big, setBig] = useState(false); // the Timeline covers most of the window (Esc closes)
   useEffect(() => { if (!big) return; const f = (e: KeyboardEvent) => { if (e.key === "Escape") setBig(false); }; window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, [big]);
   const sec = info.ticks / 44;
@@ -60,7 +73,7 @@ function ScopeOne({ values, label, info, fill, params = [], extra = [], onSetPar
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
         <span style={{ display: "flex", alignItems: "center" }}><b>{tr("タイムライン", "Timeline")}</b>
           {pages > 1 && <div style={{ display: "flex", gap: 4, marginLeft: 8 }}>{Array.from({ length: pages }, (_, i) => <button key={i} data-testid={`legend-page-${i}`} aria-pressed={pg === i} onClick={() => setPage(i)} style={{ minHeight: "var(--nb-space-5)", padding: "0 var(--nb-space-2)", font: "inherit", cursor: "pointer", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", background: pg === i ? "var(--nb-accent)" : "transparent", color: pg === i ? "var(--nb-on-accent)" : "var(--nb-fg)" }}>{i * PAGE + 1}–{Math.min(chs, (i + 1) * PAGE)}</button>)}</div>}
-</span><span style={{ display: "flex", gap: 8, alignItems: "center" }}><button data-testid="chart-mode" aria-pressed={mode === "stacked"} onClick={() => setMode(mode === "stacked" ? "overlay" : "stacked")} title={tr("重ね表示／積み上げ表示（線ごとの縦軸）", "Overlay / stacked (one value axis per line)")} style={{ minHeight: "var(--nb-space-5)", padding: "0 var(--nb-space-2)", font: "inherit", cursor: "pointer", background: "none", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "var(--nb-fg)" }}>{mode === "stacked" ? tr("積み上げ", "Stacked") : tr("重ね", "Overlay")}</button><button data-testid="scope-expand" aria-pressed={big} onClick={() => setBig(!big)} title={tr("大きく表示（Esc で戻す）", "Enlarge (Esc to close)")} style={{ minHeight: "var(--nb-space-5)", minWidth: "var(--nb-space-5)", font: "inherit", cursor: "pointer", background: "none", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "var(--nb-fg)" }}>{big ? "✕" : "⤢"}</button><span data-testid="scope-time">{sec.toFixed(2)} s ／ {label || "ノードを選ぶと波形が出ます / select a node"}</span></span>
+</span><span style={{ display: "flex", gap: 8, alignItems: "center" }}><button data-testid="timeline-mode" aria-pressed={rec} onClick={() => setRec(!rec)} title={tr("ライブ＝直近の窓が流れる／記録＝最大 60 秒をためる（止めて読む用）", "Live = a scrolling window of the latest seconds / Record = keep up to 60 s (to stop and read)")} style={{ minHeight: "var(--nb-space-5)", padding: "0 var(--nb-space-2)", font: "inherit", cursor: "pointer", background: "none", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "var(--nb-fg)" }}>{rec ? tr("記録", "Record") : tr("ライブ", "Live")}</button>{!rec && <select data-testid="timeline-window" value={win} onChange={(e) => setWin(Number(e.target.value))} title={tr("窓の幅（直近 何秒）", "Window width (latest seconds)")} style={{ minHeight: "var(--nb-space-5)", font: "inherit", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)" }}>{WINS.map((w) => <option key={w} value={w}>{w} s</option>)}</select>}<button data-testid="timeline-pause" aria-pressed={paused} onClick={() => setPaused(!paused)} title={tr("止めて読む（もう一度で再開）", "Pause to read (again to resume)")} style={{ minHeight: "var(--nb-space-5)", padding: "0 var(--nb-space-2)", font: "inherit", cursor: "pointer", background: "none", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "var(--nb-fg)" }}>{paused ? tr("▶ 再開", "▶ Run") : tr("⏸ 停止", "⏸ Pause")}</button><button data-testid="chart-mode" aria-pressed={mode === "stacked"} onClick={() => setMode(mode === "stacked" ? "overlay" : "stacked")} title={tr("重ね表示／積み上げ表示（線ごとの縦軸）", "Overlay / stacked (one value axis per line)")} style={{ minHeight: "var(--nb-space-5)", padding: "0 var(--nb-space-2)", font: "inherit", cursor: "pointer", background: "none", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "var(--nb-fg)" }}>{mode === "stacked" ? tr("積み上げ", "Stacked") : tr("重ね", "Overlay")}</button><button data-testid="scope-expand" aria-pressed={big} onClick={() => setBig(!big)} title={tr("大きく表示（Esc で戻す）", "Enlarge (Esc to close)")} style={{ minHeight: "var(--nb-space-5)", minWidth: "var(--nb-space-5)", font: "inherit", cursor: "pointer", background: "none", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", color: "var(--nb-fg)" }}>{big ? "✕" : "⤢"}</button><span data-testid="scope-time">{sec.toFixed(2)} s ／ {label || "ノードを選ぶと波形が出ます / select a node"}</span></span>
       </div>
       <div style={{ display: "flex", gap: "var(--nb-space-2)", marginTop: 4, ...(fill ? { flex: "1 0 auto", minHeight: big ? 0 : 100 } : {}) }}>
         {series.length > 0 && <div data-testid="scope-legend" style={{ flex: "0 0 auto", width: legW, overflow: "auto", maxHeight: fill || big ? undefined : 160, fontSize: 11, display: "flex", flexDirection: "column", gap: 1 }}>
@@ -85,7 +98,7 @@ function ScopeOne({ values, label, info, fill, params = [], extra = [], onSetPar
           onDoubleClick={() => setLegW(LEG_DEF)}
           onPointerDown={(e) => { const x0 = e.clientX, w0 = legW; const el = e.currentTarget as HTMLElement; el.setPointerCapture(e.pointerId); const mv = (ev: PointerEvent) => setLegW(w0 + ev.clientX - x0); const up = () => { el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); }; el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up); }}
           style={{ flex: "0 0 auto", width: "var(--nb-space-2)", margin: "0 calc(var(--nb-space-1) * -1)", cursor: "col-resize", touchAction: "none", alignSelf: "stretch", borderRight: "var(--nb-border-w) solid var(--nb-line)" }} />}
-        <TimelineChart help={big} series={shown} n={values.length} mode={mode} hov={hov} setHov={setHov} />
+        <TimelineChart help={big} series={chartSeries} n={chartN} mode={mode} hov={hov} setHov={setHov} />
       </div>
       {params.length > 0 && <div data-testid="scope-params" style={{ flexShrink: 0, marginTop: 6, maxHeight: fill ? 110 : 160, overflow: "auto", fontSize: 12 }}>
         <div style={{ color: "var(--nb-muted)", fontSize: 11 }}>{tr("パラメータ（◆ = キー、色 = パラメータごと）", "Parameters (◆ = key, colour = per parameter)")}</div>
