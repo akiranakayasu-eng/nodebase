@@ -2,6 +2,7 @@ import type { GdtfMode } from "../../gdtf/src/types";
 import { attributeNames } from "../../gdtf/src/index";
 import { Patch, footprint } from "../../patch/src/index";
 import type { NodeTypeDef } from "./types";
+import { fixtureModes } from "./modes";
 
 /** A scalar from a nodebase bundle (Float32Array, length 1 = scalar) or a plain number; undefined if unconnected. */
 function scalar(v: unknown): number | undefined {
@@ -14,9 +15,11 @@ function scalar(v: unknown): number | undefined {
 export function makeFixtureNodeType(typeName: string, mode: GdtfMode): NodeTypeDef {
   const attrs = attributeNames(mode);
   const len = footprint(mode);
+  fixtureModes.set(typeName, mode);
   return {
     type: typeName,
-    params: [],
+    // 3D ビューでの位置（m）。x: 左右、h: 高さ、z: 奥行き / Position in the 3D view (m): x sideways, h height, z depth.
+    params: [{ name: "x", default: 0, unit: "m" }, { name: "h", default: 3, unit: "m" }, { name: "z", default: 0, unit: "m" }],
     inputs: () => attrs.map((a) => ({ name: a, type: "bundle" as const })),
     outputs: () => [{ name: "slots", type: "slots" as const }],
     evaluate(ctx) {

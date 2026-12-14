@@ -5,3 +5,7 @@ export { createLightingPlugin, registerFixtureMode } from "./plugin";
 export { beamState } from "./beam";
 export type { BeamState } from "./beam";
 export { sampleRgbMode } from "./samples";
+export { fixtureModes, decodeSlots } from "./modes";
+export { project, floorHit, drawStage, defaultCamera } from "./stage";
+export type { Camera, StageFixture, Ctx2D, Vec3 } from "./stage";
+export { stagePanel, collectFixtures } from "./stagePanel";
