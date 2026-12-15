@@ -168,7 +168,7 @@ await guard("param-edit", async () => {
 });
 await guard("save-open", async () => {
   const p = await open(1440, 900); await loadTG(p);
-  const save = async () => { const [dl] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "保存 / Save", exact: true }).click()]); return readFile(await dl.path(), "utf8"); };
+  const save = async () => { const [dl] = await Promise.all([p.waitForEvent("download"), p.locator(".nb-topbar").getByRole("button", { name: "保存 / Save", exact: true }).click()]); return readFile(await dl.path(), "utf8"); };
   const bx = await p.locator('[data-node="a"]').boundingBox(); await p.mouse.move(bx.x + 40, bx.y + 8); await p.mouse.down(); await p.mouse.move(bx.x + 90, bx.y + 60, { steps: 6 }); await p.mouse.up();
   const s1 = await save(); const g1 = JSON.parse(s1);
   if (!g1.nodes.some((n) => n.type === "ghost.thing" && n.params.k === 1)) fail("save dropped the node of an unregistered plugin");

@@ -40,7 +40,7 @@ if (after !== before + 1) {
   await p.keyboard.press("Enter"); await p.waitForTimeout(500); console.log("after a second Enter:", await p.locator("[data-node]").count(), "ghost:", await p.getByTestId("placing-ghost").count());
   process.exit(1); }
 // save then open (browser fallback: download / file chooser)
-const [dl] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "保存 / Save", exact: true }).click()]);
+const [dl] = await Promise.all([p.waitForEvent("download"), p.locator(".nb-topbar").getByRole("button", { name: "保存 / Save", exact: true }).click()]);
 const saved = await (await import("node:fs/promises")).readFile(await dl.path(), "utf8");
 if (!saved.includes('"schemaVersion"') || !saved.includes("std.add")) { console.log("save failed"); process.exit(1); }
 // 4-panel layout present; selecting a node draws a scope
