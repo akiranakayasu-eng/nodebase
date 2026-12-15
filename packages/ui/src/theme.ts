@@ -10,10 +10,16 @@ export const colourAliases = {
   "--nb-accent": "var(--uw-accent)", "--nb-on-accent": "var(--uw-active-text)",
 } as const;
 export type ThemeName = keyof typeof themes;
+/** Default colours of the node families (top band), used in order when an app does not give one. Chosen to read on both themes (white text on the band). */
+export const familyPalette = ["#26815a", "#3574b0", "#986814", "#845bc8", "#c04c3c", "#5c6b80", "#bc4589", "#2e7b86"] as const;
+/** The band of a group node (also reads with white text). */
+export const groupBand = "#1d6f4e";
 export const portColor: Record<string, string> = { bundle: "#2d8cff", number: "#2d8cff", color: "#ff9f43", bool: "#9b6bff", trigger: "#ff5a4d", string: "#8a93a3", curve: "#18b87a", slots: "#18b87a", vec2: "#2d8cff", vec3: "#2d8cff" };
 
 /** Non-colour design steps. Aliases of ui-core's `--uw-*` (single owner of the look); the literal after the comma is only the fallback when ui-core's stylesheet is not loaded. */
 export const tokens = {
+  /** Text on a node family's coloured band (the band colours are chosen to take white text on both themes). */
+  "--nb-on-band": "#ffffff",
   "--nb-ctl-h": "var(--nb-ctl-h-pref, var(--uw-hit, 24px))", "--nb-label-min": "11ch", "--nb-field-min": "4ch", "--nb-field-max": "10ch", "--nb-space-1": "var(--uw-space-1, 4px)", "--nb-space-2": "var(--uw-space-2, 8px)", "--nb-space-3": "var(--uw-space-3, 12px)", "--nb-space-4": "var(--uw-space-4, 16px)", "--nb-space-5": "var(--uw-space-5, 24px)",
   "--nb-border-w": "var(--uw-border-w, 1px)",
   "--nb-font-body": "var(--uw-font-body, 12.5px)", "--nb-font-small": "var(--uw-font-small, 10.5px)", "--nb-font-section": "var(--uw-font-section, 11px)", "--nb-icon": "var(--uw-icon, 15px)", "--nb-font-1": "var(--uw-font-small, 10.5px)", "--nb-font-2": "var(--uw-font-body, 12.5px)", "--nb-font-3": "var(--uw-font-body, 12.5px)", "--nb-font-4": "var(--uw-font-4, 15px)", "--nb-font-5": "var(--uw-font-5, 18px)",

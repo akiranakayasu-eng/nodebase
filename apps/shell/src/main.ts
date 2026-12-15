@@ -13,7 +13,7 @@ function createWindow() {
 // The OS title bar follows the in-app theme (dark by default).
 nativeTheme.themeSource = "dark";
 // The build (commit · ui-core version) lives in the OS Window menu, not in the app's top bar. Clicking the item copies it. A trailing + means uncommitted changes.
-ipcMain.on("nb:build", (e, b: { rev?: unknown; core?: unknown }) => {
+ipcMain.on("nb:build", (e, b: { rev?: unknown; core?: unknown; name?: unknown }) => {
   const rev = typeof b?.rev === "string" ? b.rev.slice(0, 16) : "dev"; const core = typeof b?.core === "string" ? b.core.slice(0, 16) : "?";
   const label = `nodebase ${rev} · ui-core ${core}`; const dirty = rev.endsWith("+") || rev === "dev";
   const tpl: Electron.MenuItemConstructorOptions[] = [
@@ -22,7 +22,7 @@ ipcMain.on("nb:build", (e, b: { rev?: unknown; core?: unknown }) => {
     { label: "Window", submenu: [{ role: "minimize" }, { role: "zoom" }, { type: "separator" }, { label: dirty ? `${label}  (uncommitted)` : label, toolTip: "Click to copy", click: () => clipboard.writeText(label) }, { type: "separator" }, { role: "close" }] },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(tpl));
-  BrowserWindow.fromWebContents(e.sender)?.setTitle(`nodebase ${rev}`);
+  BrowserWindow.fromWebContents(e.sender)?.setTitle(typeof b?.name === "string" && b.name ? b.name : `nodebase ${rev}`); // the app's own name when it gave one (the build is in the Window menu)
 });
 ipcMain.on("nb:theme", (_e, theme: string) => { nativeTheme.themeSource = theme === "light" ? "light" : "dark"; });
 ipcMain.handle("nb:save", async (_e, text: string) => {

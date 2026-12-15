@@ -9,7 +9,8 @@ import { nextId, freePos } from "./AddNodeMenu";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReactFlow, MiniMap, Background, BackgroundVariant, Handle, Position, type Node, type Edge, type NodeChange, type EdgeChange, type Connection, type NodeProps, type ReactFlowInstance, NodeResizer, SelectionMode } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { groupPorts, connectProblem, type Graph } from "../../core/src";
+import { groupPorts, connectProblem, GROUP_PREFIX, type Graph, type GroupDef } from "../../core/src";
+import { familyId, familyLook } from "./nodeFamily";
 import type { NodeCanvasProps, AddFrom } from "./NodeCanvas";
 import { HEADER_H, NODE_WIDTH, PORT_GAP, PORT_R } from "../../ui-model/src";
 import { portColor, layoutPx } from "./theme";
@@ -33,7 +34,7 @@ export interface RfCanvasProps extends NodeCanvasProps {
 }
 
 interface PortV { name: string; color: string }
-interface NbData extends Record<string, unknown> { type: string; ins: PortV[]; outs: PortV[]; headerColor?: string; missing: boolean; muted?: boolean }
+interface NbData extends Record<string, unknown> { type: string; ins: PortV[]; outs: PortV[]; headerColor?: string; family?: { name: string; icon: string }; group?: { count: number }; missing: boolean; muted?: boolean }
 interface FrameData extends Record<string, unknown> { label: string; color?: string }
 interface UserFrameData extends Record<string, unknown> { label: string; onResize(id: string, w: number, h: number): void }
 
@@ -43,8 +44,10 @@ const NbNode = memo(function NbNode({ id, data, selected }: NodeProps) {
   const d = data as NbData; const h = nodeH(d);
   return (
     <div className="nb-node" data-node={id} style={{ width: NODE_WIDTH, height: h, boxSizing: "border-box", position: "relative", background: "var(--nb-node)", color: "var(--nb-fg)", borderRadius: 6, opacity: d.muted ? 0.5 : 1,
-      border: `${selected ? 3 : 1.5}px ${d.muted ? "dashed" : "solid"} ${d.missing ? "var(--nb-warn)" : selected ? "var(--nb-accent)" : "var(--nb-node-line)"}` }}>
-      <div className="nb-head" style={{ height: HEADER_H - 3, lineHeight: `${HEADER_H - 3}px`, padding: "0 var(--nb-space-3)", fontSize: "var(--nb-font-body)", fontWeight: 600, background: d.headerColor, borderRadius: "var(--nb-radius-sm) var(--nb-radius-sm) 0 0", whiteSpace: "nowrap", overflow: "hidden" }}>{d.missing ? "⚠ " : ""}{d.muted ? "⏸ " : ""}{d.type}</div>
+      border: `${selected ? 3 : 1.5}px ${d.muted ? "dashed" : "solid"} ${d.missing ? "var(--nb-warn)" : selected ? "var(--nb-accent)" : d.group ? "var(--nb-accent)" : "var(--nb-node-line)"}`,
+      // a group looks like a stack of nodes: two more plates peek out behind it
+      ...(d.group ? { boxShadow: "var(--nb-space-1) var(--nb-space-1) 0 0 var(--nb-node), var(--nb-space-1) var(--nb-space-1) 0 var(--nb-border-w) var(--nb-node-line), var(--nb-space-2) var(--nb-space-2) 0 0 var(--nb-node), var(--nb-space-2) var(--nb-space-2) 0 var(--nb-border-w) var(--nb-node-line)" } : {}) }}>
+      <div className="nb-head" style={{ height: HEADER_H - 3, lineHeight: `${HEADER_H - 3}px`, padding: "0 var(--nb-space-3)", fontSize: "var(--nb-font-body)", fontWeight: 600, background: d.headerColor, color: d.headerColor ? "var(--nb-on-band)" : undefined, borderRadius: "var(--nb-radius-sm) var(--nb-radius-sm) 0 0", whiteSpace: "nowrap", overflow: "hidden", display: "flex", alignItems: "center", gap: "var(--nb-space-1)" }} title={d.family ? `${d.family.name} · ${d.type}` : d.type}>{d.missing ? "⚠ " : ""}{d.muted ? "⏸ " : ""}{d.family && <span aria-hidden data-testid="family-icon" style={{ opacity: 0.95 }}>{d.family.icon}</span>}<span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{d.type}</span>{d.group && <span data-testid="group-badge" style={{ marginLeft: "auto", fontSize: "var(--nb-font-small)", background: "rgb(0 0 0 / .3)", borderRadius: "var(--nb-radius-lg)", padding: "0 var(--nb-space-2)" }}>⊞ {d.group.count}</span>}</div>
       {d.ins.map((p, i) => <span key={"il" + p.name} style={{ position: "absolute", left: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: "var(--nb-font-section)", color: "var(--nb-muted)" }}>{p.name}</span>)}
       {d.outs.map((p, i) => <span key={"ol" + p.name} style={{ position: "absolute", right: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: "var(--nb-font-section)", color: "var(--nb-muted)" }}>{p.name}</span>)}
       {d.ins.map((p, i) => <Handle key={"i" + p.name} type="target" id={p.name} position={Position.Left} style={{ top: HEADER_H + PORT_GAP * (i + 0.5), width: PORT_R * 2, height: PORT_R * 2, background: p.color, border: "none" }} />)}
@@ -119,8 +122,9 @@ export function RfCanvas(p: RfCanvasProps) {
         c.set(n.id, { x: n.pos[0], y: n.pos[1], sel, sig: fsig, node: fnode }); out.push(fnode); continue;
       }
       if (hit && hit.x === n.pos[0] && hit.y === n.pos[1] && hit.sel === sel && hit.sig === sig) { out.push(hit.node); continue; }
+      const fam = familyLook(p.registry, familyId(def, n.type));
       const colorOf = (side: "in" | "out", q: { name: string; type: string }) => pl?.portColor?.({ id: n.id, type: n.type }, side, q) ?? portColor[q.type] ?? portColor.bundle;
-      const data: NbData = { type: n.type, ins: ins.map((q) => ({ name: q.name, color: colorOf("in", q) })), outs: outs.map((q) => ({ name: q.name, color: colorOf("out", q) })), headerColor: pl?.nodeColor?.(n.type), missing: !def && !gp, muted };
+      const data: NbData = { type: n.type, ins: ins.map((q) => ({ name: q.name, color: colorOf("in", q) })), outs: outs.map((q) => ({ name: q.name, color: colorOf("out", q) })), headerColor: pl?.nodeColor?.(n.type) ?? fam.color, family: { name: fam.name, icon: fam.icon }, ...(gp ? { group: { count: ((p.graph.groups as GroupDef[]).find((g) => `${GROUP_PREFIX}${g.id}` === n.type)?.nodes.length ?? 0) } } : {}), missing: !def && !gp, muted };
       const node: Node = { id: n.id, type: "nb", position: { x: n.pos[0], y: n.pos[1] }, selected: sel, data, initialWidth: NODE_WIDTH, initialHeight: nodeH(data) };
       c.set(n.id, { x: n.pos[0], y: n.pos[1], sel, sig, node }); out.push(node);
     }

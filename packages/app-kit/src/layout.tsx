@@ -29,14 +29,14 @@ const ICONS: Record<(typeof SLOTS)[number], string> = { library: "☰", canvas: 
 /** Which build is running: the commit it was built from and the pinned ui-core version. Not drawn in the top bar any more (Akira 2026-12-15):
  *  it goes to the OS Window menu (an item you can click to copy) through `nodebaseWindow.setBuild`, to the window title, and to `<html data-build>`
  *  (browser builds, tests). A hidden `build-version` node keeps the text readable for tests. */
-export function VersionLabel() {
+export function VersionLabel({ appName }: { appName?: string } = {}) {
   const rev = typeof __BUILD_REV__ === "string" ? __BUILD_REV__ : "dev";
   const m = /\b(\d+\.\d+\.\d+)\b/.exec(uiCoreVersionText); const core = m ? m[1] : "?";
   const text = `${rev} · ui-core ${core}`;
   useEffect(() => {
-    document.title = `nodebase ${rev}`; document.documentElement.dataset.build = text;
-    (window as unknown as { nodebaseWindow?: { setBuild?(b: { rev: string; core: string }): void } }).nodebaseWindow?.setBuild?.({ rev, core });
-  }, [rev, core]);
+    document.title = appName || `nodebase ${rev}`; document.documentElement.dataset.build = text;
+    (window as unknown as { nodebaseWindow?: { setBuild?(b: { rev: string; core: string; name?: string }): void } }).nodebaseWindow?.setBuild?.({ rev, core, name: appName });
+  }, [rev, core, appName]);
   return <span data-testid="build-version" hidden>{text}</span>;
 }
 
@@ -68,10 +68,11 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
   useEffect(() => { rend.current?.setLang?.(lang); }, [lang]);
   const [boxes, setBoxes] = useState<Record<string, HTMLElement[]>>({});
   const [failed, setFailed] = useState<string | null>(null);
-  // Plugin panels with slot "panel" are panel kinds of their own (Preview, Bubbles ...): one per kind by default, placed, moved, split and folded like the base panels. The host mounts them directly.
-  const pluginRef = useRef(slots.plugins ?? []); pluginRef.current = slots.plugins ?? [];
-  const pluginKey = (slots.plugins ?? []).map((x) => x.def.id).join(",");
-  const panels = useMemo(() => new Map<string, PanelDef>([...SLOTS.map((k) => [k, { id: k, title: TITLES[k], icon: ICONS[k], minSize: { ...panelMin[k] }, ...(k === "canvas" ? { actions: canvasActions } : {}), slot: "side", mount: (c: unknown) => { setBoxes((b) => ({ ...b, [k]: [...(b[k] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [k]: (b[k] ?? []).filter((x) => x !== c) })); } }] as [string, PanelDef]), ...(slots.plugins ?? []).map((x) => [x.def.id, { ...x.def, slot: "panel", mount: (c: unknown) => pluginRef.current.find((y) => y.def.id === x.def.id)!.mount(c as HTMLElement) }] as [string, PanelDef])]), [pluginKey]);
+  // Plugin panels with slot "own" (OwnPanelSlot): each is a ui-core kind of its own, shown in its own area. One instance per kind.
+  const ownList = slots.own ?? [], ownKey = ownList.map((o) => `${o.id}\u0000${o.title}`).join("|");
+  const panels = useMemo(() => new Map<string, PanelDef>([...SLOTS.map((k): [string, PanelDef] => [k, { id: k, title: TITLES[k], icon: ICONS[k], minSize: { ...panelMin[k] }, ...(k === "canvas" ? { actions: canvasActions } : {}), slot: "side", mount: (c) => { setBoxes((b) => ({ ...b, [k]: [...(b[k] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [k]: (b[k] ?? []).filter((x) => x !== c) })); } }]), ...ownList.map((o): [string, PanelDef] => [o.id, { id: o.id, title: o.title, icon: o.icon, minSize: o.minSize ?? { w: 240, h: 160 }, slot: "own", minInstances: 0, maxInstances: 1, mount: (c) => { const key = `own:${o.id}`; setBoxes((b) => ({ ...b, [key]: [...(b[key] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [key]: (b[key] ?? []).filter((x) => x !== c) })); } }])]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ownKey]);
   useEffect(() => {
     let dead = false; let r: { destroy(): void; setLayout(l: unknown): void } | undefined; let tooNew = false;
     // ui-core's autosave: the arrangement survives a reload even before any file is saved (a layout stored in the opened file wins).
@@ -97,6 +98,7 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
     <style>{CSS}</style>
     <div ref={root} data-testid="uicore-root" style={{ position: "absolute", inset: 0, display: "flex" }} />
     {failed && <div role="alert" style={{ position: "absolute", top: 8, left: 8, color: "var(--nb-warn)" }}>配置を読み込めませんでした / Layout failed: {failed}</div>}
+    {ownList.flatMap((o) => (boxes[`own:${o.id}`] ?? []).map((box, i) => createPortal(<div style={{ position: "absolute", inset: 0 }}>{o.node}</div>, box, `own-${o.id}-${i}`)))}
     {SLOTS.flatMap((k) => (boxes[k] ?? []).map((box, i) => createPortal(<div style={{ position: "absolute", inset: 0, overflow: k === "canvas" ? "hidden" : "auto" }}>{slots[k]}</div>, box, `${k}-${i}`)))}
   </>;
 }
