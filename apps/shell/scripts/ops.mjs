@@ -111,6 +111,17 @@ await guard("node-kinds", async () => {
   else { const items = () => p.getByTestId("library").locator("button[draggable]").count(); const all = await items();
     await chips.first().click(); await p.waitForTimeout(150); const one = await items(); if (!(one > 0 && one < all)) fail(`a family chip should narrow the Library (${all} → ${one})`);
     await chips.first().click(); await p.waitForTimeout(150); if (await items() !== all) fail("pressing the family chip again should show every node again"); }
+  // enter the group by double-click: the canvas shows the nodes inside, a breadcrumb "Main › name" appears, its "Main" goes back
+  const outer = await nodeCount(p); const gid = await p.locator('[data-node]:has([data-testid=group-badge])').getAttribute("data-node");
+  const gc = await centre(p, gid); await p.mouse.dblclick(gc.x, gc.y); await p.waitForTimeout(400);
+  if (!(await p.getByTestId("breadcrumb").count())) fail("double-clicking a group should show the breadcrumb");
+  else {
+    const inside = await nodeCount(p); if (inside !== 2) fail(`inside the group there should be its 2 nodes (found ${inside})`);
+    if (await p.getByTestId("group-badge").count()) fail("the group's own badge should not show inside the group");
+    await p.getByTestId("breadcrumb-up").click(); await p.waitForTimeout(400);
+    if (await p.getByTestId("breadcrumb").count()) fail("going back to Main should hide the breadcrumb");
+    if (await nodeCount(p) !== outer) fail(`back in Main there should be ${outer} nodes (found ${await nodeCount(p)})`);
+  }
   await p.close();
 });
 

@@ -1,7 +1,7 @@
 import { setViewPrefs, getViewPrefs } from "./viewPrefs";
 import { tr, useLang, startDomTranslation } from "./i18n";
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { GROUP_PREFIX, runIOTick, createEngine, createHistory, createHost, saveGraph, expandGroups, expandGroupsEx, groupPorts, type Graph, type Registry, type HostEvent, type JobFn } from "../../core/src";
+import { GROUP_PREFIX, runIOTick, createEngine, createHistory, createHost, saveGraph, expandGroups, expandGroupsEx, groupPorts, type Graph, type GroupDef, type Registry, type HostEvent, type JobFn } from "../../core/src";
 import { DebugPanel, type DebugInfo } from "./DebugPanel";
 import { clear, type Selection } from "../../ui-model/src";
 import { RfCanvas as NodeEditor } from "./RfCanvas";
@@ -37,7 +37,7 @@ export interface OwnPanelSlot { id: string; title: string; icon?: string; minSiz
 export interface AppSlots { library: ReactNode; canvas: ReactNode; inspector: ReactNode; scope: ReactNode; own?: OwnPanelSlot[] }
 
 /** Whole editor: top bar, node canvas, inspector, and the registered panels (slot "side" or "bottom": both are listed under the inspector, so a plugin panel is always reachable). */
-export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo }: AppProps) {
+export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo }: AppProps) {
   useLang(); useEffect(() => { startDomTranslation(); }, []);
   const [theme, setTheme] = useState<ThemeName>(themeProp);
   // Tell the desktop shell (if any) so the window title bar matches.
@@ -46,10 +46,10 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const [selection, setSelection] = useState<Selection>(clear());
   const [mode, setMode] = useState<"sim" | "device" | "both">("sim");
   const [rev, setRev] = useState(0);
-  const history = useMemo(() => (historyFor ? historyFor(graph, "main") : createHistory(graph)), [graph, rev]);
+  const rootHistory = useMemo(() => (historyFor ? historyFor(rootGraph, "main") : createHistory(rootGraph)), [rootGraph, rev]);
   // Live engine: rebuilt when the graph structure or parameters change; ticks at 44 Hz while running.
   // Parameter edits of plain nodes do NOT rebuild the engine (that would reset time and every node's state); they just re-evaluate that node.
-  const key = JSON.stringify([rev, graph.nodes.map((n) => [n.id, n.type, n.type.startsWith("group:") ? n.params : null]), graph.edges, graph.groups]);
+  const key = JSON.stringify([rev, rootGraph.nodes.map((n) => [n.id, n.type, n.type.startsWith("group:") ? n.params : null]), rootGraph.edges, rootGraph.groups]);
   const engRef = useRef<ReturnType<typeof createEngine> | null>(null);
   const [running, setRunning] = useState(true);
   const [info, setInfo] = useState<DebugInfo>({ ticks: 0, lastMs: 0, avgMs: 0, running: true, nodeCount: 0 });
@@ -60,11 +60,11 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const sig = () => saveGraph({ ...graph, app: undefined } as Graph);
   const savedRef = useRef<string>(""); useEffect(() => { savedRef.current = sig(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [pendingOpen, setPendingOpen] = useState<Graph | null>(null);
-  const applyOpened = (g: Graph) => { replaceGraph(graph, g); savedRef.current = sig(); setSelection(clear()); setRev((n) => n + 1); window.dispatchEvent(new Event("nodebase:graph-replaced")); setOpenError(null); setPendingOpen(null); };
-  useMemo(() => { try { engRef.current = createEngine(expandGroups(graph), registry, { dt: 1 / 44, seed: 1 }); setError(null); } catch (e) { engRef.current = null; setTimeout(() => setError(String(e)), 0); } }, [key, registry]);
+  const applyOpened = (g: Graph) => { replaceGraph(rootGraph, g); savedRef.current = sig(); setSelection(clear()); setScope([]); setRev((n) => n + 1); window.dispatchEvent(new Event("nodebase:graph-replaced")); setOpenError(null); setPendingOpen(null); };
+  useMemo(() => { try { engRef.current = createEngine(expandGroups(rootGraph), registry, { dt: 1 / 44, seed: 1 }); setError(null); } catch (e) { engRef.current = null; setTimeout(() => setError(String(e)), 0); } }, [key, registry]);
   const seenParams = useRef(new Map<string, string>());
-  for (const n of graph.nodes) { const j = JSON.stringify(n.params); if (seenParams.current.get(n.id) !== j) { seenParams.current.set(n.id, j); engRef.current?.touch(n.id); } }
-  const groupMap = useMemo(() => expandGroupsEx(graph).outputs, [key]);
+  for (const n of rootGraph.nodes) { const j = JSON.stringify(n.params); if (seenParams.current.get(n.id) !== j) { seenParams.current.set(n.id, j); engRef.current?.touch(n.id); } }
+  const groupMap = useMemo(() => expandGroupsEx(rootGraph).outputs, [key]);
   /** Output of a node as seen by the engine (a group instance's output lives on an inner node). */
   const outOf = (id: string, port: string) => { const m = groupMap.get(id)?.[port]; return engRef.current?.output(m ? m[0] : id, m ? m[1] : port); };
   /** The first sample of a new recording is taken at selection time, so the Timeline (channel count, pages, heat map) is right in the same frame instead of after the next tick. */
@@ -79,37 +79,46 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const [plotted, setPlotted] = useState<string[]>([]);
   const plotRef = useRef(new Map<string, number[]>());
   const togglePlot = (id: string, name: string) => { const k = `${id}\t${name}`; plotRef.current.delete(k); setPlotted((l) => (l.includes(k) ? l.filter((x) => x !== k) : [...l, k])); };
-  const extraFor = (id: string): ScopeExtra[] => plotted.filter((k) => k.startsWith(`${id}\t`)).map((k) => ({ key: `p:${k}`, label: k.split("\t")[1], values: plotRef.current.get(k) ?? [], unit: registry.nodeTypes.get(graph.nodes.find((n) => n.id === id)?.type ?? "")?.params.find((d) => d.name === k.split("\t")[1])?.unit }));
+  const extraFor = (id: string): ScopeExtra[] => plotted.filter((k) => k.startsWith(`${id}\t`)).map((k) => ({ key: `p:${k}`, label: k.split("\t")[1], values: plotRef.current.get(k) ?? [], unit: registry.nodeTypes.get(rootGraph.nodes.find((n) => n.id === id)?.type ?? "")?.params.find((d) => d.name === k.split("\t")[1])?.unit }));
   const ioErr = useRef(new Set<string>()); // report each failing adapter once, not 44 times a second
   const tickOnce = () => { const e = engRef.current; if (!e) return; const t0 = performance.now(); e.tick(); const ms = performance.now() - t0; runIOTick(registry.ios.values(), e, (globalThis as { nodebaseIO?: { send(id: string, p: unknown): void } }).nodebaseIO?.send, (id, err) => { if (!ioErr.current.has(id)) { ioErr.current.add(id); say(`IO ${id}: ${String(err)}`); } }); const s = stat.current; s.ticks++; s.last = ms; s.sum += ms;
-    for (const k of plotted) { const [pid, pn] = k.split("\t"); const pv = graph.nodes.find((n) => n.id === pid)?.params[pn]; const b = plotRef.current.get(k) ?? []; b.push(typeof pv === "number" ? pv : typeof pv === "boolean" ? (pv ? 1 : 0) : 0); if (b.length > SCOPE_LEN) b.shift(); plotRef.current.set(k, b); }
+    for (const k of plotted) { const [pid, pn] = k.split("\t"); const pv = rootGraph.nodes.find((n) => n.id === pid)?.params[pn]; const b = plotRef.current.get(k) ?? []; b.push(typeof pv === "number" ? pv : typeof pv === "boolean" ? (pv ? 1 : 0) : 0); if (b.length > SCOPE_LEN) b.shift(); plotRef.current.set(k, b); }
     { const sc = scopeRef.current; const w = wideRef.current; const wk = `${sc.id}\t${sc.port}`; if (w.key !== wk) { w.key = wk; w.rows = []; } if (sc.id && sc.port) { const v = outOf(sc.id, sc.port); if (v instanceof Float32Array && v.length > SCOPE_MAX_CH) { w.rows.push(v.slice(0, 4096)); if (w.rows.length > 660) w.rows.shift(); } else if (w.rows.length) w.rows = []; } }
     for (const e2 of keepRef.current.values()) { const v = outOf(e2.id, e2.port); e2.buf.push(v instanceof Float32Array ? Array.from(v.slice(0, SCOPE_MAX_CH)) : typeof v === "number" ? [v] : [0]); if (e2.buf.length > SCOPE_LEN) e2.buf.shift(); }
     for (const [id, s2] of scopesRef.current) if (s2.port) { const v = outOf(id, s2.port); s2.buf.push(v instanceof Float32Array ? Array.from(v.slice(0, SCOPE_MAX_CH)) : typeof v === "number" ? [v] : [0]); if (s2.buf.length > SCOPE_LEN) s2.buf.shift(); } };
   useEffect(() => { if (!running) return; const h = setInterval(tickOnce, 1000 / 44); return () => clearInterval(h); }, [running, key, plotted]);
-  useEffect(() => { const h = setInterval(() => { const s = stat.current; setInfo({ ticks: s.ticks, lastMs: s.last, avgMs: s.ticks ? s.sum / s.ticks : 0, running, nodeCount: graph.nodes.length }); }, 100); return () => clearInterval(h); }, [running, graph]);
+  useEffect(() => { const h = setInterval(() => { const s = stat.current; setInfo({ ticks: s.ticks, lastMs: s.last, avgMs: s.ticks ? s.sum / s.ticks : 0, running, nodeCount: rootGraph.nodes.length }); }, 100); return () => clearInterval(h); }, [running, rootGraph]);
   const selId = [...selection][0];
-  const selNode = graph.nodes.find((n) => n.id === selId);
-  const selOut = selNode ? (registry.nodeTypes.get(selNode.type)?.outputs(selNode.params)[0]?.name ?? groupPorts(graph, selNode.type)?.outputs[0]) : undefined;
-  for (const [k, e2] of [...keepRef.current]) if (!graph.nodes.some((n) => n.id === e2.id)) keepRef.current.delete(k);
+  const selNode = rootGraph.nodes.find((n) => n.id === selId);
+  const selOut = selNode ? (registry.nodeTypes.get(selNode.type)?.outputs(selNode.params)[0]?.name ?? groupPorts(rootGraph, selNode.type)?.outputs[0]) : undefined;
+  for (const [k, e2] of [...keepRef.current]) if (!rootGraph.nodes.some((n) => n.id === e2.id)) keepRef.current.delete(k);
   if (selId && selOut) { const k = `${selId}\t${selOut}`; let e2 = keepRef.current.get(k); if (!e2) e2 = { id: selId, port: selOut, buf: seed(selId, selOut) }; keepRef.current.delete(k); keepRef.current.set(k, e2); while (keepRef.current.size > 4) keepRef.current.delete(keepRef.current.keys().next().value as string); scopeRef.current = { id: selId, port: selOut, buf: e2.buf }; }
   else if (scopeRef.current.id !== selId || scopeRef.current.port !== selOut) scopeRef.current = { id: selId, port: selOut, buf: seed(selId, selOut) };
   { const wk = `${selId}\t${selOut}`; if (selId && selOut && wideRef.current.key !== wk) { wideRef.current.key = wk; const v = outOf(selId, selOut); wideRef.current.rows = v instanceof Float32Array && v.length > SCOPE_MAX_CH ? [v.slice(0, 4096)] : []; } }
-  const firstOut = (n: { type: string; params: Record<string, unknown> }) => registry.nodeTypes.get(n.type)?.outputs(n.params)[0]?.name ?? groupPorts(graph, n.type)?.outputs[0];
-  const multiNodes = [...selection].map((id) => graph.nodes.find((n) => n.id === id)).filter((n): n is NonNullable<typeof n> => !!n);
+  const firstOut = (n: { type: string; params: Record<string, unknown> }) => registry.nodeTypes.get(n.type)?.outputs(n.params)[0]?.name ?? groupPorts(rootGraph, n.type)?.outputs[0];
+  const multiNodes = [...selection].map((id) => rootGraph.nodes.find((n) => n.id === id)).filter((n): n is NonNullable<typeof n> => !!n);
   const rowNodes = multiNodes.length > 1 ? multiNodes.slice(0, SCOPE_MAX_ROWS) : [];
   for (const id of [...scopesRef.current.keys()]) if (!rowNodes.some((n) => n.id === id)) scopesRef.current.delete(id);
   for (const n of rowNodes) { const port = firstOut(n); const cur = scopesRef.current.get(n.id); if (!cur || cur.port !== port) scopesRef.current.set(n.id, { port, buf: seed(n.id, port) }); }
   const [log, setLog] = useState<HostEvent[]>([]);
-  const host = useMemo(() => createHost(graph, engine ?? { setParam: (id, k, v) => { const n = graph.nodes.find((x) => x.id === id); if (n) n.params[k] = v; force(); }, output: (id, port) => engRef.current?.output(id, port) }, jobs), [graph, engine, jobs]);
+  const host = useMemo(() => createHost(rootGraph, engine ?? { setParam: (id, k, v) => { const n = rootGraph.nodes.find((x) => x.id === id); if (n) n.params[k] = v; force(); }, output: (id, port) => engRef.current?.output(id, port) }, jobs), [rootGraph, engine, jobs]);
   useEffect(() => host.api.on((e) => setLog((l) => [...l.slice(-99), e])), [host]);
   useEffect(() => host.api.on((e: HostEvent) => { if (e.type === "mode") setMode(e.mode); }), [host]);
+  // Inside a group: the editor, Library, Inspector and menus work on the group's own nodes and lines (edits go straight into the group definition, with their own undo).
+  const [scopeRaw, setScope] = useState<string[]>([]);
+  const chain = useMemo(() => { const defs: GroupDef[] = []; let cur = rootGraph.nodes; for (const id of scopeRaw) { const inst = cur.find((n) => n.id === id); const d = inst && inst.type.startsWith(GROUP_PREFIX) ? (rootGraph.groups as GroupDef[]).find((g) => `${GROUP_PREFIX}${g.id}` === inst.type) : undefined; if (!d) break; defs.push(d); cur = d.nodes; } return defs; }, [rootGraph, rev, scopeRaw, rootGraph.nodes.length, rootGraph.groups.length]);
+  const scope = scopeRaw.slice(0, chain.length);
+  const graph = useMemo(() => { const d = chain[chain.length - 1]; if (!d) return rootGraph; const g = { ...rootGraph } as Graph; Object.defineProperty(g, "nodes", { get: () => d.nodes, set: (v) => { d.nodes = v; }, enumerable: true, configurable: true }); Object.defineProperty(g, "edges", { get: () => d.edges, set: (v) => { d.edges = v; }, enumerable: true, configurable: true }); return g; }, [rootGraph, chain]);
+  const scopedHistory = useMemo(() => (graph === rootGraph ? undefined : createHistory(graph)), [graph, rootGraph]);
+  const history = scopedHistory ?? rootHistory;
+  const enterGroup = (id: string) => { setScope([...scope, id]); setSelection(clear()); window.dispatchEvent(new Event("nodebase:fit-view")); };
+  const goScope = (n: number) => { setScope(scope.slice(0, n)); setSelection(clear()); window.dispatchEvent(new Event("nodebase:fit-view")); };
   const doGroup = (list?: string[]) => { const ids = list ?? [...selection]; if (ids.length === 0) return; const t = Date.now().toString(36); const inst = history.groupNodes(ids, `g${t}`, `grp${t}`); if (inst) setSelection(new Set([inst]) as typeof selection); force(); };
   const doUngroup = (list?: string[]) => { const ids = (list ?? [...selection]).filter((id) => graph.nodes.find((n) => n.id === id)?.type.startsWith(GROUP_PREFIX)); if (!ids.length) return; const out: string[] = []; history.batch("ungroup", () => { for (const id of ids) out.push(...(history.ungroupNode(id) ?? [])); }); setSelection(new Set(out) as typeof selection); force(); };
   const canUngroup = [...selection].some((id) => graph.nodes.find((n) => n.id === id)?.type.startsWith(GROUP_PREFIX));
   const [notice, setNotice] = useState<string | null>(null); const noticeT = useRef<number | undefined>(undefined);
   const say = (t: string) => { setNotice(t); window.clearTimeout(noticeT.current); noticeT.current = window.setTimeout(() => setNotice(null), 3500); };
-  const doUndo = (redo: boolean) => { if (undoRedo) undoRedo(redo); else if (redo) history.redo(); else history.undo(); force(); };
+  const doUndo = (redo: boolean) => { if (undoRedo && !scopedHistory) undoRedo(redo); else if (redo) history.redo(); else history.undo(); force(); };
   const [guide, setGuide] = useState(() => { try { return localStorage.getItem("nodebase-guide-done") !== "1"; } catch { return true; } });
   const closeGuide = () => { setGuide(false); try { localStorage.setItem("nodebase-guide-done", "1"); } catch { /* private mode */ } };
   useEffect(() => {
@@ -205,7 +214,10 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const slots: AppSlots = {
     library: <Library graph={graph} registry={registry} history={history} onChange={force} />,
     canvas: <div ref={setBoxEl} style={{ position: "absolute", inset: 0 }}>
-      <NodeEditor colorMode={theme} graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onNotice={say} onAddRequest={(world, screen, from) => setAddAt({ world, screen, from })} onPlaceStart={setPlacing} placing={placing} onPlaceCancel={() => setPlacing(null)} onPlaceAt={(type, pos, opts) => { placeNode(graph, registry, history, type, pos, opts); setPlacing(null); force(); }} onContextRequest={openContext} showControls={!layout} />
+      {scope.length > 0 && <div data-testid="breadcrumb" style={{ position: "absolute", left: "var(--nb-space-3)", top: "var(--nb-space-3)", zIndex: 5, display: "flex", alignItems: "center", gap: "var(--nb-space-1)", height: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-lg)", fontSize: "var(--nb-font-body)", whiteSpace: "nowrap" }}>
+        {["Main", ...scope].map((name, i, all) => <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)" }}>{i > 0 && <span aria-hidden style={{ color: "var(--nb-muted)" }}>›</span>}
+          {i === all.length - 1 ? <b data-testid="breadcrumb-current">{name}</b> : <span role="button" tabIndex={0} data-testid="breadcrumb-up" onClick={() => goScope(i)} onKeyDown={(e) => { if (e.key === "Enter") goScope(i); }} style={{ cursor: "pointer", color: "var(--nb-accent)" }}>{name}</span>}</span>)}</div>}
+      <NodeEditor onEnterGroup={enterGroup} colorMode={theme} graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onNotice={say} onAddRequest={(world, screen, from) => setAddAt({ world, screen, from })} onPlaceStart={setPlacing} placing={placing} onPlaceCancel={() => setPlacing(null)} onPlaceAt={(type, pos, opts) => { placeNode(graph, registry, history, type, pos, opts); setPlacing(null); force(); }} onContextRequest={openContext} showControls={!layout} />
       {notice && <div role="status" data-testid="notice" style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 16, padding: "var(--nb-space-2) var(--nb-space-3)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-accent)", borderRadius: 8, zIndex: 7, fontSize: "var(--nb-font-body)" }}>{notice}</div>}
       {guide && <div role="note" data-testid="start-guide" style={{ position: "absolute", left: 12, bottom: 12, maxWidth: 320, padding: "var(--nb-space-3) var(--nb-space-3)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-accent)", borderRadius: 8, zIndex: 6, fontSize: "var(--nb-font-body)", lineHeight: 1.5 }}>
         <b>ここから始める / Getting started</b>

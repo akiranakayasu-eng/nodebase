@@ -31,6 +31,8 @@ export interface RfCanvasProps extends NodeCanvasProps {
   colorMode?: "light" | "dark";
   /** Draw the Fit / minimap buttons inside the canvas. A host that shows panel actions at the tab row turns this off. Default: true. */
   showControls?: boolean;
+  /** Double-click on a group node: the host shows what is inside it. */
+  onEnterGroup?(id: string): void;
 }
 
 interface PortV { name: string; color: string }
@@ -101,8 +103,9 @@ export function RfCanvas(p: RfCanvasProps) {
   const [selEdges, setSelEdges] = useState<Set<string>>(new Set());
   const edgeById = useRef(new Map<string, { from: [string, string]; to: [string, string] }>());
 
+  const cacheGraph = useRef(p.graph);
   const nodes = useMemo(() => {
-    const out: Node[] = []; const seen = new Set<string>(); const c = cache.current;
+    const out: Node[] = []; const seen = new Set<string>(); const c = cache.current; if (cacheGraph.current !== p.graph) { c.clear(); cacheGraph.current = p.graph; } // another level (inside a group): same ids, other nodes
     const pl = p.plugin;
     for (const n of p.graph.nodes) {
       const def = p.registry.nodeTypes.get(n.type); const gp = groupPorts(p.graph, n.type);
@@ -351,7 +354,7 @@ export function RfCanvas(p: RfCanvasProps) {
       {pickPath && <svg aria-hidden data-testid="picked-wire" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 5 }}><path d={pickPath} fill="none" stroke="var(--nb-accent)" strokeWidth={2} /></svg>}
       {p.placing && ghost && <div data-testid="placing-ghost" aria-hidden style={{ position: "absolute", left: ghost.x, top: ghost.y, width: layoutPx.ghostW, height: layoutPx.ghostH, transform: `translate(-50%, -50%) scale(${zoom})`, border: "var(--nb-border-w) dashed var(--nb-accent)", borderRadius: "var(--nb-radius-lg)", background: "var(--nb-node)", opacity: 0.8, color: "var(--nb-fg)", display: "grid", placeItems: "center", fontSize: "var(--nb-font-3)", pointerEvents: "none", zIndex: 6 }}>{p.placing.type.split(".").pop()}</div>}
       {connReason && <div role="status" data-testid="connect-reason" style={{ position: "fixed", left: connReason.x + 14, top: connReason.y + 14, zIndex: 60, padding: "var(--nb-space-1) var(--nb-space-3)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-warn)", borderRadius: "var(--nb-radius-sm)", fontSize: "var(--nb-font-3)", pointerEvents: "none" }}>{connReason.text}</div>}
-      <ReactFlow connectionRadius={layoutPx.connectRadius} nodes={nodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
+      <ReactFlow onNodeDoubleClick={(_, n) => { const t = pr.current.graph.nodes.find((x) => x.id === n.id)?.type; if (t?.startsWith(GROUP_PREFIX)) pr.current.onEnterGroup?.(n.id); }} connectionRadius={layoutPx.connectRadius} nodes={nodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
         onInit={(i) => { inst.current = i; if (auto.current) requestAnimationFrame(() => i.fitView(FIT)); }}
         onNodeContextMenu={(e, n) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); p.onContextRequest?.({ kind: "node", id: n.id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}
         onEdgeContextMenu={(e, ed) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); p.onContextRequest?.({ kind: "edge", id: ed.id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}
