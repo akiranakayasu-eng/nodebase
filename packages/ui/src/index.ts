@@ -15,3 +15,5 @@ export * from "./viewPrefs";
 export * from "./canvasActions";
 export * from "./autolayout";
 export * from "./nodeCatalog";
+export * from "./panelPrefs";
+export { PanelSettings, PANEL_SETTINGS_EVENT, type PanelSettingsRequest } from "./PanelSettings";

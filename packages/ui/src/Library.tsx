@@ -1,3 +1,4 @@
+import { usePanelPref } from "./panelPrefs";
 import { useMemo, useState } from "react";
 import type { Graph, Registry } from "../../core/src";
 import type { History } from "./NodeCanvas";
@@ -9,6 +10,7 @@ import { catalog, matches, buildTree, countEntries, favorites, toggleFavorite, r
 export function Library({ graph, registry }: { graph: Graph; registry: Registry; history?: History; onChange?(): void }) {
   useLang();
   const [q, setQ] = useState(""); const [tag, setTag] = useState<string | null>(null); const [fam, setFam] = useState<string | null>(null);
+  const showFav = usePanelPref("library", "favorites"), showRecent = usePanelPref("library", "recent");
   const favs = favorites.use(); const recent = recentStore.use(); const closed = closedFolders.use();
   const all = useMemo(() => catalog(graph, registry), [registry, graph.groups.length]);
   const tags = useMemo(() => [...new Set(all.flatMap((e) => e.tags))].sort(), [all]);
@@ -49,8 +51,8 @@ export function Library({ graph, registry }: { graph: Graph; registry: Registry;
           style={{ cursor: "pointer", fontSize: "var(--nb-font-section)", boxSizing: "border-box", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)", padding: "0 var(--nb-space-2)", borderRadius: "var(--nb-radius-lg)", border: `var(--nb-border-w) solid ${fam === f.id ? f.color : "var(--nb-line)"}`, background: fam === f.id ? f.color : "transparent", color: fam === f.id ? "var(--nb-on-band)" : "var(--nb-muted)" }}><span aria-hidden style={{ color: "inherit" }}>{f.icon}</span>{f.name}</span>)}
       </div>}
       <div style={{ overflow: "auto", flex: 1 }} role="tree">
-        {section("★ " + tr("お気に入り", "Favourites"), favs, "fav")}
-        {!searching && section(tr("最近使った", "Recent"), recent, "recent")}
+        {showFav && section("★ " + tr("お気に入り", "Favourites"), favs, "fav")}
+        {!searching && showRecent && section(tr("最近使った", "Recent"), recent, "recent")}
         {tree.children.map((c) => folder(c, 0))}
         {shown.length === 0 && <div style={{ padding: 12, color: "var(--nb-muted)" }}>なし / none</div>}
       </div>
