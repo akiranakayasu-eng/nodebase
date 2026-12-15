@@ -1,3 +1,4 @@
+import { familyId, familyLook } from "./nodeFamily";
 import { HelpSection } from "./HelpSection";
 import { ContextMenu, type ContextItem } from "./ContextMenu";
 import { ToggleButton } from "./Controls";
@@ -64,6 +65,7 @@ function InspectorInner({ graph, registry, history, selectedId, selectedIds, onC
 
 function NodeInspector({ node, graph, registry, history, onChange, getTime, plotted, onTogglePlot }: { plotted?: string[]; onTogglePlot?(nodeId: string, param: string): void; node: Graph["nodes"][number]; getTime?(): number; graph: Graph; registry: Registry; history: History; onChange(): void }) {
   const def = registry.nodeTypes.get(node.type);
+  const fam = familyLook(registry, familyId(def, node.type)); // the same colour as the family band on the Canvas node and the Library chip
   const group = node.type.startsWith(GROUP_PREFIX) ? (graph.groups as GroupDef[]).find((g) => g.id === node.type.slice(GROUP_PREFIX.length)) : undefined;
   const [query, setQuery] = useState(""); const [modifiedOnly, setModifiedOnly] = useState(false);
   const [collapsed, setCollapsed] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("nodebase-inspector-collapsed") ?? "[]") as string[]; } catch { return []; } });
@@ -105,7 +107,7 @@ function NodeInspector({ node, graph, registry, history, onChange, getTime, plot
   const empty = searching && shown.length === 0 && (def?.params.length ?? 0) > 0 ? <div style={{ color: "var(--nb-muted)" }}>{tr("該当するパラメータがありません", "No matching parameters")}</div> : null;
   return (
     <div style={{ padding: 12, color: "var(--nb-fg)" }}>
-      <div style={{ fontWeight: 700, marginBottom: 8 }}>{node.type} <span style={{ color: "var(--nb-muted)" }}>{node.id}</span></div>
+      <div data-testid="node-title" data-family={fam.id} style={{ boxSizing: "border-box", display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", marginBottom: "var(--nb-space-2)", borderRadius: "var(--nb-radius-sm)", background: fam.color, color: "var(--nb-on-band)", fontWeight: 700 }}><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{node.type}</span><span style={{ opacity: 0.8, fontWeight: 400, flex: "0 0 auto" }}>{node.id}</span></div>
       {group && <div style={{ color: "var(--nb-muted)", marginBottom: 6 }}>{tr(`グループ「${group.id}」のインスタンス。内側のノードのパラメータをこのインスタンスだけ上書きできます`, "Group instance: override inner parameters for this copy only")}</div>}
       {group && group.nodes.flatMap((inner) => {
         const idef = registry.nodeTypes.get(inner.type);
