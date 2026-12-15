@@ -16,5 +16,7 @@ export * from "./canvasActions";
 export * from "./autolayout";
 export * from "./nodeCatalog";
 export * from "./panelPrefs";
+export * from "./pluginPrefs";
+export { HostInfoContext } from "./hostInfo";
 export { AdjustMode, setAdjusting, useAdjusting, isAdjusting } from "./adjustMode";
 export { PanelSettings, PANEL_SETTINGS_EVENT, type PanelSettingsRequest } from "./PanelSettings";

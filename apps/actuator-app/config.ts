@@ -8,7 +8,7 @@ import { testlabPlugin } from "../../packages/testlab/src";
 
 /** This app's rule: wires connect only when their colours match (number/bundle/vec share blue). The base only asks; the rule lives here. */
 const sameColourPlugin: Plugin = {
-  id: "app.same-colour", version: "1.0.0",
+  id: "app.same-colour", version: "1.0.0", name: "Same-colour wiring", description: "Only ports of the same signal colour can be connected.",
   register(host) { host.setTypeRule((a, b) => (portColor[a] ?? portColor.bundle) === (portColor[b] ?? portColor.bundle)); },
 };
 export const plugins: Plugin[] = [stdPlugin, actuatorPlugin, testlabPlugin, sameColourPlugin];

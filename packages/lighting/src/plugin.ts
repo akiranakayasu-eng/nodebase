@@ -8,7 +8,7 @@ import type { Plugin, PluginHost } from "./types";
 
 export function createLightingPlugin(): Plugin {
   return {
-    id: "lighting",
+    id: "lighting", name: "Lighting", description: "Fixtures, patch, DMX / sACN output and the stage view.", requires: ["std"],
     version: "0.0.1",
     register(host: PluginHost) {
       host.registerNodeType(universeNodeType);
