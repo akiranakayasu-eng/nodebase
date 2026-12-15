@@ -567,7 +567,7 @@ await guard("grid-snap-autolayout", async () => {
 
 await guard("library-tree-favorites-tags", async () => {
   const p = await open(1440, 900); await loadTG(p);
-  const lib = p.getByTestId("library"); const items = async () => lib.locator("button").count();
+  const lib = p.getByTestId("library"); const items = async () => lib.locator("button:not([data-testid=patch-save])").count();
   const folders = await lib.getByTestId("folder").count(); if (folders < 3) fail(`Library shows ${folders} category folders, expected a tree (3+)`);
   const n0 = await items(); await lib.getByTestId("folder").first().click(); await p.waitForTimeout(150); if (await items() >= n0) fail("folding a category folder did not hide its nodes");
   await lib.getByTestId("folder").first().click(); await p.waitForTimeout(150); if (await items() !== n0) fail("opening the folder again did not bring its nodes back");
