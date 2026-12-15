@@ -44,9 +44,9 @@ const NbNode = memo(function NbNode({ id, data, selected }: NodeProps) {
   return (
     <div className="nb-node" data-node={id} style={{ width: NODE_WIDTH, height: h, boxSizing: "border-box", position: "relative", background: "var(--nb-node)", color: "var(--nb-fg)", borderRadius: 6, opacity: d.muted ? 0.5 : 1,
       border: `${selected ? 3 : 1.5}px ${d.muted ? "dashed" : "solid"} ${d.missing ? "var(--nb-warn)" : selected ? "var(--nb-accent)" : "var(--nb-node-line)"}` }}>
-      <div className="nb-head" style={{ height: HEADER_H - 3, lineHeight: `${HEADER_H - 3}px`, padding: "0 var(--nb-space-3)", fontSize: 13, fontWeight: 600, background: d.headerColor, borderRadius: "var(--nb-radius-sm) var(--nb-radius-sm) 0 0", whiteSpace: "nowrap", overflow: "hidden" }}>{d.missing ? "⚠ " : ""}{d.muted ? "⏸ " : ""}{d.type}</div>
-      {d.ins.map((p, i) => <span key={"il" + p.name} style={{ position: "absolute", left: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: 11, color: "var(--nb-muted)" }}>{p.name}</span>)}
-      {d.outs.map((p, i) => <span key={"ol" + p.name} style={{ position: "absolute", right: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: 11, color: "var(--nb-muted)" }}>{p.name}</span>)}
+      <div className="nb-head" style={{ height: HEADER_H - 3, lineHeight: `${HEADER_H - 3}px`, padding: "0 var(--nb-space-3)", fontSize: "var(--nb-font-body)", fontWeight: 600, background: d.headerColor, borderRadius: "var(--nb-radius-sm) var(--nb-radius-sm) 0 0", whiteSpace: "nowrap", overflow: "hidden" }}>{d.missing ? "⚠ " : ""}{d.muted ? "⏸ " : ""}{d.type}</div>
+      {d.ins.map((p, i) => <span key={"il" + p.name} style={{ position: "absolute", left: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: "var(--nb-font-section)", color: "var(--nb-muted)" }}>{p.name}</span>)}
+      {d.outs.map((p, i) => <span key={"ol" + p.name} style={{ position: "absolute", right: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: "var(--nb-font-section)", color: "var(--nb-muted)" }}>{p.name}</span>)}
       {d.ins.map((p, i) => <Handle key={"i" + p.name} type="target" id={p.name} position={Position.Left} style={{ top: HEADER_H + PORT_GAP * (i + 0.5), width: PORT_R * 2, height: PORT_R * 2, background: p.color, border: "none" }} />)}
       {d.outs.map((p, i) => <Handle key={"o" + p.name} type="source" id={p.name} position={Position.Right} style={{ top: HEADER_H + PORT_GAP * (i + 0.5), width: PORT_R * 2, height: PORT_R * 2, background: p.color, border: "none" }} />)}
     </div>
@@ -55,14 +55,14 @@ const NbNode = memo(function NbNode({ id, data, selected }: NodeProps) {
 const FrameNode = memo(function FrameNode({ data }: NodeProps) {
   const d = data as FrameData;
   return <div className="nb-frame" style={{ width: "100%", height: "100%", border: `calc(var(--nb-border-w) * 2) dashed ${d.color ?? "var(--nb-muted)"}`, borderRadius: 10, background: "rgba(128,128,128,.08)", pointerEvents: "none", boxSizing: "border-box" }}>
-    <span style={{ position: "absolute", left: 10, top: 4, fontSize: 12, color: d.color ?? "var(--nb-muted)" }}>{d.label}</span></div>;
+    <span style={{ position: "absolute", left: 10, top: 4, fontSize: "var(--nb-font-body)", color: d.color ?? "var(--nb-muted)" }}>{d.label}</span></div>;
 });
 /** A Frame node the user adds from the add menu: a labelled box drawn behind other nodes. Drag by its label bar, resize with the handles when selected. */
 const UserFrame = memo(function UserFrame({ id, data, selected }: NodeProps) {
   const d = data as UserFrameData;
   return <div className="nb-userframe" data-node={id} style={{ width: "100%", height: "100%", border: `calc(var(--nb-border-w) * 2) dashed ${selected ? "var(--nb-accent)" : "var(--nb-muted)"}`, borderRadius: 10, background: "rgba(128,128,128,.08)", boxSizing: "border-box", pointerEvents: "none" }}>
     <NodeResizer isVisible={!!selected} minWidth={120} minHeight={80} onResizeEnd={(_, s) => d.onResize(id, Math.round(s.width), Math.round(s.height))} />
-    <div style={{ position: "absolute", left: 0, top: 0, right: 0, height: 26, lineHeight: 26 + "px", padding: "0 var(--nb-space-3)", fontSize: 12, color: "var(--nb-muted)", cursor: "grab", pointerEvents: "all", whiteSpace: "nowrap", overflow: "hidden" }}>{d.label}</div></div>;
+    <div style={{ position: "absolute", left: 0, top: 0, right: 0, height: 26, lineHeight: 26 + "px", padding: "0 var(--nb-space-3)", fontSize: "var(--nb-font-body)", color: "var(--nb-muted)", cursor: "grab", pointerEvents: "all", whiteSpace: "nowrap", overflow: "hidden" }}>{d.label}</div></div>;
 });
 const nodeTypes = { nb: NbNode, frame: FrameNode, userframe: UserFrame };
 const edgeStyle = { stroke: "var(--nb-accent)", strokeWidth: 2 };
