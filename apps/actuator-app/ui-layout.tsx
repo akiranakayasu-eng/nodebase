@@ -1,94 +1,11 @@
-// 実アプリの配置: ui-core（wasm、版固定）が配置の木を持ち、nodebase の各部品は橋経由でその枠に差し込む。
-// App-side: ui-core owns the layout tree; nodebase's parts are plugged into its areas through the bridge.
-// Neither nodebase's base packages nor ui-core import each other; only this app-side file knows both.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import type { Graph, PanelDef } from "../../packages/core/src";
-import { tr, useLang, getLang } from "../../packages/ui/src/i18n";
-import { canvasActions } from "../../packages/ui/src/canvasActions";
-import { panelMin } from "../../packages/ui/src/theme";
+// 実アプリの配置。共通の部品は packages/app-kit に移した。ここはこのアプリの名前と既定の配置だけを持つ。
+// The shared layout parts live in packages/app-kit; this file only holds this app's id and its standard arrangement.
+import type { Graph } from "../../packages/core/src";
 import type { AppSlots } from "../../packages/ui/src";
-import { toUiCoreRegistry, toHostPanels, saveLayout, loadLayout } from "./bridge";
-// @ts-expect-error plain ES modules pinned from ui-core (see vendor/ui-core/VERSION)
-import { loadCore } from "./vendor/ui-core/core.js";
-// @ts-expect-error plain ES module pinned from ui-core
-import { createAutosave } from "./vendor/ui-core/presets.js";
-import uiCoreVersionText from "./vendor/ui-core/VERSION?raw";
-// @ts-expect-error
-import { createRenderer } from "./vendor/ui-core/render.js";
-import wasmUrl from "./vendor/ui-core/ui_core.wasm?url";
-import "./vendor/ui-core/ui-web.css";
+import type { ReactNode } from "react";
+import { makeLayout as makeKitLayout, standardFourPanel, type UiCore } from "../../packages/app-kit/src";
+export { loadUiCore, ResetLayoutButton, VersionLabel, RESET_EVENT, type UiCore } from "../../packages/app-kit/src";
 
-/** Layout operations that move or resize panels (view panels show everything again after these). A divider drag ("resize") and tab activation are not in the list. */
-const FIT_OPS = new Set(["moveTab", "dropTab", "dropTabWindow", "split", "splitTab", "join", "close", "closeTab", "setCollapsed", "swap", "setKind", "addTab"]);
-export const RESET_EVENT = "nb-reset-layout";
 export const APP_ID = "actuator-lab";
-const SLOTS = ["library", "canvas", "inspector", "scope"] as const;
-const TITLES: Record<(typeof SLOTS)[number], string> = { library: "Library", canvas: "Canvas", inspector: "Inspector", scope: "Timeline" };
-const ICONS: Record<(typeof SLOTS)[number], string> = { library: "☰", canvas: "⧉", inspector: "⚙", scope: "∿" };
-const area = (tab: string) => ({ tabs: [{ id: `t-${tab}`, kind: tab }], active: 0, collapsed: false });
-/** Standard arrangement: [library | canvas | inspector] over scope. */
-export const standard = { version: 2, root: { axis: "v", ratio: 0.72, a: { axis: "h", ratio: 0.8, a: { axis: "h", ratio: 0.22, a: area("library"), b: area("canvas") }, b: area("inspector") }, b: area("scope") } };
-
-/** Which build is running: the commit it was built from and the pinned ui-core version (shown in the top bar). */
-export function VersionLabel() {
-  const rev = typeof __BUILD_REV__ === "string" ? __BUILD_REV__ : "dev";
-  const m = /\b(\d+\.\d+\.\d+)\b/.exec(uiCoreVersionText); const core = m ? m[1] : "?";
-  return <span data-testid="build-version" title={`Build ${rev} · ui-core ${core}`} style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-1)", whiteSpace: "nowrap" }}>{rev} · ui-core {core}</span>;
-}
-
-/** Top-bar button that puts the standard four-part arrangement back. */
-export function ResetLayoutButton() {
-  useLang();
-  return <button data-testid="reset-layout" aria-label="配置をリセット / Reset layout" title="配置をリセット / Reset layout" onClick={() => window.dispatchEvent(new Event(RESET_EVENT))} style={{ padding: "6px 10px", color: "var(--nb-fg)", background: "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>⊞ {tr("配置リセット", "Reset layout")}</button>;
-}
-
-export function makeLayout(graph: Graph, core: UiCore): (slots: AppSlots) => ReactNode {
-  return function UiCoreLayout(slots: AppSlots) { return <Host graph={graph} core={core} slots={slots} />; };
-}
-/** The ui-core wasm wrapper (plain JS module, typed structurally here). */
-export type UiCore = any;
-/** Load the pinned ui-core wasm once. */
-export async function loadUiCore(): Promise<UiCore> { return loadCore(await (await fetch(wasmUrl)).arrayBuffer()); }
-
-function Host({ graph, core, slots }: { graph: Graph; core: UiCore; slots: AppSlots }) {
-  const root = useRef<HTMLDivElement>(null);
-  const lang = useLang(); const rend = useRef<{ setLang?(l: string): void } | null>(null);
-  // ui-core's own texts follow the app's language (English default); the renderer re-renders its texts on change.
-  useEffect(() => { rend.current?.setLang?.(lang); }, [lang]);
-  const [boxes, setBoxes] = useState<Record<string, HTMLElement[]>>({});
-  const [failed, setFailed] = useState<string | null>(null);
-  const panels = useMemo(() => new Map<string, PanelDef>(SLOTS.map((k) => [k, { id: k, title: TITLES[k], icon: ICONS[k], minSize: { ...panelMin[k] }, ...(k === "canvas" ? { actions: canvasActions } : {}), slot: "side", mount: (c) => { setBoxes((b) => ({ ...b, [k]: [...(b[k] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [k]: (b[k] ?? []).filter((x) => x !== c) })); } }])), []);
-  useEffect(() => {
-    let dead = false; let r: { destroy(): void; setLayout(l: unknown): void } | undefined; let tooNew = false;
-    // ui-core's autosave: the arrangement survives a reload even before any file is saved (a layout stored in the opened file wins).
-    const auto = createAutosave({ storage: (() => { try { return window.localStorage; } catch { return null; } })(), key: `nodebase.layout.${APP_ID}` });
-    const reset = () => { if (!r) return; const s = core.loadLayout({ input: standard, registry: toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 } }), standard }).layout; tooNew = false; r.setLayout(s); saveLayout(graph, APP_ID, s); auto.save(s); };
-    window.addEventListener(RESET_EVENT, reset);
-    // A file was opened into this graph: show the arrangement saved in it (or the standard one).
-    const reload = () => { if (!r) return; const l = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? standard, registry: toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 } }), standard }); tooNew = !!l.tooNew; r.setLayout(l.layout); };
-    window.addEventListener("nodebase:graph-replaced", reload);
-    (async () => {
-      try {
-        const reg = toUiCoreRegistry(panels, { canvas: { minInstances: 1, maxInstances: 1 } });
-        const loaded = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? auto.load() ?? standard, registry: reg, standard });
-        if (dead || !root.current) return;
-        // A layout saved by a newer ui-core is shown as the standard one and never overwritten.
-        tooNew = !!loaded.tooNew;
-        r = rend.current = createRenderer({ lang: getLang(), core, registry: reg, panels: toHostPanels(panels, () => ({}) as never), root: root.current, layout: loaded.layout, extraItems: [{ id: "reset-layout", icon: "⊞", ja: "配置を最初に戻す", en: "Reset layout", onSelect: () => window.dispatchEvent(new Event(RESET_EVENT)) }], onChange: (l: unknown, op?: { type?: string }) => { if (!tooNew) { saveLayout(graph, APP_ID, l); auto.save(l); } /* a panel was moved/added/closed/folded: ask view panels to show everything (a manual divider drag keeps the zoom) */ if (op?.type && FIT_OPS.has(op.type)) window.dispatchEvent(new Event("nodebase:fit-view")); } });
-      } catch (e) { setFailed(String(e)); }
-    })();
-    return () => { dead = true; rend.current = null; window.removeEventListener(RESET_EVENT, reset); window.removeEventListener("nodebase:graph-replaced", reload); r?.destroy(); };
-  }, [graph, core, panels]);
-  return <>
-    <style>{CSS}</style>
-    <div ref={root} data-testid="uicore-root" style={{ position: "absolute", inset: 0, display: "flex" }} />
-    {failed && <div role="alert" style={{ position: "absolute", top: 8, left: 8, color: "var(--nb-warn)" }}>配置を読み込めませんでした / Layout failed: {failed}</div>}
-    {SLOTS.flatMap((k) => (boxes[k] ?? []).map((box, i) => createPortal(<div style={{ position: "absolute", inset: 0, overflow: k === "canvas" ? "hidden" : "auto" }}>{slots[k]}</div>, box, `${k}-${i}`)))}
-  </>;
-}
-
-// ui-core's own stylesheet does the layout; we only map its colour variables to nodebase's theme.
-const CSS = `[data-testid=uicore-root]{color-scheme:inherit}
-[data-testid=uicore-root] .uw-area,[data-testid=uicore-root] .uw-split{color-scheme:inherit}
-[data-testid=uicore-root]>*{flex:1;min-width:0;min-height:0}.uw-content{position:relative;height:100%}[data-testid=uicore-root] .uw-kind-btn .uw-ico{font-size:16px}[data-testid=uicore-root] .uw-kind-btn .uw-caret{font-size:14px;margin-left:2px}`;
+export const standard = standardFourPanel;
+export function makeLayout(graph: Graph, core: UiCore): (slots: AppSlots) => ReactNode { return makeKitLayout(graph, core, { appId: APP_ID, standard }); }

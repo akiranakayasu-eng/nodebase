@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { loadGraph, saveGraph, type PanelDef, type PanelApi } from "../../packages/core/src";
-import { kindOf, toUiCoreRegistry, toHostPanels, saveLayout, loadLayout, standardLayout } from "./bridge";
+import { loadGraph, saveGraph, type PanelDef, type PanelApi } from "../../core/src";
+import { kindOf, toUiCoreRegistry, toHostPanels, saveLayout, loadLayout, standardLayout } from "../src/bridge";
 
 const log: string[] = [];
 const mk = (id: string): PanelDef => ({ id, title: id.toUpperCase(), slot: "side", mount: (_c, api) => { log.push(`mount ${id} ${typeof api}`); return () => log.push(`dispose ${id}`); } });

@@ -14,7 +14,7 @@ export const portColor: Record<string, string> = { bundle: "#2d8cff", number: "#
 
 /** Non-colour design steps. Aliases of ui-core's `--uw-*` (single owner of the look); the literal after the comma is only the fallback when ui-core's stylesheet is not loaded. */
 export const tokens = {
-  "--nb-field-min": "6ch", "--nb-field-max": "12ch", "--nb-space-1": "var(--uw-space-1, 4px)", "--nb-space-2": "var(--uw-space-2, 8px)", "--nb-space-3": "var(--uw-space-3, 12px)", "--nb-space-4": "var(--uw-space-4, 16px)", "--nb-space-5": "var(--uw-space-5, 24px)",
+  "--nb-ctl-h": "var(--nb-ctl-h-pref, 24px)", "--nb-label-min": "11ch", "--nb-field-min": "4ch", "--nb-field-max": "10ch", "--nb-space-1": "var(--uw-space-1, 4px)", "--nb-space-2": "var(--uw-space-2, 8px)", "--nb-space-3": "var(--uw-space-3, 12px)", "--nb-space-4": "var(--uw-space-4, 16px)", "--nb-space-5": "var(--uw-space-5, 24px)",
   "--nb-border-w": "var(--uw-border-w, 1px)",
   "--nb-font-1": "var(--uw-font-1, 11px)", "--nb-font-2": "var(--uw-font-2, 12px)", "--nb-font-3": "var(--uw-font-3, 13px)", "--nb-font-4": "var(--uw-font-4, 15px)", "--nb-font-5": "var(--uw-font-5, 18px)",
   "--nb-radius-sm": "var(--uw-radius-sm, 4px)", "--nb-radius": "var(--uw-radius, 6px)", "--nb-radius-lg": "var(--uw-radius-lg, 10px)",
@@ -28,4 +28,4 @@ export const channelPalette = ["#3ddc97", "#4aa3ff", "#e0a030", "#c77dff", "#ff7
 /** Layout measurements that are not look values: breakpoints and the room kept free around a fitted view. */
 /** Smallest size (px) a panel may be dragged to. One rule for every panel: wide enough that its labels and fields read in full. Apps pass these to the layout registry as `minSize`. */
 export const panelMin = { library: { w: 200, h: 120 }, canvas: { w: 320, h: 200 }, inspector: { w: 300, h: 120 }, scope: { w: 380, h: 150 } } as const;
-export const layoutPx = { narrow: 1200, fitTop: 56, fitSide: 24, rowFold: 28, rowOpen: 220, colName: 70, colValue: 64, portHit: 22, connectRadius: 36, ghostW: 160, ghostH: 64 } as const;
+export const layoutPx = { narrow: 1200, fitV: 28, fitSide: 24, rowFold: 28, rowOpen: 220, colName: 70, colValue: 64, portHit: 22, connectRadius: 36, ghostW: 160, ghostH: 64 } as const;

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme } from "electron";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -12,6 +12,18 @@ function createWindow() {
 }
 // The OS title bar follows the in-app theme (dark by default).
 nativeTheme.themeSource = "dark";
+// The build (commit · ui-core version) lives in the OS Window menu, not in the app's top bar. Clicking the item copies it. A trailing + means uncommitted changes.
+ipcMain.on("nb:build", (e, b: { rev?: unknown; core?: unknown }) => {
+  const rev = typeof b?.rev === "string" ? b.rev.slice(0, 16) : "dev"; const core = typeof b?.core === "string" ? b.core.slice(0, 16) : "?";
+  const label = `nodebase ${rev} · ui-core ${core}`; const dirty = rev.endsWith("+") || rev === "dev";
+  const tpl: Electron.MenuItemConstructorOptions[] = [
+    ...(process.platform === "darwin" ? [{ role: "appMenu" } as Electron.MenuItemConstructorOptions] : []),
+    { label: "File", submenu: [{ label: "Preferences…", click: () => BrowserWindow.getFocusedWindow()?.webContents.send("nb:prefs") }, { type: "separator" }, { role: "close" }] }, { role: "editMenu" }, { role: "viewMenu" },
+    { label: "Window", submenu: [{ role: "minimize" }, { role: "zoom" }, { type: "separator" }, { label: dirty ? `${label}  (uncommitted)` : label, toolTip: "Click to copy", click: () => clipboard.writeText(label) }, { type: "separator" }, { role: "close" }] },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(tpl));
+  BrowserWindow.fromWebContents(e.sender)?.setTitle(`nodebase ${rev}`);
+});
 ipcMain.on("nb:theme", (_e, theme: string) => { nativeTheme.themeSource = theme === "light" ? "light" : "dark"; });
 ipcMain.handle("nb:save", async (_e, text: string) => {
   const r = await dialog.showSaveDialog({ defaultPath: "graph.nodebase.json", filters });

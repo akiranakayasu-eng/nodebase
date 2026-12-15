@@ -15,13 +15,14 @@ export const spawnWorker = (): Worker => new Worker(new URL("./worker.ts", impor
 
 /** App-side additions to the neutral demo graph: three sliders -> one RGB fixture -> universe 1. */
 export function extend(graph: Graph): void {
+  graph.nodes.length = 0; graph.edges.length = 0; graph.groups.length = 0; // 照明専用の初期画面: 中立なデモのノードは消す / lighting-only start screen: drop the neutral demo nodes
   const n = (id: string, type: string, pos: [number, number], params: Record<string, unknown> = {}) => graph.nodes.push({ id, type, pos, params });
-  n("lx.dim", "std.const", [20, 540], { value: 1 });
-  n("lx.r", "std.const", [20, 640], { value: 1 });
-  n("lx.g", "std.const", [20, 740], { value: 0.4 });
-  n("lx.b", "std.const", [20, 840], { value: 0.1 });
-  n("lx.fixture", "lighting.fixture.rgb4", [260, 600]);
-  n("lx.universe", "lighting.universe", [560, 620], { count: 1, addresses: [1] });
+  n("lx.dim", "std.const", [40, 60], { value: 1 });
+  n("lx.r", "std.const", [40, 160], { value: 1 });
+  n("lx.g", "std.const", [40, 260], { value: 0.4 });
+  n("lx.b", "std.const", [40, 360], { value: 0.1 });
+  n("lx.fixture", "lighting.fixture.rgb4", [320, 200]);
+  n("lx.universe", "lighting.universe", [620, 200], { count: 1, addresses: [1] });
   graph.edges.push(
     { from: ["lx.dim", "out"], to: ["lx.fixture", "Dimmer"] },
     { from: ["lx.r", "out"], to: ["lx.fixture", "ColorAdd_R"] },
@@ -31,18 +32,17 @@ export function extend(graph: Graph): void {
   );
 }
 
-// 配置・Undo の部品は actuator-app のものをそのまま使う（暫定。基盤側の共通パッケージに切り出す依頼を nodebase スレッドに出した）。
-// Layout/undo helpers are reused from actuator-app for now (a request to extract them into a shared package went to the nodebase thread).
+// 配置・Undo の部品は共通パッケージ packages/app-kit のもの。このアプリの名前と既定の配置だけをここで渡す。
+// Layout / undo parts come from packages/app-kit; only this app's id and standard arrangement are given here.
 import { createHistory } from "../../packages/core/src";
 import { createElement, Fragment } from "react";
-import { makeLayout, loadUiCore, ResetLayoutButton, VersionLabel } from "../actuator-app/ui-layout";
-import { createOneUndo } from "../actuator-app/undo";
+import { makeLayout, standardFourPanel, loadUiCore, ResetLayoutButton, VersionLabel, createOneUndo } from "../../packages/app-kit/src";
 
 export async function makeHost(graph: Graph) {
   const core = await loadUiCore();
   const one = createOneUndo(core);
   return {
-    layout: makeLayout(graph, core),
+    layout: makeLayout(graph, core, { appId: "lighting-lab", standard: standardFourPanel }),
     toolbarExtra: createElement(Fragment, null, createElement(VersionLabel), createElement(ResetLayoutButton)),
     historyFor: (g: Graph, owner: string) => { const h = createHistory(g, { max: Infinity, onStep: one.onStep(owner) }); one.detach(owner); one.attach(owner, h); return h; },
     undoRedo: (redo: boolean) => { if (redo) one.redo(); else one.undo(); },

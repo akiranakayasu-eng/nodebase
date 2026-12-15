@@ -18,9 +18,13 @@ nodebase と ui-core は、今後つくる各アプリに**パッケージとし
 - 作業前にこの節を読み返し、他のスレッドや Codex に指示するときはこの節を引用する。
 - 仕様: `docs/integration-spec-v0.md`。
 
+- パッケージの区分（2026-12-14 宣言）: 基盤 = core / ui-model / ui / std / app-kit（`tools/check-base-neutral.sh` が禁止語とアプリ側への import を検査）。アプリ側（照明・アクチュエータ領域）= `actuator`・`lighting`・`gdtf`・`output`・`patch` と `apps/*-app`。sACN・DMX・GDTF などの語を含んでよく、禁止語の検査の**対象外**だが、基盤から import してはならない（検査する）。`analysis` と `testlab` は汎用の部品で、アプリ名を入れない。
+
 ### UI の欄とボタンの規則（2026-12-14 Akira さん決定）
 - パラメータ欄は「左にラベル、同じ行の右に操作」、ラベルは短く、ラベル列の幅をそろえる。ボタンは一目でボタンと分かる見た目（地が周囲より明るい・枠・ホバー・押下・無効は薄く・主操作は強調色）。詳細と試験: `docs/ui-layout-rules.md`（LAB1・BTN1・BTN2）。
-- 操作部品は 3 種を見た目で分ける（BTN2）: ボタン（浮いた見た目、1 回動作）／切り替え（入で強調色の塗り＋ランプ）／選択式（3 種以上。▾つき。クリックで順送り、**長押しか Alt+↓ で一覧**）。部品は `packages/ui/src/Controls.tsx`（ActionButton・ToggleButton・ChoiceButton）。素の `<button>` を新しく作らず、これを使う。
+- **方針 REG1（2026-12-15 Akira さん承認）: 全部入りで登録し、既定は少数**。アプリは機能（ボタン・部品）を登録するだけ。既定の配置は少数の「よく使うもの」、残りはライブラリから使う人が足す（一時的、Reset で戻る）。登録は群・名前（日英）・アイコン・説明（日英）が必須で、検索できる。登録された部品には基盤が自動試験（位置 STAB1、保存・読み込み）をかける。仕様: ui-core の `docs/spec/registry.md`。アプリのスレッドへの指示でこの項を引用すること。
+- **絶対（2026-12-15 Akira さん）: ボタンを押しても UI の場所は動かない（STAB1）**。変わる数字は等幅数字＋最小幅、状態で文字が変わるボタン・選択式は最も広い候補の幅に固定（`Fixed`）、使えない部品は消さず無効にして場所を空ける、長い文字は専用の行で「…」、段の折り返しはパネル幅だけで決める。試験は criteria.mjs の STAB1。
+- 操作部品は 3 種を見た目で分ける（BTN2）: ボタン（浮いた見た目、1 回動作）／切り替え（入で強調色の塗り＋ランプ）／選択式（3 種以上。▾つき。**クリックで一覧を開いて選ぶ。クリックで値は変わらない**）。部品は `packages/ui/src/Controls.tsx`（ActionButton・ToggleButton・ChoiceButton）。素の `<button>` を新しく作らず、これを使う。
 
 ## English
 - Japanese or English is fine. Public-facing docs are bilingual.
@@ -37,10 +41,13 @@ nodebase and ui-core are bases that every future app **embeds as a package**.
 5. Never evade the check by renaming, obfuscating, or deleting the check or words. `tools/base-neutral-known.txt` lists known debts and may only shrink.
 - Re-read this section before working, and quote it when instructing other threads or Codex.
 - Spec: `docs/integration-spec-v0.md`.
+6. **Package classes (declared 2026-12-14)**: *base* = core / ui-model / ui / std / app-kit (checked by `tools/check-base-neutral.sh`: no app words, no imports of app packages). *App-side (lighting / actuator domain) packages* = `actuator`, `lighting`, `gdtf`, `output`, `patch` and `apps/*-app`: they may contain domain words such as sACN, DMX, GDTF and are deliberately **outside the word check**, but the base must never import them (checked). `analysis` and `testlab` are generic helpers: no app words (`analysis` has none; `testlab` is listed in the known-debts file and may only shrink).
 
 ### UI field and button rules (Akira, 2026-12-14)
 - A parameter field is "label left, control on the right of the same row"; labels short; label column aligned. Buttons must look like buttons (lighter fill than the surroundings, border, hover, pressed, faded when disabled, accent for the main action). Details and tests: `docs/ui-layout-rules.md` (LAB1, BTN1, BTN2).
-- Controls come in three looks that must be told apart (BTN2): button (raised, acts once) / toggle (accent fill + lit dot when on) / choice (three or more; ▾ tab; a click steps, **holding or Alt+↓ opens the list**). Components: `packages/ui/src/Controls.tsx` (ActionButton, ToggleButton, ChoiceButton). Do not write new bare `<button>`s; use these.
+- **Policy REG1 (Akira, 2026-12-15, approved): register everything, show a few by default.** An app only registers its features (buttons, parts); the default layout holds a few "most used" parts and the rest come from the library, added by the user (temporary; Reset restores). A registration needs group, name (ja/en), icon and description (ja/en) and is searchable; the base auto-tests every registered part (position STAB1, save/load). Spec: `docs/spec/registry.md` in ui-core. Quote this item when instructing app threads.
+- **Hard rule (Akira, 2026-12-15): pressing a button never moves the UI (STAB1).** Changing numbers: tabular numerals + min-width; buttons whose text changes with state and choice controls are sized to the widest option (`Fixed`); unavailable controls are disabled, not removed; long text gets its own row with an ellipsis; row wrapping depends on panel width only. Test: STAB1 in criteria.mjs.
+- Controls come in three looks that must be told apart (BTN2): button (raised, acts once) / toggle (accent fill + lit dot when on) / choice (three or more; ▾ tab; a click opens the list and never changes the value; Enter/↓ also open it). Components: `packages/ui/src/Controls.tsx` (ActionButton, ToggleButton, ChoiceButton). Do not write new bare `<button>`s; use these.
 
 ## Pro・実機での確認は画面を出さない / Do not steal the foreground (2026-12-11 Akira)
 - 日本語: 起動・動作確認は CI の実 Chromium（ヘッドレス）と、窓を出さない起動（Electron の `show:false`／オフスクリーン、または仮想ディスプレイ）で行う。Pro の前面には出さない。入れ替え直後の自動確認も窓なしでできる範囲で済ませる。前面に出すのは、Akira さんが目で見る必要がある確認の直前だけで、出す前に 1 行で伝える。理由: 確認のたびに前面に出ると Akira さんの作業の邪魔になる。
