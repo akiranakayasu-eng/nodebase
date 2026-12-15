@@ -96,6 +96,19 @@ await guard("edge-select-delete", async () => {
   await p.close();
 });
 
+await guard("node-kinds", async () => {
+  const p = await open(1440, 900); await loadTG(p);
+  const n = await nodeCount(p); const icons = await p.locator('[data-node] [data-testid=family-icon]').count();
+  if (icons !== n) fail(`every node should show its family icon (${icons} of ${n})`);
+  const bands = await p.locator('[data-node] .nb-head').evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e).backgroundColor))]);
+  if (bands.length < 2) fail(`nodes of different families should have different band colours (found ${bands.length})`);
+  if (await p.getByTestId("group-badge").count()) fail("no group yet, but a group badge is shown");
+  await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift"); await keys(p, "ControlOrMeta+g"); await p.waitForTimeout(200);
+  if ((await p.getByTestId("group-badge").count()) !== 1) fail("a group should show one badge with its node count");
+  const shadow = await p.locator('[data-node]:has([data-testid=group-badge])').evaluate((e) => getComputedStyle(e).boxShadow); if (!shadow || shadow === "none") fail("a group should look like a stack (plates behind it)");
+  await p.close();
+});
+
 await guard("move-add-group", async () => {
   const p = await open(1440, 900); await loadTG(p);
   const c0 = await centre(p, "c1"); await p.mouse.move(c0.x, c0.y); await p.mouse.down(); await p.mouse.move(c0.x + 60, c0.y + 40, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(120);

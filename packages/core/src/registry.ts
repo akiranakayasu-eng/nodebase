@@ -23,9 +23,13 @@ export interface NodeTypeDef {
   category?: string;
   /** Free labels a node can have several of (e.g. "timing"); the Library can filter by them. */
   tags?: string[];
+  /** Which family (kind of node) it belongs to: shown as the colour of the node's top band, an icon and a name, and used to filter the Library. Default: the first part of `category`. */
+  family?: string;
   evaluate(ctx: EvalCtx): void;
 }
 export interface PortTypeDef { name: string }
+/** A family of nodes (e.g. "Math", "Time"). The app's plugin decides the names, colours and icons; the base only keeps a table of default colours. */
+export interface FamilyDef { id: string; name?: string; /** A short glyph shown in front of the node's name (so the family is not told by colour alone). */ icon?: string; /** A CSS colour for the band; default: one of the base palette, by order of registration. */ color?: string }
 /** What an IO adapter sees after every engine tick. */
 export interface IOTickContext {
   /** Engine time in seconds. */
@@ -98,6 +102,7 @@ export interface PluginHost {
   registerNodeType(def: NodeTypeDef): void;
   registerIO(def: IODef): void;
   registerPanel(def: PanelDef): void;
+  registerFamily(def: FamilyDef): void;
   /** Decide which signal types may be connected (e.g. strict: same type only). Without it: same type or a built-in conversion. */
   setTypeRule(rule: (from: string, to: string) => boolean): void;
 }
@@ -108,6 +113,7 @@ export class Registry implements PluginHost {
   portTypes = new Map<string, PortTypeDef>();
   ios = new Map<string, IODef>();
   panels = new Map<string, PanelDef>();
+  families = new Map<string, FamilyDef>();
   /** An app (through a plugin) decides which signal types may be connected. Default: same type, or a built-in conversion exists. */
   typeRule?: (from: string, to: string) => boolean;
   registerPortType(d: PortTypeDef) { this.portTypes.set(d.name, d); }
@@ -117,6 +123,7 @@ export class Registry implements PluginHost {
   }
   registerIO(d: IODef) { this.ios.set(d.id, d); }
   registerPanel(d: PanelDef) { this.panels.set(d.id, d); }
+  registerFamily(d: FamilyDef) { this.families.set(d.id, d); }
   setTypeRule(rule: (from: string, to: string) => boolean) { this.typeRule = rule; }
   use(p: Plugin) { p.register(this); }
 }
