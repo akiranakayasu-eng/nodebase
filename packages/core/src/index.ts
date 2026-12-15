@@ -10,3 +10,4 @@ export * from "./tracks";
 export * from "./project";
 export * from "./connect";
 export * from "./io";
+export * from "./help";

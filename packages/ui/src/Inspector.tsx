@@ -1,3 +1,4 @@
+import { HelpSection } from "./HelpSection";
 import { ContextMenu, type ContextItem } from "./ContextMenu";
 import { ToggleButton } from "./Controls";
 import { panelMin } from "./theme";
@@ -52,13 +53,13 @@ function NumberField({ value, onCommit, mixed, min, max, onReset, name }: { name
   return withMenu(<input autoFocus data-nf="1" onDoubleClick={() => { if (onReset) { onReset(); setEditing(false); } }} onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Tab") { const all = [...document.querySelectorAll<HTMLElement>("[data-testid=number-field], input[data-nf]")]; const i = all.indexOf(e.currentTarget), t = all[i + (e.shiftKey ? -1 : 1)]; if (t && t.tagName === "BUTTON") { e.preventDefault(); commit(); window.setTimeout(() => t.click(), 0); } else commit(); } else if (e.key === "Enter") commit(); else if (e.key === "Escape") setEditing(false); else if (e.key === "ArrowUp") { e.preventDefault(); bump(1, e); } else if (e.key === "ArrowDown") { e.preventDefault(); bump(-1, e); } }} style={{ width: "100%", boxSizing: "border-box", textAlign: "center", ...(menu ? { outline: "calc(var(--nb-border-w) * 2) solid var(--nb-accent)", outlineOffset: "var(--nb-border-w)" } : {}) }} />);
 }
 
-function InspectorInner({ graph, registry, history, selectedId, selectedIds, onChange, getTime, plotted, onTogglePlot }: { plotted?: string[]; onTogglePlot?(nodeId: string, param: string): void; getTime?(): number; graph: Graph; registry: Registry; history: History; selectedId?: string; selectedIds?: string[]; onChange(): void }) {
+function InspectorInner({ graph, registry, history, selectedId, selectedIds, onChange, onSelect, getTime, plotted, onTogglePlot }: { onSelect?(ids: string[]): void; plotted?: string[]; onTogglePlot?(nodeId: string, param: string): void; getTime?(): number; graph: Graph; registry: Registry; history: History; selectedId?: string; selectedIds?: string[]; onChange(): void }) {
   useLang();
   const multi = (selectedIds ?? []).map((id) => graph.nodes.find((n) => n.id === id)).filter((n): n is NonNullable<typeof n> => !!n);
   if (multi.length > 1) return <MultiInspector nodes={multi} registry={registry} history={history} onChange={onChange} />;
   const node = graph.nodes.find((n) => n.id === selectedId);
   if (!node) return <div style={{ padding: 12, color: "var(--nb-muted)" }}>ノードを選ぶとパラメータが出ます / Select a node</div>;
-  return <NodeInspector key="node" plotted={plotted} onTogglePlot={onTogglePlot} node={node} graph={graph} registry={registry} history={history} onChange={onChange} getTime={getTime} />;
+  return <><NodeInspector key="node" plotted={plotted} onTogglePlot={onTogglePlot} node={node} graph={graph} registry={registry} history={history} onChange={onChange} getTime={getTime} /><HelpSection type={node.type} graph={graph} registry={registry} history={history} onChange={onChange} onSelect={onSelect} /></>;
 }
 
 function NodeInspector({ node, graph, registry, history, onChange, getTime, plotted, onTogglePlot }: { plotted?: string[]; onTogglePlot?(nodeId: string, param: string): void; node: Graph["nodes"][number]; getTime?(): number; graph: Graph; registry: Registry; history: History; onChange(): void }) {

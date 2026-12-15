@@ -232,7 +232,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
       </div>
       {/* every pane stays mounted (state and plugin panels survive a tab switch); only the chosen one is shown */}
       <div role="tabpanel" style={{ display: sideTab === "inspector" ? "block" : "none" }}>
-        <Inspector getTime={() => engRef.current?.time ?? 0} graph={graph} registry={registry} history={history} selectedId={selId} selectedIds={[...selection]} plotted={plotted} onTogglePlot={togglePlot} onChange={force} />
+        <Inspector onSelect={(ids) => setSelection(new Set(ids) as typeof selection)} getTime={() => engRef.current?.time ?? 0} graph={graph} registry={registry} history={history} selectedId={selId} selectedIds={[...selection]} plotted={plotted} onTogglePlot={togglePlot} onChange={force} />
       </div>
       <div role="tabpanel" style={{ display: sideTab === "debug" ? "block" : "none" }}>
         {error && <div data-testid="engine-error" style={{ color: "var(--nb-warn)", padding: 8 }}>{error}</div>}
