@@ -1,5 +1,9 @@
 # Changelog
 
+## app-kit 0.3.1 (2026-12-16) — vendor only
+- 日本語: ui-core 0.18.1 を取り込み。縦に畳んだ帯のタイトルは上合わせ（回転をやめ、畳むボタンの直下から上から下へ読む）。複数タブは縦に並ぶ。基準 FOLD1 に上合わせの検査を追加。
+- 移行 / Migration: 不要 / none. English: ui-core 0.18.1 vendored; the title in a vertically folded strip is top-aligned (no rotation, reads top to bottom under the fold button) and several tabs stack vertically; criterion FOLD1 now checks the alignment.
+
 ## core / ui / app-kit 0.3.0 (2026-12-15) — additive
 - 日本語: Preferences に「Plugins」欄。入っているプラグインの名前・版・ノード/パネル数・説明、オン/オフ（再読み込みで反映、使う人ごとに保存）、オフにすると使えなくなるものと無くなるノードの警告。`Plugin` に `name` `description` `requires` `required` を追加（任意）、`Registry.useAll(plugins, off)` と `registry.plugins`。 / English: Preferences → Plugins: name, version, node / panel counts and description per plugin, on / off (applies after a reload, kept per user), and a warning of what stops working and how many nodes would be missing. `Plugin` gains optional `name`, `description`, `requires`, `required`; `Registry.useAll(plugins, off)` and `registry.plugins`.
 - 日本語: パネルごとの設定（パネルの ⋯ → このパネルの設定…）。`declarePanelSettings(panelId, [...])` で項目を宣言し、`usePanelPref` で読む。値は使う人ごと（この端末）に保存し、プロジェクトのファイルには入れない。最初の項目: Library の Recent / Favourites、Timeline の Record・Trigger・CSV/PNG、Inspector の検索欄。ui-core 0.18.0。 / English: Per-panel settings (panel ⋯ → Panel settings…). A panel declares items with `declarePanelSettings`, reads them with `usePanelPref`; values are kept per user (this device), not in the project file. First items: Library Recent / Favourites, Timeline Record / Trigger / CSV·PNG, Inspector search. ui-core 0.18.0.
