@@ -1,4 +1,5 @@
 import { HostInfoContext } from "./hostInfo";
+import { AdjustMode, ADJUST_STYLE } from "./adjustMode";
 import { PanelSettings } from "./PanelSettings";
 import { setViewPrefs, getViewPrefs } from "./viewPrefs";
 import { tr, useLang, startDomTranslation } from "./i18n";
@@ -250,6 +251,8 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
     <HostInfoContext.Provider value={{ registry, graph }}>
     <div className="nb-app" style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif", fontSize: "var(--nb-font-body)" } as React.CSSProperties}>
       <PanelSettings />
+      <AdjustMode />
+      <style>{ADJUST_STYLE}</style>
       <style>{`.nb-app button,.nb-app select,.nb-app input,.nb-app textarea{font:inherit}
 /* Frameless by default (ui-core 0.16 policy B): no frame or fill at rest; a fill on hover (position and size never change), a ring on keyboard focus. Kept as they are: ON toggles (aria-pressed), tabs, [data-primary], [data-danger]. */
 .nb-app button:not([aria-pressed="true"]):not([data-primary]):not([data-danger]):not([role=tab]){background:transparent!important;border-color:transparent!important;box-shadow:none!important}
