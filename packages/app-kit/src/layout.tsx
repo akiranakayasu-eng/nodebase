@@ -43,7 +43,7 @@ export function VersionLabel() {
 /** Top-bar button that puts the standard four-part arrangement back. */
 export function ResetLayoutButton() {
   useLang();
-  return <button data-testid="reset-layout" aria-label="配置をリセット / Reset layout" title="配置をリセット / Reset layout" onClick={() => window.dispatchEvent(new Event(RESET_EVENT))} style={{ padding: "6px 10px", color: "var(--nb-fg)", background: "transparent", border: "1px solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>⊞ {tr("配置リセット", "Reset layout")}</button>;
+  return <button data-testid="reset-layout" aria-label="配置をリセット / Reset layout" title="配置をリセット / Reset layout" onClick={() => window.dispatchEvent(new Event(RESET_EVENT))} style={{ boxSizing: "border-box", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-3)", color: "var(--nb-fg)", background: "transparent", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer", whiteSpace: "nowrap" }}>⊞ {tr("配置リセット", "Reset layout")}</button>;
 }
 
 const area = (tab: string) => ({ tabs: [{ id: `t-${tab}`, kind: tab }], active: 0, collapsed: false });

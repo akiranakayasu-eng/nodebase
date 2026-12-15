@@ -40,7 +40,7 @@ function ScopeOne({ values, label, info, fill, wide, params = [], extra = [], on
   const LEG_DEF = 212, LEG_MIN = 120, LEG_MAX = 360;
   const [legW, setLegWRaw] = useState<number>(() => { try { const v = Number(localStorage.getItem("nodebase-scope-legend-w")); return v >= LEG_MIN && v <= LEG_MAX ? v : LEG_DEF; } catch { return LEG_DEF; } });
   const setLegW = (w: number) => { const v = Math.max(LEG_MIN, Math.min(LEG_MAX, Math.round(w))); setLegWRaw(v); try { localStorage.setItem("nodebase-scope-legend-w", String(v)); } catch { /* private mode */ } };
-  const lgBtn: React.CSSProperties = { background: "none", border: "none", font: "inherit", cursor: "pointer", padding: 0 };
+  const lgBtn: React.CSSProperties = { background: "none", border: "none", font: "inherit", cursor: "pointer", padding: 0, alignSelf: "stretch", display: "inline-flex", alignItems: "center" };
   const [showVals, setShowValsRaw] = useState<boolean>(() => { try { return localStorage.getItem("nodebase-scope-values") !== "off"; } catch { return true; } });
   const setShowVals = (v: boolean) => { setShowValsRaw(v); try { localStorage.setItem("nodebase-scope-values", v ? "on" : "off"); } catch { /* private mode */ } };
   const [dashes, setDashes] = useState<Record<string, number>>(() => { try { return JSON.parse(localStorage.getItem("nodebase-scope-dash") ?? "{}") as Record<string, number>; } catch { return {}; } });
@@ -93,7 +93,7 @@ function ScopeOne({ values, label, info, fill, wide, params = [], extra = [], on
   useEffect(() => { if (!big) return; const f = (e: KeyboardEvent) => { if (e.key === "Escape") setBig(false); }; window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, [big]);
   return (
     <div ref={rootEl} data-testid="scope" style={{ padding: "var(--nb-space-2) var(--nb-space-3)", color: "var(--nb-fg)", ...(big ? { position: "fixed", inset: "var(--nb-space-5)", zIndex: 60, background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-lg)", boxShadow: "var(--nb-shadow)", boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "auto" } : fill ? { height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "auto" } : {}) }}>
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", columnGap: "var(--nb-space-3)", rowGap: "var(--nb-space-1)", fontSize: 12 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", columnGap: "var(--nb-space-3)", rowGap: "var(--nb-space-1)", fontSize: "var(--nb-font-body)" }}>
         <span style={{ display: "flex", alignItems: "center" }}><b>{tr("タイムライン", "Timeline")}</b>
 </span>
         <span data-testid="timeline-info" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", minHeight: "var(--nb-ctl-h)", gap: "var(--nb-space-1) var(--nb-space-2)", flex: "1 1 46ch", minWidth: 0 }}>
@@ -118,17 +118,17 @@ function ScopeOne({ values, label, info, fill, wide, params = [], extra = [], on
 </span>
       </div>
       <div style={{ display: "flex", gap: "var(--nb-space-2)", marginTop: 4, ...(fill ? { flex: "1 0 auto", minHeight: big ? 0 : 100 } : {}) }}>
-        {series.length > 0 && <div data-testid="scope-legend" style={{ flex: "0 0 auto", width: legW, maxWidth: "45%", overflow: "auto", maxHeight: fill || big ? undefined : 160, fontSize: 11, display: "flex", flexDirection: "column", gap: 1 }}>
+        {series.length > 0 && <div data-testid="scope-legend" style={{ flex: "0 0 auto", width: legW, maxWidth: "45%", overflow: "auto", maxHeight: fill || big ? undefined : 160, fontSize: "var(--nb-font-section)", display: "flex", flexDirection: "column", gap: 1 }}>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center", color: "var(--nb-muted)", marginBottom: 2 }}>
             <ToggleButton testId="legend-values" on={showVals} onToggle={() => setShowVals(!showVals)} title={tr("数値のリアルタイム表示 ON／OFF", "Live values on/off")}>123</ToggleButton>
             <ActionButton testId="legend-all" onClick={() => setOff(new Set())} title={tr("すべて表示", "Show all")}>{tr("すべて表示", "Show all")}</ActionButton>
           </div>
           {ordered.map((x) => { const isOff = off.has(x.key); const solo = !isOff && series.every((y) => y.key === x.key || off.has(y.key)) && series.length > 1;
             return <div key={x.key} data-testid="legend-item" data-key={x.key} data-off={isOff ? "1" : "0"} draggable onDragStart={(e) => { e.dataTransfer.setData("text/plain", x.key); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); moveTo(e.dataTransfer.getData("text/plain"), x.key); }} onMouseEnter={() => setHov(x.key)} onMouseLeave={() => setHov(null)}
-              style={{ display: "flex", alignItems: "center", gap: 4, fontWeight: hov === x.key ? 700 : 400, background: hov === x.key ? "var(--nb-line)" : "none", borderRadius: "var(--nb-radius-sm)", padding: "0 var(--nb-space-1)" }}>
+              style={{ display: "flex", alignItems: "center", gap: 4, minHeight: "var(--nb-ctl-h)", fontWeight: hov === x.key ? 700 : 400, background: hov === x.key ? "var(--nb-line)" : "none", borderRadius: "var(--nb-radius-sm)", padding: "0 var(--nb-space-1)" }}>
               <button data-testid={`legend-eye-${x.key}`} aria-pressed={!isOff} onClick={(e) => click(x.key, e)} title={tr("表示／非表示（目玉）", "Show / hide (eye)")} style={{ ...lgBtn, color: isOff ? "var(--nb-muted)" : "var(--nb-fg)", flex: "0 0 auto" }}>
                 <svg width={16} height={12} viewBox="0 0 16 12" aria-hidden><path d="M1 6 C4 1 12 1 15 6 C12 11 4 11 1 6 Z" fill="none" stroke="currentColor" strokeWidth={1.3} />{!isOff && <circle cx={8} cy={6} r={2.2} fill="currentColor" />}{isOff && <line x1={2} y1={11} x2={14} y2={1} stroke="currentColor" strokeWidth={1.3} />}</svg></button>
-              <input type="color" data-testid={`legend-color-${x.key}`} value={/^#[0-9a-f]{6}$/i.test(x.color) ? x.color : channelPalette[0]} onChange={(e) => setColor(x.key, e.target.value)} title={tr("色を変える", "Change colour")} style={{ width: 14, height: 14, padding: 0, border: "none", background: "none", cursor: "pointer", flex: "0 0 auto", opacity: isOff ? 0.4 : 1 }} />
+              <input type="color" data-testid={`legend-color-${x.key}`} value={/^#[0-9a-f]{6}$/i.test(x.color) ? x.color : channelPalette[0]} onChange={(e) => setColor(x.key, e.target.value)} title={tr("色を変える", "Change colour")} style={{ width: "var(--nb-ctl-h)", height: "var(--nb-ctl-h)", padding: "var(--nb-space-1)", boxSizing: "border-box", border: "none", background: "none", cursor: "pointer", flex: "0 0 auto", opacity: isOff ? 0.4 : 1 }} />
               <button data-testid={`legend-${x.key}`} aria-pressed={!isOff} onClick={(e) => click(x.key, e)} title={tr("クリックで表示／非表示、Alt+クリックでこの 1 本だけ。ドラッグで並べ替え", "Click to show/hide, Alt+click to show only this one. Drag to reorder")}
                 style={{ ...lgBtn, color: "var(--nb-fg)", opacity: isOff ? 0.4 : 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left", flex: 1, minWidth: 0 }}>{x.label}</button>
               {showVals && <span data-testid={`legend-value-${x.key}`} style={{ fontVariantNumeric: "tabular-nums", color: x.color, opacity: isOff ? 0.4 : 1, minWidth: 44, textAlign: "right" }}>{isOff ? "" : <>{Number((x.vals[x.vals.length - 1] ?? NaN).toFixed(3))}{x.unit ? <span style={{ color: "var(--nb-muted)" }}> {x.unit}</span> : null}</>}</span>}
@@ -142,8 +142,8 @@ function ScopeOne({ values, label, info, fill, wide, params = [], extra = [], on
           style={{ flex: "0 0 auto", width: "var(--nb-space-2)", margin: "0 calc(var(--nb-space-1) * -1)", cursor: "col-resize", touchAction: "none", alignSelf: "stretch", borderRight: "var(--nb-border-w) solid var(--nb-line)" }} />}
         <TimelineChart help={big} series={(mode === "fold" || mode === "spectrum") && !paused ? (xf === "raw" ? shown : shown.map((x) => ({ ...x, vals: xf === "smooth" ? smooth(x.vals, 5) : derivative(x.vals, 44) }))) : chartSeries} n={chartN} period={per ? per.seconds : undefined} robust={robust} wide={wide} span={rec ? SCOPE_LEN : winN} mode={hasWide ? mode : mode === "heat" ? "overlay" : mode} hov={hov} setHov={setHov} />
       </div>
-      {params.length > 0 && <div data-testid="scope-params" style={{ flexShrink: 0, marginTop: 6, maxHeight: fill ? 110 : 160, overflow: "auto", fontSize: 12 }}>
-        <div style={{ color: "var(--nb-muted)", fontSize: 11 }}>{tr("パラメータ（◆ = キー、色 = パラメータごと）", "Parameters (◆ = key, colour = per parameter)")}</div>
+      {params.length > 0 && <div data-testid="scope-params" style={{ flexShrink: 0, marginTop: 6, maxHeight: fill ? 110 : 160, overflow: "auto", fontSize: "var(--nb-font-body)" }}>
+        <div style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-section)" }}>{tr("パラメータ（◆ = キー、色 = パラメータごと）", "Parameters (◆ = key, colour = per parameter)")}</div>
         {params.map((p, pi) => {
           const off = hidden.has(p.name); const ks = p.keys ?? []; const t0 = ks.length ? Math.min(0, ks[0][0]) : 0, t1 = ks.length ? Math.max(sec, ks[ks.length - 1][0], 1) : 1;
           const isBool = typeof p.value === "boolean", isNum = typeof p.value === "number";
@@ -152,8 +152,8 @@ function ScopeOne({ values, label, info, fill, wide, params = [], extra = [], on
           return <div key={p.name} data-testid="scope-param" data-kind={isBool ? "bool" : isNum ? "number" : "text"} style={{ display: "grid", gridTemplateColumns: `minmax(${layoutPx.colName}px,18%) minmax(${layoutPx.colValue}px,14%) 1fr`, gap: 8, alignItems: "center", padding: "var(--nb-space-1) 0 var(--nb-space-1) var(--nb-space-2)", borderLeft: `var(--nb-space-1) solid ${kindColor}` }}>
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", display: "flex", gap: 6, alignItems: "center", opacity: off ? 0.5 : 1 }} title={p.name}>
               <input type="checkbox" data-testid={`show-${p.name}`} checked={!off} aria-label={`${p.name} の表示 / show`} title="このパラメータの表示 ON / OFF / show or hide" onChange={() => setHidden((h) => { const n = new Set(h); if (n.has(p.name)) n.delete(p.name); else n.add(p.name); return n; })} />{p.name}{ks.length ? " ◆" : ""}</span>
-            {off ? <span style={{ gridColumn: "2 / 4", color: "var(--nb-muted)", fontSize: 11 }}>非表示 / hidden</span> : isBool
-              ? <button data-testid={`toggle-${p.name}`} aria-pressed={!!p.value} title="ON / OFF を切り替える / toggle" onClick={() => onSetParam?.(p.name, !p.value)} style={{ padding: "var(--nb-border-w) var(--nb-space-2)", borderRadius: 10, fontWeight: 700, fontSize: 11, cursor: "pointer", border: `var(--nb-border-w) solid ${kindColor}`, background: p.value ? "var(--nb-accent)" : "transparent", color: p.value ? "var(--nb-on-accent)" : "var(--nb-muted)" }}>{p.value ? "ON" : "OFF"}</button>
+            {off ? <span style={{ gridColumn: "2 / 4", color: "var(--nb-muted)", fontSize: "var(--nb-font-section)" }}>非表示 / hidden</span> : isBool
+              ? <button data-testid={`toggle-${p.name}`} aria-pressed={!!p.value} title="ON / OFF を切り替える / toggle" onClick={() => onSetParam?.(p.name, !p.value)} style={{ padding: "var(--nb-border-w) var(--nb-space-2)", borderRadius: 10, fontWeight: 700, fontSize: "var(--nb-font-section)", cursor: "pointer", border: `var(--nb-border-w) solid ${kindColor}`, background: p.value ? "var(--nb-accent)" : "transparent", color: p.value ? "var(--nb-on-accent)" : "var(--nb-muted)" }}>{p.value ? "ON" : "OFF"}</button>
               : <span style={{ fontVariantNumeric: "tabular-nums", color: kindColor }}>{isNum ? Number((p.value as number).toFixed(3)) : String(p.value)}</span>}
             {!off && <svg viewBox="0 0 100 10" preserveAspectRatio="none" style={{ width: "100%", height: 14, background: "var(--nb-bg)", borderRadius: 4 }}>
               {ks.length > 0 && <line x1={Math.min(100, ((sec - t0) / (t1 - t0)) * 100)} x2={Math.min(100, ((sec - t0) / (t1 - t0)) * 100)} y1={0} y2={10} stroke="var(--nb-fg)" strokeWidth={0.8} />}
@@ -165,7 +165,7 @@ function ScopeOne({ values, label, info, fill, wide, params = [], extra = [], on
           </div>;
         })}
       </div>}
-      {chs > 0 && <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--nb-muted)" }}><span>{(-(values.length - 1) / 44).toFixed(1)} s</span><span>{tr(`（${chs} ch、${pg * PAGE + 1}–${Math.min(chs, (pg + 1) * PAGE)} を表示）`, ` (${chs} ch, showing ${pg * PAGE + 1}–${Math.min(chs, (pg + 1) * PAGE)})`)}</span><span>now</span></div>}
+      {chs > 0 && <div style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--nb-font-section)", color: "var(--nb-muted)" }}><span>{(-(values.length - 1) / 44).toFixed(1)} s</span><span>{tr(`（${chs} ch、${pg * PAGE + 1}–${Math.min(chs, (pg + 1) * PAGE)} を表示）`, ` (${chs} ch, showing ${pg * PAGE + 1}–${Math.min(chs, (pg + 1) * PAGE)})`)}</span><span>now</span></div>}
     </div>
   );
 }
@@ -179,7 +179,7 @@ export function Scope(p: ScopeProps & { rows?: ScopeRow[]; selectedCount?: numbe
   if (rows.length < 2) return <ScopeOne {...p} />;
   return (
     <div data-testid="scope-multi" style={{ padding: "var(--nb-space-2) var(--nb-space-3)", color: "var(--nb-fg)", ...(p.fill ? { height: "100%", boxSizing: "border-box", overflow: "auto" } : {}) }}>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--nb-font-body)", marginBottom: 4 }}>
         <b>{tr("タイムライン", "Timeline")} ({rows.length})</b>
         <span style={{ color: "var(--nb-muted)" }}>{(p.selectedCount ?? rows.length) > rows.length ? tr(`先頭 ${rows.length} 個を表示（${p.selectedCount} 個選択中）`, `showing the first ${rows.length} of ${p.selectedCount} selected`) : ""}</span>
       </div>

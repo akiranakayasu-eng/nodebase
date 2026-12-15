@@ -12,7 +12,7 @@ const fmt = (v: unknown): string => {
 export function DebugPanel({ graph, registry, output, info, log, errors }: { graph: Graph; registry: Registry; output(id: string, port: string): unknown; info: DebugInfo; log: HostEvent[]; errors?: Map<string, string> }) {
   useLang();
   return (
-    <div data-testid="debug-panel" style={{ fontFamily: "ui-monospace, monospace", fontSize: 12, color: "var(--nb-fg)", padding: 8 }}>
+    <div data-testid="debug-panel" style={{ fontFamily: "ui-monospace, monospace", fontSize: "var(--nb-font-body)", color: "var(--nb-fg)", padding: 8 }}>
       <div data-testid="debug-ticks">tick {info.ticks} ／ {info.lastMs.toFixed(2)} ms{tr(`（平均 ${info.avgMs.toFixed(2)}）／ ${info.running ? "実行中" : "停止"} ／ ノード ${info.nodeCount}`, ` (avg ${info.avgMs.toFixed(2)}) / ${info.running ? "running" : "stopped"} / ${info.nodeCount} nodes`)}</div>
       <div style={{ marginTop: 6, color: "var(--nb-muted)" }}>出力 / outputs</div>
       {graph.nodes.map((n) => { const def = registry.nodeTypes.get(n.type); const outs = def ? def.outputs(n.params) : (groupPorts(graph, n.type)?.outputs ?? []).map((name) => ({ name }));

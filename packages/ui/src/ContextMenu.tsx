@@ -17,7 +17,7 @@ export function ContextMenu({ items, screen, onClose, onType, title }: { title?:
   const W = 240, H = items.length * 30 + 12 + (title ? 28 : 0);
   const left = Math.max(4, Math.min(screen.x, window.innerWidth - W - 4)), top = Math.max(4, Math.min(screen.y, window.innerHeight - H - 4));
   return (
-    <div ref={ref} role="menu" data-testid="context-menu" style={{ position: "fixed", left, top, width: W, zIndex: 50, padding: 4, background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 8, boxShadow: "var(--nb-shadow)", fontSize: 13 }}
+    <div ref={ref} role="menu" data-testid="context-menu" style={{ position: "fixed", left, top, width: W, zIndex: 50, padding: 4, background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 8, boxShadow: "var(--nb-shadow)", fontSize: "var(--nb-font-body)" }}
       onContextMenu={(e) => e.preventDefault()}>
       {title && <div data-testid="ctx-title" style={{ padding: "var(--nb-space-1) var(--nb-space-3) var(--nb-space-2)", color: "var(--nb-muted)", fontSize: "var(--nb-font-1)", borderBottom: "var(--nb-border-w) solid var(--nb-line)", marginBottom: "var(--nb-space-1)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div>}
       {items.map((it) => (
@@ -27,7 +27,7 @@ export function ContextMenu({ items, screen, onClose, onType, title }: { title?:
             onClick={() => { if (it.disabled) return; onClose(); it.run(); }}
             style={{ display: "flex", width: "100%", justifyContent: "space-between", gap: 8, padding: "var(--nb-space-2) var(--nb-space-3)", background: "transparent", border: 0, borderRadius: 6, textAlign: "left", cursor: it.disabled ? "default" : "pointer",
               color: it.disabled ? "var(--nb-muted)" : it.danger ? "var(--nb-warn)" : "var(--nb-fg)", opacity: it.disabled ? 0.7 : 1 }}>
-            <span>{it.label}</span>{it.disabled && it.reason && <span style={{ fontSize: 11 }}>{it.reason}</span>}
+            <span>{it.label}</span>{it.disabled && it.reason && <span style={{ fontSize: "var(--nb-font-section)" }}>{it.reason}</span>}
           </button>
         </div>
       ))}

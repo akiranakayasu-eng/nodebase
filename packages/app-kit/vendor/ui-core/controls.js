@@ -58,11 +58,11 @@ export function createChoiceButton(opts) {
   const caret = doc.createElement('span'); caret.className = 'uw-ctl-caret'; caret.textContent = '▾'; caret.setAttribute('aria-hidden', 'true');
   b.append(label, caret);
   b.setAttribute('aria-haspopup', 'listbox'); b.setAttribute('aria-expanded', 'false');
-  const hint = pick(lang, 'クリックで次へ、長押しか Alt+↓ で一覧', 'click = next, hold or Alt+↓ = list');
+  const hint = pick(lang, 'クリックで一覧を開いて選ぶ', 'click to open the list and pick');
   b.title = opts.title ? `${opts.title} — ${hint}` : hint;
   let value = opts.value, list = null;
   const options = () => opts.options;
-  const show = () => { const o = options().find((x) => x.value === value); label.textContent = o ? o.label : ''; b.dataset.value = String(value); };
+  const show = () => { const o = options().find((x) => x.value === value); label.textContent = o ? o.label : ''; label.className = 'uw-ctl-label'; label.dataset.widest = options().reduce((m, x) => (String(x.label).length > m.length ? String(x.label) : m), ''); b.dataset.value = String(value); }; // the widest label is reserved (rule STAB1): the button never changes width when the value changes
   const set = (v) => { if (v === value) return; value = v; show(); opts.onChange(v); };
   function close() {
     if (!list) return;

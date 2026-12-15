@@ -1,1 +1,1 @@
-ui-core df19e96 (main) 0.14.1 (wasm: 0.10.0 と同じ・コアの変更なし、ui_core.wasm は据え置き)。改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading
+ui-core 4cf5a78 (main) 0.16.0 (wasm: 0.10.0 と同じ・コアの変更なし、ui_core.wasm は据え置き)。改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading

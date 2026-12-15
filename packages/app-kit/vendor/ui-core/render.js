@@ -57,6 +57,7 @@ export function clampRatio(ratio, size, minA, minB) {
  * - extraItems: [{ id, icon, ja, en, onSelect(path) }] added at the bottom of every area's \u22ef menu (host actions such as "reset layout").
  */
 import { langOf, pick, LANGS } from './lang.js';
+import { createIcon } from './icons.js';
 
 export function createRenderer({ core, registry, panels, root, onChange = () => {}, onMaximize = () => {}, layout: initial, context = {}, extraItems = [], lang: langOption }) {
   const doc = root.ownerDocument;
@@ -569,7 +570,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     // Always-visible fold button at the start of the header: click folds / unfolds this area; Ctrl/Cmd+click folds every other area
     // (or unfolds them all when they are already folded).
     const fold = el('button', 'uw-collapse uw-fold'); fold.type = 'button';
-    fold.append(el('span', 'uw-fold-icon', a.collapsed ? '\u25b8' : '\u25be'));
+    fold.append(typeof doc.createElementNS === 'function' ? createIcon(a.collapsed ? 'unfold' : 'fold', { doc }) : el('span', 'uw-fold-icon', a.collapsed ? '\u25b8' : '\u25be'));
     {
       const [ja, en] = a.collapsed ? ['開く（Ctrl+クリックで他をすべて畳む）', 'Expand (Ctrl+click folds all others)'] : ['折りたたむ（Ctrl+クリックで他をすべて畳む）', 'Collapse (Ctrl+click folds all others)'];
       fold.title = L(ja, en); fold.setAttribute('aria-label', L(ja, en));
