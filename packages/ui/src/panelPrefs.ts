@@ -13,7 +13,8 @@ export const panelTitleOf: Record<string, [string, string]> = { library: ["Libra
 const KEY = "nodebase-panel-prefs";
 let cur: Record<string, Record<string, boolean>> = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } })();
 const subs = new Set<() => void>();
-const emit = () => { subs.forEach((f) => f()); };
+let ver = 0;
+const emit = () => { ver++; subs.forEach((f) => f()); };
 export function getPanelPref(panelId: string, key: string): boolean {
   const v = cur[panelId]?.[key]; if (typeof v === "boolean") return v;
   return panelSettingDefs(panelId).find((d) => d.key === key)?.default ?? true;
@@ -23,9 +24,26 @@ export function setPanelPref(panelId: string, key: string, value: boolean): void
   try { localStorage.setItem(KEY, JSON.stringify(cur)); } catch { /* private mode */ }
   emit();
 }
+const OKEY = "nodebase-panel-order";
+let order: Record<string, string[]> = (() => { try { return JSON.parse(localStorage.getItem(OKEY) ?? "{}"); } catch { return {}; } })();
+/** The order of a panel's buttons (keys of its setting list). Defaults to the declared order; keys not in the saved list keep their declared place after it. */
+export function panelOrder(panelId: string): string[] {
+  const declared = panelSettingDefs(panelId).filter((d) => d.kind === "button").map((d) => d.key); const saved = (order[panelId] ?? []).filter((k) => declared.includes(k));
+  return [...saved, ...declared.filter((k) => !saved.includes(k))];
+}
+export function setPanelOrder(panelId: string, keys: string[]): void { order = { ...order, [panelId]: keys }; try { localStorage.setItem(OKEY, JSON.stringify(order)); } catch { /* private mode */ } emit(); }
+/** A panel's button bar: which element ids (data-testid) belong to which button key, so the order and the adjust mode can find them. */
+const bars = new Map<string, Record<string, string[]>>();
+export function declarePanelBar(panelId: string, keyToTestIds: Record<string, string[]>): void { bars.set(panelId, keyToTestIds); }
+export const panelBar = (panelId: string): Record<string, string[]> => bars.get(panelId) ?? {};
+/** CSS that puts a bar's buttons in the saved order (flex `order`); nothing is emitted for the default order. */
+export function orderCss(panelId: string): string {
+  const keys = panelOrder(panelId), decl = panelSettingDefs(panelId).filter((d) => d.kind === "button").map((d) => d.key); if (keys.join() === decl.join()) return "";
+  const map = panelBar(panelId); return keys.flatMap((k, i) => (map[k] ?? []).map((id) => `[data-nb-bar="${panelId}"]>:is([data-testid="${id}"],:has(>[data-testid="${id}"])){order:${i}}`)).join("\n");
+}
 /** Back to the defaults (the Reset of the settings pop-up). */
-export function resetPanelPrefs(panelId: string): void { const { [panelId]: _drop, ...rest } = cur; cur = rest; try { localStorage.setItem(KEY, JSON.stringify(cur)); } catch { /* private mode */ } emit(); }
-const snap = () => cur;
+export function resetPanelPrefs(panelId: string): void { order = Object.fromEntries(Object.entries(order).filter(([k]) => k !== panelId)); try { localStorage.setItem(OKEY, JSON.stringify(order)); } catch { /* private mode */ } const { [panelId]: _drop, ...rest } = cur; cur = rest; try { localStorage.setItem(KEY, JSON.stringify(cur)); } catch { /* private mode */ } emit(); }
+const snap = () => ver;
 /** Read several settings of one panel with one subscription (use when a panel has many). */
 export function usePanelPrefs(panelId: string): (key: string) => boolean {
   useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, snap);

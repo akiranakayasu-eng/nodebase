@@ -1,4 +1,5 @@
-import { usePanelPrefs } from "./panelPrefs";
+import { usePanelPrefs, orderCss, declarePanelBar } from "./panelPrefs";
+declarePanelBar("scope", { record: ["timeline-mode"], auto: ["timeline-auto"], trigger: ["timeline-trigger"], window: ["timeline-window"], pause: ["timeline-pause"], transform: ["chart-transform"], robust: ["chart-robust"], mode: ["chart-mode"], expand: ["scope-expand"], export: ["export-csv", "export-png"] });
 import { tr, useLang } from "./i18n";
 import { ActionButton, ToggleButton, ChoiceButton, Fixed } from "./Controls";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -103,7 +104,8 @@ function ScopeOne({ values, label, info, fill, wide, params = [], extra = [], on
         <span style={{ display: "inline-block", minWidth: "18ch", whiteSpace: "nowrap", flex: "0 0 auto" }}>{per && <span data-testid="timeline-period" title={tr("検出した周期（自己相関）", "Detected period (autocorrelation)")} style={{ color: "var(--nb-muted)", fontVariantNumeric: "tabular-nums", display: "inline-block", minWidth: "18ch", whiteSpace: "nowrap" }}>T {per.seconds.toFixed(2)} s · {per.hz.toFixed(2)} Hz</span>}</span>
         <span data-testid="scope-time" style={{ display: "flex", gap: "var(--nb-space-1)", whiteSpace: "nowrap", flex: "1 1 auto", minWidth: 0, justifyContent: "flex-end" }}><span data-testid="scope-time-num" style={{ display: "inline-block", flex: "0 0 auto", minWidth: "11ch", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{sec.toFixed(2)} s</span><span title={label || undefined} style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>／ {label || "ノードを選ぶと波形が出ます / select a node"}</span></span>
       </span>
-<span style={{ flex: "0 1 auto", display: "flex", gap: "var(--nb-space-2)", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
+<span data-nb-bar="scope" style={{ flex: "0 1 auto", display: "flex", gap: "var(--nb-space-2)", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
+          <style>{orderCss("scope")}</style>
           {showRec && <ToggleButton testId="timeline-mode" on={rec} onToggle={() => setRec(!rec)} title={tr("記録：最大 60 秒をためる（止めて読む用）。切ると、直近の窓が流れるライブ", "Record: keep up to 60 s (to stop and read). Off = Live, a scrolling window of the latest seconds")}>{tr("記録", "Record")}</ToggleButton>}
           <>
             {sh("auto") && <ToggleButton testId="timeline-auto" disabled={rec} on={auto} onToggle={() => setAuto(!auto)} title={tr("自動＝周期を検出して窓の幅を合わせる（窓を選ぶと手動に切り替わる）", "Auto = detect the period and fit the window width (choosing a window switches to manual)")}>{tr("自動", "Auto")}</ToggleButton>}
