@@ -11,7 +11,7 @@ import { catalog, matches, buildTree, countEntries, favorites, toggleFavorite, r
 export function Library({ graph, registry, history, onChange, selection, onSelect, onNotice }: { graph: Graph; registry: Registry; history?: History; onChange?(): void; selection?: Iterable<string>; onSelect?(ids: string[]): void; onNotice?(t: string): void }) {
   useLang();
   const [q, setQ] = useState(""); const [tag, setTag] = useState<string | null>(null); const [fam, setFam] = useState<string | null>(null);
-  const mine = patches.use(); const [pname, setPname] = useState(); const [pnote, setPnote] = useState(); const [renaming, setRenaming] = useState<string | null>(null);
+  const mine = patches.use(); const [pname, setPname] = useState<string>(""); const [pnote, setPnote] = useState<string>(""); const [renaming, setRenaming] = useState<string | null>(null);
   const favs = favorites.use(); const recent = recentStore.use(); const closed = closedFolders.use();
   const all = useMemo(() => catalog(graph, registry), [registry, graph.groups.length]);
   const tags = useMemo(() => [...new Set(all.flatMap((e) => e.tags))].sort(), [all]);
