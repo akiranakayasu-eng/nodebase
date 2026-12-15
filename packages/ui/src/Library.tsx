@@ -53,20 +53,22 @@ export function Library({ graph, registry, history, onChange, selection, onSelec
   const fld = { boxSizing: "border-box", height: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", borderRadius: "var(--nb-radius-sm)", border: "var(--nb-border-w) solid var(--nb-line)", background: "var(--nb-bg)", color: "var(--nb-fg)", minWidth: 0 } as const;
   const myPatches = <div data-testid="my-patches" key="mine" style={{ borderTop: "var(--nb-border-w) solid var(--nb-line)", padding: "var(--nb-space-2) var(--nb-space-3)" }}>
     <div style={{ fontWeight: 600, color: "var(--nb-muted)", fontSize: "var(--nb-font-body)" }}>My patches <span style={{ fontWeight: 400 }}>({mine.length}) · {tr("部品（ショー全体ではありません）", "parts, not whole shows")}</span></div>
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: "var(--nb-space-1)", marginTop: "var(--nb-space-1)" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-1)", marginTop: "var(--nb-space-1)" }}>
       <input data-testid="patch-name" placeholder={tr("名前", "Name")} value={pname} onChange={(e) => setPname(e.target.value)} style={fld} />
-      <button data-testid="patch-save" disabled={sel.length === 0 || !pname.trim()} title={tr("選んだノード（グループ 1 つなら中身）を保存", "Save the selected nodes (a single group saves its inside)")} onClick={savePatch} style={{ ...mini, opacity: sel.length === 0 || !pname.trim() ? 0.5 : 1 }}>{tr("選択を保存", "Save selection")}</button>
       <input placeholder={tr("説明・#タグ（任意）", "Note, #tags (optional)")} value={pnote} onChange={(e) => setPnote(e.target.value)} style={fld} />
-      <label style={{ ...mini, display: "inline-flex", alignItems: "center" }} title={tr("パッチのファイル（.nbpatch）を読み込む", "Import a patch file (.nbpatch)")}>{tr("読み込み", "Import")}<input type="file" accept=".nbpatch,.json" hidden onChange={(e) => { importMine(e.target.files?.[0]); e.target.value = ""; }} /></label>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--nb-space-1)" }}>
+        <button data-testid="patch-save" disabled={sel.length === 0 || !pname.trim()} title={tr("選んだノード（グループ 1 つなら中身）を保存", "Save the selected nodes (a single group saves its inside)")} onClick={savePatch} style={{ ...mini, opacity: sel.length === 0 || !pname.trim() ? 0.5 : 1 }}>{tr("保存", "Save")}</button>
+        <label style={{ ...mini, display: "inline-flex", alignItems: "center" }} title={tr("パッチのファイル（.nbpatch）を読み込む", "Import a patch file (.nbpatch)")}>{tr("読込", "Import")}<input type="file" accept=".nbpatch,.json" hidden onChange={(e) => { importMine(e.target.files?.[0]); e.target.value = ""; }} /></label></div>
     </div>
     {mine.map((p) => { const miss = missingTypes(p, (t) => registry.nodeTypes.has(t)); return <div key={p.id} data-testid="patch-row" draggable={renaming !== p.id} onDragStart={(ev) => { ev.dataTransfer.setData("application/x-nodebase-patch", JSON.stringify(patchAsExample(p))); ev.dataTransfer.effectAllowed = "copy"; }}
       title={`${p.description}${p.tags.length ? "  #" + p.tags.join(" #") : ""}  ${p.created.slice(0, 10)}${miss.length ? "  ⚠ " + tr("未登録", "missing") + ": " + miss.join(", ") : ""}`}
-      style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto auto auto", gap: "var(--nb-space-1)", alignItems: "center", marginTop: "var(--nb-space-1)" }}>
+      style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-1)", marginTop: "var(--nb-space-2)" }}>
       {renaming === p.id ? <input autoFocus defaultValue={p.name} style={fld} onBlur={(e) => { renamePatch(p.id, e.target.value); setRenaming(null); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setRenaming(null); }} />
-        : <span onDoubleClick={() => setRenaming(p.id)} style={{ ...fld, display: "flex", alignItems: "center", gap: "var(--nb-space-1)", cursor: "grab", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", color: miss.length ? "var(--nb-warn)" : "var(--nb-fg)" }}>{miss.length ? "⚠ " : ""}{p.name}<span style={{ color: "var(--nb-muted)" }}> · {p.nodes.length}</span></span>}
+        : <span onDoubleClick={() => setRenaming(p.id)} style={{ ...fld, display: "flex", alignItems: "center", gap: "var(--nb-space-1)", cursor: "grab", width: "100%", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", color: miss.length ? "var(--nb-warn)" : "var(--nb-fg)" }}>{miss.length ? "⚠ " : ""}{p.name}<span style={{ color: "var(--nb-muted)" }}> · {p.nodes.length}</span></span>}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--nb-space-1)" }}>
       <button style={mini} onClick={() => addMine(p)} disabled={miss.length > 0 && miss.length === new Set(p.nodes.map((n) => n.type)).size}>{tr("追加", "Add")}</button>
       <button style={mini} title={tr("ファイルに書き出す（.nbpatch）", "Export to a file (.nbpatch)")} onClick={() => exportMine(p)}>{tr("書出", "Export")}</button>
-      <button style={mini} title={tr("削除（保存したパッチだけ。Canvas のノードは残ります）", "Delete this saved patch (nodes on the canvas stay)")} onClick={() => removePatch(p.id)}>×</button></div>; })}
+      <button style={mini} title={tr("削除（保存したパッチだけ。Canvas のノードは残ります）", "Delete this saved patch (nodes on the canvas stay)")} onClick={() => removePatch(p.id)}>×</button></div></div>; })}
     {mine.length === 0 && <div style={{ color: "var(--nb-muted)", marginTop: "var(--nb-space-1)", fontSize: "var(--nb-font-body)" }}>{tr("ノードを選んで名前をつけて保存すると、ここから何度でも追加できます。ダブルクリックで名前を変更", "Select nodes, name them and save; add them from here any time. Double-click a name to rename")}</div>}
   </div>;
   return (
