@@ -2,9 +2,10 @@ import { PanelSettings } from "./PanelSettings";
 import { setViewPrefs, getViewPrefs } from "./viewPrefs";
 import { tr, useLang, startDomTranslation } from "./i18n";
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { GROUP_PREFIX, runIOTick, createEngine, createHistory, createHost, saveGraph, expandGroups, expandGroupsEx, groupPorts, type Graph, type GroupDef, type Registry, type HostEvent, type JobFn } from "../../core/src";
+import { GROUP_PREFIX, runIOTick, createEngine, createHistory, createHost, saveGraph, expandGroups, expandGroupsEx, groupPorts, type Graph, type GroupDef, type HelpExample, type Registry, type HostEvent, type JobFn } from "../../core/src";
 import { DebugPanel, type DebugInfo } from "./DebugPanel";
 import { clear, type Selection } from "../../ui-model/src";
+import { insertExample } from "./HelpSection";
 import { RfCanvas as NodeEditor } from "./RfCanvas";
 import { Inspector } from "./Inspector";
 import type { AddFrom, Placing } from "./NodeCanvas";
@@ -218,7 +219,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
       {scope.length > 0 && <div data-testid="breadcrumb" style={{ position: "absolute", left: "var(--nb-space-3)", top: "var(--nb-space-3)", zIndex: 5, display: "flex", alignItems: "center", gap: "var(--nb-space-1)", height: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-lg)", fontSize: "var(--nb-font-body)", whiteSpace: "nowrap" }}>
         {["Main", ...scope].map((name, i, all) => <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)" }}>{i > 0 && <span aria-hidden style={{ color: "var(--nb-muted)" }}>›</span>}
           {i === all.length - 1 ? <b data-testid="breadcrumb-current">{name}</b> : <span role="button" tabIndex={0} data-testid="breadcrumb-up" onClick={() => goScope(i)} onKeyDown={(e) => { if (e.key === "Enter") goScope(i); }} style={{ cursor: "pointer", color: "var(--nb-accent)" }}>{name}</span>}</span>)}</div>}
-      <NodeEditor onEnterGroup={enterGroup} colorMode={theme} graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onNotice={say} onAddRequest={(world, screen, from) => setAddAt({ world, screen, from })} onPlaceStart={setPlacing} placing={placing} onPlaceCancel={() => setPlacing(null)} onPlaceAt={(type, pos, opts) => { placeNode(graph, registry, history, type, pos, opts); setPlacing(null); force(); }} onContextRequest={openContext} showControls={!layout} />
+      <NodeEditor onDropPatch={(json, at) => { try { const ids = insertExample(graph, history, JSON.parse(json) as HelpExample, at); setSelection(new Set(ids) as typeof selection); force(); } catch { say("パッチを読めませんでした / Could not read the patch"); } }} onEnterGroup={enterGroup} colorMode={theme} graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onNotice={say} onAddRequest={(world, screen, from) => setAddAt({ world, screen, from })} onPlaceStart={setPlacing} placing={placing} onPlaceCancel={() => setPlacing(null)} onPlaceAt={(type, pos, opts) => { placeNode(graph, registry, history, type, pos, opts); setPlacing(null); force(); }} onContextRequest={openContext} showControls={!layout} />
       {notice && <div role="status" data-testid="notice" style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 16, padding: "var(--nb-space-2) var(--nb-space-3)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-accent)", borderRadius: 8, zIndex: 7, fontSize: "var(--nb-font-body)" }}>{notice}</div>}
       {guide && <div role="note" data-testid="start-guide" style={{ position: "absolute", left: 12, bottom: 12, maxWidth: 320, padding: "var(--nb-space-3) var(--nb-space-3)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-accent)", borderRadius: 8, zIndex: 6, fontSize: "var(--nb-font-body)", lineHeight: 1.5 }}>
         <b>ここから始める / Getting started</b>
@@ -233,7 +234,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
       </div>
       {/* every pane stays mounted (state and plugin panels survive a tab switch); only the chosen one is shown */}
       <div role="tabpanel" style={{ display: sideTab === "inspector" ? "block" : "none" }}>
-        <Inspector getTime={() => engRef.current?.time ?? 0} graph={graph} registry={registry} history={history} selectedId={selId} selectedIds={[...selection]} plotted={plotted} onTogglePlot={togglePlot} onChange={force} />
+        <Inspector onSelect={(ids) => setSelection(new Set(ids) as typeof selection)} getTime={() => engRef.current?.time ?? 0} graph={graph} registry={registry} history={history} selectedId={selId} selectedIds={[...selection]} plotted={plotted} onTogglePlot={togglePlot} onChange={force} />
       </div>
       <div role="tabpanel" style={{ display: sideTab === "debug" ? "block" : "none" }}>
         {error && <div data-testid="engine-error" style={{ color: "var(--nb-warn)", padding: 8 }}>{error}</div>}

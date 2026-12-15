@@ -1,4 +1,4 @@
-import { broadcast, type NodeTypeDef, type Plugin, type PortDef } from "../../core/src";
+import { broadcast, type NodeHelp, type NodeTypeDef, type Plugin, type PortDef } from "../../core/src";
 
 const bundle = (name: string, def?: unknown): PortDef => ({ name, type: "bundle", default: def });
 const one = (v: number) => Float32Array.of(v);
@@ -76,9 +76,24 @@ const nodes: NodeTypeDef[] = [
     } },
 ];
 
+/** Help shown in the Inspector (description, port meanings, example graphs). */
+const HELP: Record<string, NodeHelp> = {
+  "std.const": { summary: "決まった数を出し続けます。length を増やすと、同じ値が並んだ束になります。 / Outputs a fixed number. A larger length gives a bundle of the same value.", ports: { out: "値 / the value" },
+    examples: [{ title: "定数に定数を足す / Add two constants", nodes: [{ id: "a", type: "std.const", pos: [0, 0], params: { value: 2 } }, { id: "b", type: "std.const", pos: [0, 120], params: { value: 3 } }, { id: "sum", type: "std.add", pos: [260, 60] }], edges: [{ from: ["a", "out"], to: ["sum", "a"] }, { from: ["b", "out"], to: ["sum", "b"] }] }] },
+  "std.add": { summary: "a と b を足します。長さが違うときは短い方をくり返して合わせます。 / Adds a and b. If the lengths differ the shorter one repeats.", ports: { a: "足される数 / first number", b: "足す数 / second number", out: "和 / sum" },
+    examples: [{ title: "波に下駄をはかせる / Lift a wave", nodes: [{ id: "wave", type: "std.sine", pos: [0, 0] }, { id: "offset", type: "std.const", pos: [0, 140], params: { value: 1 } }, { id: "sum", type: "std.add", pos: [260, 60] }], edges: [{ from: ["wave", "out"], to: ["sum", "a"] }, { from: ["offset", "out"], to: ["sum", "b"] }] }] },
+  "std.mul": { summary: "a と b を掛けます。0〜1 の値を掛けて大きさを変えるのに使います。 / Multiplies a and b. Use a 0–1 value to scale a signal.", ports: { a: "掛けられる数 / first number", b: "掛ける数 / second number", out: "積 / product" },
+    examples: [{ title: "波の大きさを半分にする / Halve a wave", nodes: [{ id: "wave", type: "std.sine", pos: [0, 0] }, { id: "gain", type: "std.const", pos: [0, 140], params: { value: 0.5 } }, { id: "scaled", type: "std.mul", pos: [260, 60] }], edges: [{ from: ["wave", "out"], to: ["scaled", "a"] }, { from: ["gain", "out"], to: ["scaled", "b"] }] }] },
+  "std.sine": { summary: "時間とともに -1〜1 をゆっくり行き来する波を出します。freq は 1 秒あたりの回数です。 / A wave that swings between -1 and 1 over time. freq is cycles per second.", ports: { in: "長さを決める入力（束の本数） / sets how many channels", out: "波 / the wave" },
+    notes: "spread を上げると束の各チャンネルの位相がずれ、流れる動きになります。 / Raising spread shifts the phase per channel for a travelling motion.",
+    examples: [{ title: "2 つの波を混ぜる / Mix two waves", nodes: [{ id: "slow", type: "std.sine", pos: [0, 0], params: { freq: 0.5 } }, { id: "fast", type: "std.sine", pos: [0, 140], params: { freq: 2 } }, { id: "t", type: "std.const", pos: [0, 280], params: { value: 0.5 } }, { id: "blend", type: "std.mix", pos: [260, 120] }], edges: [{ from: ["slow", "out"], to: ["blend", "a"] }, { from: ["fast", "out"], to: ["blend", "b"] }, { from: ["t", "out"], to: ["blend", "t"] }] }] },
+  "std.mix": { summary: "a から b へ、t（0〜1）の割合で混ぜます。t=0 で a、t=1 で b です。 / Blends from a to b by t (0–1): t=0 gives a, t=1 gives b.", ports: { a: "t=0 のときの値 / value at t=0", b: "t=1 のときの値 / value at t=1", t: "混ぜる割合 / blend amount", out: "混ぜた結果 / result" },
+    examples: [{ title: "ゆっくり切り替える / Cross-fade", nodes: [{ id: "low", type: "std.const", pos: [0, 0], params: { value: 0 } }, { id: "high", type: "std.const", pos: [0, 140], params: { value: 10 } }, { id: "t", type: "std.sine", pos: [0, 280], params: { freq: 0.25 } }, { id: "blend", type: "std.mix", pos: [260, 120] }], edges: [{ from: ["low", "out"], to: ["blend", "a"] }, { from: ["high", "out"], to: ["blend", "b"] }, { from: ["t", "out"], to: ["blend", "t"] }] }] },
+};
+
 /** Library placement of the standard nodes. */
 const CATEGORY: Record<string, { category: string; tags?: string[] }> = {
   "std.const": { category: "Input" }, "std.sine": { category: "Signal/Generators", tags: ["timing"] }, "std.noise": { category: "Signal/Generators" },
   "std.delay": { category: "Signal/Time", tags: ["timing"] }, "std.mix": { category: "Math" }, "std.clamp": { category: "Math" }, "std.reroute": { category: "Utility" }, "std.frame": { category: "Utility", tags: ["layout"] },
 };
-export const stdPlugin: Plugin = { id: "std", version: "0.0.1", register(host) { nodes.forEach((n) => host.registerNodeType({ ...n, ...CATEGORY[n.type] })); } };
+export const stdPlugin: Plugin = { id: "std", version: "0.0.1", register(host) { nodes.forEach((n) => host.registerNodeType({ ...n, ...CATEGORY[n.type], ...(HELP[n.type] ? { help: HELP[n.type] } : {}) })); } };
