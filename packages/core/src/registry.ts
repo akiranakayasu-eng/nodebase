@@ -93,8 +93,8 @@ export interface PanelDef {
   maxInstances?: number | null;
   /** Condition expression (ui-core keymap syntax) deciding whether the panel can be offered now; null/undefined = always. */
   poll?: string | null;
-  /** @deprecated pre-0.2 placement hint. */
-  slot?: "side" | "bottom" | "top";
+  /** Placement hint. "side" / "bottom" / "top": a tab in the editor's right column (default layout). "own": an independent panel of the host layout (ui-core area); in the default layout it falls back to a right-column tab. */
+  slot?: "side" | "bottom" | "top" | "own";
   mount(container: unknown, api: PanelApi, instance?: PanelInstance): () => void;
 }
 export interface PluginHost {
