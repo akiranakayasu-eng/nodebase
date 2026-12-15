@@ -25,7 +25,7 @@ export function buildTree(entries: CatalogEntry[]): TreeNode {
 export const countEntries = (n: TreeNode): number => n.entries.length + n.children.reduce((a, c) => a + countEntries(c), 0);
 
 // ---- remembered lists (localStorage) ----
-function store<T>(key: string, init: T) {
+export function store<T>(key: string, init: T) {
   const read = (): T => { try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : init; } catch { return init; } };
   let cur = read(); const subs = new Set<() => void>();
   return { get: () => cur, set(v: T) { cur = v; try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ } subs.forEach((f) => f()); }, use: () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => cur) };
