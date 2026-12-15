@@ -1,5 +1,9 @@
 # Changelog
 
+## core / ui / app-kit 0.3.0 (2026-12-15) — additive
+- 日本語: プラグインのパネルに `slot: "own"` を追加。ホストの配置（ui-core の area）に独立したパネルとして置ける（`AppSlots.own`、`makeLayout` が ui-core の種類として登録）。既定の配置では右の欄のタブにもどる。パネルは各種類 1 つ。`VersionLabel` に `appName`（ウィンドウのタイトル・OS の Window メニュー）を追加。 / English: plugin panels can use `slot: "own"` to get an independent area in the host layout (`AppSlots.own`; `makeLayout` registers each as a ui-core kind; one instance per kind). In the default layout they stay right-column tabs. `VersionLabel` takes `appName` (window title).
+- 移行 / Migration: 不要（互換あり）。独立パネルにしたいプラグインは `slot: "own"` にし、アプリは `standard` の木にその kind の area を足す。 / None (compatible). To make a plugin panel independent set `slot: "own"` and add an area of its kind to the app's `standard` tree.
+
 ## ui 0.2.0 (2026-12-14)
 - 日本語: 選択式（`ChoiceButton`）はクリックで値を変えず、一覧を開いて選ぶ（ui-core 0.14.1 と同じ）。Timeline（ライブ／記録、周期の自動検出、周期重ね、ヒートマップ、スペクトル、記録の保持と書き出し）、新パッケージ `analysis`、Inspector の検索・折りたたみ、Library の折りたたみ、Canvas の真ん中ボタン移動、版の表示を追加。保存形式は変わらない。 / English: `ChoiceButton` opens a list on click and never changes the value on click alone (same as ui-core 0.14.1). Added the Timeline (live/record, auto period, cycle fold, heat map, spectrum, kept recordings, export), the `analysis` package, Inspector search/sections, Library folds, middle-button pan on the Canvas and a build badge. The file format is unchanged.
 - 移行 / Migration: 選択式の onChange は一覧から選んだときだけ呼ばれる / `onChange` of a choice fires only when an item is picked from the list.
