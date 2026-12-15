@@ -10,7 +10,7 @@ let on = false; const subs = new Set<() => void>();
 export const isAdjusting = () => on;
 export function setAdjusting(v: boolean): void { on = v; document.documentElement.toggleAttribute("data-nb-adjust", v); subs.forEach((f) => f()); }
 export const useAdjusting = (): boolean => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, isAdjusting);
-export const ADJUST_STYLE = `[data-nb-adjust] [data-nb-bar]>*{outline:1px dashed var(--nb-accent);outline-offset:-1px;cursor:grab!important;user-select:none}[data-nb-adjust] [data-nb-bar]>*[data-nb-drag]{opacity:.5}[data-nb-adjust] [data-nb-bar]>*[data-nb-over]{outline:2px solid var(--nb-accent)}`;
+export const ADJUST_STYLE = `[data-nb-adjust] [data-nb-bar]>*{outline:var(--nb-border-w) dashed var(--nb-accent);outline-offset:calc(-1 * var(--nb-border-w));cursor:grab!important;user-select:none}[data-nb-adjust] [data-nb-bar]>*[data-nb-drag]{opacity:.5}[data-nb-adjust] [data-nb-bar]>*[data-nb-over]{outline:calc(var(--nb-border-w) * 2) solid var(--nb-accent)}`;
 
 const itemOf = (el: Element | null): { bar: HTMLElement; item: HTMLElement; panel: string } | null => { const bar = el?.closest("[data-nb-bar]") as HTMLElement | null; if (!bar) return null; let item: Element | null = el; while (item && item.parentElement !== bar) item = item.parentElement; return item ? { bar, item: item as HTMLElement, panel: bar.dataset.nbBar! } : null; };
 const keyOfItem = (panel: string, item: HTMLElement): string | null => { for (const [k, ids] of Object.entries(panelBar(panel))) for (const id of ids) if (item.matches(`[data-testid="${id}"]`) || item.querySelector(`[data-testid="${id}"]`)) return k; return null; };
