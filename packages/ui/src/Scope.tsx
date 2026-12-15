@@ -93,13 +93,13 @@ function ScopeOne({ values, label, info, fill, wide, params = [], extra = [], on
   useEffect(() => { if (!big) return; const f = (e: KeyboardEvent) => { if (e.key === "Escape") setBig(false); }; window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, [big]);
   return (
     <div ref={rootEl} data-testid="scope" style={{ padding: "var(--nb-space-2) var(--nb-space-3)", color: "var(--nb-fg)", ...(big ? { position: "fixed", inset: "var(--nb-space-5)", zIndex: 60, background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-lg)", boxShadow: "var(--nb-shadow)", boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "auto" } : fill ? { height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "auto" } : {}) }}>
-      <div style={{ display: "flex", alignItems: "flex-start", fontSize: 12 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", columnGap: "var(--nb-space-3)", rowGap: "var(--nb-space-1)", fontSize: 12 }}>
         <span style={{ display: "flex", alignItems: "center" }}><b>{tr("タイムライン", "Timeline")}</b>
 </span>
-        <span data-testid="timeline-info" style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", flex: "1 1 0", minWidth: 0, marginLeft: "var(--nb-space-3)", marginRight: "var(--nb-space-3)" }}>
+        <span data-testid="timeline-info" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", minHeight: "var(--nb-ctl-h)", gap: "var(--nb-space-1) var(--nb-space-2)", flex: "1 1 46ch", minWidth: 0 }}>
         {pages > 1 ? <div style={{ display: "flex", gap: 4, }}>{Array.from({ length: pages }, (_, i) => <ToggleButton key={i} testId={`legend-page-${i}`} on={pg === i} onToggle={() => setPage(i)}>{i * PAGE + 1}–{Math.min(chs, (i + 1) * PAGE)}</ToggleButton>)}</div> : null}
         <span style={{ display: "inline-block", minWidth: "18ch", whiteSpace: "nowrap", flex: "0 0 auto" }}>{per && <span data-testid="timeline-period" title={tr("検出した周期（自己相関）", "Detected period (autocorrelation)")} style={{ color: "var(--nb-muted)", fontVariantNumeric: "tabular-nums", display: "inline-block", minWidth: "18ch", whiteSpace: "nowrap" }}>T {per.seconds.toFixed(2)} s · {per.hz.toFixed(2)} Hz</span>}</span>
-        <span data-testid="scope-time" style={{ display: "flex", gap: "var(--nb-space-1)", whiteSpace: "nowrap", flex: "1 1 0", minWidth: 0, justifyContent: "flex-end" }}><span data-testid="scope-time-num" style={{ display: "inline-block", flex: "0 0 auto", minWidth: "11ch", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{sec.toFixed(2)} s</span><span title={label || undefined} style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>／ {label || "ノードを選ぶと波形が出ます / select a node"}</span></span>
+        <span data-testid="scope-time" style={{ display: "flex", gap: "var(--nb-space-1)", whiteSpace: "nowrap", flex: "1 1 auto", minWidth: 0, justifyContent: "flex-end" }}><span data-testid="scope-time-num" style={{ display: "inline-block", flex: "0 0 auto", minWidth: "11ch", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{sec.toFixed(2)} s</span><span title={label || undefined} style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>／ {label || "ノードを選ぶと波形が出ます / select a node"}</span></span>
       </span>
 <span style={{ flex: "0 1 auto", display: "flex", gap: "var(--nb-space-2)", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
           <ToggleButton testId="timeline-mode" on={rec} onToggle={() => setRec(!rec)} title={tr("記録：最大 60 秒をためる（止めて読む用）。切ると、直近の窓が流れるライブ", "Record: keep up to 60 s (to stop and read). Off = Live, a scrolling window of the latest seconds")}>{tr("記録", "Record")}</ToggleButton>
@@ -118,8 +118,8 @@ function ScopeOne({ values, label, info, fill, wide, params = [], extra = [], on
 </span>
       </div>
       <div style={{ display: "flex", gap: "var(--nb-space-2)", marginTop: 4, ...(fill ? { flex: "1 0 auto", minHeight: big ? 0 : 100 } : {}) }}>
-        {series.length > 0 && <div data-testid="scope-legend" style={{ flex: "0 0 auto", width: legW, overflow: "auto", maxHeight: fill || big ? undefined : 160, fontSize: 11, display: "flex", flexDirection: "column", gap: 1 }}>
-          <div style={{ display: "flex", gap: 4, alignItems: "center", color: "var(--nb-muted)", marginBottom: 2 }}>
+        {series.length > 0 && <div data-testid="scope-legend" style={{ flex: "0 0 auto", width: legW, maxWidth: "45%", overflow: "auto", maxHeight: fill || big ? undefined : 160, fontSize: 11, display: "flex", flexDirection: "column", gap: 1 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center", color: "var(--nb-muted)", marginBottom: 2 }}>
             <ToggleButton testId="legend-values" on={showVals} onToggle={() => setShowVals(!showVals)} title={tr("数値のリアルタイム表示 ON／OFF", "Live values on/off")}>123</ToggleButton>
             <ActionButton testId="legend-all" onClick={() => setOff(new Set())} title={tr("すべて表示", "Show all")}>{tr("すべて表示", "Show all")}</ActionButton>
           </div>

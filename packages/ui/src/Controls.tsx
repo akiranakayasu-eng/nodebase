@@ -36,10 +36,15 @@ export function ToggleButton({ on, onToggle, children, testId, title, disabled }
 export interface ChoiceOption<T extends string | number> { value: T; label: string }
 
 export function ChoiceButton<T extends string | number>({ value, options, onChange, testId, title, disabled, leading }: Common & { value: T; options: ChoiceOption<T>[]; onChange(v: T): void; leading?: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpenRaw] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
+  // The list is drawn with position: fixed from the button's rectangle, so it never enlarges a scrolling panel (nothing scrolls or moves when it opens),
+  // and it opens upward when there is no room below (rule STAB1: a pop-up is overlaid, never pushes or scrolls the UI).
+  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number; minWidth: number } | null>(null);
+  const place = () => { if (!box.current) return; const r = box.current.getBoundingClientRect(); const need = options.length * 30 + 16; const up = window.innerHeight - r.bottom < need && r.top > window.innerHeight - r.bottom; setPos({ left: r.left, minWidth: r.width, ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }) }); };
+  const setOpen = (v: boolean) => { if (v) place(); setOpenRaw(v); };
   const cur = options.find((o) => o.value === value) ?? options[0];
-  useEffect(() => { if (!open) return; const down = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); }; const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }; window.addEventListener("pointerdown", down, true); window.addEventListener("keydown", key); return () => { window.removeEventListener("pointerdown", down, true); window.removeEventListener("keydown", key); }; }, [open]);
+  useEffect(() => { if (!open) return; const down = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); }; const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }; const scrolled = () => place(); window.addEventListener("pointerdown", down, true); window.addEventListener("keydown", key); window.addEventListener("scroll", scrolled, true); window.addEventListener("resize", scrolled); return () => { window.removeEventListener("pointerdown", down, true); window.removeEventListener("keydown", key); window.removeEventListener("scroll", scrolled, true); window.removeEventListener("resize", scrolled); }; }, [open]);
   return <span ref={box} style={{ position: "relative", display: "inline-flex" }}>
     <button data-testid={testId} data-kind="choice" data-value={String(value)} aria-haspopup="listbox" aria-expanded={open} disabled={disabled}
       title={`${title ?? ""}${title ? " — " : ""}${tr("クリックで一覧を開いて選ぶ", "click to open the list and pick")}`}
@@ -49,7 +54,7 @@ export function ChoiceButton<T extends string | number>({ value, options, onChan
       {leading}<span style={{ display: "inline-grid" }}>{options.map((o) => <span key={String(o.value)} aria-hidden={o === cur ? undefined : true} style={{ gridArea: "1 / 1", visibility: o === cur ? "visible" : "hidden", whiteSpace: "nowrap" }}>{o.label}</span>)}</span>
       <span aria-hidden="true" style={{ alignSelf: "stretch", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-1)", marginLeft: "var(--nb-space-1)", borderLeft: "var(--nb-border-w) solid var(--nb-line)" }}>▾</span>
     </button>
-    {open && <div role="listbox" data-testid={testId ? `${testId}-list` : undefined} style={{ position: "absolute", top: "100%", left: 0, zIndex: 70, minWidth: "100%", marginTop: "var(--nb-space-1)", padding: "var(--nb-space-1)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)" }}>
+    {open && pos && <div role="listbox" data-testid={testId ? `${testId}-list` : undefined} style={{ position: "fixed", left: pos.left, ...(pos.top !== undefined ? { top: pos.top } : { bottom: pos.bottom }), zIndex: 70, minWidth: pos.minWidth, padding: "var(--nb-space-1)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)" }}>
       {options.map((o) => <button key={String(o.value)} role="option" aria-selected={o.value === value} data-testid={testId ? `${testId}-opt-${o.value}` : undefined} onClick={() => { setOpen(false); if (o.value !== value) onChange(o.value); }}
         style={{ display: "flex", width: "100%", gap: "var(--nb-space-2)", padding: "var(--nb-space-1) var(--nb-space-3)", font: "inherit", textAlign: "left", cursor: "pointer", border: 0, borderRadius: "var(--nb-radius-sm)", whiteSpace: "nowrap", background: o.value === value ? "var(--nb-accent)" : "transparent", color: o.value === value ? "var(--nb-on-accent)" : "var(--nb-fg)" }}><span style={{ width: "1ch" }}>{o.value === value ? "✓" : ""}</span>{o.label}</button>)}
     </div>}
