@@ -1,4 +1,5 @@
-import type { Graph, History, HelpExample, Registry } from "../../core/src";
+import type { Graph, HelpExample, Registry } from "../../core/src";
+import type { History } from "./NodeCanvas";
 import { pasteClip } from "./clipboard";
 import { tr } from "./i18n";
 
