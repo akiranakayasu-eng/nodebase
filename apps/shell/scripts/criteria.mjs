@@ -11,7 +11,9 @@ const srv = createServer(async (q, r) => { try { const f = path.join(root, q.url
 const url = `http://localhost:${srv.address().port}/`;
 const b = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 const rows = [];
-const check = async (id, name, f) => { let ok = false, detail = ""; try { const r = await f(); ok = !!r.ok; detail = r.detail ?? ""; } catch (e) { detail = `aborted: ${String(e).split("\n")[0].slice(0, 80)}`; } rows.push({ id, name, ok, detail }); console.log(ok ? "✓" : "✗", id, name, detail); };
+// Policy-B checks stay informational (△, never fail CI) until ui-core 0.16.0 is adopted in nodebase; then set CRITERIA_BPOLICY=1 in CI to make them hard.
+const SOFT_IDS = new Set(["F01", "F07", "F02h", "V02", "V03"]);
+const check = async (id, name, f) => { let ok = false, detail = ""; try { const r = await f(); ok = !!r.ok; detail = r.detail ?? ""; } catch (e) { detail = `aborted: ${String(e).split("\n")[0].slice(0, 80)}`; } const soft = SOFT_IDS.has(id) && !process.env.CRITERIA_BPOLICY; rows.push({ id, name, ok, detail, soft }); console.log(ok ? "✓" : soft ? "△" : "✗", id, name, detail); };
 async function open(w = 1400, h = 800) {
   const p = await b.newPage({ viewport: { width: w, height: h } }); p.setDefaultTimeout(5000);
   await p.addInitScript(() => { if (localStorage.getItem("nodebase-lang") === null) localStorage.setItem("nodebase-lang", "ja"); });  if (!process.env.NB_GUIDE) await p.addInitScript(() => localStorage.setItem("nodebase-guide-done", "1"));
@@ -198,7 +200,7 @@ await check("NARROW1", "パネル幅 200〜600px でも、Timeline・Library・I
   await p.close(); return { ok: bad.length === 0, detail: bad.length ? bad.slice(0, 6).join(" / ") : `4 パネル × 6 つの幅で部品 ${checked} 件を確認、重なり・はみ出しなし` }; });
 await check("MID1", "Canvas: マウスの真ん中ボタンのドラッグで移動できる（空き・ノードの上・左ボタンの離し損ねのあとでも）", async () => { const p = await open(); const tf = () => p.$eval(".react-flow__viewport", (e) => e.style.transform); const sp = await paneSpot(p); const mid = async (x, y) => { const t0 = await tf(); await p.mouse.move(x, y); await p.mouse.down({ button: "middle" }); await p.mouse.move(x + 60, y + 30, { steps: 6 }); await p.mouse.up({ button: "middle" }); await p.waitForTimeout(80); return (await tf()) !== t0; }; const a = await mid(sp.x, sp.y); await p.evaluate(() => { const pn = document.querySelector(".react-flow__pane"); const r = pn.getBoundingClientRect(); pn.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, buttons: 1, clientX: r.left + 40, clientY: r.top + 40, pointerId: 77, pointerType: "mouse" })); }); const c = await mid(sp.x, sp.y); const nb = await p.locator(".react-flow__node").nth(1).boundingBox(); const bnode = await mid(nb.x + nb.width / 2, nb.y + nb.height / 2); await p.close(); return { ok: a && c && bnode, detail: `空き ${a}、左ボタン離し損ねのあと ${c}、ノードの上 ${bnode}` }; });
 const pass = rows.filter((r) => r.ok).length;
-const md = `# 基準表の確認結果 / Criteria check\n\n| ID | 項目 | 結果 | 詳細 |\n|---|---|---|---|\n${rows.map((r) => `| ${r.id} | ${r.name} | ${r.ok ? "✓" : "✗"} | ${r.detail} |`).join("\n")}\n\n${pass}/${rows.length} ✓\n`;
+const md = `# 基準表の確認結果 / Criteria check\n\n| ID | 項目 | 結果 | 詳細 |\n|---|---|---|---|\n${rows.map((r) => `| ${r.id} | ${r.name} | ${r.ok ? "✓" : r.soft ? "△" : "✗"} | ${r.detail} |`).join("\n")}\n\n${pass}/${rows.length} ✓\n`;
 await writeFile("criteria-results.md", md); console.log(`\n${pass}/${rows.length} ✓ (results: criteria-results.md)`);
 const p = await open(1400, 800); await p.screenshot({ path: "criteria-1400.png" });
-await b.close(); srv.close(); process.exit(process.env.CRITERIA_STRICT && pass < rows.length ? 1 : 0);
+await b.close(); srv.close(); process.exit(process.env.CRITERIA_STRICT && rows.some((r) => !r.ok && !r.soft) ? 1 : 0);
