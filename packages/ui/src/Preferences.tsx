@@ -9,7 +9,7 @@ import { setViewPrefs, useViewPrefs, type CtlSize } from "./viewPrefs";
  */
 export function Preferences() {
   useLang();
-  const [open, setOpen] = useState(false); const box = useRef<HTMLSpanElement>(null); const prefs = useViewPrefs();
+  const [open, setOpenRaw] = useState(false); const [at, setAt] = useState({ top: 0, right: 0 }); const place = () => { const r = box.current?.getBoundingClientRect(); if (r) setAt({ top: r.bottom + 4, right: Math.max(0, window.innerWidth - r.right) }); }; const setOpen = (v: boolean | ((x: boolean) => boolean)) => setOpenRaw((x) => { const n = typeof v === "function" ? v(x) : v; if (n) place(); return n; }); const box = useRef<HTMLSpanElement>(null); const prefs = useViewPrefs();
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === ",") { e.preventDefault(); setOpen((v) => !v); } if (e.key === "Escape") setOpen(false); };
     const o = () => setOpen(true); const down = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
@@ -22,7 +22,7 @@ export function Preferences() {
   return <span ref={box} style={{ position: "relative", display: "inline-flex" }}>
     <button data-testid="prefs-open" aria-haspopup="dialog" aria-expanded={open} title={tr("設定 (Ctrl/Cmd+,)", "Preferences (Ctrl/Cmd+,)")} onClick={() => setOpen(!open)}
       style={{ boxSizing: "border-box", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-2)", color: "var(--nb-fg)", background: "transparent", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer", whiteSpace: "nowrap" }}>⚙<span className="nb-en">&nbsp;Preferences</span></button>
-    {open && <div role="dialog" data-testid="prefs" aria-label="Preferences" style={{ position: "absolute", top: "100%", right: 0, zIndex: 80, marginTop: "var(--nb-space-1)", padding: "var(--nb-space-3)", minWidth: "22ch", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", boxShadow: "var(--nb-shadow)", display: "grid", gap: "var(--nb-space-2)" }}>
+    {open && <div role="dialog" data-testid="prefs" aria-label="Preferences" style={{ position: "fixed", top: at.top, right: at.right, zIndex: 80, padding: "var(--nb-space-3)", minWidth: "22ch", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", boxShadow: "var(--nb-shadow)", display: "grid", gap: "var(--nb-space-2)" }}>
       <b>Preferences</b>
       {rows.map((r) => <div key={r.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--nb-space-3)" }}><span>{r.label}</span>{r.control}</div>)}
     </div>}
