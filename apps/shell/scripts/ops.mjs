@@ -125,6 +125,20 @@ await guard("node-kinds", async () => {
   await p.close();
 });
 
+await guard("my-patches", async () => {
+  const p = await open(1440, 900); await loadTG(p); await p.evaluate(() => localStorage.removeItem("nodebase-patches"));
+  await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift");
+  await p.getByTestId("patch-name").fill("Pair"); await p.getByTestId("patch-save").click(); await p.waitForTimeout(200);
+  if ((await p.getByTestId("patch-row").count()) !== 1) fail("saving the selection should add one row under My patches");
+  else {
+    const n0 = await nodeCount(p); await p.getByTestId("patch-row").getByRole("button", { name: /追加|Add/ }).first().click(); await p.waitForTimeout(250);
+    if ((await nodeCount(p)) !== n0 + 2) fail(`adding the saved patch should add its 2 nodes (${n0} → ${await nodeCount(p)})`);
+    await keys(p, "ControlOrMeta+z"); await p.waitForTimeout(200); if ((await nodeCount(p)) !== n0) fail("undo of adding a patch should remove all of it at once");
+    const row = await p.getByTestId("patch-row").boundingBox(); await p.getByTestId("patch-name").fill("x"); await p.waitForTimeout(100); const row2 = await p.getByTestId("patch-row").boundingBox(); if (Math.abs(row.y - row2.y) > 1) fail("typing a name moved the patch list");
+  }
+  await p.close();
+});
+
 await guard("move-add-group", async () => {
   const p = await open(1440, 900); await loadTG(p);
   const c0 = await centre(p, "c1"); await p.mouse.move(c0.x, c0.y); await p.mouse.down(); await p.mouse.move(c0.x + 60, c0.y + 40, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(120);

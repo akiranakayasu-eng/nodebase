@@ -1,4 +1,6 @@
 import { usePanelPref } from "./panelPrefs";
+import { familyId, familyLook } from "./nodeFamily";
+import { HelpSection } from "./HelpSection";
 import { ContextMenu, type ContextItem } from "./ContextMenu";
 import { ToggleButton } from "./Controls";
 import { panelMin } from "./theme";
@@ -53,18 +55,19 @@ function NumberField({ value, onCommit, mixed, min, max, onReset, name }: { name
   return withMenu(<input autoFocus data-nf="1" onDoubleClick={() => { if (onReset) { onReset(); setEditing(false); } }} onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Tab") { const all = [...document.querySelectorAll<HTMLElement>("[data-testid=number-field], input[data-nf]")]; const i = all.indexOf(e.currentTarget), t = all[i + (e.shiftKey ? -1 : 1)]; if (t && t.tagName === "BUTTON") { e.preventDefault(); commit(); window.setTimeout(() => t.click(), 0); } else commit(); } else if (e.key === "Enter") commit(); else if (e.key === "Escape") setEditing(false); else if (e.key === "ArrowUp") { e.preventDefault(); bump(1, e); } else if (e.key === "ArrowDown") { e.preventDefault(); bump(-1, e); } }} style={{ width: "100%", boxSizing: "border-box", textAlign: "center", ...(menu ? { outline: "calc(var(--nb-border-w) * 2) solid var(--nb-accent)", outlineOffset: "var(--nb-border-w)" } : {}) }} />);
 }
 
-function InspectorInner({ graph, registry, history, selectedId, selectedIds, onChange, getTime, plotted, onTogglePlot }: { plotted?: string[]; onTogglePlot?(nodeId: string, param: string): void; getTime?(): number; graph: Graph; registry: Registry; history: History; selectedId?: string; selectedIds?: string[]; onChange(): void }) {
+function InspectorInner({ graph, registry, history, selectedId, selectedIds, onChange, onSelect, getTime, plotted, onTogglePlot }: { onSelect?(ids: string[]): void; plotted?: string[]; onTogglePlot?(nodeId: string, param: string): void; getTime?(): number; graph: Graph; registry: Registry; history: History; selectedId?: string; selectedIds?: string[]; onChange(): void }) {
   useLang();
   const multi = (selectedIds ?? []).map((id) => graph.nodes.find((n) => n.id === id)).filter((n): n is NonNullable<typeof n> => !!n);
   if (multi.length > 1) return <MultiInspector nodes={multi} registry={registry} history={history} onChange={onChange} />;
   const node = graph.nodes.find((n) => n.id === selectedId);
   if (!node) return <div style={{ padding: 12, color: "var(--nb-muted)" }}>ノードを選ぶとパラメータが出ます / Select a node</div>;
-  return <NodeInspector key="node" plotted={plotted} onTogglePlot={onTogglePlot} node={node} graph={graph} registry={registry} history={history} onChange={onChange} getTime={getTime} />;
+  return <><NodeInspector key="node" plotted={plotted} onTogglePlot={onTogglePlot} node={node} graph={graph} registry={registry} history={history} onChange={onChange} getTime={getTime} /><HelpSection type={node.type} graph={graph} registry={registry} history={history} onChange={onChange} onSelect={onSelect} /></>;
 }
 
 function NodeInspector({ node, graph, registry, history, onChange, getTime, plotted, onTogglePlot }: { plotted?: string[]; onTogglePlot?(nodeId: string, param: string): void; node: Graph["nodes"][number]; getTime?(): number; graph: Graph; registry: Registry; history: History; onChange(): void }) {
   const showSearch = usePanelPref("inspector", "search");
   const def = registry.nodeTypes.get(node.type);
+  const fam = familyLook(registry, familyId(def, node.type)); // the same colour as the family band on the Canvas node and the Library chip
   const group = node.type.startsWith(GROUP_PREFIX) ? (graph.groups as GroupDef[]).find((g) => g.id === node.type.slice(GROUP_PREFIX.length)) : undefined;
   const [query, setQuery] = useState(""); const [modifiedOnly, setModifiedOnly] = useState(false);
   const [collapsed, setCollapsed] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("nodebase-inspector-collapsed") ?? "[]") as string[]; } catch { return []; } });
@@ -106,7 +109,7 @@ function NodeInspector({ node, graph, registry, history, onChange, getTime, plot
   const empty = searching && shown.length === 0 && (def?.params.length ?? 0) > 0 ? <div style={{ color: "var(--nb-muted)" }}>{tr("該当するパラメータがありません", "No matching parameters")}</div> : null;
   return (
     <div style={{ padding: 12, color: "var(--nb-fg)" }}>
-      <div style={{ fontWeight: 700, marginBottom: 8 }}>{node.type} <span style={{ color: "var(--nb-muted)" }}>{node.id}</span></div>
+      <div data-testid="node-title" data-family={fam.id} style={{ boxSizing: "border-box", display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", marginBottom: "var(--nb-space-2)", borderRadius: "var(--nb-radius-sm)", background: fam.color, color: "var(--nb-on-band)", fontWeight: 700 }}><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{node.type}</span><span style={{ opacity: 0.8, fontWeight: 400, flex: "0 0 auto" }}>{node.id}</span></div>
       {group && <div style={{ color: "var(--nb-muted)", marginBottom: 6 }}>{tr(`グループ「${group.id}」のインスタンス。内側のノードのパラメータをこのインスタンスだけ上書きできます`, "Group instance: override inner parameters for this copy only")}</div>}
       {group && group.nodes.flatMap((inner) => {
         const idef = registry.nodeTypes.get(inner.type);
