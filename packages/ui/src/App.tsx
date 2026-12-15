@@ -1,3 +1,4 @@
+import { HostInfoContext } from "./hostInfo";
 import { PanelSettings } from "./PanelSettings";
 import { setViewPrefs, getViewPrefs } from "./viewPrefs";
 import { tr, useLang, startDomTranslation } from "./i18n";
@@ -245,6 +246,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
     scope: <Scope selectedCount={multiNodes.length} rows={rowNodes.map((n) => ({ id: n.id, label: `${n.id}.${firstOut(n) ?? ""}`, values: scopesRef.current.get(n.id)?.buf ?? [], extra: extraFor(n.id), onMoveKey: (name: string, i: number, t: number) => { history.moveKey(n.id, name, i, t); force(); }, onSetParam: (name: string, v: unknown) => { history.setParam(n.id, name, v); force(); }, params: (registry.nodeTypes.get(n.type)?.params ?? []).map((pd) => ({ name: pd.name, value: n.params[pd.name] ?? pd.default, keys: n.tracks?.[pd.name] })) }))} fill={!!layout} wide={wideRef.current.rows} extra={selId ? extraFor(selId) : []} values={scopeRef.current.buf} label={selId && selOut ? `${selId}.${selOut}` : ""} info={info} onMoveKey={(name, i, t) => { if (selNode) { history.moveKey(selNode.id, name, i, t); force(); } }} onSetParam={(name, v) => { if (selNode) { history.setParam(selNode.id, name, v); force(); } }} params={selNode ? (registry.nodeTypes.get(selNode.type)?.params ?? []).map((pd) => ({ name: pd.name, value: selNode.params[pd.name] ?? pd.default, keys: selNode.tracks?.[pd.name] })) : []} />,
   };
   return (
+    <HostInfoContext.Provider value={{ registry, graph }}>
     <div className="nb-app" style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif", fontSize: "var(--nb-font-body)" } as React.CSSProperties}>
       <PanelSettings />
       <style>{`.nb-app button,.nb-app select,.nb-app input,.nb-app textarea{font:inherit}
@@ -284,5 +286,6 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
         <div style={{ ...card, flexShrink: 0 }}>{slots.scope}</div>
       </>}
     </div>
+    </HostInfoContext.Provider>
   );
 }

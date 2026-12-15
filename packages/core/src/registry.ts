@@ -106,7 +106,22 @@ export interface PluginHost {
   /** Decide which signal types may be connected (e.g. strict: same type only). Without it: same type or a built-in conversion. */
   setTypeRule(rule: (from: string, to: string) => boolean): void;
 }
-export interface Plugin { id: string; version: string; register(host: PluginHost): void }
+/** A plugin. `name`, `description` and `requires` are shown in Preferences → Plugins; `required` plugins cannot be switched off. */
+export interface Plugin { id: string; version: string; /** Display name (defaults to the id). */ name?: string; description?: string; /** Ids of plugins this one needs (their nodes / ports are used). */ requires?: string[]; /** Cannot be switched off (the app does not work without it). */ required?: boolean; register(host: PluginHost): void }
+/** What the registry knows about one plugin: metadata, whether it is loaded, and what it contributed. */
+export interface PluginInfo { id: string; version: string; name: string; description: string; requires: string[]; required: boolean; enabled: boolean; /** Why it is not loaded: switched off, or a plugin it requires is off / missing. */ reason?: "off" | "requires"; missing?: string[]; nodes: string[]; panels: string[]; portTypes: string[]; ios: string[] }
+/** Decide which plugins load: those not switched off whose requirements load. Order is kept. Pure. */
+export function resolvePlugins(all: readonly Plugin[], off: readonly string[]): { load: Plugin[]; skipped: { plugin: Plugin; reason: "off" | "requires"; missing?: string[] }[] } {
+  const offSet = new Set(off.filter((id) => !all.find((p) => p.id === id)?.required));
+  const loaded = new Set(all.filter((p) => !offSet.has(p.id)).map((p) => p.id));
+  for (let changed = true; changed;) { changed = false; for (const p of all) if (loaded.has(p.id) && (p.requires ?? []).some((r) => !loaded.has(r))) { loaded.delete(p.id); changed = true; } }
+  return { load: all.filter((p) => loaded.has(p.id)), skipped: all.filter((p) => !loaded.has(p.id)).map((plugin) => offSet.has(plugin.id) ? { plugin, reason: "off" as const } : { plugin, reason: "requires" as const, missing: (plugin.requires ?? []).filter((r) => !loaded.has(r)) }) };
+}
+/** Plugins that stop working when `id` is switched off (directly or through another plugin). */
+export function dependentsOf(all: readonly Plugin[], id: string): string[] {
+  const out = new Set<string>([id]); for (let changed = true; changed;) { changed = false; for (const p of all) if (!out.has(p.id) && (p.requires ?? []).some((r) => out.has(r))) { out.add(p.id); changed = true; } }
+  out.delete(id); return [...out];
+}
 
 export class Registry implements PluginHost {
   nodeTypes = new Map<string, NodeTypeDef>();
@@ -125,5 +140,20 @@ export class Registry implements PluginHost {
   registerPanel(d: PanelDef) { this.panels.set(d.id, d); }
   registerFamily(d: FamilyDef) { this.families.set(d.id, d); }
   setTypeRule(rule: (from: string, to: string) => boolean) { this.typeRule = rule; }
-  use(p: Plugin) { p.register(this); }
+  /** Everything registered, by plugin (for Preferences → Plugins). */
+  plugins = new Map<string, PluginInfo>();
+  use(p: Plugin) {
+    const before = { n: new Set(this.nodeTypes.keys()), p: new Set(this.panels.keys()), t: new Set(this.portTypes.keys()), i: new Set(this.ios.keys()) };
+    p.register(this);
+    const added = <T>(now: Iterable<T>, was: Set<T>) => [...now].filter((x) => !was.has(x));
+    this.plugins.set(p.id, { id: p.id, version: p.version, name: p.name ?? p.id, description: p.description ?? "", requires: p.requires ?? [], required: !!p.required, enabled: true, nodes: added(this.nodeTypes.keys(), before.n), panels: added(this.panels.keys(), before.p), portTypes: added(this.portTypes.keys(), before.t), ios: added(this.ios.keys(), before.i) });
+  }
+  /** Load the plugins that are not switched off (see `resolvePlugins`) and remember the others so Preferences can list them. */
+  useAll(all: readonly Plugin[], off: readonly string[] = []) {
+    const { load, skipped } = resolvePlugins(all, off);
+    for (const p of load) this.use(p);
+    for (const { plugin: p, reason, missing } of skipped) this.plugins.set(p.id, { id: p.id, version: p.version, name: p.name ?? p.id, description: p.description ?? "", requires: p.requires ?? [], required: !!p.required, enabled: false, reason, missing, nodes: [], panels: [], portTypes: [], ios: [] });
+    this.pluginOrder = all.map((p) => p.id);
+  }
+  pluginOrder: string[] = [];
 }
