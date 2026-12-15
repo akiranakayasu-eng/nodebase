@@ -106,6 +106,11 @@ await guard("node-kinds", async () => {
   await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift"); await keys(p, "ControlOrMeta+g"); await p.waitForTimeout(200);
   if ((await p.getByTestId("group-badge").count()) !== 1) fail("a group should show one badge with its node count");
   const shadow = await p.locator('[data-node]:has([data-testid=group-badge])').evaluate((e) => getComputedStyle(e).boxShadow); if (!shadow || shadow === "none") fail("a group should look like a stack (plates behind it)");
+  const chips = p.getByTestId("family-filter").getByRole("checkbox"); const nc = await chips.count();
+  if (nc < 2) fail(`the Library should list the node families as filter chips (found ${nc})`);
+  else { const items = () => p.getByTestId("library").locator("button[draggable]").count(); const all = await items();
+    await chips.first().click(); await p.waitForTimeout(150); const one = await items(); if (!(one > 0 && one < all)) fail(`a family chip should narrow the Library (${all} → ${one})`);
+    await chips.first().click(); await p.waitForTimeout(150); if (await items() !== all) fail("pressing the family chip again should show every node again"); }
   await p.close();
 });
 
