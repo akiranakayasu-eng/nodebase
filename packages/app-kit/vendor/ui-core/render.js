@@ -59,11 +59,14 @@ export function clampRatio(ratio, size, minA, minB) {
 import { langOf, pick, LANGS } from './lang.js';
 import { createIcon } from './icons.js';
 
-export function createRenderer({ core, registry, panels, root, onChange = () => {}, onMaximize = () => {}, layout: initial, context = {}, extraItems = [], lang: langOption }) {
+export function createRenderer({ core, registry, panels, root, onChange = () => {}, onMaximize = () => {}, layout: initial, context = {}, extraItems = [], lang: langOption, foldDir: foldDirOption = 'auto' }) {
   const doc = root.ownerDocument;
   // the drop band of a window edge is drawn inside root, so root must be a positioning context
   if (doc.defaultView?.getComputedStyle?.(root).position === 'static') root.style.position = 'relative';
   let layout = initial;
+  // How an area folds: 'auto' = vertically (a narrow strip with the title turned 90 degrees, like a Blender sidebar) when it sits side by side with another area, horizontally (to its header bar) otherwise; 'horizontal' = always to the header bar.
+  let foldDir = foldDirOption === 'horizontal' ? 'horizontal' : 'auto';
+  const setFoldDir = (v) => { const next = v === 'horizontal' ? 'horizontal' : 'auto'; if (next === foldDir) return; foldDir = next; draw(); };
   let lang = LANGS.includes(langOption) ? langOption : LANGS.includes(root.getAttribute?.('data-uw-lang')) ? root.getAttribute('data-uw-lang') : langOf(root);
   if (LANGS.includes(langOption) || (!root.hasAttribute?.('data-uw-lang') && !root.closest?.('[data-uw-lang]'))) root.setAttribute('data-uw-lang', lang); // English unless the host says otherwise
   const L = (ja, en) => pick(lang, ja, en); // text for tooltips, aria-labels and <option>
@@ -548,6 +551,9 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   function drawArea(a, path, wanted, paths, kinds) {
     const box = el('div', 'uw-area' + (path === maximized ? ' uw-max' : '')); box.dataset.path = path;
     if (a.collapsed) box.dataset.collapsed = 'true';
+    const parentNode = path ? nodeAt(layout.root, path.slice(0, -1)) : null;
+    const foldV = Boolean(a.collapsed && foldDir === 'auto' && parentNode && parentNode.axis === 'h');
+    if (foldV) box.dataset.fold = 'v';
     allowAreaDrop(box, path, a);
     const bar = el('div', 'uw-tabs');
     // (the empty part of the tab row is not a drag handle: tabs move by dragging the tab itself)
@@ -584,6 +590,8 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       if (a.collapsed) apply({ type: 'setCollapsed', area: path, collapsed: false });
     };
     bar.append(fold, ...(a.tabs.length ? [drawControls(a, path, paths, kinds, 'header')] : []), drawTabs(a, path), pa.inline, drawControls(a, path, paths, kinds));
+    // a vertically folded strip: a click on its tab opens the area again
+    if (foldV) bar.addEventListener('click', (ev) => { const t = ev.target; if (t && t.closest && t.closest('.uw-tab')) apply({ type: 'setCollapsed', area: path, collapsed: false }); });
     const body = el('div', 'uw-body');
     const active = a.tabs[a.active];
     const activeKey = active === undefined ? null : keyOf(active, path);
@@ -873,7 +881,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   let ro;
   if (typeof doc.defaultView?.ResizeObserver === 'function') { ro = new doc.defaultView.ResizeObserver(fit); ro.observe(root); }
   fit();
-  return { get layout() { return layout; }, get lang() { return lang; }, setLang, get maximized() { return maximized; }, setMaximized, reopenClosedTab, refreshPanelActions,
+  return { get layout() { return layout; }, get lang() { return lang; }, setLang, get maximized() { return maximized; }, setMaximized, get foldDir() { return foldDir; }, setFoldDir, reopenClosedTab, refreshPanelActions,
     /** Panel Undo / Redo (layout only; the host's own Undo is separate). Return true when something changed. */
     undoLayout: () => stepHistory(past, future, 'undoLayout'),
     redoLayout: () => stepHistory(future, past, 'redoLayout'),
