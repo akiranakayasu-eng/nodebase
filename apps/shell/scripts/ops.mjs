@@ -125,6 +125,18 @@ await guard("node-kinds", async () => {
   await p.close();
 });
 
+await guard("group-timeline", async () => {
+  // the Timeline shows the selected node's signal the same way outside and inside a group
+  const p = await open(1440, 900); await loadTG(p);
+  const label = async () => (await p.getByTestId("scope-time").textContent()) ?? "";
+  await click(p, "c1"); await p.waitForTimeout(250); if ((await label()).includes("select a node")) fail("outside a group: selecting a node should show it on the Timeline");
+  await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift"); await keys(p, "ControlOrMeta+g"); await p.waitForTimeout(200);
+  const gid = await p.locator('[data-node]:has([data-testid=group-badge])').getAttribute("data-node"); const gc = await centre(p, gid); await p.mouse.dblclick(gc.x, gc.y); await p.waitForTimeout(400);
+  const inner = await p.locator("[data-node]").first().getAttribute("data-node"); await click(p, inner); await p.waitForTimeout(300);
+  const t = await label(); if (t.includes("select a node")) fail(`inside a group: selecting ${inner} should show it on the Timeline (got "${t}")`);
+  await p.close();
+});
+
 await guard("my-patches", async () => {
   const p = await open(1440, 900); await loadTG(p); await p.evaluate(() => localStorage.removeItem("nodebase-patches"));
   await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift");
