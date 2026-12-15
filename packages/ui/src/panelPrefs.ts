@@ -2,7 +2,8 @@
 // パネルごとの設定。パネルが「切り替えられる項目」を宣言し、値は使う人ごと（この端末）に保存する。プロジェクトのファイルには入れない。
 import { useSyncExternalStore } from "react";
 
-export interface PanelSettingDef { key: string; ja: string; en: string; /** default when never changed */ default: boolean }
+/** One thing a person may switch in a panel: a button of its bar or an option. REG1: group, name, icon and description (ja / en) are all required, so the list can be searched and understood. */
+export interface PanelSettingDef { key: string; kind: "button" | "option"; group: [string, string]; ja: string; en: string; icon: string; desc: [string, string]; /** default when never changed */ default: boolean }
 const defs = new Map<string, PanelSettingDef[]>();
 /** A panel (by its kind id) declares its settings. Plugins and apps may declare for their own panels. */
 export function declarePanelSettings(panelId: string, list: PanelSettingDef[]): void { defs.set(panelId, list); }
@@ -25,6 +26,11 @@ export function setPanelPref(panelId: string, key: string, value: boolean): void
 /** Back to the defaults (the Reset of the settings pop-up). */
 export function resetPanelPrefs(panelId: string): void { const { [panelId]: _drop, ...rest } = cur; cur = rest; try { localStorage.setItem(KEY, JSON.stringify(cur)); } catch { /* private mode */ } emit(); }
 const snap = () => cur;
+/** Read several settings of one panel with one subscription (use when a panel has many). */
+export function usePanelPrefs(panelId: string): (key: string) => boolean {
+  useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, snap);
+  return (key) => getPanelPref(panelId, key);
+}
 /** Read one setting and re-render when it changes. */
 export function usePanelPref(panelId: string, key: string): boolean {
   useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, snap);
@@ -32,6 +38,19 @@ export function usePanelPref(panelId: string, key: string): boolean {
 }
 
 // The base panels' own settings (nothing app-specific).
-declarePanelSettings("library", [{ key: "recent", ja: "最近使った", en: "Recent", default: true }, { key: "favorites", ja: "お気に入り", en: "Favourites", default: true }]);
-declarePanelSettings("scope", [{ key: "record", ja: "Record ボタン", en: "Record button", default: true }, { key: "trigger", ja: "Trigger ボタン", en: "Trigger button", default: true }, { key: "export", ja: "CSV・PNG ボタン", en: "CSV / PNG buttons", default: true }]);
-declarePanelSettings("inspector", [{ key: "search", ja: "検索欄", en: "Search field", default: true }]);
+const S = (key: string, kind: "button" | "option", group: [string, string], name: [string, string], icon: string, desc: [string, string]): PanelSettingDef => ({ key, kind, group, ja: name[0], en: name[1], icon, desc, default: true });
+declarePanelSettings("library", [
+  S("recent", "option", ["表示", "Show"], ["最近使った", "Recent"], "◷", ["最近使ったノードの欄", "The list of recently used nodes"]),
+  S("favorites", "option", ["表示", "Show"], ["お気に入り", "Favourites"], "★", ["お気に入りのノードの欄", "The list of favourite nodes"])]);
+declarePanelSettings("scope", [
+  S("record", "button", ["記録", "Capture"], ["Record", "Record"], "●", ["記録（最大 60 秒）の切り替え", "Switch recording (up to 60 s)"]),
+  S("auto", "button", ["記録", "Capture"], ["Auto", "Auto"], "⟳", ["周期の自動検出", "Detect the period automatically"]),
+  S("trigger", "button", ["記録", "Capture"], ["Trigger", "Trigger"], "⤓", ["波形をトリガーで固定", "Hold the trace on a trigger"]),
+  S("window", "button", ["記録", "Capture"], ["窓幅", "Window"], "↔", ["表示する時間の幅", "Width of time shown"]),
+  S("pause", "button", ["表示", "View"], ["Pause", "Pause"], "⏸", ["表示の一時停止", "Pause the display"]),
+  S("transform", "button", ["表示", "View"], ["Raw / 変換", "Raw / transform"], "ƒ", ["生・微分などの変換", "Raw, derivative and other transforms"]),
+  S("robust", "button", ["表示", "View"], ["Robust", "Robust"], "⌇", ["外れ値を除いて縦軸を決める", "Ignore outliers on the vertical axis"]),
+  S("mode", "button", ["表示", "View"], ["表示の種類", "Chart mode"], "▦", ["重ね・積み上げ・周期重ね・ヒートマップ・スペクトル", "Overlay, stack, cycle fold, heat map, spectrum"]),
+  S("expand", "button", ["表示", "View"], ["拡大", "Expand"], "⤢", ["Timeline を大きく表示", "Show the Timeline larger"]),
+  S("export", "button", ["書き出し", "Export"], ["CSV・PNG", "CSV / PNG"], "⇩", ["表示中の線を CSV または画像で保存", "Save the shown lines as CSV or an image"])]);
+declarePanelSettings("inspector", [S("search", "option", ["表示", "Show"], ["検索欄", "Search field"], "⌕", ["パラメータを検索する欄", "Field to search the parameters"])]);

@@ -1,4 +1,4 @@
-import { usePanelPref } from "./panelPrefs";
+import { usePanelPrefs } from "./panelPrefs";
 import { tr, useLang } from "./i18n";
 import { ActionButton, ToggleButton, ChoiceButton, Fixed } from "./Controls";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -25,7 +25,7 @@ const loadColors = (): Record<string, string> => { try { return JSON.parse(local
 export interface ScopeParam { name: string; value: unknown; keys?: [number, number][] }
 
 function ScopeOne({ values, label, info, fill, wide, params = [], extra = [], onSetParam, onMoveKey }: { values: number[][]; label: string; info: DebugInfo; fill?: boolean; wide?: Float32Array[]; extra?: ScopeExtra[]; params?: ScopeParam[]; onSetParam?(name: string, value: unknown): void; onMoveKey?(name: string, index: number, time: number): void }) {
-  const showRec = usePanelPref("scope", "record"), showTrig = usePanelPref("scope", "trigger"), showExp = usePanelPref("scope", "export");
+  const sh = usePanelPrefs("scope"); const showRec = sh("record"), showTrig = sh("trigger"), showExp = sh("export");
   useLang();
   const [hidden, setHidden] = useState<Set<string>>(new Set()); // parameters whose row is switched off (per name; it is a view setting, not part of the graph)
   const W = 900, H = 90;
@@ -106,17 +106,17 @@ function ScopeOne({ values, label, info, fill, wide, params = [], extra = [], on
 <span style={{ flex: "0 1 auto", display: "flex", gap: "var(--nb-space-2)", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
           {showRec && <ToggleButton testId="timeline-mode" on={rec} onToggle={() => setRec(!rec)} title={tr("記録：最大 60 秒をためる（止めて読む用）。切ると、直近の窓が流れるライブ", "Record: keep up to 60 s (to stop and read). Off = Live, a scrolling window of the latest seconds")}>{tr("記録", "Record")}</ToggleButton>}
           <>
-            <ToggleButton testId="timeline-auto" disabled={rec} on={auto} onToggle={() => setAuto(!auto)} title={tr("自動＝周期を検出して窓の幅を合わせる（窓を選ぶと手動に切り替わる）", "Auto = detect the period and fit the window width (choosing a window switches to manual)")}>{tr("自動", "Auto")}</ToggleButton>
+            {sh("auto") && <ToggleButton testId="timeline-auto" disabled={rec} on={auto} onToggle={() => setAuto(!auto)} title={tr("自動＝周期を検出して窓の幅を合わせる（窓を選ぶと手動に切り替わる）", "Auto = detect the period and fit the window width (choosing a window switches to manual)")}>{tr("自動", "Auto")}</ToggleButton>}
             {showTrig && <ToggleButton testId="timeline-trigger" disabled={rec} on={trig} onToggle={() => setTrig(!trig)} title={tr("トリガー固定：窓を立ち上がり（平均を上向きに横切る点）から始め、周期的な動きを止めて見せる（0 s = 窓の右端）", "Trigger: start the window at a rising crossing of the mean so periodic motion stands still (0 s = right edge of the window)")}>{tr("トリガー", "Trigger")}</ToggleButton>}
-            <ChoiceButton testId="timeline-window" disabled={rec} value={effWin} options={(WINS.includes(effWin) ? WINS : [...WINS, effWin].sort((a, b) => a - b)).map((w) => ({ value: w, label: `${w} s` }))} onChange={(w) => setWin(w)} title={tr("窓の幅（直近 何秒）", "Window width (latest seconds)")} />
+            {sh("window") && <ChoiceButton testId="timeline-window" disabled={rec} value={effWin} options={(WINS.includes(effWin) ? WINS : [...WINS, effWin].sort((a, b) => a - b)).map((w) => ({ value: w, label: `${w} s` }))} onChange={(w) => setWin(w)} title={tr("窓の幅（直近 何秒）", "Window width (latest seconds)")} />}
           </>
-          <ToggleButton testId="timeline-pause" on={paused} onToggle={() => setPaused(!paused)} title={tr("止めて読む（もう一度で再開）", "Pause to read (again to resume)")}><Fixed all={[tr("▶ 再開", "▶ Run"), tr("⏸ 停止", "⏸ Pause")]}>{paused ? tr("▶ 再開", "▶ Run") : tr("⏸ 停止", "⏸ Pause")}</Fixed></ToggleButton>
-          <ChoiceButton testId="chart-transform" value={xf} options={[{ value: "raw", label: tr("生", "Raw") }, { value: "smooth", label: tr("平滑", "Smooth") }, { value: "deriv", label: "d/dt" }]} onChange={(v) => setXf(v)} title={tr("表示する値：そのまま／平滑（5 点移動平均）／微分（1 秒あたりの変化）", "What is drawn: raw / smoothed (5-sample moving average) / derivative (change per second)")} />
-          <ToggleButton testId="chart-robust" on={robust} onToggle={() => setRobust(!robust)} title={tr("縦軸を外れ値に引っ張られない範囲（1〜99 %）にする", "Vertical range ignores outliers (1st–99th percentile)")}>{tr("外れ値除外", "Robust")}</ToggleButton>
+          {sh("pause") && <ToggleButton testId="timeline-pause" on={paused} onToggle={() => setPaused(!paused)} title={tr("止めて読む（もう一度で再開）", "Pause to read (again to resume)")}><Fixed all={[tr("▶ 再開", "▶ Run"), tr("⏸ 停止", "⏸ Pause")]}>{paused ? tr("▶ 再開", "▶ Run") : tr("⏸ 停止", "⏸ Pause")}</Fixed></ToggleButton>}
+          {sh("transform") && <ChoiceButton testId="chart-transform" value={xf} options={[{ value: "raw", label: tr("生", "Raw") }, { value: "smooth", label: tr("平滑", "Smooth") }, { value: "deriv", label: "d/dt" }]} onChange={(v) => setXf(v)} title={tr("表示する値：そのまま／平滑（5 点移動平均）／微分（1 秒あたりの変化）", "What is drawn: raw / smoothed (5-sample moving average) / derivative (change per second)")} />}
+          {sh("robust") && <ToggleButton testId="chart-robust" on={robust} onToggle={() => setRobust(!robust)} title={tr("縦軸を外れ値に引っ張られない範囲（1〜99 %）にする", "Vertical range ignores outliers (1st–99th percentile)")}>{tr("外れ値除外", "Robust")}</ToggleButton>}
           {showExp && <ActionButton testId="export-csv" onClick={exportCsv} title={tr("表示中の線を CSV で保存", "Save the shown lines as CSV")}>CSV</ActionButton>}
           {showExp && <ActionButton testId="export-png" onClick={exportPng} title={tr("グラフを画像（PNG）で保存", "Save the chart as an image (PNG)")}>PNG</ActionButton>}
-          <ChoiceButton testId="chart-mode" value={mode === "heat" && !hasWide ? "overlay" : mode} options={[{ value: "overlay" as ChartMode, label: tr("重ね", "Overlay") }, { value: "stacked" as ChartMode, label: tr("積み上げ", "Stacked") }, { value: "fold" as ChartMode, label: tr("周期重ね", "Cycles") }, ...(hasWide ? [{ value: "heat" as ChartMode, label: tr("ヒートマップ", "Heat map") }] : []), { value: "spectrum" as ChartMode, label: tr("スペクトル", "Spectrum") }]} onChange={(m) => setMode(m)} title={tr("表示の種類：重ね／積み上げ（線ごとの縦軸）／周期重ね／（多 ch ならヒートマップ）／スペクトル", "View: overlay / stacked (one axis per line) / cycles / (heat map for many channels) / spectrum")} />
-          <ToggleButton testId="scope-expand" on={big} onToggle={() => setBig(!big)} title={tr("大きく表示（Esc で戻す）", "Enlarge (Esc to close)")}><Fixed all={["✕", "⤢"]}>{big ? "✕" : "⤢"}</Fixed></ToggleButton>
+          {sh("mode") && <ChoiceButton testId="chart-mode" value={mode === "heat" && !hasWide ? "overlay" : mode} options={[{ value: "overlay" as ChartMode, label: tr("重ね", "Overlay") }, { value: "stacked" as ChartMode, label: tr("積み上げ", "Stacked") }, { value: "fold" as ChartMode, label: tr("周期重ね", "Cycles") }, ...(hasWide ? [{ value: "heat" as ChartMode, label: tr("ヒートマップ", "Heat map") }] : []), { value: "spectrum" as ChartMode, label: tr("スペクトル", "Spectrum") }]} onChange={(m) => setMode(m)} title={tr("表示の種類：重ね／積み上げ（線ごとの縦軸）／周期重ね／（多 ch ならヒートマップ）／スペクトル", "View: overlay / stacked (one axis per line) / cycles / (heat map for many channels) / spectrum")} />}
+          {sh("expand") && <ToggleButton testId="scope-expand" on={big} onToggle={() => setBig(!big)} title={tr("大きく表示（Esc で戻す）", "Enlarge (Esc to close)")}><Fixed all={["✕", "⤢"]}>{big ? "✕" : "⤢"}</Fixed></ToggleButton>}
 </span>
       </div>
       <div style={{ display: "flex", gap: "var(--nb-space-2)", marginTop: 4, ...(fill ? { flex: "1 0 auto", minHeight: big ? 0 : 100 } : {}) }}>
