@@ -59,7 +59,7 @@ const inPage = () => {
     if (k < (large ? 3 : 4.5)) out.contrast.push(`${desc(e)} ${k.toFixed(2)}`);
   }
   for (const t of document.querySelectorAll("[data-node] text")) { const rect = t.closest("[data-node]").querySelector("rect"); if (!rect) continue; const bg = parse(getComputedStyle(rect).fill); const k = ratio(parse(getComputedStyle(t).fill), bg); if (k < 4.5) out.contrast.push(`svg:${t.textContent.slice(0, 12)} ${k.toFixed(2)}`); }
-  for (const e of document.querySelectorAll("#root div, #root input, #root svg")) { const r = e.getBoundingClientRect(); if (r.width * r.height < 400) continue; const c = parse(getComputedStyle(e).backgroundColor); if (c.a < 0.5) continue; const L = lum(c);
+  for (const e of document.querySelectorAll("#root div, #root input, #root svg")) { const r = e.getBoundingClientRect(); if (r.width * r.height < 400) continue; if (e.classList.contains("nb-head")) continue; /* a node family's band is dark on both themes on purpose (white text) */ const c = parse(getComputedStyle(e).backgroundColor); if (c.a < 0.5) continue; const L = lum(c);
     if (out.theme === "dark" && L > 0.35) out.lightInDark.push(`${desc(e)} L=${L.toFixed(2)}`); if (out.theme === "light" && L < 0.2) out.lightInDark.push(`${desc(e)} L=${L.toFixed(2)}`); }
   return out;
 };
