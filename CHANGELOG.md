@@ -1,5 +1,9 @@
 # Changelog
 
+## app-kit 0.3.1 (2026-12-16) — vendor only
+- 日本語: ui-core 0.18.1 を取り込み。縦に畳んだ帯のタイトルは上合わせ（回転をやめ、畳むボタンの直下から上から下へ読む）。複数タブは縦に並ぶ。基準 FOLD1 に上合わせの検査を追加。
+- 移行 / Migration: 不要 / none. English: ui-core 0.18.1 vendored; the title in a vertically folded strip is top-aligned (no rotation, reads top to bottom under the fold button) and several tabs stack vertically; criterion FOLD1 now checks the alignment.
+
 ## core / ui / app-kit 0.3.0 (2026-12-15) — additive
 - 日本語: パネルごとの設定（パネルの ⋯ → このパネルの設定…）。`declarePanelSettings(panelId, [...])` で項目を宣言し、`usePanelPref` で読む。値は使う人ごと（この端末）に保存し、プロジェクトのファイルには入れない。最初の項目: Library の Recent / Favourites、Timeline の Record・Trigger・CSV/PNG、Inspector の検索欄。ui-core 0.18.0。 / English: Per-panel settings (panel ⋯ → Panel settings…). A panel declares items with `declarePanelSettings`, reads them with `usePanelPref`; values are kept per user (this device), not in the project file. First items: Library Recent / Favourites, Timeline Record / Trigger / CSV·PNG, Inspector search. ui-core 0.18.0.
 - 日本語: プラグインのパネルに `slot: "own"` を追加。ホストの配置（ui-core の area）に独立したパネルとして置ける（`AppSlots.own`、`makeLayout` が ui-core の種類として登録）。既定の配置では右の欄のタブにもどる。パネルは各種類 1 つ。`VersionLabel` に `appName`（ウィンドウのタイトル・OS の Window メニュー）を追加。 / English: plugin panels can use `slot: "own"` to get an independent area in the host layout (`AppSlots.own`; `makeLayout` registers each as a ui-core kind; one instance per kind). In the default layout they stay right-column tabs. `VersionLabel` takes `appName` (window title).

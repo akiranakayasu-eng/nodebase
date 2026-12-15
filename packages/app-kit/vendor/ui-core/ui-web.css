@@ -563,7 +563,7 @@
 /* ---------- vertical fold (0.17.0): an area beside another folds to a narrow strip; its title is turned 90 degrees ---------- */
 .uw-area[data-collapsed='true'][data-fold='v'] { inline-size: var(--uw-title, 24px); flex: 0 0 auto; min-inline-size: 0; }
 .uw-area[data-fold='v'] > .uw-tabs { flex-direction: column; align-items: center; block-size: 100%; min-block-size: 0; padding: var(--uw-gap-icon, 4px) 0; border-block-end: 0; overflow: hidden; }
-.uw-area[data-fold='v'] .uw-tab-list { flex: 1 1 auto; flex-direction: column; align-items: center; align-self: stretch; min-block-size: 0; overflow: hidden; writing-mode: vertical-rl; transform: rotate(180deg); }
+.uw-area[data-fold='v'] .uw-tab-list { flex: 1 1 auto; flex-direction: row; align-items: center; justify-content: flex-start; align-self: stretch; min-block-size: 0; overflow: hidden; writing-mode: vertical-rl; }
 .uw-area[data-fold='v'] .uw-tab { align-self: auto; min-inline-size: 0; padding: 0.5rem 0; writing-mode: vertical-rl; }
 .uw-area[data-fold='v'] .uw-tab.active::after { display: none; }
 .uw-area[data-fold='v'] .uw-controls, .uw-area[data-fold='v'] .uw-pa-inline { display: none; }
