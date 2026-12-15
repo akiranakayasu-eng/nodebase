@@ -1,3 +1,4 @@
+import { usePanelPref } from "./panelPrefs";
 import { familyId, familyLook } from "./nodeFamily";
 import { HelpSection } from "./HelpSection";
 import { ContextMenu, type ContextItem } from "./ContextMenu";
@@ -64,6 +65,7 @@ function InspectorInner({ graph, registry, history, selectedId, selectedIds, onC
 }
 
 function NodeInspector({ node, graph, registry, history, onChange, getTime, plotted, onTogglePlot }: { plotted?: string[]; onTogglePlot?(nodeId: string, param: string): void; node: Graph["nodes"][number]; getTime?(): number; graph: Graph; registry: Registry; history: History; onChange(): void }) {
+  const showSearch = usePanelPref("inspector", "search");
   const def = registry.nodeTypes.get(node.type);
   const fam = familyLook(registry, familyId(def, node.type)); // the same colour as the family band on the Canvas node and the Library chip
   const group = node.type.startsWith(GROUP_PREFIX) ? (graph.groups as GroupDef[]).find((g) => g.id === node.type.slice(GROUP_PREFIX.length)) : undefined;
@@ -101,7 +103,7 @@ function NodeInspector({ node, graph, registry, history, onChange, getTime, plot
     </div>;
   });
   const toolbar = (def?.params.length ?? 0) > 6 || sectionCount > 1 ? <div style={{ display: "flex", gap: "var(--nb-space-2)", marginBottom: "var(--nb-space-2)" }}>
-    <input data-testid="inspector-search" data-nf="" type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setQuery(""); e.stopPropagation(); }} placeholder={tr("パラメータを検索", "Search parameters")} style={{ flex: 1, minWidth: 0 }} />
+    {showSearch && <input data-testid="inspector-search" data-nf="" type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setQuery(""); e.stopPropagation(); }} placeholder={tr("パラメータを検索", "Search parameters")} style={{ flex: 1, minWidth: 0 }} />}
     <ToggleButton testId="inspector-modified" on={modifiedOnly} onToggle={() => setModifiedOnly(!modifiedOnly)} title={tr("変更したものだけ表示", "Show only modified")}>{tr("変更のみ", "Modified")}</ToggleButton>
   </div> : null;
   const empty = searching && shown.length === 0 && (def?.params.length ?? 0) > 0 ? <div style={{ color: "var(--nb-muted)" }}>{tr("該当するパラメータがありません", "No matching parameters")}</div> : null;

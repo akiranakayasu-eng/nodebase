@@ -54,7 +54,7 @@ export function clampRatio(ratio, size, minA, minB) {
  * - Maximize: setMaximized(path | null) shows one area over the whole window (the others stay mounted, only hidden); `maximized` reads it;
  *   onMaximize(path | null) is called when the user toggles it in an area's \u22ef menu.
  * - Narrow windows (root narrower than 640px): areas stack in one column, each a readable height, and the window scrolls.
- * - extraItems: [{ id, icon, ja, en, onSelect(path) }] added at the bottom of every area's \u22ef menu (host actions such as "reset layout").
+ * - extraItems: [{ id, icon, ja, en, onSelect(path), when?(path, area) }] added at the bottom of every area's \u22ef menu (host actions such as "reset layout").
  */
 import { langOf, pick, LANGS } from './lang.js';
 import { createIcon } from './icons.js';
@@ -478,6 +478,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       controls.append(c.r);
     }
     for (const item of extraItems) {
+      if (typeof item.when === 'function' && !item.when(path, a)) continue; // a host action that only some areas offer
       const r = row(item.icon || '\u2022');
       const b = el('button', `uw-extra uw-extra-${item.id} uw-act`);
       b.type = 'button';
