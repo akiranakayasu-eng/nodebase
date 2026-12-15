@@ -96,4 +96,4 @@ const CATEGORY: Record<string, { category: string; tags?: string[] }> = {
   "std.const": { category: "Input" }, "std.sine": { category: "Signal/Generators", tags: ["timing"] }, "std.noise": { category: "Signal/Generators" },
   "std.delay": { category: "Signal/Time", tags: ["timing"] }, "std.mix": { category: "Math" }, "std.clamp": { category: "Math" }, "std.reroute": { category: "Utility" }, "std.frame": { category: "Utility", tags: ["layout"] },
 };
-export const stdPlugin: Plugin = { id: "std", version: "0.0.1", register(host) { nodes.forEach((n) => host.registerNodeType({ ...n, ...CATEGORY[n.type], ...(HELP[n.type] ? { help: HELP[n.type] } : {}) })); } };
+export const stdPlugin: Plugin = { id: "std", version: "0.0.1", name: "Standard nodes", description: "Math, signal and utility nodes every app uses.", required: true, register(host) { nodes.forEach((n) => host.registerNodeType({ ...n, ...CATEGORY[n.type], ...(HELP[n.type] ? { help: HELP[n.type] } : {}) })); } };

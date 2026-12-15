@@ -6,7 +6,7 @@ import { stdPlugin } from "../../packages/std/src";
 import { createLightingPlugin, registerFixtureMode, sampleRgbMode } from "../../packages/lighting/src";
 
 const sampleFixturePlugin: Plugin = {
-  id: "app.sample-fixtures", version: "0.1.0",
+  id: "app.sample-fixtures", version: "0.1.0", name: "Sample fixtures", description: "A few fixture definitions to start with.", requires: ["lighting"],
   register(host) { registerFixtureMode(host, "lighting.fixture.rgb4", sampleRgbMode); },
 };
 export const plugins: Plugin[] = [stdPlugin, createLightingPlugin(), sampleFixturePlugin];
