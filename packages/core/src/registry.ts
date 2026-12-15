@@ -12,6 +12,10 @@ export interface EvalCtx {
   dt: number;
   rng: () => number;
 }
+/** A small ready-made graph that shows how to use a node ("Canvas に追加" puts it on the canvas as one undo step). Ids are local; they are renamed on insert. */
+export interface HelpExample { title: string; nodes: { id: string; type: string; pos: [number, number]; params?: Record<string, unknown> }[]; edges: { from: [string, string]; to: [string, string] }[] }
+/** Help for a node type, like a Max help patch: what it is, what each port means, and example graphs. Texts are "日本語 / English". The app's plugin writes it next to the node definition. */
+export interface NodeHelp { summary: string; ports?: Record<string, string>; notes?: string; examples?: HelpExample[] }
 export interface NodeTypeDef {
   type: string;
   inputs(params: Record<string, unknown>): PortDef[];
@@ -25,6 +29,8 @@ export interface NodeTypeDef {
   tags?: string[];
   /** Which family (kind of node) it belongs to: shown as the colour of the node's top band, an icon and a name, and used to filter the Library. Default: the first part of `category`. */
   family?: string;
+  /** Description and example graphs shown in the Inspector. */
+  help?: NodeHelp;
   evaluate(ctx: EvalCtx): void;
 }
 export interface PortTypeDef { name: string }

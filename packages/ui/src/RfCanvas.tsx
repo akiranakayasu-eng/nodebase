@@ -33,6 +33,8 @@ export interface RfCanvasProps extends NodeCanvasProps {
   showControls?: boolean;
   /** Double-click on a group node: the host shows what is inside it. */
   onEnterGroup?(id: string): void;
+  /** A patch (a small graph as JSON) was dropped from the Library or Help at this world position. */
+  onDropPatch?(json: string, at: [number, number]): void;
 }
 
 interface PortV { name: string; color: string }
@@ -341,8 +343,9 @@ export function RfCanvas(p: RfCanvasProps) {
   const dv = p.initialView ?? { x: 40, y: 40, zoom: 1 };
   return (
     <div ref={box} className="nb-canvas" data-veil={veil ? "1" : undefined} data-cursor={pick ? "grabbing" : midDown ? "grabbing" : spaceDown ? "grab" : connecting ? "crosshair" : marquee ? "crosshair" : ""} onPointerDown={(e) => { if (e.button === 0 && (e.target as HTMLElement).classList?.contains("react-flow__pane") && !spaceDown) { setMarquee(true); const up = () => { setMarquee(false); window.removeEventListener("pointerup", up); }; window.addEventListener("pointerup", up); } if (e.button === 1) { setMidDown(true); const up = () => { setMidDown(false); window.removeEventListener("pointerup", up); }; window.addEventListener("pointerup", up); } }} onPointerDownCapture={(e) => { if (e.button === 1 && !placingRef.current && !(e.target as HTMLElement).closest?.("button, input, select")) { midPan(e); return; } if (placingRef.current) { if ((e.target as HTMLElement).closest("button")) return; e.stopPropagation(); e.preventDefault(); if (e.button === 0) placeAt(e.clientX, e.clientY); else if (e.button === 2) pr.current.onPlaceCancel?.(); return; } startPick(e); }} onContextMenuCapture={(e) => { if (placingRef.current) { e.stopPropagation(); e.preventDefault(); } }} onPointerMove={(e) => { if (!placingRef.current) return; const r = e.currentTarget.getBoundingClientRect(); setGhost({ x: e.clientX - r.left, y: e.clientY - r.top }); const id = edgeAt(e.clientX, e.clientY); setHoverEdge((c) => (c === id ? c : id)); }} style={{ position: "relative", width: p.width, height: p.height }} data-testid="node-canvas"
-      onDragOver={(e) => { if (e.dataTransfer.types.includes("application/x-nodebase-type")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }}
-      onDrop={(e) => { const type = e.dataTransfer.getData("application/x-nodebase-type"); if (!type) return; e.preventDefault();
+      onDragOver={(e) => { if (e.dataTransfer.types.includes("application/x-nodebase-type") || e.dataTransfer.types.includes("application/x-nodebase-patch")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }}
+      onDrop={(e) => { const patch = e.dataTransfer.getData("application/x-nodebase-patch"); if (patch) { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (w) pr.current.onDropPatch?.(patch, [Math.round(w.x), Math.round(w.y)]); return; }
+        const type = e.dataTransfer.getData("application/x-nodebase-type"); if (!type) return; e.preventDefault();
         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect(); if (pr.current.onPlaceStart) { pr.current.onPlaceStart({ type, screen: { x: e.clientX - rect.left, y: e.clientY - rect.top } }); return; } // two steps: a dashed node first, placed by a click / Enter
         const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (!w) return; const { graph, registry, history, onChange } = pr.current;
         const def = registry.nodeTypes.get(type); const params = def ? Object.fromEntries(def.params.map((q) => [q.name, q.default])) : {};
