@@ -2,13 +2,16 @@ import { useMemo, useState } from "react";
 import type { Graph, Registry } from "../../core/src";
 import type { History } from "./NodeCanvas";
 import { tr, useLang } from "./i18n";
+import { insertExample } from "./HelpSection";
+import { patches, makePatch, addPatch, removePatch, renamePatch, parsePatch, patchAsExample, missingTypes, type Patch } from "./patchStore";
 import { familyId, familyLook } from "./nodeFamily";
 import { catalog, matches, buildTree, countEntries, favorites, toggleFavorite, recentStore, rememberRecent, closedFolders, toggleFolder, type CatalogEntry, type TreeNode } from "./nodeCatalog";
 
 /** Left panel: the node types as a tree of categories (folders fold), with favourites, recent, tags and a search that narrows the tree. Drag onto the canvas to add (no click-to-add). */
-export function Library({ graph, registry }: { graph: Graph; registry: Registry; history?: History; onChange?(): void }) {
+export function Library({ graph, registry, history, onChange, selection, onSelect, onNotice }: { graph: Graph; registry: Registry; history?: History; onChange?(): void; selection?: Iterable<string>; onSelect?(ids: string[]): void; onNotice?(t: string): void }) {
   useLang();
   const [q, setQ] = useState(""); const [tag, setTag] = useState<string | null>(null); const [fam, setFam] = useState<string | null>(null);
+  const mine = patches.use(); const [pname, setPname] = useState(); const [pnote, setPnote] = useState(); const [renaming, setRenaming] = useState<string | null>(null);
   const favs = favorites.use(); const recent = recentStore.use(); const closed = closedFolders.use();
   const all = useMemo(() => catalog(graph, registry), [registry, graph.groups.length]);
   const tags = useMemo(() => [...new Set(all.flatMap((e) => e.tags))].sort(), [all]);
@@ -40,6 +43,32 @@ export function Library({ graph, registry }: { graph: Graph; registry: Registry;
   };
   const section = (label: string, types: string[], key: string) => { const es = types.map((t) => byType.get(t)).filter((e): e is CatalogEntry => !!e && shown.includes(e)); if (!es.length) return null; const path = `__${key}`; const open = searching || !closed.includes(path); // Favourites / Recent fold like folders (state remembered)
     return <div key={key}><div role="treeitem" aria-expanded={open} tabIndex={0} data-testid={`section-${key}`} title={open ? tr("クリックで閉じる", "Click to collapse") : tr("クリックで開く", "Click to expand")} onClick={() => toggleFolder(path)} onKeyDown={(k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); toggleFolder(path); } }} style={{ padding: "var(--nb-space-2) var(--nb-space-3)", fontSize: "var(--nb-font-section)", textTransform: "uppercase", color: "var(--nb-muted)", cursor: "pointer", userSelect: "none" }}>{open ? "▾" : "▸"} {label} <span style={{ fontWeight: 400 }}>({es.length})</span></div>{open && es.map((e) => row(e, 0, `${key}:${e.type}`))}</div>; };
+
+  const sel = [...(selection ?? [])];
+  const savePatch = () => { const p = makePatch(graph, sel, pname, pnote); if (!p) { onNotice?.(tr("保存するノードを選び、名前を入れてください", "Select nodes and enter a name")); return; } addPatch(p); setPname(""); setPnote(""); onNotice?.(tr(`マイパッチ「${p.name}」を保存しました`, `Saved patch "${p.name}"`)); };
+  const addMine = (p: Patch, at?: [number, number]) => { if (!history) return; const ids = insertExample(graph, history, patchAsExample(p), at); onSelect?.(ids); onChange?.(); window.dispatchEvent(new Event("nodebase:fit-view")); };
+  const exportMine = (p: Patch) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(p, null, 2)], { type: "application/json" })); a.download = `${p.name.replace(/[^\w\-]+/g, "_") || "patch"}.nbpatch`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+  const importMine = (f: File | undefined) => { if (!f) return; void f.text().then((t) => { try { const p = parsePatch(t); addPatch({ ...p, id: `p${Date.now().toString(36)}` }); onNotice?.(tr(`パッチ「${p.name}」を読み込みました`, `Imported patch "${p.name}"`)); } catch (e) { onNotice?.(String((e as Error).message)); } }); };
+  const mini = { height: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", cursor: "pointer", color: "var(--nb-fg)", background: "transparent", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", whiteSpace: "nowrap", fontSize: "var(--nb-font-body)" } as const;
+  const fld = { boxSizing: "border-box", height: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", borderRadius: "var(--nb-radius-sm)", border: "var(--nb-border-w) solid var(--nb-line)", background: "var(--nb-bg)", color: "var(--nb-fg)", minWidth: 0 } as const;
+  const myPatches = <div data-testid="my-patches" key="mine" style={{ borderTop: "var(--nb-border-w) solid var(--nb-line)", padding: "var(--nb-space-2) var(--nb-space-3)" }}>
+    <div style={{ fontWeight: 600, color: "var(--nb-muted)", fontSize: "var(--nb-font-body)" }}>My patches <span style={{ fontWeight: 400 }}>({mine.length}) · {tr("部品（ショー全体ではありません）", "parts, not whole shows")}</span></div>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: "var(--nb-space-1)", marginTop: "var(--nb-space-1)" }}>
+      <input data-testid="patch-name" placeholder={tr("名前", "Name")} value={pname} onChange={(e) => setPname(e.target.value)} style={fld} />
+      <button data-testid="patch-save" disabled={sel.length === 0 || !pname.trim()} title={tr("選んだノード（グループ 1 つなら中身）を保存", "Save the selected nodes (a single group saves its inside)")} onClick={savePatch} style={{ ...mini, opacity: sel.length === 0 || !pname.trim() ? 0.5 : 1 }}>{tr("選択を保存", "Save selection")}</button>
+      <input placeholder={tr("説明・#タグ（任意）", "Note, #tags (optional)")} value={pnote} onChange={(e) => setPnote(e.target.value)} style={fld} />
+      <label style={{ ...mini, display: "inline-flex", alignItems: "center" }} title={tr("パッチのファイル（.nbpatch）を読み込む", "Import a patch file (.nbpatch)")}>{tr("読み込み", "Import")}<input type="file" accept=".nbpatch,.json" hidden onChange={(e) => { importMine(e.target.files?.[0]); e.target.value = ""; }} /></label>
+    </div>
+    {mine.map((p) => { const miss = missingTypes(p, (t) => registry.nodeTypes.has(t)); return <div key={p.id} data-testid="patch-row" draggable={renaming !== p.id} onDragStart={(ev) => { ev.dataTransfer.setData("application/x-nodebase-patch", JSON.stringify(patchAsExample(p))); ev.dataTransfer.effectAllowed = "copy"; }}
+      title={`${p.description}${p.tags.length ? "  #" + p.tags.join(" #") : ""}  ${p.created.slice(0, 10)}${miss.length ? "  ⚠ " + tr("未登録", "missing") + ": " + miss.join(", ") : ""}`}
+      style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto auto auto", gap: "var(--nb-space-1)", alignItems: "center", marginTop: "var(--nb-space-1)" }}>
+      {renaming === p.id ? <input autoFocus defaultValue={p.name} style={fld} onBlur={(e) => { renamePatch(p.id, e.target.value); setRenaming(null); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setRenaming(null); }} />
+        : <span onDoubleClick={() => setRenaming(p.id)} style={{ ...fld, display: "flex", alignItems: "center", gap: "var(--nb-space-1)", cursor: "grab", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", color: miss.length ? "var(--nb-warn)" : "var(--nb-fg)" }}>{miss.length ? "⚠ " : ""}{p.name}<span style={{ color: "var(--nb-muted)" }}> · {p.nodes.length}</span></span>}
+      <button style={mini} onClick={() => addMine(p)} disabled={miss.length > 0 && miss.length === new Set(p.nodes.map((n) => n.type)).size}>{tr("追加", "Add")}</button>
+      <button style={mini} title={tr("ファイルに書き出す（.nbpatch）", "Export to a file (.nbpatch)")} onClick={() => exportMine(p)}>{tr("書出", "Export")}</button>
+      <button style={mini} title={tr("削除（保存したパッチだけ。Canvas のノードは残ります）", "Delete this saved patch (nodes on the canvas stay)")} onClick={() => removePatch(p.id)}>×</button></div>; })}
+    {mine.length === 0 && <div style={{ color: "var(--nb-muted)", marginTop: "var(--nb-space-1)", fontSize: "var(--nb-font-body)" }}>{tr("ノードを選んで名前をつけて保存すると、ここから何度でも追加できます。ダブルクリックで名前を変更", "Select nodes, name them and save; add them from here any time. Double-click a name to rename")}</div>}
+  </div>;
   return (
     <div data-testid="library" style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       <div style={{ padding: "var(--nb-space-3) var(--nb-space-3)", fontWeight: 700, color: "var(--nb-fg)" }}>ノード / Nodes</div>
@@ -53,6 +82,7 @@ export function Library({ graph, registry }: { graph: Graph; registry: Registry;
         {!searching && section(tr("最近使った", "Recent"), recent, "recent")}
         {tree.children.map((c) => folder(c, 0))}
         {shown.length === 0 && <div style={{ padding: 12, color: "var(--nb-muted)" }}>なし / none</div>}
+        {myPatches}
       </div>
       {tags.length > 0 && <div data-testid="tag-filter" style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: "var(--nb-space-2) var(--nb-space-3)", borderTop: "var(--nb-border-w) solid var(--nb-line)" }}>
         {tags.map((t) => <span key={t} role="checkbox" aria-checked={tag === t} tabIndex={0} onClick={() => setTag(tag === t ? null : t)} onKeyDown={(k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); setTag(tag === t ? null : t); } }}

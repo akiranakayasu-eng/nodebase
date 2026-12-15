@@ -213,7 +213,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   const card = { background: "var(--nb-panel)", borderRadius: 12, border: "var(--nb-border-w) solid var(--nb-line)", overflow: "hidden", minHeight: 0 } as React.CSSProperties;
   const sec = (t: string) => <div style={{ padding: "var(--nb-space-2) var(--nb-space-3)", fontWeight: 700, borderTop: "var(--nb-border-w) solid var(--nb-line)" }}>{t}</div>;
   const slots: AppSlots = {
-    library: <Library graph={graph} registry={registry} history={history} onChange={force} />,
+    library: <Library graph={graph} registry={registry} history={history} onChange={force} selection={selection} onSelect={(ids) => setSelection(new Set(ids) as typeof selection)} onNotice={say} />,
     canvas: <div ref={setBoxEl} style={{ position: "absolute", inset: 0 }}>
       {scope.length > 0 && <div data-testid="breadcrumb" style={{ position: "absolute", left: "var(--nb-space-3)", top: "var(--nb-space-3)", zIndex: 5, display: "flex", alignItems: "center", gap: "var(--nb-space-1)", height: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-lg)", fontSize: "var(--nb-font-body)", whiteSpace: "nowrap" }}>
         {["Main", ...scope].map((name, i, all) => <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)" }}>{i > 0 && <span aria-hidden style={{ color: "var(--nb-muted)" }}>›</span>}
