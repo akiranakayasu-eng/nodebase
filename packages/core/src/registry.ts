@@ -90,7 +90,8 @@ export interface PanelDef {
   /** Condition expression (ui-core keymap syntax) deciding whether the panel can be offered now; null/undefined = always. */
   poll?: string | null;
   /** @deprecated pre-0.2 placement hint. */
-  slot?: "side" | "bottom" | "top";
+  /** Where the panel goes. `"panel"`: its own panel kind of the docking layout (can be placed beside the Canvas, moved, split and folded like the base panels; `maxInstances` defaults to 1 = one per kind). `"side"`/`"bottom"`: a tab of the Inspector column. `"top"`: pre-0.2 hint. */
+  slot?: "side" | "bottom" | "top" | "panel";
   mount(container: unknown, api: PanelApi, instance?: PanelInstance): () => void;
 }
 export interface PluginHost {

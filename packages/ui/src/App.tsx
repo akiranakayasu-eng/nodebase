@@ -1,7 +1,7 @@
 import { setViewPrefs, getViewPrefs } from "./viewPrefs";
 import { tr, useLang, startDomTranslation } from "./i18n";
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { GROUP_PREFIX, runIOTick, createEngine, createHistory, createHost, saveGraph, expandGroups, expandGroupsEx, groupPorts, type Graph, type Registry, type HostEvent, type JobFn } from "../../core/src";
+import { GROUP_PREFIX, runIOTick, createEngine, createHistory, createHost, saveGraph, expandGroups, expandGroupsEx, groupPorts, type Graph, type PanelDef, type Registry, type HostEvent, type JobFn } from "../../core/src";
 import { DebugPanel, type DebugInfo } from "./DebugPanel";
 import { clear, type Selection } from "../../ui-model/src";
 import { RfCanvas as NodeEditor } from "./RfCanvas";
@@ -32,7 +32,9 @@ export interface AppProps {
   /** Optional: the host's one Undo/Redo (replaces this editor's own Ctrl+Z handling). */
   undoRedo?: (redo: boolean) => void;
 }
-export interface AppSlots { library: ReactNode; canvas: ReactNode; inspector: ReactNode; scope: ReactNode }
+/** Plugin panels registered with `slot: "panel"`: each becomes its own panel kind of the layout (the host mounts it with `mount`). */
+export interface AppPluginPanel { def: PanelDef; mount(el: HTMLElement): () => void }
+export interface AppSlots { library: ReactNode; canvas: ReactNode; inspector: ReactNode; scope: ReactNode; plugins?: AppPluginPanel[] }
 
 /** Whole editor: top bar, node canvas, inspector, and the registered panels (slot "side" or "bottom": both are listed under the inspector, so a plugin panel is always reachable). */
 export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo }: AppProps) {
@@ -192,6 +194,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const style = Object.entries({ ...tokens, ...colourAliases, ...themes[theme] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
   // Right column tabs: Inspector (selected node) / Debug (state and outputs) / one tab per plugin panel (Training, Bench, Self-test, ...). The choice is remembered.
   const sidePanels = panels.filter((p) => p.slot === "side" || p.slot === "bottom");
+  const ownPanels: AppPluginPanel[] = panels.filter((p) => p.slot === "panel").map((p) => ({ def: p, mount: (el: HTMLElement) => p.mount(el, host.api) }));
   const shortTitle = (t: string) => { const [ja, en] = t.split(" / "); return en ? tr(ja, en) : t; };
   const sideTabs = [{ id: "inspector", label: "Inspector" }, { id: "debug", label: "Debug" }, ...sidePanels.map((p) => ({ id: `panel:${p.id}`, label: shortTitle(p.title) }))];
   const [sideTabRaw, setSideTabRaw] = useState<string>(() => { try { return localStorage.getItem("nodebase-side-tab") ?? "inspector"; } catch { return "inspector"; } });
@@ -200,6 +203,7 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   const card = { background: "var(--nb-panel)", borderRadius: 12, border: "var(--nb-border-w) solid var(--nb-line)", overflow: "hidden", minHeight: 0 } as React.CSSProperties;
   const sec = (t: string) => <div style={{ padding: "var(--nb-space-2) var(--nb-space-3)", fontWeight: 700, borderTop: "var(--nb-border-w) solid var(--nb-line)" }}>{t}</div>;
   const slots: AppSlots = {
+    plugins: ownPanels,
     library: <Library graph={graph} registry={registry} history={history} onChange={force} />,
     canvas: <div ref={setBoxEl} style={{ position: "absolute", inset: 0 }}>
       <NodeEditor colorMode={theme} graph={graph} registry={registry} history={history} selection={selection} onSelection={setSelection} onChange={force} width={size.w} height={size.h} onNotice={say} onAddRequest={(world, screen, from) => setAddAt({ world, screen, from })} onPlaceStart={setPlacing} placing={placing} onPlaceCancel={() => setPlacing(null)} onPlaceAt={(type, pos, opts) => { placeNode(graph, registry, history, type, pos, opts); setPlacing(null); force(); }} onContextRequest={openContext} showControls={!layout} />

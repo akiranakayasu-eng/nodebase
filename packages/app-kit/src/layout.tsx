@@ -68,7 +68,10 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
   useEffect(() => { rend.current?.setLang?.(lang); }, [lang]);
   const [boxes, setBoxes] = useState<Record<string, HTMLElement[]>>({});
   const [failed, setFailed] = useState<string | null>(null);
-  const panels = useMemo(() => new Map<string, PanelDef>(SLOTS.map((k) => [k, { id: k, title: TITLES[k], icon: ICONS[k], minSize: { ...panelMin[k] }, ...(k === "canvas" ? { actions: canvasActions } : {}), slot: "side", mount: (c) => { setBoxes((b) => ({ ...b, [k]: [...(b[k] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [k]: (b[k] ?? []).filter((x) => x !== c) })); } }])), []);
+  // Plugin panels with slot "panel" are panel kinds of their own (Preview, Bubbles ...): one per kind by default, placed, moved, split and folded like the base panels. The host mounts them directly.
+  const pluginRef = useRef(slots.plugins ?? []); pluginRef.current = slots.plugins ?? [];
+  const pluginKey = (slots.plugins ?? []).map((x) => x.def.id).join(",");
+  const panels = useMemo(() => new Map<string, PanelDef>([...SLOTS.map((k) => [k, { id: k, title: TITLES[k], icon: ICONS[k], minSize: { ...panelMin[k] }, ...(k === "canvas" ? { actions: canvasActions } : {}), slot: "side", mount: (c: unknown) => { setBoxes((b) => ({ ...b, [k]: [...(b[k] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [k]: (b[k] ?? []).filter((x) => x !== c) })); } }] as [string, PanelDef]), ...(slots.plugins ?? []).map((x) => [x.def.id, { ...x.def, slot: "panel", mount: (c: unknown) => pluginRef.current.find((y) => y.def.id === x.def.id)!.mount(c as HTMLElement) }] as [string, PanelDef])]), [pluginKey]);
   useEffect(() => {
     let dead = false; let r: { destroy(): void; setLayout(l: unknown): void } | undefined; let tooNew = false;
     // ui-core's autosave: the arrangement survives a reload even before any file is saved (a layout stored in the opened file wins).

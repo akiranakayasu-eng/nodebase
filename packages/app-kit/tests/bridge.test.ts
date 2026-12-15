@@ -46,4 +46,11 @@ describe("bridge nodebase -> ui-core", () => {
     const r = toUiCoreRegistry(new Map([["scope", d]]))[0];
     expect(r).toMatchObject({ kind: "scope", icon: "wave", minSize: { w: 200, h: 90 }, maxInstances: null, poll: "has_graph" });
   });
+  it("a plugin panel with slot \"panel\" is its own kind, one per kind by default, and is not part of the Inspector column", () => {
+    const pv: PanelDef = { id: "preview", title: "Preview", slot: "panel", mount: () => () => {} };
+    const m = new Map<string, PanelDef>([["canvas", mk("canvas")], ["preview", pv]]);
+    const reg = toUiCoreRegistry(m);
+    expect(reg.find((r) => r.kind === kindOf("preview"))).toMatchObject({ title: "Preview", maxInstances: 1, minInstances: 0 });
+    expect(standardLayout(m, "canvas") && JSON.stringify(standardLayout(m, "canvas"))).not.toContain(kindOf("preview"));
+  });
 });
