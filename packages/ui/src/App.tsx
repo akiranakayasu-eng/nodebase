@@ -230,6 +230,12 @@ export function App({ graph, registry, jobs = {}, engine, theme: themeProp = "da
   return (
     <div className="nb-app" style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif", fontSize: "var(--nb-font-body)" } as React.CSSProperties}>
       <style>{`.nb-app button,.nb-app select,.nb-app input,.nb-app textarea{font:inherit}
+/* Frameless by default (ui-core 0.16 policy B): no frame or fill at rest; a fill on hover (position and size never change), a ring on keyboard focus. Kept as they are: ON toggles (aria-pressed), tabs, [data-primary], [data-danger]. */
+.nb-app button:not([aria-pressed="true"]):not([data-primary]):not([data-danger]):not([role=tab]){background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+.nb-app button:not([aria-pressed="true"]):not([data-primary]):not([data-danger]):not([role=tab]):hover:not(:disabled){background:var(--uw-control-hover,var(--nb-line))!important}
+.nb-app button:not([data-danger]):hover:not(:disabled):not([aria-pressed="true"]):not([role=tab]){color:var(--nb-fg)}
+.nb-app button:focus-visible,.nb-app select:focus-visible,.nb-app input:focus-visible{outline:calc(var(--nb-border-w) * 2) solid var(--nb-accent);outline-offset:calc(var(--nb-border-w) * -2)}
+.nb-app button:disabled{opacity:.4}
 .nb-side{padding:var(--nb-space-2) var(--nb-space-3);display:flex;flex-direction:column;gap:var(--nb-space-2);font-size:var(--nb-font-3)}
 .nb-row{display:grid;grid-template-columns:var(--nb-label-w,6ch) minmax(0,1fr);align-items:center;column-gap:var(--nb-space-2)}
 .nb-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--nb-muted)}
