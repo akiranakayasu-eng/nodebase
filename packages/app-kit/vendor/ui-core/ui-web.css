@@ -569,3 +569,5 @@
 .uw-area[data-fold='v'] .uw-controls, .uw-area[data-fold='v'] .uw-pa-inline { display: none; }
 .uw-area.uw-narrow[data-fold='v'] .uw-fold { display: inline-grid; }
 .uw-area[data-fold='v'] .uw-more { display: none; }
+/* a folded row (above / below another area) is the same strip as a folded column: the whole strip is clickable (the actions and the ⋯ menu stay, so a folded panel keeps its menu) */
+.uw-area[data-collapsed='true'][data-fold='h'] { cursor: pointer; }
