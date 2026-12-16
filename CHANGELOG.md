@@ -1,5 +1,9 @@
 # Changelog
 
+## app-kit 0.3.2 (2026-12-16) — vendor only
+- 日本語: ui-core 0.18.2 を取り込み。縦に畳んだ帯は、文字の部分だけでなく帯のどこをクリックしても開く。基準 FOLD2 を追加（帯の空白部分のクリックで開く）。
+- 移行 / Migration: 不要 / none. English: ui-core 0.18.2 vendored; a vertically folded strip opens on a click anywhere on it, not only on the title; criterion FOLD2 added.
+
 ## app-kit 0.3.1 (2026-12-16) — vendor only
 - 日本語: ui-core 0.18.1 を取り込み。縦に畳んだ帯のタイトルは上合わせ（回転をやめ、畳むボタンの直下から上から下へ読む）。複数タブは縦に並ぶ。基準 FOLD1 に上合わせの検査を追加。
 - 移行 / Migration: 不要 / none. English: ui-core 0.18.1 vendored; the title in a vertically folded strip is top-aligned (no rotation, reads top to bottom under the fold button) and several tabs stack vertically; criterion FOLD1 now checks the alignment.

@@ -221,6 +221,15 @@ await check("FOLD1", "パネルを畳んで開き直しても、中身の位置�
     if (diff.length) bad.push(`${names[k]} 開き直しで動いた: ${diff.slice(0, 4).join(",")}`);
     const seen = [...new Set(rec)]; if (seen.length > 1 && k === 1 || (k !== 1 && seen.length > 1)) { const home = after.__node?.join(","); const wrong = seen.filter((x) => x !== home); if (wrong.length && k === 1) bad.push(`Canvas が開いた直後に別の位置に見えた: ${wrong.slice(0, 3).join(" ")}`); } }
   await p.close(); return { ok: bad.length === 0 && vertical >= 1, detail: bad.length ? bad.join(" / ") : `4 パネルを畳んで開き直し、位置の変化なし。横並びの ${vertical} パネルは縦に畳まれた` }; });
+await check("FOLD2", "縦に畳んだ帯は、文字の部分だけでなく帯のどこ（空白の部分）をクリックしても開く（4 つのパネルのうち縦に畳まれたもの）", async () => { const p = await open(1400, 800); const bad = []; let n = 0; const names = ["Library", "Canvas", "Inspector", "Timeline"];
+  await pickNode(p, 1); await p.waitForTimeout(500);
+  for (let k = 0; k < 4; k++) { const area = p.locator(".uw-area").nth(k); await area.locator(".uw-fold").click(); await p.waitForTimeout(400);
+    if ((await area.getAttribute("data-fold")) !== "v") { await area.locator(".uw-fold").click(); await p.waitForTimeout(300); continue; }
+    n++; const r = await area.evaluate((a) => { const b = a.getBoundingClientRect(), t = a.querySelector(".uw-tab").getBoundingClientRect(); return { x: b.left + b.width / 2, bottom: b.bottom, tabBottom: t.bottom }; });
+    if (r.bottom - r.tabBottom < 20) { bad.push(`${names[k]} 帯の下に空白がない`); await area.locator(".uw-fold").click(); await p.waitForTimeout(300); continue; }
+    await p.mouse.click(r.x, r.bottom - 6); await p.waitForTimeout(400);
+    if ((await area.getAttribute("data-collapsed")) === "true") { bad.push(`${names[k]} 帯の空白をクリックしても開かない`); await area.locator(".uw-fold").click(); await p.waitForTimeout(300); } }
+  await p.close(); return { ok: bad.length === 0 && n >= 1, detail: bad.length ? bad.join(" / ") : `縦に畳まれた ${n} パネルで、帯の空白をクリックして開いた` }; });
 await check("PREF1", "パネルの ⋯ → 「このパネルの設定」: 項目を切り替えると表示が変わり（Library の Recent / Favourites、Timeline のボタン 10 種、Inspector の検索欄。ボタンのライブラリ）、開いても他の部品は動かず、再読み込みしても残り、「既定に戻す」で戻る", async () => { const p = await open(1400, 800); const bad = []; await pickNode(p, 1); await p.waitForTimeout(500);
   const snap = () => p.evaluate(() => { const o = {}; for (const e of document.querySelectorAll("[data-testid]")) { if (!e.offsetParent || e.closest("[data-testid=panel-settings]")) continue; const r = e.getBoundingClientRect(); o[e.dataset.testid] = Math.round(r.x) + "," + Math.round(r.y) + "," + Math.round(r.width) + "," + Math.round(r.height); } return o; });
   const openSettings = async (k) => { await p.locator(".uw-area").nth(k).locator("summary.uw-more-btn:not(.uw-kind-btn)").first().click(); await p.locator(".uw-area").nth(k).locator(".uw-extra-panel-settings").click(); await p.waitForTimeout(200); };
