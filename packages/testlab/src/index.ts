@@ -14,7 +14,7 @@ export const selfTestPanel: PanelDef = {
   mount(container) {
     const host = container as DomHost; const doc = host.ownerDocument;
     const mk = (tag: string, text?: string) => { const e = doc.createElement(tag); if (text !== undefined) e.textContent = text; host.appendChild(e); return e; };
-    const run = mk("button", "▶ 全機能テストを実行 / Run all checks"); const summary = mk("div", "未実行 / not run"); summary.setAttribute("data-testid", "selftest-summary");
+    const run = mk("button", "▶ 全機能テストを実行 / Run all checks"); run.setAttribute("data-testid", "selftest-run"); const summary = mk("div", "未実行 / not run"); summary.setAttribute("data-testid", "selftest-summary");
     const list = mk("div"); list.setAttribute("data-testid", "selftest-list");
     run.addEventListener("click", async () => {
       run.disabled = true; summary.textContent = "実行中… / running…";

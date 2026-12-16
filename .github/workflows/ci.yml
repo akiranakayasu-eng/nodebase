@@ -9,9 +9,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm install --no-audit --no-fund
-      - run: npm ls @xyflow/react || true
+      - run: npm ci --no-audit --no-fund   # package-lock.json どおりに入れる（ずれたら赤）
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
+      - run: npm ls @xyflow/react || true
       - run: tools/check-base-neutral.sh
       - run: tools/check-tokens.sh
       - run: npm test

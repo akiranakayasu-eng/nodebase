@@ -16,7 +16,7 @@ await p.screenshot({ path: "smoke-1.png" });
 const first = p.locator("[data-node]").first(); const box = await first.boundingBox();
 await p.mouse.move(box.x + 30, box.y + 10); await p.mouse.down(); await p.mouse.move(box.x + 130, box.y + 110, { steps: 5 }); await p.mouse.up();
 await p.mouse.move(500, 400); await p.mouse.wheel(0, -300); await p.locator(".uw-pa-fit").click(); await p.waitForTimeout(300);
-await p.getByText("実機").click(); await p.getByRole("button", { name: "■ 全停止 / Stop all", exact: true }).click();
+await p.getByTestId("mode-device").click(); await p.getByRole("button", { name: "■ 全停止 / Stop all", exact: true }).click();
 // 全停止 must really stop the engine (Akira 12/11): ticks stay frozen, then Run resumes
 { const tk = async () => Number((await p.getByTestId("debug-ticks").innerText()).match(/tick (\d+)/)[1]);
   await p.waitForTimeout(300); const a = await tk(); await p.waitForTimeout(600); const b = await tk();
@@ -77,7 +77,7 @@ if (!(t2 > t1)) { console.log("engine not ticking", t1, t2); process.exit(1); }
 const probe = await p.locator("[data-debug-node=probeMix]").innerText(); if (!/length: 16\.000/.test(probe)) { console.log("probe", probe); process.exit(1); }
 // self-test panel: run all checks
 await p.getByRole("tab", { name: /Self-test|セルフテスト/ }).click(); await p.waitForTimeout(300);
-try { await p.getByText("全機能テストを実行").click({ timeout: 5000 }); } catch (e) {
+try { await p.getByTestId("selftest-run").click({ timeout: 5000 }); } catch (e) {
   console.log("self-test button not clickable:", await p.evaluate(() => { const t = document.querySelector("[data-testid=inspector-column]"); return t ? [...t.querySelectorAll("[role=tabpanel]")].map((e) => getComputedStyle(e).display + ":" + e.getBoundingClientRect().height + ":" + e.textContent.slice(0, 60)).join(" | ") + " || tabs=" + [...t.querySelectorAll("[role=tab]")].map((b) => b.getAttribute("aria-selected")).join(",") : "no inspector-column"; })); process.exit(1); }
 await p.waitForFunction(() => /成功 \d+ \/ 失敗 \d+/.test(document.querySelector("[data-testid=selftest-summary]")?.textContent ?? ""), null, { timeout: 60000 });
 const summary = await p.getByTestId("selftest-summary").innerText(); const list = await p.getByTestId("selftest-list").innerText();
@@ -85,13 +85,13 @@ console.log(summary); if (!/失敗 0/.test(summary)) { console.log(list); proces
 await p.screenshot({ path: "smoke-4-selftest.png" });
 // training panel: start -> progress text changes -> cancel -> start enabled again
 await p.getByRole("tab", { name: /Training|学習/ }).click(); await p.waitForTimeout(300);
-await p.getByText("▶ 学習開始").click();
+await p.getByTestId("train-start").click();
 await p.waitForFunction(() => !document.body.innerText.includes("未開始 / idle"), null, { timeout: 30000 });
-const running = await p.getByText("▶ 学習開始").isDisabled();
-await p.getByText("■ 中止").click();
+const running = await p.getByTestId("train-start").isDisabled();
+await p.getByTestId("train-cancel").click();
 await p.waitForFunction(() => !document.querySelector("button")?.disabled || true);
-await p.getByText("▶ 学習開始").waitFor({ state: "visible" });
-await p.waitForFunction(() => { const b = [...document.querySelectorAll("button")].find((x) => x.textContent?.includes("学習開始")); return b && !b.disabled; }, null, { timeout: 30000 });
+await p.getByTestId("train-start").waitFor({ state: "visible" });
+await p.waitForFunction(() => { const b = document.querySelector("[data-testid=train-start]"); return b && !b.disabled; }, null, { timeout: 30000 });
 await p.screenshot({ path: "smoke-3.png" });
 console.log(JSON.stringify({ nodes, errors, running }));
 await b.close(); srv.close();

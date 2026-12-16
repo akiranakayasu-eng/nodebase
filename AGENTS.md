@@ -7,6 +7,9 @@
 - 触ってよいのは Issue に書かれたファイルだけ。他のディレクトリは変更しない。
 - コマンド: `npm install`、`npm test`、`npm run typecheck`、`tools/check-base-neutral.sh`、`tools/check-tokens.sh`（見た目の直書きを増やさない）。
 - 合格条件は Issue に書かれたテストが通ること。
+- **push の前に `npm run check` を通す**（境界・色トークン・vitest・型チェックを数十秒で一括確認。CI の最初の段と同じ）。`git config core.hooksPath .githooks` で push 時に自動で走る。
+- **画面の文言・配置・挙動を変えたら、同じコミットで `apps/shell/scripts/*.mjs` の試験も直す**。試験は表示文字ではなく `data-testid` で部品を探す（文言を確かめる試験は除く）。
+- 依存を足したり版を変えたりしたら `package-lock.json` も同じコミットに入れる（CI は `npm ci` で、ずれると赤になる）。
 
 ### 絶対ルール: 基盤とアプリの境界（2026-12-11 Akira さん決定、例外なし）
 nodebase と ui-core は、今後つくる各アプリに**パッケージとして組み込む**基盤。
@@ -31,6 +34,9 @@ nodebase と ui-core は、今後つくる各アプリに**パッケージとし
 - Touch only the files named in the Issue; change no other directory.
 - Commands: `npm install`, `npm test`, `npm run typecheck`, `tools/check-base-neutral.sh`, `tools/check-tokens.sh` (no new hard-coded look values).
 - Acceptance: the tests named in the Issue pass.
+- **Run `npm run check` before every push** (base boundary, colour tokens, vitest and typecheck in one go, the same as the first CI steps). `git config core.hooksPath .githooks` runs it automatically on push.
+- **When you change UI wording, layout or behaviour, fix the tests in `apps/shell/scripts/*.mjs` in the same commit.** Tests find parts by `data-testid`, not by visible text (except tests that check the wording itself).
+- When you add or bump a dependency, commit `package-lock.json` in the same commit (CI uses `npm ci` and fails on drift).
 
 ### Hard rule: base vs. apps (Akira, 2026-12-11, no exceptions)
 nodebase and ui-core are bases that every future app **embeds as a package**.
