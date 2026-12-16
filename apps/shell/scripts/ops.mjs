@@ -24,7 +24,7 @@ async function open(w, h, theme = "dark") {
 const guard = async (name, f) => { section = name; try { await f(); } catch (e) { fail(`${name}: test aborted: ${String(e).split("\n").slice(0, 9).join(" | ").slice(0, 900)}`); } };
 const selectedIds = (p) => p.locator(".react-flow__node.selected [data-node], [data-node].selected").evaluateAll((els) => els.map((e) => e.getAttribute("data-node")).filter(Boolean));
 const selCount = async (p) => (await p.locator(".react-flow__node.selected").count());
-const centre = async (p, id) => { const b = await p.locator(`[data-node="${id}"]`).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, b }; };
+const centre = async (p, id) => { const b = await p.locator(`[data-node="${id}"]`).boundingBox(); return { x: b.x + b.width / 2, y: b.y + 14, b } /* the header: parameter fields fill the middle of a node and do not drag it */; };
 const TG = { schemaVersion: 1, plugins: [], assets: [], groups: [],
   nodes: [
     { id: "a", type: "std.const", pos: [0, 0], params: { value: 1 } },
