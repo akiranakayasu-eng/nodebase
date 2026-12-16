@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { pinnedParams } from "./nodeParams";
 import { createEngine, SCHEMA_VERSION, type Graph, type HelpExample, type Registry } from "../../core/src";
 import type { History } from "./NodeCanvas";
 import { pasteClip } from "./clipboard";
@@ -15,16 +16,27 @@ export function insertExample(graph: Graph, history: History, ex: HelpExample, w
 /** Runs ONE example on its own (a separate engine; the real graph is never touched) and shows what each node outputs, so a patch can be tried before it is added. Rows have a fixed height so nothing moves while the numbers change. */
 function TryExample({ ex, registry }: { ex: HelpExample; registry: Registry }) {
   const [rows, setRows] = useState<{ key: string; v: string }[]>([]);
+  // the example's own copy of the values: changing them here never touches the real graph
+  const [vals, setVals] = useState<Record<string, number | boolean>>({});
+  const fields = ex.nodes.flatMap((n) => pinnedParams(registry.nodeTypes.get(n.type), n.params ?? {}).map((pd) => ({ key: `${n.id}.${pd.name}`, id: n.id, name: pd.name, def: (n.params?.[pd.name] ?? pd.default) as number | boolean, min: pd.min, max: pd.max })));
+  const valsKey = JSON.stringify(vals);
   useEffect(() => {
     let eng: ReturnType<typeof createEngine>;
-    try { eng = createEngine({ schemaVersion: SCHEMA_VERSION, plugins: [], nodes: ex.nodes.map((n) => ({ id: n.id, type: n.type, pos: n.pos, params: { ...(n.params ?? {}) } })), edges: ex.edges, groups: [], assets: [] } as unknown as Graph, registry, { dt: 1 / 20, seed: 1 }); } catch { setRows([{ key: "error", v: "—" }]); return; }
+    const nodes = ex.nodes.map((n) => ({ id: n.id, type: n.type, pos: n.pos, params: { ...(n.params ?? {}), ...Object.fromEntries(Object.entries(vals).filter(([k]) => k.startsWith(`${n.id}.`)).map(([k, v]) => [k.slice(n.id.length + 1), v])) } }));
+    try { eng = createEngine({ schemaVersion: SCHEMA_VERSION, plugins: [], nodes, edges: ex.edges, groups: [], assets: [] } as unknown as Graph, registry, { dt: 1 / 20, seed: 1 }); } catch { setRows([{ key: "error", v: "—" }]); return; }
     const outs = ex.nodes.flatMap((n) => (registry.nodeTypes.get(n.type)?.outputs(n.params ?? {}) ?? []).map((q) => ({ id: n.id, port: q.name })));
     const h = setInterval(() => { eng.tick(); setRows(outs.map((o) => { const v = eng.output(o.id, o.port); const a = v instanceof Float32Array ? Array.from(v.slice(0, 4)) : typeof v === "number" ? [v] : []; return { key: `${o.id}.${o.port}`, v: a.map((x) => x.toFixed(3).padStart(7)).join(" ") + (v instanceof Float32Array && v.length > 4 ? " …" : "") }; })); }, 50);
     return () => clearInterval(h);
-  }, [ex, registry]);
-  return <div data-testid="help-try" style={{ gridColumn: "1 / -1", marginTop: "var(--nb-space-1)", padding: "var(--nb-space-2)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", fontVariantNumeric: "tabular-nums", fontFamily: "ui-monospace, monospace", fontSize: "var(--nb-font-small)" }}>
-    {rows.map((r) => <div key={r.key} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", columnGap: "var(--nb-space-2)", height: "var(--nb-ctl-h)", alignItems: "center" }}><span style={{ color: "var(--nb-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.key}</span><span style={{ whiteSpace: "pre" }}>{r.v}</span></div>)}
-    <div style={{ color: "var(--nb-muted)", marginTop: "var(--nb-space-1)" }}>{tr("この例だけを別に動かしています（本体のグラフには影響しません）", "Running this example on its own (your graph is not touched)")}</div></div>;
+  }, [ex, registry, valsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rowBox = { display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", columnGap: "var(--nb-space-2)", height: "var(--nb-ctl-h)", alignItems: "center" } as const;
+  const inp = { boxSizing: "border-box", width: "100%", minWidth: 0, height: "calc(100% - var(--nb-space-1))", padding: "0 var(--nb-space-1)", textAlign: "right", fontVariantNumeric: "tabular-nums", fontSize: "inherit", color: "var(--nb-fg)", background: "var(--nb-bg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)" } as const;
+  return <div data-testid="help-try" style={{ gridColumn: "1 / -1", marginTop: "var(--nb-space-1)", padding: "var(--nb-space-2)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", fontFamily: "ui-monospace, monospace", fontSize: "var(--nb-font-small)" }}>
+    {fields.map((f) => <div key={f.key} data-testid="help-try-field" style={rowBox}><span style={{ color: "var(--nb-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={f.key}>{f.key}</span>
+      {typeof f.def === "boolean" ? <input type="checkbox" aria-label={f.key} checked={(vals[f.key] ?? f.def) as boolean} onChange={(e) => setVals({ ...vals, [f.key]: e.target.checked })} style={{ justifySelf: "end", margin: 0 }} />
+        : <input type="number" aria-label={f.key} value={(vals[f.key] ?? f.def) as number} min={f.min} max={f.max} step={0.1} onChange={(e) => { const v = Number(e.target.value); if (e.target.value !== "" && Number.isFinite(v)) setVals({ ...vals, [f.key]: v }); }} style={inp} />}</div>)}
+    {fields.length > 0 && <div style={{ borderTop: "var(--nb-border-w) solid var(--nb-line)", margin: "var(--nb-space-1) 0" }} />}
+    {rows.map((r) => <div key={r.key} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", columnGap: "var(--nb-space-2)", height: "var(--nb-ctl-h)", alignItems: "center", fontVariantNumeric: "tabular-nums" }}><span style={{ color: "var(--nb-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.key}</span><span style={{ whiteSpace: "pre" }}>{r.v}</span></div>)}
+    <div style={{ color: "var(--nb-muted)", marginTop: "var(--nb-space-1)" }}>{tr("上の値を変えると結果が変わります。この例だけを別に動かしていて、本体のグラフには影響しません", "Change a value above and the result follows. This example runs on its own; your graph is not touched")}</div></div>;
 }
 
 /** "Help" part of the Inspector: what the node is, what its ports mean, and example graphs with an "add to canvas" button each. */
