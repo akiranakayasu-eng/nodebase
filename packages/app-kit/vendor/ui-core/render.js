@@ -624,10 +624,10 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   }
 
   // Smallest size (px) of a subtree along an axis: the registry minSize of its panels, at least enough for a tab row and the menu buttons.
-  const MIN_PX = 96;
+  const MIN_PX = 96, MIN_PX_H = 48; // floors: wide 96 as before; high 48 (0.20.0: was 96, which kept a short area such as a Header from shrinking back) -- the panels' registry minSize decides above that
   function minAlong(node, axis) {
     if (!node.axis) {
-      let m = MIN_PX;
+      let m = axis === 'h' ? MIN_PX : MIN_PX_H;
       for (const t of node.tabs) {
         const d = registry.find((x) => x.kind === kindOf(t));
         const v = d?.minSize?.[axis === 'h' ? 'w' : 'h'];
@@ -649,8 +649,12 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     // (a whole group of folded areas, e.g. two folded panels stacked in one column, shrinks too instead of leaving an empty gap)
     const allFolded = (node) => (node.axis ? allFolded(node.a) && allFolded(node.b) : Boolean(node.collapsed));
     const flexOf = (node, share) => (allFolded(node) ? '0 0 auto' : `${share} 1 0`);
-    a.style.flex = allFolded(n.b) && !allFolded(n.a) ? '1 1 0' : flexOf(n.a, n.ratio);
-    b.style.flex = allFolded(n.a) && !allFolded(n.b) ? '1 1 0' : flexOf(n.b, 1 - n.ratio);
+    // a registry `fixed: true` panel (a Header) keeps its size when its neighbours fold: it never takes the space they leave
+    // (the folded strips sit right under it and the rest stays empty), instead of growing to fill the window
+    const allFixed = (node) => (node.axis ? allFixed(node.a) && allFixed(node.b) : node.tabs.length > 0 && node.tabs.every((t) => registry.find((x) => x.kind === kindOf(t))?.fixed === true));
+    const keepRest = (node, share) => (allFixed(node) ? `0 0 ${share * 100}%` : '1 1 0');
+    a.style.flex = allFolded(n.b) && !allFolded(n.a) ? keepRest(n.a, n.ratio) : flexOf(n.a, n.ratio);
+    b.style.flex = allFolded(n.a) && !allFolded(n.b) ? keepRest(n.b, 1 - n.ratio) : flexOf(n.b, 1 - n.ratio);
     const bar = el('div', 'uw-divider ' + n.axis); bar.dataset.path = path;
     allowDividerDrop(bar, n.axis, path);
     // double-click: back to an even split (the way Blender / VS Code reset a divider)

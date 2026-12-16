@@ -275,6 +275,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
 .nb-row{display:grid;grid-template-columns:var(--nb-label-w,6ch) minmax(0,1fr);align-items:center;column-gap:var(--nb-space-2)}
 .nb-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--nb-muted)}
 .nb-row input[type=range]{width:100%;margin:0}
+.uw-area:not([data-collapsed='true']) .uw-pa-stop-all{display:none}
 .nb-side button{box-sizing:border-box;min-height:var(--nb-ctl-h);padding:0 var(--nb-space-3);border-radius:var(--nb-radius-lg);border:var(--nb-border-w) solid color-mix(in srgb,var(--nb-fg) 38%,var(--nb-panel));background:color-mix(in srgb,var(--nb-fg) 14%,var(--nb-panel));color:var(--nb-fg);cursor:pointer;text-align:center;font-weight:600;box-shadow:0 var(--nb-border-w) 0 color-mix(in srgb,var(--nb-bg) 70%,transparent)}
 .nb-side button:hover:not(:disabled){background:color-mix(in srgb,var(--nb-fg) 22%,var(--nb-panel));border-color:var(--nb-accent)}
 .nb-side button:active:not(:disabled){background:color-mix(in srgb,var(--nb-fg) 8%,var(--nb-panel));box-shadow:none;transform:translateY(var(--nb-border-w))}
