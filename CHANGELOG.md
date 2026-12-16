@@ -1,7 +1,11 @@
 # Changelog
 
+## ui / app-kit 0.4.2 (2026-12-17) — vendor + criteria
+- 日本語: ui-core 0.21.0 を取り込み。畳む操作を 1 つに: 選択中のタブをクリックで畳む（Ctrl+クリックは他をすべて畳む）、畳んだ帯はどこをクリックしても開く。タブ行の < > の畳むボタンと、空白のダブルクリックで畳む操作は廃止。タブの行は全パネル 25px。基準 FOLD4 を追加、FOLD1・FOLD2・FOLD3・HDR1 をタブクリックに合わせて更新。
+- 移行 / Migration: 不要 / none. English: ui-core 0.21.0 vendored. One way to fold: click the selected tab (Ctrl+click folds all others); a folded strip opens on a click anywhere. The < > fold button and the double-click fold on the empty row are gone. Tab rows are 25px everywhere. Criterion FOLD4 added; FOLD1, FOLD2, FOLD3 and HDR1 now use the tab click.
+
 ## ui / app-kit 0.4.1 (2026-12-16) — vendor + fixes
-- 日本語: ui-core 0.20.1 を取り込み。タブの行を狭く（約 29px → 25px、高さは 1 つの値で全パネル共通）。Header をいったん大きくしても元の高さまで戻せる（最小の高さの下限を 96px → 48px、Header は 44px）。全パネルを畳んでも Header は元の高さのまま、帯は Header の直下に上から詰まる（登録の `fixed: true`）。Header の左の「nodebase」表記を削除。Header が開いているときは ■（すべて止める）を出さず、赤い Stop all だけ。畳んだときだけ ■。基準 HDR2・FOLD3 を追加、HDR1・BRAND1 を更新。
+- 日本語: ui-core 0.21.0 を取り込み。タブの行を狭く（約 29px → 25px、高さは 1 つの値で全パネル共通）。Header をいったん大きくしても元の高さまで戻せる（最小の高さの下限を 96px → 48px、Header は 44px）。全パネルを畳んでも Header は元の高さのまま、帯は Header の直下に上から詰まる（登録の `fixed: true`）。Header の左の「nodebase」表記を削除。Header が開いているときは ■（すべて止める）を出さず、赤い Stop all だけ。畳んだときだけ ■。基準 HDR2・FOLD3 を追加、HDR1・BRAND1 を更新。
 - 移行 / Migration: 不要 / none. English: ui-core 0.20.1 vendored. Tab rows are narrower (~29px → 25px, one value for every panel). A Header that was made taller can be shrunk back (height floor 96px → 48px; Header min 44px). Folding every panel keeps the Header at its size and packs the strips right under it (registry `fixed: true`). The "nodebase" label in the Header is gone. The ■ stop-all shows only while the Header is folded (the red Stop all is the only one otherwise). Criteria HDR2 and FOLD3 added; HDR1 and BRAND1 updated.
 
 ## ui / app-kit 0.4.0 (2026-12-16) — additive

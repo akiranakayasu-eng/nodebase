@@ -66,6 +66,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   let layout = initial;
   // How an area folds: 'auto' = vertically (a narrow strip with the title turned 90 degrees, like a Blender sidebar) when it sits side by side with another area, horizontally (to its header bar) otherwise; 'horizontal' = always to the header bar.
   let foldDir = foldDirOption === 'horizontal' ? 'horizontal' : 'auto';
+  let foldTimer = 0; const FOLD_DELAY = 250;
   let stripOpenAt = 0; // when a folded strip was last opened by a click (see the double click handler)
   const setFoldDir = (v) => { const next = v === 'horizontal' ? 'horizontal' : 'auto'; if (next === foldDir) return; foldDir = next; draw(); };
   let lang = LANGS.includes(langOption) ? langOption : LANGS.includes(root.getAttribute?.('data-uw-lang')) ? root.getAttribute('data-uw-lang') : langOf(root);
@@ -246,6 +247,16 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     };
   }
 
+  // Click on the active tab folds / unfolds its area; Ctrl/Cmd+click folds every other area (or unfolds them all when they are already folded).
+  function toggleFold(path, ev) {
+    const a = nodeAt(layout.root, path);
+    if (!(ev?.ctrlKey || ev?.metaKey)) { apply({ type: 'setCollapsed', area: path, collapsed: !a.collapsed }); return; }
+    const others = areaPaths(layout.root).filter((p) => p !== path);
+    const foldAll = others.some((p) => !nodeAt(layout.root, p).collapsed);
+    for (const p of others) apply({ type: 'setCollapsed', area: p, collapsed: foldAll });
+    if (a.collapsed) apply({ type: 'setCollapsed', area: path, collapsed: false });
+  }
+
   function drawTabs(a, path) {
     const tabs = el('div', 'uw-tab-list');
     tabs.setAttribute('role', 'tablist');
@@ -264,7 +275,14 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
           tabButtons.get(path)?.[index]?.focus();
         }
       };
-      t.onclick = () => activate(i);
+      // the selected tab folds its area (no separate fold button); another tab only selects. A folded strip opens on any click (box listener).
+      // (the fold waits 250ms so a double-click on the tab, which maximizes, does not fold and unfold first; Ctrl+click is immediate)
+      t.onclick = (ev) => {
+        if (!(active && !a.collapsed)) { activate(i); return; }
+        if (ev?.ctrlKey || ev?.metaKey) { toggleFold(path, ev); return; }
+        clearTimeout(foldTimer); foldTimer = setTimeout(() => toggleFold(path, ev), FOLD_DELAY);
+      };
+      if (active && !a.collapsed) { const tip = L('クリックで折りたたむ（Ctrl+クリックで他をすべて畳む）', 'Click to fold (Ctrl+click folds all others)'); t.title = `${title(kind)} — ${tip}`; }
       t.onkeydown = (ev) => {
         if (ev.key === 'ContextMenu' || (ev.key === 'F10' && ev.shiftKey)) { // keyboard way to the tab menu
           ev.preventDefault?.(); const r = t.getBoundingClientRect(); openTabMenu(path, i, r.left, r.bottom); return;
@@ -283,7 +301,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
         activate(index);
       };
       t.oncontextmenu = (ev) => { ev.preventDefault?.(); openTabMenu(path, i, ev.clientX, ev.clientY); };
-      t.ondblclick = () => { setMaximized(maximized === path ? null : path); onMaximize(maximized); }; // double-click a tab: maximize / restore its area
+      t.ondblclick = () => { clearTimeout(foldTimer); setMaximized(maximized === path ? null : path); onMaximize(maximized); }; // double-click a tab: maximize / restore its area
       t.onauxclick = (ev) => { if (ev.button === 1) { ev.preventDefault?.(); apply({ type: 'closeTab', area: path, index: i }); } }; // middle click closes (like a browser)
       t.draggable = true;
       t.ondragstart = (ev) => {
@@ -559,13 +577,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     allowAreaDrop(box, path, a);
     const bar = el('div', 'uw-tabs');
     // (the empty part of the tab row is not a drag handle: tabs move by dragging the tab itself)
-    // double-click on an empty part of the tab bar: fold / unfold the area
-    bar.ondblclick = (ev) => {
-      const t = ev.target;
-      const cls = t && typeof t.className === 'string' ? t.className.split(' ') : [];
-      if (stripOpenAt && performance.now() - stripOpenAt < 700) return; // the second click of a double click on a folded strip only opens it once
-      if (t === bar || cls.includes('uw-tabs') || cls.includes('uw-tab-list')) apply({ type: 'setCollapsed', area: path, collapsed: !a.collapsed });
-    };
+    // (fold / unfold: click the selected tab. The old double-click on the empty row is gone: one way, not two.)
     const pa = { inline: el('div', 'uw-pa-inline') };
     // Blender-style header scrolling: wheel (or Shift/Ctrl + wheel) over the buttons slides only them sideways
     pa.inline.onwheel = (ev) => {
@@ -576,23 +588,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     };
     pa.inline.onscroll = () => fadeActions(pa.inline);
     actionHosts.set(path, pa);
-    // Always-visible fold button at the start of the header: click folds / unfolds this area; Ctrl/Cmd+click folds every other area
-    // (or unfolds them all when they are already folded).
-    const fold = el('button', 'uw-collapse uw-fold'); fold.type = 'button';
-    fold.append(typeof doc.createElementNS === 'function' ? createIcon(a.collapsed ? 'unfold' : 'fold', { doc }) : el('span', 'uw-fold-icon', a.collapsed ? '\u25b8' : '\u25be'));
-    {
-      const [ja, en] = a.collapsed ? ['開く（Ctrl+クリックで他をすべて畳む）', 'Expand (Ctrl+click folds all others)'] : ['折りたたむ（Ctrl+クリックで他をすべて畳む）', 'Collapse (Ctrl+click folds all others)'];
-      fold.title = L(ja, en); fold.setAttribute('aria-label', L(ja, en));
-    }
-    fold.setAttribute('aria-expanded', String(!a.collapsed));
-    fold.onclick = (ev) => {
-      if (!(ev?.ctrlKey || ev?.metaKey)) { apply({ type: 'setCollapsed', area: path, collapsed: !a.collapsed }); return; }
-      const others = paths.filter((p) => p !== path);
-      const foldAll = others.some((p) => !nodeAt(layout.root, p).collapsed);
-      for (const p of others) apply({ type: 'setCollapsed', area: p, collapsed: foldAll });
-      if (a.collapsed) apply({ type: 'setCollapsed', area: path, collapsed: false });
-    };
-    bar.append(fold, ...(a.tabs.length ? [drawControls(a, path, paths, kinds, 'header')] : []), drawTabs(a, path), pa.inline, drawControls(a, path, paths, kinds));
+    bar.append(...(a.tabs.length ? [drawControls(a, path, paths, kinds, 'header')] : []), drawTabs(a, path), pa.inline, drawControls(a, path, paths, kinds));
     // a vertically folded strip: a click on it opens the area again
     // (a click anywhere on the strip does, column or row: the whole strip is the target, not only the title; the fold button has its own handler)
     if (a.collapsed) box.addEventListener('click', (ev) => { const t = ev.target; if (t && t.closest && t.closest('button, select, summary, input, a') && !t.closest('.uw-tab')) return; stripOpenAt = performance.now(); apply({ type: 'setCollapsed', area: path, collapsed: false }); });

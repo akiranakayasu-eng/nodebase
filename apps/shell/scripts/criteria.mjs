@@ -205,16 +205,16 @@ await check("SIZE2", "UI の大きさの統一: 操作部品（ボタン・入�
     const r = await p.evaluate(() => { const h = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nb-ctl-h-pref")) || 24; const out = []; let n = 0; for (const e of document.querySelectorAll("button, [role=tab], select, input:not([type=checkbox]):not([type=range])")) { if (e.closest(".react-flow__node, .react-flow__minimap, [role=menu], [class*=menu], [class*=popup], .uw-controls, .uw-tab")) continue; const b = e.getBoundingClientRect(); if (b.width < 2 || b.height < 2 || b.bottom < 0 || b.top > innerHeight) continue; n++; const fs = parseFloat(getComputedStyle(e).fontSize); const nm = (e.dataset.testid || e.getAttribute("title") || e.textContent || "").trim().slice(0, 16); if (Math.abs(b.height - h) > 0.6) out.push(`高さ ${b.height.toFixed(1)} ${nm}`); if (![12.5, 11, 10.5].some((x) => Math.abs(x - fs) < 0.05)) out.push(`文字 ${fs} ${nm}`); } return { out, n }; });
     n += r.n; if (r.out.length) bad.push(`${w}/${th}: ${r.out.slice(0, 4).join("、")}（計 ${r.out.length}）`); await p.close(); }
   return { ok: bad.length === 0, detail: bad.length ? bad.join(" / ") : `4 つの条件で部品 ${n} 件、高さ・文字の外れなし` }; });
-await check("FOLD1", "パネルを畳んで開き直しても、中身の位置が変わらない（4 つのパネルで、開いた直後のコマ送りも見る。Canvas は一瞬でも別の位置に見えない）／横に並ぶパネルは縦に畳まれ、タイトルは上合わせ（畳むボタンのすぐ下から縦書き）", async () => { const p = await open(1400, 800); const bad = []; const names = ["Library", "Canvas", "Inspector", "Timeline"];
+await check("FOLD1", "パネルを畳んで開き直しても、中身の位置が変わらない（4 つのパネルで、開いた直後のコマ送りも見る。Canvas は一瞬でも別の位置に見えない）／横に並ぶパネルは縦に畳まれ、タイトルは上合わせ（帯の上端から縦書き）", async () => { const p = await open(1400, 800); const bad = []; const names = ["Library", "Canvas", "Inspector", "Timeline"];
   await pickNode(p, 1); await p.waitForTimeout(600);
   const snap = () => p.evaluate(() => { const o = {}; for (const e of document.querySelectorAll("[data-testid]")) { const id = e.dataset.testid; if (!e.offsetParent || /^(rf__|legend-|section-)/.test(id)) continue; const a = e.closest(".uw-area"); const ab = a?.getBoundingClientRect(); const r = e.getBoundingClientRect(); if (!ab || r.width === 0) continue; o[id] = [Math.round(r.x - ab.x), Math.round(r.y - ab.y)]; } const n = document.querySelector(".react-flow__node"); if (n) { const cb = document.querySelector(".nb-canvas").getBoundingClientRect(); const r = n.getBoundingClientRect(); o.__node = [Math.round(r.x - cb.x), Math.round(r.y - cb.y)]; } return o; });
   let vertical = 0;
-  for (let k = 0; k < 4; k++) { const before = await snap(); const fold = p.locator(".uw-area").nth(k + 1).locator(".uw-fold"); await fold.click(); await p.waitForTimeout(500);
+  for (let k = 0; k < 4; k++) { const before = await snap(); const fold = p.locator(".uw-area").nth(k + 1).locator(".uw-tab.active"); await fold.click(); await p.waitForTimeout(500);
     const info = await p.evaluate((k) => { const a = document.querySelectorAll(".uw-area")[k + 1]; const t = a.querySelector(".uw-tab-list"); return { fold: a.dataset.fold ?? "", wm: t ? getComputedStyle(t).writingMode : "", w: Math.round(a.getBoundingClientRect().width) }; }, k);
     if (info.fold === "v") { vertical++; if (!/vertical/.test(info.wm) || info.w > 40) bad.push(`${names[k]} 縦に畳んだ形が違う（${info.wm}、幅 ${info.w}）`);
-      const top = await p.evaluate((k) => { const a = document.querySelectorAll(".uw-area")[k + 1]; const ar = a.getBoundingClientRect(); const f = a.querySelector(".uw-fold").getBoundingClientRect(); const t = a.querySelector(".uw-tab").getBoundingClientRect(); return { gap: Math.round(t.top - f.bottom), fromTop: Math.round(t.top - ar.top), h: Math.round(ar.height) }; }, k);
-      if (top.gap < 0 || top.gap > 12 || top.fromTop > top.h / 3) bad.push(`${names[k]} 縦の帯のタイトルが上合わせでない（畳むボタンの下から ${top.gap}px、上端から ${top.fromTop}px）`); }
-    const clk = p.locator(".uw-area").nth(k + 1).locator(".uw-fold").click();
+      const top = await p.evaluate((k) => { const a = document.querySelectorAll(".uw-area")[k + 1]; const ar = a.getBoundingClientRect(); const f = { bottom: ar.top }; const t = a.querySelector(".uw-tab").getBoundingClientRect(); return { gap: Math.round(t.top - f.bottom), fromTop: Math.round(t.top - ar.top), h: Math.round(ar.height) }; }, k);
+      if (top.gap < 0 || top.gap > 12 || top.fromTop > top.h / 3) bad.push(`${names[k]} 縦の帯のタイトルが上合わせでない（上端から ${top.gap}px、上端から ${top.fromTop}px）`); }
+    const clk = p.locator(".uw-area").nth(k + 1).locator(".uw-tab.active").click();
     const rec = await p.evaluate(() => new Promise((res) => { const o = []; const t0 = performance.now(); const f = () => { const n = document.querySelector(".react-flow__node"); const vp = document.querySelector(".react-flow__viewport"); if (n && vp && getComputedStyle(vp).opacity !== "0") { const cb = document.querySelector(".nb-canvas").getBoundingClientRect(); const r = n.getBoundingClientRect(); o.push(Math.round(r.x - cb.x) + "," + Math.round(r.y - cb.y)); } if (performance.now() - t0 < 600) requestAnimationFrame(f); else res(o); }; f(); })); await clk;
     await p.waitForTimeout(300); const after = await snap();
     const diff = Object.keys(before).filter((id) => after[id] && Math.abs(before[id][0] - after[id][0]) + Math.abs(before[id][1] - after[id][1]) > 2);
@@ -223,21 +223,21 @@ await check("FOLD1", "パネルを畳んで開き直しても、中身の位置�
   await p.close(); return { ok: bad.length === 0 && vertical >= 1, detail: bad.length ? bad.join(" / ") : `4 パネルを畳んで開き直し、位置の変化なし。横並びの ${vertical} パネルは縦に畳まれた` }; });
 await check("FOLD2", "畳んだ帯は、縦（横並びのパネル）も横（Timeline のように上下に並ぶパネル）も同じ扱い: 文字の部分だけでなく帯のどこ（空白の部分）をクリックしても 1 クリックで開き、タイトルは先頭に寄る", async () => { const p = await open(1400, 800); const bad = []; let nv = 0, nh = 0; const names = ["Library", "Canvas", "Inspector", "Timeline"];
   await pickNode(p, 1); await p.waitForTimeout(500);
-  for (let k = 0; k < 4; k++) { const area = p.locator(".uw-area").nth(k + 1); await area.locator(".uw-fold").click(); await p.waitForTimeout(400);
-    const kind = await area.getAttribute("data-fold"); if (kind !== "v" && kind !== "h") { bad.push(`${names[k]} 畳んだのに帯の形になっていない（data-fold=${kind}）`); await area.locator(".uw-fold").click(); await p.waitForTimeout(300); continue; }
+  for (let k = 0; k < 4; k++) { const area = p.locator(".uw-area").nth(k + 1); await area.locator(".uw-tab.active").click(); await p.waitForTimeout(400);
+    const kind = await area.getAttribute("data-fold"); if (kind !== "v" && kind !== "h") { bad.push(`${names[k]} 畳んだのに帯の形になっていない（data-fold=${kind}）`); await area.locator(".uw-tab.active").click(); await p.waitForTimeout(300); continue; }
     if (kind === "v") nv++; else nh++;
-    const r = await area.evaluate((a, kind) => { const b = a.getBoundingClientRect(), f = a.querySelector(".uw-fold").getBoundingClientRect(), t = a.querySelector(".uw-tab").getBoundingClientRect(); if (kind === "v") return { x: b.left + b.width / 2, y: b.bottom - 6, room: b.bottom - t.bottom, gap: t.top - f.bottom, cursor: getComputedStyle(a).cursor }; const yy = b.top + b.height / 2; let ex = b.right - 8; for (let x = t.right + 6; x < b.right - 2; x += 4) { const e = document.elementFromPoint(x, yy); if (e && (e.classList.contains("uw-tabs") || e.classList.contains("uw-tab-list") || e.classList.contains("uw-area"))) { ex = x; break; } } return { x: ex, y: yy, room: b.right - t.right, gap: t.left - f.right, cursor: getComputedStyle(a).cursor }; }, kind);
+    const r = await area.evaluate((a, kind) => { const b = a.getBoundingClientRect(), f = { right: b.left, bottom: b.top }, t = a.querySelector(".uw-tab").getBoundingClientRect(); if (kind === "v") return { x: b.left + b.width / 2, y: b.bottom - 6, room: b.bottom - t.bottom, gap: t.top - f.bottom, cursor: getComputedStyle(a).cursor }; const yy = b.top + b.height / 2; let ex = b.right - 8; for (let x = t.right + 6; x < b.right - 2; x += 4) { const e = document.elementFromPoint(x, yy); if (e && (e.classList.contains("uw-tabs") || e.classList.contains("uw-tab-list") || e.classList.contains("uw-area"))) { ex = x; break; } } return { x: ex, y: yy, room: b.right - t.right, gap: t.left - f.right, cursor: getComputedStyle(a).cursor }; }, kind);
     if (r.room < 20) bad.push(`${names[k]} 帯に空白がない`);
     if (r.gap < 0 || r.gap > (kind === "v" ? 12 : 60)) bad.push(`${names[k]} タイトルが先頭に寄っていない（${r.gap}px）`);
     if (r.cursor !== "pointer") bad.push(`${names[k]} カーソルが押せる形でない（${r.cursor}）`);
     await p.mouse.click(r.x, r.y); await p.waitForTimeout(450);
-    if ((await area.getAttribute("data-collapsed")) === "true") { bad.push(`${names[k]} ${kind === "v" ? "縦" : "横"}の帯の空白をクリックしても開かない`); await area.locator(".uw-fold").click(); await p.waitForTimeout(300); } }
+    if ((await area.getAttribute("data-collapsed")) === "true") { bad.push(`${names[k]} ${kind === "v" ? "縦" : "横"}の帯の空白をクリックしても開かない`); await area.locator(".uw-tab.active").click(); await p.waitForTimeout(300); } }
   await p.close(); return { ok: bad.length === 0 && nv >= 1 && nh >= 1, detail: bad.length ? bad.join(" / ") : `縦の帯 ${nv} 個・横の帯 ${nh} 個が、同じように空白クリックで 1 回開き、タイトルは先頭、カーソルは押せる形` }; });
 await check("HDR1", "上のメニュー（Header）は 1 つだけの部品で、畳める・帯クリックで開く。畳んでも「すべて止める」に届く", async () => { const p = await open(1400, 800); const bad = [];
   const n = await p.locator(".uw-area .uw-tab", { hasText: "Header" }).count(); if (n !== 1) bad.push(`Header の数 ${n}`);
   const area = p.locator(".uw-area").filter({ has: p.locator(".uw-tab", { hasText: "Header" }) }).first();
   const dup = await p.locator(".uw-pa-stop-all:visible").count(); if (dup) bad.push(`Header が開いているのに ■ が出ている（赤い Stop all と二重 ${dup}）`);
-  await area.locator(".uw-fold").click(); await p.waitForTimeout(400);
+  await area.locator(".uw-tab.active").click(); await p.waitForTimeout(400);
   const kind = await area.getAttribute("data-fold"); if (kind !== "v" && kind !== "h") bad.push(`畳んでも帯にならない（${kind}）`);
   else { const stop = await p.locator(".uw-pa-stop-all:visible").count(); if (!stop) bad.push("畳むと「すべて止める」（■）に届かない");
     const bb = await area.boundingBox(); await p.mouse.click(bb.x + bb.width - 6, bb.y + bb.height / 2); await p.waitForTimeout(400); if ((await area.getAttribute("data-collapsed")) === "true") bad.push("帯の空白をクリックしても開かない"); }
@@ -253,13 +253,24 @@ await check("HDR2", "Header の高さを大きくしたあと、ドラッグで�
   await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || `Header ${h0}→${h1}→${h2}、タブの行 ${hs[0]}px` }; });
 await check("FOLD3", "4 つのパネルをすべて畳んでも Header は元の高さのまま、帯は Header の直下に上から詰まる（下に寄らない）", async () => { const p = await open(1400, 800); const bad = [];
   const info = () => p.evaluate(() => [...document.querySelectorAll(".uw-area")].map((a) => { const r = a.getBoundingClientRect(); return [a.querySelector(".uw-tab")?.textContent, Math.round(r.top), Math.round(r.height)]; }));
-  const before = await info(); for (let k = 1; k <= 4; k++) { await p.locator(".uw-area").nth(k).locator(".uw-fold").click(); await p.waitForTimeout(300); }
+  const before = await info(); for (let k = 1; k <= 4; k++) { await p.locator(".uw-area").nth(k).locator(".uw-tab.active").click(); await p.waitForTimeout(300); }
   const after = await info(); const hd = after[0], first = after[1];
   if (Math.abs(hd[2] - before[0][2]) > 2) bad.push(`Header が ${before[0][2]}→${hd[2]}px に変わった`);
   if (first[1] - (hd[1] + hd[2]) > 14) bad.push(`帯が Header の下から離れている（${first[1] - (hd[1] + hd[2])}px）`);
-  for (let k = 4; k >= 1; k--) { await p.locator(".uw-area").nth(k).locator(".uw-fold").click(); await p.waitForTimeout(300); }
+  for (let k = 4; k >= 1; k--) { await p.locator(".uw-area").nth(k).locator(".uw-tab.active").click(); await p.waitForTimeout(300); }
   const back = await info(); if (JSON.stringify(back) !== JSON.stringify(before)) bad.push(`開き直しで配置が元に戻らない ${JSON.stringify(before)} → ${JSON.stringify(back)}`);
   await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || `Header ${hd[2]}px、最初の帯は Header の直下` }; });
+await check("FOLD4", "畳む操作は 1 つ: 選択中のタブをクリックで畳む（< > の畳むボタンは無い）。Ctrl+クリックで他をすべて畳み、もう一度で戻る。空白のダブルクリックでは畳まない", async () => { const p = await open(1400, 800); const bad = [];
+  const nb = await p.locator(".uw-fold").count(); if (nb) bad.push(`畳むボタンが ${nb} 個ある`);
+  const col = () => p.$$eval(".uw-area", (e) => e.map((x) => x.dataset.collapsed === "true"));
+  const bar = await p.locator(".uw-area").nth(4).locator(".uw-tabs").boundingBox(); await p.mouse.dblclick(bar.x + bar.width - 300, bar.y + bar.height / 2); await p.waitForTimeout(400);
+  if ((await col()).some(Boolean)) bad.push("空白のダブルクリックで畳まれた");
+  await p.locator(".uw-area").nth(2).locator(".uw-tab.active").click({ modifiers: ["Control"] }); await p.waitForTimeout(300);
+  let c = await col(); if (c.filter(Boolean).length !== c.length - 1 || c[2]) bad.push(`Ctrl+クリックで他が畳まれない ${c}`);
+  await p.locator(".uw-area").nth(2).locator(".uw-tab.active").click({ modifiers: ["Control"] }); await p.waitForTimeout(300);
+  c = await col(); if (c.some(Boolean)) bad.push(`もう一度の Ctrl+クリックで戻らない ${c}`);
+  await p.locator(".uw-area").nth(3).locator(".uw-tab.active").click(); await p.waitForTimeout(450); c = await col(); if (!c[3]) bad.push("選択中のタブのクリックで畳まれない");
+  await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || "畳むボタン 0 個、タブクリックで畳み、Ctrl+クリックで他を畳む" }; });
 await check("PREF1", "パネルの ⋯ → 「このパネルの設定」: 項目を切り替えると表示が変わり（Library の Recent / Favourites、Timeline のボタン 10 種、Inspector の検索欄。ボタンのライブラリ）、開いても他の部品は動かず、再読み込みしても残り、「既定に戻す」で戻る", async () => { const p = await open(1400, 800); const bad = []; await pickNode(p, 1); await p.waitForTimeout(500);
   const snap = () => p.evaluate(() => { const o = {}; for (const e of document.querySelectorAll("[data-testid]")) { if (!e.offsetParent || e.closest("[data-testid=panel-settings]")) continue; const r = e.getBoundingClientRect(); o[e.dataset.testid] = Math.round(r.x) + "," + Math.round(r.y) + "," + Math.round(r.width) + "," + Math.round(r.height); } return o; });
   const openSettings = async (k) => { await p.locator(".uw-area").nth(k + 1).locator("summary.uw-more-btn:not(.uw-kind-btn)").first().click(); await p.locator(".uw-area").nth(k + 1).locator(".uw-extra-panel-settings").click(); await p.waitForTimeout(200); };
