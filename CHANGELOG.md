@@ -1,5 +1,9 @@
 # Changelog
 
+## app-kit 0.3.3 (2026-12-16) — vendor only
+- 日本語: ui-core 0.19.0 を取り込み。横に畳んだパネル（Timeline など上下に並ぶもの）も、縦に畳んだ帯と同じ扱い: 帯のどこをクリックしても 1 クリックで開く、カーソルは押せる形、タイトルは先頭。基準 FOLD2 を縦・横の両方に広げた。
+- 移行 / Migration: 不要 / none. English: ui-core 0.19.0 vendored; a panel folded in a row (Timeline etc.) now behaves like one folded in a column (opens on a click anywhere on the strip, pointer cursor, title at the front); criterion FOLD2 covers both.
+
 ## app-kit 0.3.2 (2026-12-16) — vendor only
 - 日本語: ui-core 0.18.2 を取り込み。縦に畳んだ帯は、文字の部分だけでなく帯のどこをクリックしても開く。基準 FOLD2 を追加（帯の空白部分のクリックで開く）。
 - 移行 / Migration: 不要 / none. English: ui-core 0.18.2 vendored; a vertically folded strip opens on a click anywhere on it, not only on the title; criterion FOLD2 added.
