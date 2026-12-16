@@ -14,6 +14,7 @@ import { familyId, familyLook } from "./nodeFamily";
 import type { NodeCanvasProps, AddFrom } from "./NodeCanvas";
 import { HEADER_H, NODE_WIDTH, PORT_GAP, PORT_R, PARAM_ROW_H } from "../../ui-model/src";
 import { pinnedParams } from "./nodeParams";
+import { ScrubLabel } from "./Inspector";
 import { portColor, layoutPx } from "./theme";
 import { useViewPrefs, getViewPrefs, setViewPrefs, visibleGap } from "./viewPrefs";
 import { autoLayout } from "./autolayout";
@@ -57,7 +58,8 @@ const NbNode = memo(function NbNode({ id, data, selected }: NodeProps) {
       {d.ins.map((p, i) => <span key={"il" + p.name} style={{ position: "absolute", left: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: "var(--nb-font-section)", color: "var(--nb-muted)" }}>{p.name}</span>)}
       {d.outs.map((p, i) => <span key={"ol" + p.name} style={{ position: "absolute", right: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: "var(--nb-font-section)", color: "var(--nb-muted)" }}>{p.name}</span>)}
       {d.pins?.map((q, i) => <div key={"pm" + q.name} data-testid="node-param" className="nodrag nowheel" style={{ position: "absolute", left: 8, right: 8, top: HEADER_H + Math.max(d.ins.length, d.outs.length, 1) * PORT_GAP + 4 + i * PARAM_ROW_H, height: PARAM_ROW_H, display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.2fr)", columnGap: "var(--nb-space-2)", alignItems: "center", fontSize: "var(--nb-font-small)" }}>
-        <span title={q.name} style={{ color: "var(--nb-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{q.name}</span>
+        {typeof q.value === "number" ? <span style={{ color: "var(--nb-muted)", minWidth: 0, overflow: "hidden", display: "block" }}><ScrubLabel value={q.value} min={q.min} max={q.max} full={q.name} onCommit={(x) => d.onParam?.(id, q.name, x)}>{q.name}</ScrubLabel></span>
+          : <span title={q.name} style={{ color: "var(--nb-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{q.name}</span>}
         {typeof q.value === "boolean" ? <input type="checkbox" aria-label={q.name} checked={q.value} onChange={(e) => d.onParam?.(id, q.name, e.target.checked)} style={{ justifySelf: "end", margin: 0 }} />
           : <input type="number" aria-label={q.name} value={q.value} min={q.min} max={q.max} step={Math.abs(q.value) >= 10 ? 1 : 0.1} onChange={(e) => { const v = Number(e.target.value); if (e.target.value !== "" && Number.isFinite(v)) d.onParam?.(id, q.name, v); }}
             style={{ boxSizing: "border-box", width: "100%", minWidth: 0, height: "calc(100% - var(--nb-space-1))", padding: "0 var(--nb-space-1)", textAlign: "right", fontVariantNumeric: "tabular-nums", fontSize: "inherit", color: "var(--nb-fg)", background: "var(--nb-bg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)" }} />}

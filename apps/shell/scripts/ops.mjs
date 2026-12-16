@@ -147,6 +147,11 @@ await guard("node-params", async () => {
   if (kind === "number") { const v0 = await input.inputValue(); await input.fill(String(Number(v0) + 1)); await p.waitForTimeout(250); if ((await host.getByTestId("node-param").first().locator("input").first().inputValue()) === v0) fail("typing in a node's parameter field should change the value");
     const b1 = await host.boundingBox(); if (Math.abs(b1.x - b0.x) > 1 || Math.abs(b1.y - b0.y) > 1 || Math.abs(b1.height - b0.height) > 1) fail("editing a value inside a node moved or resized the node");
     await p.mouse.click(2, 2); await keys(p, "ControlOrMeta+z"); await p.waitForTimeout(250); if ((await host.getByTestId("node-param").first().locator("input").first().inputValue()) !== v0) fail("undo should put the value inside the node back"); }
+  if (kind === "number") { // drag the label left/right to change the value, as in the Inspector
+    const lab = host.getByTestId("node-param").first().getByTestId("scrub-label"); const inp = host.getByTestId("node-param").first().locator("input").first(); const w0 = Number(await inp.inputValue()); const lb = await lab.boundingBox();
+    await p.mouse.move(lb.x + 6, lb.y + lb.height / 2); await p.mouse.down(); await p.mouse.move(lb.x + 66, lb.y + lb.height / 2, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(250);
+    if (!(Number(await inp.inputValue()) > w0)) fail("dragging a parameter's label to the right inside a node should raise its value");
+    const b2 = await host.boundingBox(); if (Math.abs(b2.x - b0.x) > 1 || Math.abs(b2.y - b0.y) > 1) fail("dragging a parameter label moved the node"); }
   const o2 = await p.locator("[data-node]").evaluateAll((els) => els.map((e) => [e.getAttribute("data-node"), Math.round(e.getBoundingClientRect().x), Math.round(e.getBoundingClientRect().y)].join())); if (o2.join("|") !== other.join("|")) fail("editing a value moved other nodes");
   await click(p, id); await p.waitForTimeout(250); const pin = p.locator("[data-testid^=pin-][aria-pressed=true]").first();
   if (!(await pin.count())) fail("the Inspector should mark the parameters shown on the node");

@@ -14,7 +14,7 @@ import type { History } from "./NodeCanvas";
 const stepOf = (v: number) => (Number.isInteger(v) ? 1 : 0.01);
 const clean = (v: number) => Number(v.toFixed(6));
 /** Drag the label left/right to change the value (Adobe "scrubby"): Shift = x10, Alt = x0.1. Clicking does nothing. */
-function ScrubLabel({ value, onCommit, min, max, children, full }: { full?: string; value: number; onCommit(v: number): void; min?: number; max?: number; children: React.ReactNode }) {
+export function ScrubLabel({ value, onCommit, min, max, children, full }: { full?: string; value: number; onCommit(v: number): void; min?: number; max?: number; children: React.ReactNode }) {
   const d = useRef<{ x: number; v: number; moved: boolean } | null>(null);
   const lim = (v: number) => (typeof min === "number" && typeof max === "number" && max > min ? Math.min(max, Math.max(min, v)) : v);
   return <span data-testid="scrub-label" title={`${full ? `${full} — ` : ""}${tr("左右にドラッグで値を変更 (Shift = 10 倍, Alt = 0.1 倍)", "Drag left/right to change the value (Shift = x10, Alt = x0.1)")}`} style={{ minWidth: 0, cursor: "ew-resize", touchAction: "none", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", userSelect: "none" }}
