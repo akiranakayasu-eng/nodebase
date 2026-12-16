@@ -591,8 +591,9 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       if (a.collapsed) apply({ type: 'setCollapsed', area: path, collapsed: false });
     };
     bar.append(fold, ...(a.tabs.length ? [drawControls(a, path, paths, kinds, 'header')] : []), drawTabs(a, path), pa.inline, drawControls(a, path, paths, kinds));
-    // a vertically folded strip: a click on its tab opens the area again
-    if (foldV) bar.addEventListener('click', (ev) => { const t = ev.target; if (t && t.closest && t.closest('.uw-tab')) apply({ type: 'setCollapsed', area: path, collapsed: false }); });
+    // a vertically folded strip: a click on it opens the area again
+    // (a click anywhere on the strip does: the whole strip is the target, not only the title; the fold button has its own handler)
+    if (foldV) box.addEventListener('click', (ev) => { const t = ev.target; if (t && t.closest && t.closest('button, select, summary, input, a') && !t.closest('.uw-tab')) return; apply({ type: 'setCollapsed', area: path, collapsed: false }); });
     const body = el('div', 'uw-body');
     const active = a.tabs[a.active];
     const activeKey = active === undefined ? null : keyOf(active, path);

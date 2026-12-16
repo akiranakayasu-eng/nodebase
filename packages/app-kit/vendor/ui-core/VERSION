@@ -1,1 +1,1 @@
-ui-core e108933 (main) 0.18.1 (wasm: 0.10.0 と同じ・コアの変更なし、ui_core.wasm は据え置き)。改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading
+ui-core d129941 (main) 0.18.2 (wasm: 0.10.0 と同じ・コアの変更なし、ui_core.wasm は据え置き)。改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading
