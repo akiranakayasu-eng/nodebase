@@ -18,7 +18,7 @@ async function open(w, h, theme = "dark") {
   p.setDefaultTimeout(6000);
   p.on("pageerror", (e) => errors.push(`[${section}] ${e}`)); p.on("console", (m) => { if (m.type() === "error") errors.push(`[${section}] ${m.text()}`); });
   await p.goto(url); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(400);
-  if (theme === "light") { await p.getByText("☀ ライト").click(); await p.waitForTimeout(150); }
+  if (theme === "light") { await p.getByTestId("theme-toggle").click(); await p.waitForTimeout(150); }
   return p;
 }
 const guard = async (name, f) => { section = name; try { await f(); } catch (e) { fail(`${name}: test aborted: ${String(e).split("\n").slice(0, 9).join(" | ").slice(0, 900)}`); } };
@@ -218,7 +218,7 @@ await guard("view", async () => {
 
 await guard("theme-and-buttons", async () => {
   const p = await open(1440, 900); await loadTG(p);
-  await p.getByText("☀ ライト").click(); await p.waitForTimeout(150); if (await p.getByText("☾ ダーク").count() !== 1) fail("theme toggle did not switch to light");
+  await p.getByTestId("theme-toggle").click(); await p.waitForTimeout(150); if (!/ダーク|Dark/.test(await p.getByTestId("theme-toggle").innerText())) fail("theme toggle did not switch to light");
   await p.getByRole("button", { name: "■ 全停止 / Stop all", exact: true }).click(); await p.waitForTimeout(300);
   const t = async () => Number((await p.getByTestId("debug-ticks").innerText()).match(/tick (\d+)/)[1]); const a = await t(); await p.waitForTimeout(400); if (await t() !== a) fail("全停止 did not stop the engine");
   await p.getByRole("button", { name: "▶ 実行 / Run", exact: true }).click(); await p.waitForTimeout(400); if (await t() <= a) fail("Run did not resume the engine");

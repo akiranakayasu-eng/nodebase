@@ -1,0 +1,4 @@
+#!/bin/sh
+# push 前の一括確認（任意）。有効にする: git config core.hooksPath .githooks
+# Pre-push quick check (opt-in). Enable with: git config core.hooksPath .githooks
+exec npm run check

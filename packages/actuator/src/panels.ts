@@ -60,7 +60,7 @@ export const trainPanel: PanelDef = {
     const mk = (tag: string, text?: string) => { const e = doc.createElement(tag); if (text !== undefined) e.textContent = text; host.appendChild(e); return e; };
     const status = mk("div", "未開始 / idle");
     const start = mk("button", "▶ 学習開始 / Start"), cancel = mk("button", "■ 中止 / Cancel"), save = mk("button", "方策を保存 / Save policy");
-    start.className = "nb-primary";
+    start.className = "nb-primary"; start.setAttribute("data-testid", "train-start"); cancel.setAttribute("data-testid", "train-cancel");
     const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", "0 0 240 110"); svg.style.width = "100%"; host.appendChild(svg);
     const line = doc.createElementNS("http://www.w3.org/2000/svg", "polyline"); line.setAttribute("fill", "none"); line.setAttribute("stroke", "currentColor"); svg.appendChild(line);
     const view: TrainView = {
