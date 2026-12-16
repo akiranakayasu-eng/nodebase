@@ -66,6 +66,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   let layout = initial;
   // How an area folds: 'auto' = vertically (a narrow strip with the title turned 90 degrees, like a Blender sidebar) when it sits side by side with another area, horizontally (to its header bar) otherwise; 'horizontal' = always to the header bar.
   let foldDir = foldDirOption === 'horizontal' ? 'horizontal' : 'auto';
+  let stripOpenAt = 0; // when a folded strip was last opened by a click (see the double click handler)
   const setFoldDir = (v) => { const next = v === 'horizontal' ? 'horizontal' : 'auto'; if (next === foldDir) return; foldDir = next; draw(); };
   let lang = LANGS.includes(langOption) ? langOption : LANGS.includes(root.getAttribute?.('data-uw-lang')) ? root.getAttribute('data-uw-lang') : langOf(root);
   if (LANGS.includes(langOption) || (!root.hasAttribute?.('data-uw-lang') && !root.closest?.('[data-uw-lang]'))) root.setAttribute('data-uw-lang', lang); // English unless the host says otherwise
@@ -554,7 +555,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     if (a.collapsed) box.dataset.collapsed = 'true';
     const parentNode = path ? nodeAt(layout.root, path.slice(0, -1)) : null;
     const foldV = Boolean(a.collapsed && foldDir === 'auto' && parentNode && parentNode.axis === 'h');
-    if (foldV) box.dataset.fold = 'v';
+    if (a.collapsed) box.dataset.fold = foldV ? 'v' : 'h'; // a folded area is a thin strip either way: 'v' = a column (beside another area), 'h' = a row (above / below one). Both behave the same.
     allowAreaDrop(box, path, a);
     const bar = el('div', 'uw-tabs');
     // (the empty part of the tab row is not a drag handle: tabs move by dragging the tab itself)
@@ -562,6 +563,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     bar.ondblclick = (ev) => {
       const t = ev.target;
       const cls = t && typeof t.className === 'string' ? t.className.split(' ') : [];
+      if (stripOpenAt && performance.now() - stripOpenAt < 700) return; // the second click of a double click on a folded strip only opens it once
       if (t === bar || cls.includes('uw-tabs') || cls.includes('uw-tab-list')) apply({ type: 'setCollapsed', area: path, collapsed: !a.collapsed });
     };
     const pa = { inline: el('div', 'uw-pa-inline') };
@@ -592,8 +594,8 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     };
     bar.append(fold, ...(a.tabs.length ? [drawControls(a, path, paths, kinds, 'header')] : []), drawTabs(a, path), pa.inline, drawControls(a, path, paths, kinds));
     // a vertically folded strip: a click on it opens the area again
-    // (a click anywhere on the strip does: the whole strip is the target, not only the title; the fold button has its own handler)
-    if (foldV) box.addEventListener('click', (ev) => { const t = ev.target; if (t && t.closest && t.closest('button, select, summary, input, a') && !t.closest('.uw-tab')) return; apply({ type: 'setCollapsed', area: path, collapsed: false }); });
+    // (a click anywhere on the strip does, column or row: the whole strip is the target, not only the title; the fold button has its own handler)
+    if (a.collapsed) box.addEventListener('click', (ev) => { const t = ev.target; if (t && t.closest && t.closest('button, select, summary, input, a') && !t.closest('.uw-tab')) return; stripOpenAt = performance.now(); apply({ type: 'setCollapsed', area: path, collapsed: false }); });
     const body = el('div', 'uw-body');
     const active = a.tabs[a.active];
     const activeKey = active === undefined ? null : keyOf(active, path);
