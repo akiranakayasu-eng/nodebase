@@ -1,0 +1,127 @@
+import type { Composition, Cue, FlagTrack, OutEvent, Project, ValueTrack } from "./types";
+
+const EPS = 1e-9;
+export function sampleValue(tr: ValueTrack, t: number): number | undefined {
+  const k = tr.keys; if (!k.length) return undefined;
+  if (t <= k[0].t) return k[0].v;
+  if (t >= k[k.length - 1].t) return k[k.length - 1].v;
+  let i = 0; while (k[i + 1].t <= t) i++;
+  const a = k[i], b = k[i + 1];
+  if ((a.interp ?? "linear") === "step" || b.t === a.t) return a.v;
+  return a.v + ((b.v - a.v) * (t - a.t)) / (b.t - a.t);
+}
+
+interface CueState { passes: number }          // completed passes of a looping region
+export interface CompState { at?: string; id: string; time: number; playing: boolean; cueStates: Record<string, CueState>; loopRegion?: { cue: string; from: number; to: number } }
+export interface PlayerState { comps: Record<string, CompState>; current: string; cuesEnabled: boolean }
+
+/** Deterministic player. advance() never reads a clock; the caller supplies dt. */
+export class Player {
+  state: PlayerState;
+  constructor(public project: Project) {
+    const comps: Record<string, CompState> = {};
+    for (const c of project.compositions) comps[c.id] = { id: c.id, time: 0, playing: false, cueStates: {} };
+    this.state = { comps, current: project.compositions[0]?.id ?? "", cuesEnabled: true };
+  }
+  comp(id: string): Composition { const c = this.project.compositions.find((x) => x.id === id); if (!c) throw new Error("no composition " + id); return c; }
+  private cs(id: string) { return this.state.comps[id]; }
+  private sortedCues(c: Composition): Cue[] { return [...c.cues].sort((a, b) => a.t - b.t); }
+  private index(id: string) { return this.project.compositions.findIndex((c) => c.id === id); }
+
+  // ---- commands (names mirror the OSC surface: play / pause / stop / goto / cue jumps / comp triggers) ----
+  play(id = this.state.current): OutEvent[] { this.state.current = id; const s = this.cs(id); s.playing = true; return [{ type: "transport", comp: id, what: "play" }]; }
+  pause(id = this.state.current): OutEvent[] { this.cs(id).playing = false; return [{ type: "transport", comp: id, what: "pause" }]; }
+  stop(id = this.state.current): OutEvent[] { const s = this.cs(id); s.playing = false; s.time = 0; s.cueStates = {}; s.loopRegion = undefined; s.at = undefined; return [{ type: "transport", comp: id, what: "stop" }]; }
+  stopAll(): OutEvent[] { return this.project.compositions.flatMap((c) => this.stop(c.id)); }
+  goto(t: number, id = this.state.current) { const c = this.comp(id), s = this.cs(id); s.time = Math.min(Math.max(0, t), c.duration); s.loopRegion = undefined; s.at = undefined; return this.sampleAll(id); }
+  gotoNormalized(p: number, id = this.state.current) { return this.goto(p * this.comp(id).duration, id); }
+  setCuesEnabled(on: boolean) { this.state.cuesEnabled = on; if (!on) for (const s of Object.values(this.state.comps)) s.loopRegion = undefined; }
+  resetCueStates(id = this.state.current) { this.cs(id).cueStates = {}; this.cs(id).loopRegion = undefined; }
+  private cueBy(id: string, key: { index?: number; name?: string }): Cue | undefined {
+    const cues = this.sortedCues(this.comp(id));
+    return key.index !== undefined ? cues[key.index - 1] : cues.find((c) => c.name === key.name); // index counts from 1
+  }
+  jumpToCue(key: { index?: number; name?: string }, id = this.state.current): OutEvent[] {
+    const c = this.cueBy(id, key); if (!c) return []; const s = this.cs(id);
+    s.time = c.t; s.loopRegion = undefined; s.cueStates[c.id] = { passes: 0 }; s.at = c.type === "stop" && c.repeat.mode === "once" ? c.id : undefined; // landing on a plain stop cue then play continues; marker/loop cues trigger
+    return this.sampleAll(id);
+  }
+  playCue(key: { index?: number; name?: string }, id = this.state.current): OutEvent[] { const e = this.jumpToCue(key, id); return [...e, ...this.play(id)]; }
+  nextCue(id = this.state.current): OutEvent[] { const s = this.cs(id); const n = this.sortedCues(this.comp(id)).find((c) => c.t > s.time + EPS); s.loopRegion = undefined; return n ? this.jumpToCue({ name: n.name }, id) : []; }
+  prevCue(id = this.state.current): OutEvent[] { const s = this.cs(id); const p = [...this.sortedCues(this.comp(id))].reverse().find((c) => c.t < s.time - EPS); s.loopRegion = undefined; return p ? this.jumpToCue({ name: p.name }, id) : this.goto(0, id); }
+  triggerComp(id: string): OutEvent[] { for (const c of this.project.compositions) if (c.id !== id) this.cs(c.id).playing = false; this.cs(id).time = 0; this.cs(id).cueStates = {}; this.cs(id).loopRegion = undefined; this.cs(id).at = undefined; return [{ type: "comp", comp: id, what: "started" }, ...this.play(id)]; }
+  triggerNextComp(): OutEvent[] { const i = this.index(this.state.current), n = this.project.compositions[i + 1]; return n ? this.triggerComp(n.id) : []; }
+  triggerPrevComp(): OutEvent[] { const i = this.index(this.state.current), n = this.project.compositions[i - 1]; return n ? this.triggerComp(n.id) : []; }
+  selectComp(id: string) { this.comp(id); this.state.current = id; }
+
+  /** Output values of every enabled track at the composition's current time (used after jumps and scrubbing). */
+  sampleAll(id: string): OutEvent[] {
+    const c = this.comp(id), t = this.cs(id).time, out: OutEvent[] = [];
+    for (const tr of c.tracks) if (tr.kind === "value" && tr.enabled) { const v = sampleValue(tr, t); if (v !== undefined) out.push({ type: "value", comp: id, track: tr.id, target: tr.target, value: v }); }
+    return out;
+  }
+
+  /** Advance every playing composition by dt seconds. */
+  advance(dt: number): OutEvent[] {
+    const out: OutEvent[] = [];
+    for (const c of this.project.compositions) { const s = this.cs(c.id); if (s.playing && dt > 0) this.advanceComp(c, s, dt, out); }
+    return out;
+  }
+
+  private emitRange(c: Composition, from: number, to: number, out: OutEvent[], inclusiveFrom: boolean) {
+    for (const tr of c.tracks) {
+      if (!tr.enabled || tr.kind !== "flag") continue;
+      for (const f of (tr as FlagTrack).flags) if ((inclusiveFrom ? f.t >= from - EPS : f.t > from + EPS) && f.t <= to + EPS) out.push({ type: "flag", comp: c.id, track: tr.id, target: tr.target, name: f.name, args: f.args ?? [] });
+    }
+  }
+  private emitValues(c: Composition, t: number, out: OutEvent[]) {
+    for (const tr of c.tracks) if (tr.kind === "value" && tr.enabled) { const v = sampleValue(tr, t); if (v !== undefined) out.push({ type: "value", comp: c.id, track: tr.id, target: tr.target, value: v }); }
+  }
+  private advanceComp(c: Composition, s: CompState, dt: number, out: OutEvent[]) {
+    let left = dt, guard = 0, fresh = true; // fresh: first step after (re)start, so flags exactly at the start time fire
+    while (left > EPS && s.playing && guard++ < 10000) {
+      const cues = this.state.cuesEnabled ? this.sortedCues(c) : [];
+      const end = c.loopRange ? Math.min(c.loopRange[1], c.duration) : c.duration;
+      let boundary = end, kind: "end" | "cue" | "loopend" = "end", cue: Cue | undefined;
+      if (s.loopRegion) { boundary = s.loopRegion.to; kind = "loopend"; }
+      else {
+        const q = cues.find((x) => x.t > s.time + EPS || (Math.abs(x.t - s.time) <= EPS && x.id !== s.at));
+        if (q && q.t <= end + EPS) { boundary = Math.max(q.t, s.time); kind = "cue"; cue = q; }
+      }
+      const step = Math.min(left, Math.max(0, boundary - s.time));
+      const from = s.time; s.time += step; left -= step;
+      if (step > 0) { this.emitRange(c, from, s.time, out, fresh && from <= EPS); this.emitValues(c, s.time, out); }
+      fresh = false;
+      if (s.time < boundary - EPS) break; // dt used up inside this segment
+      if (kind === "cue" && cue) { s.time = boundary; this.reachCue(c, s, cue, cues, out); continue; }
+      if (kind === "loopend" && s.loopRegion) {
+        const lr = s.loopRegion, q = c.cues.find((x) => x.id === lr.cue)!, st = (s.cueStates[q.id] ??= { passes: 0 });
+        st.passes++;
+        const more = q.repeat.mode === "infinite" || (q.repeat.mode === "loop" && st.passes < q.repeat.count);
+        if (more) { s.time = lr.from; out.push({ type: "cue", comp: c.id, cue: q.id, name: q.name, what: "looped" }); this.emitRange(c, lr.from, lr.from, out, true); this.emitValues(c, s.time, out); }
+        else { s.loopRegion = undefined; s.at = q.id; out.push({ type: "cue", comp: c.id, cue: q.id, name: q.name, what: "loop-end" }); if (q.type === "stop") { s.playing = false; out.push({ type: "cue", comp: c.id, cue: q.id, name: q.name, what: "stopped" }); } }
+        continue;
+      }
+      // reached the end of the composition (or the working range)
+      if (c.loopRange) { s.time = c.loopRange[0]; s.cueStates = {}; s.at = undefined; this.emitValues(c, s.time, out); continue; }
+      s.playing = false; s.cueStates = {}; s.at = undefined; out.push({ type: "comp", comp: c.id, what: "ended" });
+      const q = this.project.queue;
+      if (q.enabled) {
+        const i = this.index(c.id), wrap = i === this.project.compositions.length - 1, n = this.project.compositions[i + 1] ?? (q.loop ? this.project.compositions[0] : undefined);
+        if (n) { const ns = this.cs(n.id); ns.time = 0; ns.cueStates = {}; ns.loopRegion = undefined; ns.at = undefined; ns.playing = true; this.state.current = n.id; s.time = 0;
+          out.push({ type: "comp", comp: n.id, what: wrap ? "queue-restart" : "queue-next" }); this.emitValues(n, 0, out); }
+      }
+      break;
+    }
+  }
+  private reachCue(c: Composition, s: CompState, cue: Cue, cues: Cue[], out: OutEvent[]) {
+    s.at = cue.id;
+    out.push({ type: "cue", comp: c.id, cue: cue.id, name: cue.name, what: "reached" });
+    const next = cues.find((q) => q.t > cue.t + EPS), to = next ? next.t : c.duration;
+    if (cue.repeat.mode !== "once" && to > cue.t + EPS) {
+      const st = (s.cueStates[cue.id] ??= { passes: 0 });
+      if (cue.repeat.mode === "infinite" || st.passes < cue.repeat.count) { s.loopRegion = { cue: cue.id, from: cue.t, to }; return; }
+    }
+    if (cue.type === "stop") { s.playing = false; out.push({ type: "cue", comp: c.id, cue: cue.id, name: cue.name, what: "stopped" }); }
+  }
+}
