@@ -59,7 +59,7 @@ export function Library({ graph, registry, history, onChange, selection, onSelec
       <input data-testid="patch-name" placeholder={tr("名前", "Name")} value={pname} onChange={(e) => setPname(e.target.value)} style={fld} />
       <input placeholder={tr("説明・#タグ（任意）", "Note, #tags (optional)")} value={pnote} onChange={(e) => setPnote(e.target.value)} style={fld} />
       <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--nb-space-1)" }}>
-        <button data-testid="patch-save" disabled={sel.length === 0 || !pname.trim()} title={tr("選んだノード（グループ 1 つなら中身）を保存", "Save the selected nodes (a single group saves its inside)")} onClick={savePatch} style={{ ...mini, opacity: sel.length === 0 || !pname.trim() ? 0.5 : 1 }}>{tr("パッチ保存", "Save patch")}</button>
+        <button data-testid="patch-save" aria-disabled={sel.length === 0 || !pname.trim()} title={tr("選んだノード（グループ 1 つなら中身）を保存", "Save the selected nodes (a single group saves its inside)")} onClick={savePatch} style={{ ...mini, opacity: sel.length === 0 || !pname.trim() ? 0.5 : 1 }}>{tr("パッチ保存", "Save patch")}</button>
         <label style={{ ...mini, display: "inline-flex", alignItems: "center" }} title={tr("パッチのファイル（.nbpatch）を読み込む", "Import a patch file (.nbpatch)")}>{tr("読込", "Import")}<input type="file" accept=".nbpatch,.json" hidden onChange={(e) => { importMine(e.target.files?.[0]); e.target.value = ""; }} /></label></div>
     </div>
     {mine.map((p) => { const miss = missingTypes(p, (t) => registry.nodeTypes.has(t)); return <div key={p.id} data-testid="patch-row" draggable={renaming !== p.id} onDragStart={(ev) => { ev.dataTransfer.setData("application/x-nodebase-patch", JSON.stringify(patchAsExample(p))); ev.dataTransfer.effectAllowed = "copy"; }}
