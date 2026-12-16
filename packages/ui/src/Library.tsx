@@ -53,7 +53,7 @@ export function Library({ graph, registry, history, onChange, selection, onSelec
   const importMine = (f: File | undefined) => { if (!f) return; void f.text().then((t) => { try { const p = parsePatch(t); addPatch({ ...p, id: `p${Date.now().toString(36)}` }); onNotice?.(tr(`パッチ「${p.name}」を読み込みました`, `Imported patch "${p.name}"`)); } catch (e) { onNotice?.(String((e as Error).message)); } }); };
   const mini = { height: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", cursor: "pointer", color: "var(--nb-fg)", background: "transparent", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", whiteSpace: "nowrap", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", boxSizing: "border-box", fontSize: "var(--nb-font-body)" } as const;
   const fld = { boxSizing: "border-box", height: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", borderRadius: "var(--nb-radius-sm)", border: "var(--nb-border-w) solid var(--nb-line)", background: "var(--nb-bg)", color: "var(--nb-fg)", minWidth: 0 } as const;
-  const myPatches = <div data-testid="my-patches" key="mine" style={{ borderTop: "var(--nb-border-w) solid var(--nb-line)", padding: "var(--nb-space-2) var(--nb-space-3)" }}>
+  const myPatches = <div data-testid="my-patches" key="mine" style={{ borderBottom: "var(--nb-border-w) solid var(--nb-line)", padding: "var(--nb-space-2) var(--nb-space-3)" }}>
     <div style={{ fontWeight: 600, color: "var(--nb-muted)", fontSize: "var(--nb-font-body)" }}>My patches <span style={{ fontWeight: 400 }}>({mine.length}) · {tr("部品（ショー全体ではありません）", "parts, not whole shows")}</span></div>
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-1)", marginTop: "var(--nb-space-1)" }}>
       <input data-testid="patch-name" placeholder={tr("名前", "Name")} value={pname} onChange={(e) => setPname(e.target.value)} style={fld} />
@@ -82,11 +82,11 @@ export function Library({ graph, registry, history, onChange, selection, onSelec
           style={{ cursor: "pointer", fontSize: "var(--nb-font-section)", boxSizing: "border-box", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)", padding: "0 var(--nb-space-2)", borderRadius: "var(--nb-radius-lg)", border: `var(--nb-border-w) solid ${fam === f.id ? f.color : "var(--nb-line)"}`, background: fam === f.id ? f.color : "transparent", color: fam === f.id ? "var(--nb-on-band)" : "var(--nb-muted)" }}><span aria-hidden style={{ color: "inherit" }}>{f.icon}</span>{f.name}</span>)}
       </div>}
       <div style={{ overflow: "auto", flex: 1 }} role="tree">
+        {myPatches}
         {showFav && section("★ " + tr("お気に入り", "Favourites"), favs, "fav")}
         {!searching && showRecent && section(tr("最近使った", "Recent"), recent, "recent")}
         {tree.children.map((c) => folder(c, 0))}
         {shown.length === 0 && <div style={{ padding: 12, color: "var(--nb-muted)" }}>なし / none</div>}
-        {myPatches}
       </div>
       {tags.length > 0 && <div data-testid="tag-filter" style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: "var(--nb-space-2) var(--nb-space-3)", borderTop: "var(--nb-border-w) solid var(--nb-line)" }}>
         {tags.map((t) => <span key={t} role="checkbox" aria-checked={tag === t} tabIndex={0} onClick={() => setTag(tag === t ? null : t)} onKeyDown={(k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); setTag(tag === t ? null : t); } }}

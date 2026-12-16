@@ -241,7 +241,7 @@ await guard("undo-redo-buttons-drag-guide", async () => {
   await g.getByRole("button", { name: "閉じる / Close" }).click(); if (await g.getByTestId("start-guide").count()) fail("the guide did not close"); await g.close();
   const p = await open(1440, 900); await loadTG(p); const n0 = await nodeCount(p);
   // a click on a Library item must not add anything; the nodes come only by drag & drop (see below)
-  const item = p.getByTestId("library").getByRole("button").first(); const cvb = await p.getByTestId("node-canvas").boundingBox();
+  const item = p.getByTestId("library").locator("button[draggable]").first(); const cvb = await p.getByTestId("node-canvas").boundingBox();
   await item.click(); await p.waitForTimeout(150); await p.mouse.click(cvb.x + cvb.width * 0.3, cvb.y + cvb.height * 0.8); await p.waitForTimeout(150);
   if (await nodeCount(p) !== n0) fail(`a click on a Library item must not add a node: ${n0} → ${await nodeCount(p)}`);
   const drop = async (fx, fy) => { const dt = await p.evaluateHandle(() => new DataTransfer()); await item.dispatchEvent("dragstart", { dataTransfer: dt });
