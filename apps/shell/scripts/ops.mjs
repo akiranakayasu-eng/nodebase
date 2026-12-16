@@ -137,6 +137,23 @@ await guard("group-timeline", async () => {
   await p.close();
 });
 
+await guard("node-params", async () => {
+  // parameters drawn inside nodes: shown by default, editable, hideable from the Inspector, and nothing around them moves
+  const p = await open(1440, 900); await loadTG(p);
+  const rows = p.getByTestId("node-param"); const n0 = await rows.count(); if (n0 < 1) { fail("nodes should show their main parameters inside the node"); await p.close(); return; }
+  const host = p.locator("[data-node]:has([data-testid=node-param])").first(); const id = await host.getAttribute("data-node");
+  const b0 = await host.boundingBox(); const other = await p.locator("[data-node]").evaluateAll((els) => els.map((e) => [e.getAttribute("data-node"), Math.round(e.getBoundingClientRect().x), Math.round(e.getBoundingClientRect().y)].join()));
+  const input = host.getByTestId("node-param").first().locator("input").first(); const kind = await input.getAttribute("type");
+  if (kind === "number") { const v0 = await input.inputValue(); await input.fill(String(Number(v0) + 1)); await p.waitForTimeout(250); if ((await host.getByTestId("node-param").first().locator("input").first().inputValue()) === v0) fail("typing in a node's parameter field should change the value");
+    const b1 = await host.boundingBox(); if (Math.abs(b1.x - b0.x) > 1 || Math.abs(b1.y - b0.y) > 1 || Math.abs(b1.height - b0.height) > 1) fail("editing a value inside a node moved or resized the node");
+    await p.mouse.click(2, 2); await keys(p, "ControlOrMeta+z"); await p.waitForTimeout(250); if ((await host.getByTestId("node-param").first().locator("input").first().inputValue()) !== v0) fail("undo should put the value inside the node back"); }
+  const o2 = await p.locator("[data-node]").evaluateAll((els) => els.map((e) => [e.getAttribute("data-node"), Math.round(e.getBoundingClientRect().x), Math.round(e.getBoundingClientRect().y)].join())); if (o2.join("|") !== other.join("|")) fail("editing a value moved other nodes");
+  await click(p, id); await p.waitForTimeout(250); const pin = p.locator("[data-testid^=pin-][aria-pressed=true]").first();
+  if (!(await pin.count())) fail("the Inspector should mark the parameters shown on the node");
+  else { const before = await host.getByTestId("node-param").count(); await pin.click(); await p.waitForTimeout(250); const after = await p.locator(`[data-node="${id}"]`).getByTestId("node-param").count(); if (after !== before - 1) fail(`turning off "show on node" should hide one row (${before} → ${after})`); }
+  await p.close();
+});
+
 await guard("my-patches", async () => {
   const p = await open(1440, 900); await loadTG(p); await p.evaluate(() => localStorage.removeItem("nodebase-patches"));
   await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift");

@@ -1,6 +1,7 @@
 import { usePanelPref } from "./panelPrefs";
 import { familyId, familyLook } from "./nodeFamily";
 import { HelpSection } from "./HelpSection";
+import { pinnedParams, togglePin } from "./nodeParams";
 import { ContextMenu, type ContextItem } from "./ContextMenu";
 import { ToggleButton } from "./Controls";
 import { panelMin } from "./theme";
@@ -22,6 +23,7 @@ function ScrubLabel({ value, onCommit, min, max, children, full }: { full?: stri
     onPointerUp={(e) => { d.current = null; (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId); }}>{children}</span>;
 }
 /** One parameter row: name | value (fixed share, so numbers line up down the column) | key button | reset button. */
+const paramRowStyle: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(var(--nb-label-min), 1fr) minmax(var(--nb-field-min), var(--nb-field-max)) var(--nb-space-5) var(--nb-space-5) var(--nb-space-5) var(--nb-space-5)", alignItems: "center", fontVariantNumeric: "tabular-nums", columnGap: "var(--nb-space-2)", padding: "var(--nb-space-1) 0" };
 const rowStyle: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(var(--nb-label-min), 1fr) minmax(var(--nb-field-min), var(--nb-field-max)) var(--nb-space-5) var(--nb-space-5) var(--nb-space-5)", alignItems: "center", fontVariantNumeric: "tabular-nums", columnGap: "var(--nb-space-2)", padding: "var(--nb-space-1) 0" };
 const miniBtn: React.CSSProperties = { background: "none", border: "none", cursor: "pointer", padding: 0, minWidth: "var(--nb-ctl-h)", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", justifyContent: "center" };
 /** A parameter with both min and max shows its value as a bar (Blender style): the filled part is the share of the range. */
@@ -72,13 +74,15 @@ function NodeInspector({ node, graph, registry, history, onChange, getTime, plot
   const [query, setQuery] = useState(""); const [modifiedOnly, setModifiedOnly] = useState(false);
   const [collapsed, setCollapsed] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("nodebase-inspector-collapsed") ?? "[]") as string[]; } catch { return []; } });
   const saveCollapsed = (c: string[]) => { setCollapsed(c); try { localStorage.setItem("nodebase-inspector-collapsed", JSON.stringify(c)); } catch { /* private mode */ } };
+  const pins = pinnedParams(def, node.params).map((x) => x.name);
   const renderParam = (pd: ParamDef) => { const v = node.params[pd.name] ?? pd.default;
-        return <div key={pd.name} data-testid="param-row" style={rowStyle}>
+        return <div key={pd.name} data-testid="param-row" style={paramRowStyle}>
           {typeof v === "number" ? <ScrubLabel value={v} min={pd.min} max={pd.max} onCommit={(x) => { history.setParam(node.id, pd.name, x); onChange(); }} full={pd.unit ? `${pd.name} (${pd.unit})` : pd.name}>{pd.name}{pd.unit ? ` (${pd.unit})` : ""}</ScrubLabel> : <span title={pd.name} style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pd.name}{pd.unit ? ` (${pd.unit})` : ""}</span>}
           {typeof v === "number" ? <NumberField name={pd.unit ? `${pd.name} (${pd.unit})` : pd.name} value={v} min={pd.min} max={pd.max} onReset={() => { history.setParam(node.id, pd.name, pd.default); onChange(); }} onCommit={(x) => { history.setParam(node.id, pd.name, x); onChange(); }} /> : <span style={{ textAlign: "center" }}>{String(v)}</span>}
           {typeof v === "number" ? <button title="いまの時間にキーを打つ / add a key at the current time" data-testid={`key-${pd.name}`} onClick={() => { history.setKey(node.id, pd.name, [Math.round((getTime?.() ?? 0) * 100) / 100, v]); onChange(); }} style={{ ...miniBtn, color: node.tracks?.[pd.name] ? "var(--nb-accent)" : "var(--nb-muted)" }}>◆</button> : <span />}
           <button title="既定値に戻す / reset" onClick={() => { history.setParam(node.id, pd.name, pd.default); onChange(); }} style={{ ...miniBtn, color: "var(--nb-muted)" }}>↺</button>
           {typeof v === "number" || typeof v === "boolean" ? <button data-testid={`plot-${pd.name}`} aria-pressed={plotted?.includes(`${node.id}\t${pd.name}`) ?? false} title={tr("Timeline のグラフに出す／外す", "Show in / remove from the Timeline graph")} onClick={() => onTogglePlot?.(node.id, pd.name)} style={{ ...miniBtn, color: plotted?.includes(`${node.id}\t${pd.name}`) ? "var(--nb-accent)" : "var(--nb-muted)" }}>∿</button> : <span />}
+          {def && (typeof v === "number" || typeof v === "boolean") ? <button data-testid={`pin-${pd.name}`} aria-pressed={pins.includes(pd.name)} title={tr("ノードの中に表示する／しない", "Show / hide this on the node")} onClick={() => { togglePin(history, node.id, def, node.params, pd.name); onChange(); }} style={{ ...miniBtn, color: pins.includes(pd.name) ? "var(--nb-accent)" : "var(--nb-muted)" }}>▣</button> : <span />}
         </div>; };
   const q = query.trim().toLowerCase();
   const isModified = (pd: ParamDef) => JSON.stringify(node.params[pd.name] ?? pd.default) !== JSON.stringify(pd.default);

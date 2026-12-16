@@ -1,6 +1,8 @@
 import type { PortType } from "./types";
 export interface PortDef { name: string; type: PortType; default?: unknown }
 export interface ParamDef { name: string; default: unknown; min?: number; max?: number; unit?: string;
+  /** Shown inside the node by default (numbers and on/off switches only). If no param of a node is marked, its first two such params are shown. The user can change this per node in the Inspector. */
+  primary?: boolean;
   /** Optional section name in the Inspector (e.g. "Timing"). Params without one go to "General". The Inspector shows section headers only when a node has two or more sections. */
   group?: string }
 export interface EvalCtx {
