@@ -162,7 +162,7 @@ await guard("node-params", async () => {
 await guard("my-patches", async () => {
   const p = await open(1440, 900); await loadTG(p); await p.evaluate(() => localStorage.removeItem("nodebase-patches"));
   await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift");
-  await p.getByTestId("patch-name").fill("Pair"); await p.getByTestId("patch-save").click(); await p.waitForTimeout(200);
+  await p.getByTestId("lib-tab-patches").click(); await p.getByTestId("patch-name").fill("Pair"); await p.getByTestId("patch-save").click(); await p.waitForTimeout(200);
   if ((await p.getByTestId("patch-row").count()) !== 1) fail("saving the selection should add one row under My patches");
   else {
     const n0 = await nodeCount(p); await p.getByTestId("patch-row").getByRole("button", { name: /追加|Add/ }).first().click(); await p.waitForTimeout(250);

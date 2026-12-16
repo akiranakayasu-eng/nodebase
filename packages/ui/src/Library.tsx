@@ -13,7 +13,7 @@ export function Library({ graph, registry, history, onChange, selection, onSelec
   useLang();
   const [q, setQ] = useState(""); const [tag, setTag] = useState<string | null>(null); const [fam, setFam] = useState<string | null>(null);
   const showFav = usePanelPref("library", "favorites"), showRecent = usePanelPref("library", "recent");
-  const mine = patches.use(); const [pname, setPname] = useState<string>(""); const [pnote, setPnote] = useState<string>(""); const [renaming, setRenaming] = useState<string | null>(null);
+  const mine = patches.use(); const [pname, setPname] = useState<string>(""); const [pnote, setPnote] = useState<string>(""); const [renaming, setRenaming] = useState<string | null>(null); const [view, setView] = useState<"nodes" | "patches">("nodes");
   const favs = favorites.use(); const recent = recentStore.use(); const closed = closedFolders.use();
   const all = useMemo(() => catalog(graph, registry), [registry, graph.groups.length]);
   const tags = useMemo(() => [...new Set(all.flatMap((e) => e.tags))].sort(), [all]);
@@ -75,20 +75,23 @@ export function Library({ graph, registry, history, onChange, selection, onSelec
   </div>;
   return (
     <div data-testid="library" style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
-      <div style={{ padding: "var(--nb-space-3) var(--nb-space-3)", fontWeight: 700, color: "var(--nb-fg)" }}>ノード / Nodes</div>
+      <div role="tablist" style={{ display: "flex", flexWrap: "wrap", padding: "var(--nb-space-1) var(--nb-space-2) 0", gap: "var(--nb-space-1)" }}><button role="tab" aria-selected={view === "nodes"} data-testid="lib-tab-nodes" onClick={() => setView("nodes")} style={{ boxSizing: "border-box", height: "var(--nb-ctl-h)", padding: "0 var(--nb-space-3)", cursor: "pointer", font: "inherit", fontWeight: 700, color: view === "nodes" ? "var(--nb-fg)" : "var(--nb-muted)", background: "transparent", border: "none", borderBottom: `calc(var(--nb-border-w) * 2) solid ${view === "nodes" ? "var(--nb-accent)" : "transparent"}`, borderRadius: 0 }}>ノード / Nodes</button><button role="tab" aria-selected={view === "patches"} data-testid="lib-tab-patches" onClick={() => setView("patches")} style={{ boxSizing: "border-box", height: "var(--nb-ctl-h)", padding: "0 var(--nb-space-3)", cursor: "pointer", font: "inherit", fontWeight: 700, color: view === "patches" ? "var(--nb-fg)" : "var(--nb-muted)", background: "transparent", border: "none", borderBottom: `calc(var(--nb-border-w) * 2) solid ${view === "patches" ? "var(--nb-accent)" : "transparent"}`, borderRadius: 0 }}>{`My patches (${mine.length})`}</button></div>
+      {view === "nodes" && <>
       <input placeholder="種類を検索 / Filter" value={q} onChange={(e) => setQ(e.target.value)} style={{ boxSizing: "border-box", height: "var(--nb-ctl-h)", margin: "0 var(--nb-space-3) var(--nb-space-2)", padding: "0 var(--nb-space-2)", borderRadius: 6, border: "var(--nb-border-w) solid var(--nb-line)", background: "var(--nb-bg)", color: "var(--nb-fg)" }} />
       {families.length > 1 && <div data-testid="family-filter" style={{ display: "flex", flexWrap: "wrap", gap: "var(--nb-space-1)", padding: "0 var(--nb-space-3) var(--nb-space-2)" }}>
         {families.map((f) => <span key={f.id} role="checkbox" aria-checked={fam === f.id} tabIndex={0} title={tr(`${f.name} だけを表示`, `Show only ${f.name}`)} onClick={() => setFam(fam === f.id ? null : f.id)} onKeyDown={(k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); setFam(fam === f.id ? null : f.id); } }}
           style={{ cursor: "pointer", fontSize: "var(--nb-font-section)", boxSizing: "border-box", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)", padding: "0 var(--nb-space-2)", borderRadius: "var(--nb-radius-lg)", border: `var(--nb-border-w) solid ${fam === f.id ? f.color : "var(--nb-line)"}`, background: fam === f.id ? f.color : "transparent", color: fam === f.id ? "var(--nb-on-band)" : "var(--nb-muted)" }}><span aria-hidden style={{ color: "inherit" }}>{f.icon}</span>{f.name}</span>)}
       </div>}
+      </>}
       <div style={{ overflow: "auto", flex: 1 }} role="tree">
-        {myPatches}
+        {view === "patches" ? myPatches : <>
         {showFav && section("★ " + tr("お気に入り", "Favourites"), favs, "fav")}
         {!searching && showRecent && section(tr("最近使った", "Recent"), recent, "recent")}
         {tree.children.map((c) => folder(c, 0))}
         {shown.length === 0 && <div style={{ padding: 12, color: "var(--nb-muted)" }}>なし / none</div>}
+        </>}
       </div>
-      {tags.length > 0 && <div data-testid="tag-filter" style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: "var(--nb-space-2) var(--nb-space-3)", borderTop: "var(--nb-border-w) solid var(--nb-line)" }}>
+      {view === "nodes" && tags.length > 0 && <div data-testid="tag-filter" style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: "var(--nb-space-2) var(--nb-space-3)", borderTop: "var(--nb-border-w) solid var(--nb-line)" }}>
         {tags.map((t) => <span key={t} role="checkbox" aria-checked={tag === t} tabIndex={0} onClick={() => setTag(tag === t ? null : t)} onKeyDown={(k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); setTag(tag === t ? null : t); } }}
           style={{ cursor: "pointer", fontSize: "var(--nb-font-section)", boxSizing: "border-box", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-2)", borderRadius: 10, border: "var(--nb-border-w) solid var(--nb-line)", background: tag === t ? "var(--nb-accent)" : "transparent", color: tag === t ? "var(--nb-on-accent)" : "var(--nb-muted)" }}>#{t}</span>)}
       </div>}

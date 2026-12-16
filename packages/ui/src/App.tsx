@@ -7,7 +7,7 @@ import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from
 import { GROUP_PREFIX, runIOTick, createEngine, createHistory, createHost, saveGraph, expandGroups, expandGroupsEx, groupPorts, type Graph, type GroupDef, type HelpExample, type Registry, type HostEvent, type JobFn } from "../../core/src";
 import { DebugPanel, type DebugInfo } from "./DebugPanel";
 import { clear, type Selection } from "../../ui-model/src";
-import { insertExample } from "./HelpSection";
+import { HelpSection, insertExample } from "./HelpSection";
 import { RfCanvas as NodeEditor } from "./RfCanvas";
 import { Inspector } from "./Inspector";
 import type { AddFrom, Placing } from "./NodeCanvas";
@@ -210,7 +210,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   const sidePanels = panels.filter((p) => p.slot === "side" || p.slot === "bottom" || (p.slot === "own" && !layout));
   const ownPanels = layout ? panels.filter((p) => p.slot === "own") : [];
   const shortTitle = (t: string) => { const [ja, en] = t.split(" / "); return en ? tr(ja, en) : t; };
-  const sideTabs = [{ id: "inspector", label: "Inspector" }, { id: "debug", label: "Debug" }, ...sidePanels.map((p) => ({ id: `panel:${p.id}`, label: shortTitle(p.title) }))];
+  const sideTabs = [{ id: "inspector", label: "Inspector" }, { id: "help", label: "Help" }, { id: "debug", label: "Debug" }, ...sidePanels.map((p) => ({ id: `panel:${p.id}`, label: shortTitle(p.title) }))];
   const [sideTabRaw, setSideTabRaw] = useState<string>(() => { try { return localStorage.getItem("nodebase-side-tab") ?? "inspector"; } catch { return "inspector"; } });
   const sideTab = sideTabs.some((t) => t.id === sideTabRaw) ? sideTabRaw : "inspector";
   const chooseSideTab = (id: string) => { setSideTabRaw(id); try { localStorage.setItem("nodebase-side-tab", id); } catch { /* private mode */ } };
@@ -238,6 +238,11 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
       {/* every pane stays mounted (state and plugin panels survive a tab switch); only the chosen one is shown */}
       <div role="tabpanel" style={{ display: sideTab === "inspector" ? "block" : "none" }}>
         <Inspector onSelect={(ids) => setSelection(new Set(ids) as typeof selection)} getTime={() => engRef.current?.time ?? 0} graph={graph} registry={registry} history={history} selectedId={selId} selectedIds={[...selection]} plotted={plotted} onTogglePlot={togglePlot} onChange={force} />
+      </div>
+      <div role="tabpanel" style={{ display: sideTab === "help" ? "block" : "none" }}>
+        {sideTab === "help" && (selNode && registry.nodeTypes.get(selNode.type)?.help
+          ? <HelpSection type={selNode.type} graph={graph} registry={registry} history={history} onChange={force} onSelect={(ids) => setSelection(new Set(ids) as typeof selection)} />
+          : <div data-testid="help-empty" style={{ padding: "var(--nb-space-3)", color: "var(--nb-muted)" }}>{selNode ? tr("このノードにはまだ説明がありません", "No help for this node yet") : tr("ノードを選ぶと、説明と使用例が出ます", "Select a node to see its help and examples")}</div>)}
       </div>
       <div role="tabpanel" style={{ display: sideTab === "debug" ? "block" : "none" }}>
         {error && <div data-testid="engine-error" style={{ color: "var(--nb-warn)", padding: 8 }}>{error}</div>}

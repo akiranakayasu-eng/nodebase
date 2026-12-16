@@ -48,6 +48,7 @@ interface UserFrameData extends Record<string, unknown> { label: string; onResiz
 const nodeH = (d: { ins: unknown[]; outs: unknown[]; pins?: unknown[] }) => HEADER_H + Math.max(d.ins.length, d.outs.length, 1) * PORT_GAP + 8 + (d.pins?.length ? d.pins.length * PARAM_ROW_H + 4 : 0);
 
 const NbNode = memo(function NbNode({ id, data, selected }: NodeProps) {
+  useLang(); // the drag hint on a parameter label follows the language
   const d = data as NbData; const h = nodeH(d);
   return (
     <div className="nb-node" data-node={id} style={{ width: NODE_WIDTH, height: h, boxSizing: "border-box", position: "relative", background: "var(--nb-node)", color: "var(--nb-fg)", borderRadius: 6, opacity: d.muted ? 0.5 : 1,
