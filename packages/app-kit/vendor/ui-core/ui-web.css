@@ -133,7 +133,8 @@
   flex-wrap: nowrap;
   align-items: center;
   gap: var(--uw-gap);
-  min-block-size: var(--uw-header-h);
+  box-sizing: border-box;
+  block-size: calc(var(--uw-header-h) + 1px); /* every tab row is the same height, border included (~25px) */
   padding: 0 var(--uw-pad);
   background: var(--uw-toolbar);
   border-block-end: 1px solid var(--uw-border);
@@ -206,7 +207,7 @@
   justify-content: center;
   gap: 0.25rem;
   min-inline-size: 1.25rem; /* narrow areas: the row must fit in 153px */
-  block-size: calc(var(--uw-tab-btn) - 2px); /* + the 1px borders = the tab-row button height */
+  block-size: var(--uw-tab-btn);
   padding: 0 0.25rem;
   border: 1px solid transparent;
   border-radius: var(--uw-radius-sm);
@@ -525,15 +526,7 @@
 /* language: English is the default; data-uw-lang="ja" shows Japanese only, "both" shows both (set on any ancestor; the renderer sets it on its root) */
 [data-uw-lang='en'] .uw-ja, [data-uw-lang='ja'] .uw-en { display: none; }
 
-/* Always-visible fold button at the start of each panel header */
-.uw-fold { box-sizing: border-box; flex: 0 0 auto; inline-size: var(--uw-tab-btn); block-size: var(--uw-tab-btn); padding: 0; display: inline-grid; place-items: center; background: transparent; border: 1px solid transparent; color: var(--uw-text-dim); cursor: pointer; border-radius: var(--uw-radius); }
-.uw-fold:hover { background: var(--uw-control-hover); color: var(--uw-text); }
-.uw-fold:active { background: var(--uw-pressed); }
 .uw-more-btn:active { background: var(--uw-pressed); }
-.uw-fold:focus-visible { outline: 2px solid var(--uw-accent, currentColor); outline-offset: -2px; }
-.uw-collapse.uw-fold .uw-ja, .uw-collapse.uw-fold .uw-en { display: none; }
-/* Narrow areas keep the fold command in the ⋯ menu only, so the tab row has room (class set by render.js) */
-.uw-area.uw-narrow .uw-fold { display: none; }
 
 /* ---------- the three small controls (controls.js, rule BTN2): action = raised, toggle = accent fill + lit dot, choice = raised + ▾ ---------- */
 .uw-ctl { font: inherit; color: var(--uw-text); display: inline-flex; align-items: center; gap: 0.25rem; min-block-size: max(1.5rem, 24px); padding: 0 0.5rem; border: 1px solid transparent; border-radius: var(--uw-radius-sm); white-space: nowrap; cursor: pointer; }
@@ -568,7 +561,6 @@
 .uw-area[data-fold='v'] .uw-tab { align-self: auto; min-inline-size: 0; padding: 0.5rem 0; writing-mode: vertical-rl; }
 .uw-area[data-fold='v'] .uw-tab.active::after { display: none; }
 .uw-area[data-fold='v'] .uw-controls, .uw-area[data-fold='v'] .uw-pa-inline { display: none; }
-.uw-area.uw-narrow[data-fold='v'] .uw-fold { display: inline-grid; }
 .uw-area[data-fold='v'] .uw-more { display: none; }
 /* a folded row (above / below another area) is the same strip as a folded column: the whole strip is clickable (the actions and the ⋯ menu stay, so a folded panel keeps its menu) */
 .uw-area[data-collapsed='true'][data-fold='h'] { cursor: pointer; }
