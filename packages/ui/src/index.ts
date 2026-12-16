@@ -13,6 +13,7 @@ export * from "./clipboard";
 export * from "./i18n";
 export * from "./viewPrefs";
 export * from "./canvasActions";
+export * from "./headerActions";
 export * from "./autolayout";
 export * from "./nodeCatalog";
 export * from "./panelPrefs";

@@ -15,8 +15,8 @@ export function TopBar({ onUndo, onRedo, extra, host, mode, onSave, onOpen, runn
   useLang();
   const btn = { boxSizing: "border-box", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-3)", color: "var(--nb-fg)", background: "transparent", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer", whiteSpace: "nowrap" } as const;
   return (
-    <div className="nb-topbar" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", padding: 8, background: "var(--nb-panel)", borderBottom: "var(--nb-border-w) solid var(--nb-line)" }}>
-      <style>{`@media (max-width:${layoutPx.narrow}px){.nb-topbar .nb-en{display:none}}`}</style>
+    <div className="nb-topbar" style={{ display: "flex", flexWrap: "nowrap", overflowX: "auto", gap: 8, alignItems: "center", padding: 8, background: "var(--nb-panel)", borderBottom: "var(--nb-border-w) solid var(--nb-line)" }}>
+      <style>{`@media (max-width:${layoutPx.narrow}px){.nb-topbar .nb-en{display:none}}.nb-topbar>*{flex-shrink:0}.nb-topbar>[data-danger]{position:sticky;right:0}`}</style>
       <span data-testid="brand" style={{ display: "inline-flex", alignItems: "center", gap: "var(--nb-space-2)", whiteSpace: "nowrap" }}><b>nodebase</b></span>
       {modes.map((m) => <button key={m.id} title={m.tip} aria-pressed={mode === m.id} onClick={() => host.send({ type: "setMode", mode: m.id })}
         style={{ whiteSpace: "nowrap", boxSizing: "border-box", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-3)", color: mode === m.id ? "var(--nb-on-accent)" : "var(--nb-fg)", background: mode === m.id ? "var(--nb-accent)" : "transparent", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{m.label}</button>)}

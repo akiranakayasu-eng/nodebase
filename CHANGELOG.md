@@ -1,5 +1,9 @@
 # Changelog
 
+## ui / app-kit 0.4.0 (2026-12-16) — additive
+- 日本語: 上のメニュー（TopBar）を ui-core の部品「Header」にした。他のパネルと同じく畳める（帯になり、帯のどこをクリックしても開く）・動かせる・ドッキングできる。1 つだけで閉じられない。畳んだままでも「すべて止める」はタブ行の ■ から押せ、狭いときは赤いボタンが右端に残る。保存済みの配置には自動で上に足される。`AppSlots.header`、`layout` に `headerPanel: true`。基準 HDR1 を追加、FOLD1・PREF1 は Header 分の番号ずれを直した。
+- 移行 / Migration: 不要（互換あり）/ none. English: the top bar is now a ui-core panel "Header": it folds into a strip (opens on a click anywhere), moves and docks like the others; exactly one, not closable. Stop all stays reachable when folded (■ in the tab row; the red button stays at the right edge when narrow). Saved layouts get it wrapped on top automatically. `AppSlots.header`, `headerPanel: true` on `layout`. Criterion HDR1 added; FOLD1 / PREF1 indices adjusted for the extra area.
+
 ## app-kit 0.3.3 (2026-12-16) — vendor only
 - 日本語: ui-core 0.19.0 を取り込み。横に畳んだパネル（Timeline など上下に並ぶもの）も、縦に畳んだ帯と同じ扱い: 帯のどこをクリックしても 1 クリックで開く、カーソルは押せる形、タイトルは先頭。基準 FOLD2 を縦・横の両方に広げた。
 - 移行 / Migration: 不要 / none. English: ui-core 0.19.0 vendored; a panel folded in a row (Timeline etc.) now behaves like one folded in a column (opens on a click anywhere on the strip, pointer cursor, title at the front); criterion FOLD2 covers both.

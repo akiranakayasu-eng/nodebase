@@ -12,6 +12,7 @@ import { RfCanvas as NodeEditor } from "./RfCanvas";
 import { Inspector } from "./Inspector";
 import type { AddFrom, Placing } from "./NodeCanvas";
 import { TopBar } from "./TopBar";
+import { STOP_ALL_EVENT } from "./headerActions";
 import { AddNodeMenu, placeNode } from "./AddNodeMenu";
 import { ContextMenu, type ContextItem, type ContextTarget } from "./ContextMenu";
 export type { ContextItem, ContextTarget } from "./ContextMenu";
@@ -26,7 +27,7 @@ export interface AppProps {
   engine?: { setParam(id: string, k: string, v: unknown): void; output(id: string, port: string): unknown };
   theme?: ThemeName;
   /** Optional host layout. Receives the four main parts as ReactNodes (library, canvas, inspector, scope) and arranges them; the default is the built-in 4-panel layout. */
-  layout?: (slots: AppSlots) => ReactNode;
+  layout?: ((slots: AppSlots) => ReactNode) & { headerPanel?: boolean };
   /** Optional extra controls shown in the top bar (the host app decides what). */
   toolbarExtra?: ReactNode;
   /** Optional: items the app adds to the right-click menu (the base shows the common ones). */
@@ -38,7 +39,7 @@ export interface AppProps {
 }
 /** A plugin panel with `slot: "own"`: the host layout gives it its own area (tabs, drag, collapse like the four main parts). `node` fills the area. */
 export interface OwnPanelSlot { id: string; title: string; icon?: string; minSize?: { w: number; h: number }; node: ReactNode }
-export interface AppSlots { library: ReactNode; canvas: ReactNode; inspector: ReactNode; scope: ReactNode; own?: OwnPanelSlot[] }
+export interface AppSlots { library: ReactNode; canvas: ReactNode; inspector: ReactNode; scope: ReactNode; /** The top bar as a panel (only given to a layout that has a header panel). */ header?: ReactNode; own?: OwnPanelSlot[] }
 
 /** Whole editor: top bar, node canvas, inspector, and the registered panels (slot "side" or "bottom": both are listed under the inspector, so a plugin panel is always reachable). */
 export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo }: AppProps) {
@@ -253,6 +254,10 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
     own: ownPanels.map((p) => ({ id: p.id, title: p.title, icon: p.icon, minSize: p.minSize, node: <div key={p.id} data-testid={`own-panel-${p.id}`} ref={(el) => attachSide(p.id, el)} style={{ position: "absolute", inset: 0, overflow: "auto" }} /> })),
     scope: <Scope selectedCount={multiNodes.length} rows={rowNodes.map((n) => ({ id: n.id, label: `${n.id}.${firstOut(n) ?? ""}`, values: scopesRef.current.get(n.id)?.buf ?? [], extra: extraFor(n.id), onMoveKey: (name: string, i: number, t: number) => { history.moveKey(n.id, name, i, t); force(); }, onSetParam: (name: string, v: unknown) => { history.setParam(n.id, name, v); force(); }, params: (registry.nodeTypes.get(n.type)?.params ?? []).map((pd) => ({ name: pd.name, value: n.params[pd.name] ?? pd.default, keys: n.tracks?.[pd.name] })) }))} fill={!!layout} wide={wideRef.current.rows} extra={selId ? extraFor(selId) : []} values={scopeRef.current.buf} label={selId && selOut ? `${selId}.${selOut}` : ""} info={info} onMoveKey={(name, i, t) => { if (selNode) { history.moveKey(selNode.id, name, i, t); force(); } }} onSetParam={(name, v) => { if (selNode) { history.setParam(selNode.id, name, v); force(); } }} params={selNode ? (registry.nodeTypes.get(selNode.type)?.params ?? []).map((pd) => ({ name: pd.name, value: selNode.params[pd.name] ?? pd.default, keys: selNode.tracks?.[pd.name] })) : []} />,
   };
+  // With a ui-core layout that has a header panel (makeLayout sets `headerPanel`), the top bar is that panel: it folds, moves and docks like the others.
+  useEffect(() => { const f = () => { host.send({ type: "stopAll" }); setRunning(false); }; window.addEventListener(STOP_ALL_EVENT, f); return () => window.removeEventListener(STOP_ALL_EVENT, f); }, [host]);
+  const headerInLayout = Boolean(layout && (layout as { headerPanel?: boolean }).headerPanel);
+  const topBar = <TopBar onUndo={() => doUndo(false)} onRedo={() => doUndo(true)} extra={toolbarExtra} onStopAll={() => setRunning(false)} onGroup={() => doGroup()} canGroup={selection.size > 0} onUngroup={() => doUngroup()} canUngroup={canUngroup} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph).then((ok) => { if (ok) { savedRef.current = sig(); say("保存しました / Saved"); } })} onOpen={async () => { try { const g = await openFromFile(); if (g) { if (sig() !== savedRef.current) setPendingOpen(g); else applyOpened(g); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} />;
   return (
     <HostInfoContext.Provider value={{ registry, graph }}>
     <div className="nb-app" style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif", fontSize: "var(--nb-font-body)" } as React.CSSProperties}>
@@ -286,8 +291,8 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
             <button data-testid="replace-confirm" onClick={() => applyOpened(pendingOpen)} style={{ padding: "var(--nb-space-2) var(--nb-space-3)", cursor: "pointer", color: "var(--nb-warn)" }}>{tr("置き換える", "Replace")}</button>
           </div></div></div>}
       {openError && <div data-testid="open-error" role="alert" style={{ ...card, padding: "var(--nb-space-2) var(--nb-space-3)", color: "var(--nb-warn)", flexShrink: 0 }}>ファイルを開けませんでした / Could not open the file: {openError} <button onClick={() => setOpenError(null)} style={{ marginLeft: 8, background: "none", border: "var(--nb-border-w) solid var(--nb-line)", color: "var(--nb-fg)", borderRadius: 6, cursor: "pointer" }}>×</button></div>}
-      <div style={card}><TopBar onUndo={() => doUndo(false)} onRedo={() => doUndo(true)} extra={toolbarExtra} onStopAll={() => setRunning(false)} onGroup={() => doGroup()} canGroup={selection.size > 0} onUngroup={() => doUngroup()} canUngroup={canUngroup} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph).then((ok) => { if (ok) { savedRef.current = sig(); say("保存しました / Saved"); } })} onOpen={async () => { try { const g = await openFromFile(); if (g) { if (sig() !== savedRef.current) setPendingOpen(g); else applyOpened(g); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} /></div>
-      {layout ? <div style={{ flex: 1, minHeight: 0, position: "relative" }}>{layout(slots)}</div> : <>
+      {!headerInLayout && <div style={card}>{topBar}</div>}
+      {layout ? <div style={{ flex: 1, minHeight: 0, position: "relative" }}>{layout({ ...slots, header: topBar })}</div> : <>
         <div style={{ display: "flex", gap: 8, flex: 1, minHeight: 0 }}>
           <div style={{ ...card, width: 220 }}>{slots.library}</div>
           <div style={{ ...card, flex: 1, minWidth: 0, position: "relative" }}>{slots.canvas}</div>
