@@ -12,7 +12,8 @@ import "@xyflow/react/dist/style.css";
 import { groupPorts, connectProblem, GROUP_PREFIX, type Graph, type GroupDef } from "../../core/src";
 import { familyId, familyLook } from "./nodeFamily";
 import type { NodeCanvasProps, AddFrom } from "./NodeCanvas";
-import { HEADER_H, NODE_WIDTH, PORT_GAP, PORT_R } from "../../ui-model/src";
+import { HEADER_H, NODE_WIDTH, PORT_GAP, PORT_R, PARAM_ROW_H } from "../../ui-model/src";
+import { pinnedParams } from "./nodeParams";
 import { portColor, layoutPx } from "./theme";
 import { useViewPrefs, getViewPrefs, setViewPrefs, visibleGap } from "./viewPrefs";
 import { autoLayout } from "./autolayout";
@@ -37,12 +38,13 @@ export interface RfCanvasProps extends NodeCanvasProps {
   onDropPatch?(json: string, at: [number, number]): void;
 }
 
+interface PinV { name: string; value: number | boolean; min?: number; max?: number }
 interface PortV { name: string; color: string }
-interface NbData extends Record<string, unknown> { type: string; ins: PortV[]; outs: PortV[]; headerColor?: string; family?: { name: string; icon: string }; group?: { count: number }; missing: boolean; muted?: boolean }
+interface NbData extends Record<string, unknown> { type: string; ins: PortV[]; outs: PortV[]; headerColor?: string; family?: { name: string; icon: string }; group?: { count: number }; pins?: PinV[]; onParam?(id: string, name: string, v: number | boolean): void; missing: boolean; muted?: boolean }
 interface FrameData extends Record<string, unknown> { label: string; color?: string }
 interface UserFrameData extends Record<string, unknown> { label: string; onResize(id: string, w: number, h: number): void }
 
-const nodeH = (d: { ins: unknown[]; outs: unknown[] }) => HEADER_H + Math.max(d.ins.length, d.outs.length, 1) * PORT_GAP + 8;
+const nodeH = (d: { ins: unknown[]; outs: unknown[]; pins?: unknown[] }) => HEADER_H + Math.max(d.ins.length, d.outs.length, 1) * PORT_GAP + 8 + (d.pins?.length ? d.pins.length * PARAM_ROW_H + 4 : 0);
 
 const NbNode = memo(function NbNode({ id, data, selected }: NodeProps) {
   const d = data as NbData; const h = nodeH(d);
@@ -54,6 +56,12 @@ const NbNode = memo(function NbNode({ id, data, selected }: NodeProps) {
       <div className="nb-head" style={{ height: HEADER_H - 3, lineHeight: `${HEADER_H - 3}px`, padding: "0 var(--nb-space-3)", fontSize: "var(--nb-font-body)", fontWeight: 600, background: d.headerColor, color: d.headerColor ? "var(--nb-on-band)" : undefined, borderRadius: "var(--nb-radius-sm) var(--nb-radius-sm) 0 0", whiteSpace: "nowrap", overflow: "hidden", display: "flex", alignItems: "center", gap: "var(--nb-space-1)" }} title={d.family ? `${d.family.name} · ${d.type}` : d.type}>{d.missing ? "⚠ " : ""}{d.muted ? "⏸ " : ""}{d.family && <span aria-hidden data-testid="family-icon" style={{ opacity: 0.95 }}>{d.family.icon}</span>}<span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{d.type}</span>{d.group && <span data-testid="group-badge" style={{ marginLeft: "auto", fontSize: "var(--nb-font-small)", background: "rgb(0 0 0 / .3)", borderRadius: "var(--nb-radius-lg)", padding: "0 var(--nb-space-2)" }}>⊞ {d.group.count}</span>}</div>
       {d.ins.map((p, i) => <span key={"il" + p.name} style={{ position: "absolute", left: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: "var(--nb-font-section)", color: "var(--nb-muted)" }}>{p.name}</span>)}
       {d.outs.map((p, i) => <span key={"ol" + p.name} style={{ position: "absolute", right: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: "var(--nb-font-section)", color: "var(--nb-muted)" }}>{p.name}</span>)}
+      {d.pins?.map((q, i) => <div key={"pm" + q.name} data-testid="node-param" className="nodrag nowheel" style={{ position: "absolute", left: 8, right: 8, top: HEADER_H + Math.max(d.ins.length, d.outs.length, 1) * PORT_GAP + 4 + i * PARAM_ROW_H, height: PARAM_ROW_H, display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.2fr)", columnGap: "var(--nb-space-2)", alignItems: "center", fontSize: "var(--nb-font-small)" }}>
+        <span title={q.name} style={{ color: "var(--nb-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{q.name}</span>
+        {typeof q.value === "boolean" ? <input type="checkbox" aria-label={q.name} checked={q.value} onChange={(e) => d.onParam?.(id, q.name, e.target.checked)} style={{ justifySelf: "end", margin: 0 }} />
+          : <input type="number" aria-label={q.name} value={q.value} min={q.min} max={q.max} step={Math.abs(q.value) >= 10 ? 1 : 0.1} onChange={(e) => { const v = Number(e.target.value); if (e.target.value !== "" && Number.isFinite(v)) d.onParam?.(id, q.name, v); }}
+            style={{ boxSizing: "border-box", width: "100%", minWidth: 0, height: "calc(100% - var(--nb-space-1))", padding: "0 var(--nb-space-1)", textAlign: "right", fontVariantNumeric: "tabular-nums", fontSize: "inherit", color: "var(--nb-fg)", background: "var(--nb-bg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)" }} />}
+      </div>)}
       {d.ins.map((p, i) => <Handle key={"i" + p.name} type="target" id={p.name} position={Position.Left} style={{ top: HEADER_H + PORT_GAP * (i + 0.5), width: PORT_R * 2, height: PORT_R * 2, background: p.color, border: "none" }} />)}
       {d.outs.map((p, i) => <Handle key={"o" + p.name} type="source" id={p.name} position={Position.Right} style={{ top: HEADER_H + PORT_GAP * (i + 0.5), width: PORT_R * 2, height: PORT_R * 2, background: p.color, border: "none" }} />)}
     </div>
@@ -110,6 +118,7 @@ export function RfCanvas(p: RfCanvasProps) {
   const edgeById = useRef(new Map<string, { from: [string, string]; to: [string, string] }>());
 
   const cacheGraph = useRef(p.graph);
+  const onParamCb = useRef((id: string, name: string, v: number | boolean) => { const { history, onChange } = pr.current; history.setParam(id, name, v); onChange(); }).current;
   const nodes = useMemo(() => {
     const out: Node[] = []; const seen = new Set<string>(); const c = cache.current; if (cacheGraph.current !== p.graph) { c.clear(); cacheGraph.current = p.graph; } // another level (inside a group): same ids, other nodes
     const pl = p.plugin;
@@ -119,6 +128,8 @@ export function RfCanvas(p: RfCanvasProps) {
       const outs = def ? def.outputs(n.params) : gp ? gp.outputs.map((name) => ({ name, type: "bundle" })) : [];
       const sel = p.selection.has(n.id);
       const muted = n.params["$mute"] === true; const sig = (muted ? "M" : "") + n.type + "|" + ins.map((x) => x.name + x.type).join(",") + "|" + outs.map((x) => x.name + x.type).join(",");
+      const pins: PinV[] = pinnedParams(def, n.params).map((pd) => ({ name: pd.name, value: (n.params[pd.name] ?? pd.default) as number | boolean, min: pd.min, max: pd.max }));
+      const sigP = sig + "|P" + JSON.stringify(pins);
       const hit = c.get(n.id); seen.add(n.id);
       if (n.type === "std.frame") {
         const w = Number(n.params.width ?? 320), h = Number(n.params.height ?? 200);
@@ -126,12 +137,12 @@ export function RfCanvas(p: RfCanvasProps) {
         const fnode: Node = { id: n.id, type: "userframe", position: { x: n.pos[0], y: n.pos[1] }, selected: sel, zIndex: -1, style: { width: w, height: h }, data: { label: String(n.params.label ?? "Frame"), onResize: (id: string, nw: number, nh: number) => { const { history, onChange } = pr.current; history.batch("resizeFrame", () => { history.setParam(id, "width", nw); history.setParam(id, "height", nh); }); onChange(); } } as UserFrameData };
         c.set(n.id, { x: n.pos[0], y: n.pos[1], sel, sig: fsig, node: fnode }); out.push(fnode); continue;
       }
-      if (hit && hit.x === n.pos[0] && hit.y === n.pos[1] && hit.sel === sel && hit.sig === sig) { out.push(hit.node); continue; }
+      if (hit && hit.x === n.pos[0] && hit.y === n.pos[1] && hit.sel === sel && hit.sig === sigP) { out.push(hit.node); continue; }
       const fam = familyLook(p.registry, familyId(def, n.type));
       const colorOf = (side: "in" | "out", q: { name: string; type: string }) => pl?.portColor?.({ id: n.id, type: n.type }, side, q) ?? portColor[q.type] ?? portColor.bundle;
-      const data: NbData = { type: n.type, ins: ins.map((q) => ({ name: q.name, color: colorOf("in", q) })), outs: outs.map((q) => ({ name: q.name, color: colorOf("out", q) })), headerColor: pl?.nodeColor?.(n.type) ?? fam.color, family: { name: fam.name, icon: fam.icon }, ...(gp ? { group: { count: ((p.graph.groups as GroupDef[]).find((g) => `${GROUP_PREFIX}${g.id}` === n.type)?.nodes.length ?? 0) } } : {}), missing: !def && !gp, muted };
+      const data: NbData = { type: n.type, ins: ins.map((q) => ({ name: q.name, color: colorOf("in", q) })), outs: outs.map((q) => ({ name: q.name, color: colorOf("out", q) })), headerColor: pl?.nodeColor?.(n.type) ?? fam.color, family: { name: fam.name, icon: fam.icon }, pins, onParam: onParamCb, ...(gp ? { group: { count: ((p.graph.groups as GroupDef[]).find((g) => `${GROUP_PREFIX}${g.id}` === n.type)?.nodes.length ?? 0) } } : {}), missing: !def && !gp, muted };
       const node: Node = { id: n.id, type: "nb", position: { x: n.pos[0], y: n.pos[1] }, selected: sel, data, initialWidth: NODE_WIDTH, initialHeight: nodeH(data) };
-      c.set(n.id, { x: n.pos[0], y: n.pos[1], sel, sig, node }); out.push(node);
+      c.set(n.id, { x: n.pos[0], y: n.pos[1], sel, sig: sigP, node }); out.push(node);
     }
     if (c.size > seen.size) for (const k of [...c.keys()]) if (!seen.has(k)) c.delete(k);
     const frames = pl?.frames?.(p.graph) ?? [];
