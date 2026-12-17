@@ -96,7 +96,7 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ownKey]);
   useEffect(() => {
-    let dead = false; let ro: ResizeObserver | undefined; let mo: MutationObserver | undefined; let narrow = false; let saved: any = null; let r: { destroy(): void; setLayout(l: unknown): void } | undefined; let tooNew = false;
+    let dead = false; let ro: ResizeObserver | undefined; let mo: MutationObserver | undefined; let hro: ResizeObserver | undefined; let narrow = false; let saved: any = null; let r: { destroy(): void; setLayout(l: unknown): void } | undefined; let tooNew = false;
     // ui-core's autosave: the arrangement survives a reload even before any file is saved (a layout stored in the opened file wins).
     const auto = createAutosave({ storage: (() => { try { return window.localStorage; } catch { return null; } })(), key: `nodebase.layout.${APP_ID}` });
     const reset = () => { if (!r) return; const s = withHeader(core.loadLayout({ input: standard, registry: toUiCoreRegistry(panels, REG), standard }).layout, root.current?.clientHeight ?? 800); tooNew = false; saved = s; r.setLayout(narrow ? narrowLayout(s, root.current?.clientHeight ?? 800) : s); saveLayout(graph, APP_ID, s); auto.save(s); };
@@ -121,16 +121,17 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
         };
         // The Header (a fixed top strip) must show all its rows: when its buttons wrap to more rows (a bigger UI size, a narrower window, extra buttons)
         // and the strip is too low, make the strip taller (never shorter; the user's own drag is not undone).
-        let raf = 0;
+        let raf = 0; let watched: HTMLElement | null = null;
         const growHeader = () => {
           raf = 0; if (narrow || dead) return;
           const lay = (rr as any).layout, rt = lay?.root;
           if (!rt || rt.axis !== "v" || rt.a?.axis || !rt.a?.tabs?.every((t: any) => t.kind === "header") || rt.a.collapsed) return;
-          const area = el.querySelector('.uw-area[data-path="a"]') as HTMLElement | null, body = area?.querySelector(".uw-body") as HTMLElement | null, box = (Array.from(body?.querySelectorAll("div") ?? []) as HTMLElement[]).find((d) => getComputedStyle(d).overflowY === "auto") ?? null;
-          if (!area || !body || !box) return;
-          const need = box.scrollHeight + (area.getBoundingClientRect().height - body.clientHeight), total = el.clientHeight;
-          if (!total || need <= area.getBoundingClientRect().height + 1) return;
-          const ratio = Math.min(0.45, need / total); if (ratio <= rt.ratio + 0.001) return;
+          const area = el.querySelector('.uw-area[data-path="a"]') as HTMLElement | null, body = area?.querySelector(".uw-body") as HTMLElement | null, bar = body?.querySelector(".nb-topbar") as HTMLElement | null;
+          if (!area || !body || !bar) return;
+          if (watched !== bar) { watched = bar; hro?.disconnect(); hro = new ResizeObserver(sched); hro.observe(bar); }
+          const have = area.getBoundingClientRect().height, need = bar.getBoundingClientRect().height + (have - body.clientHeight), total = el.clientHeight;
+          if (!total || Math.abs(need - have) <= 1.5) return;
+          const ratio = Math.min(0.45, need / total); if (Math.abs(ratio - rt.ratio) < 0.001) return;
           const next = { ...lay, root: { ...rt, ratio } }; saved = next; rr.setLayout(next);
         };
         const sched = () => { if (!raf) raf = requestAnimationFrame(growHeader); };
@@ -138,7 +139,7 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
         mo = new MutationObserver(sched); mo.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
       } catch (e) { setFailed(String(e)); }
     })();
-    return () => { dead = true; ro?.disconnect(); mo?.disconnect(); rend.current = null; window.removeEventListener(RESET_EVENT, reset); window.removeEventListener("nodebase:graph-replaced", reload); r?.destroy(); };
+    return () => { dead = true; ro?.disconnect(); mo?.disconnect(); hro?.disconnect(); rend.current = null; window.removeEventListener(RESET_EVENT, reset); window.removeEventListener("nodebase:graph-replaced", reload); r?.destroy(); };
   }, [graph, core, panels]);
   return <>
     <style>{CSS}</style>

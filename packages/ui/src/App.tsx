@@ -273,8 +273,9 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
       <style>{ADJUST_STYLE}</style>
       <style>{`.nb-app button,.nb-app select,.nb-app input,.nb-app textarea{font:inherit}
 /* Frameless by default (ui-core 0.16 policy B): no frame or fill at rest; a fill on hover (position and size never change), a ring on keyboard focus. Kept as they are: ON toggles (aria-pressed), tabs, [data-primary], [data-danger]. */
-.nb-app button:not([aria-pressed="true"]):not([data-primary]):not([data-danger]):not([role=tab]){background:transparent!important;border-color:transparent!important;box-shadow:none!important}
-.nb-app button:not([aria-pressed="true"]):not([data-primary]):not([data-danger]):not([role=tab]):hover:not(:disabled){background:var(--uw-control-hover,var(--nb-line))!important}
+.nb-app button:not([aria-pressed="true"]):not([data-primary]):not([data-danger]):not([data-kind=choice]):not([role=tab]){background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+.nb-app button:not([aria-pressed="true"]):not([data-primary]):not([data-danger]):not([data-kind=choice]):not([role=tab]):hover:not(:disabled){background:var(--uw-control-hover,var(--nb-line))!important}
+.nb-app button[data-kind=choice]:hover:not(:disabled){background:var(--uw-control-hover,var(--nb-line))}
 .nb-app button:not([data-danger]):hover:not(:disabled):not([aria-pressed="true"]):not([role=tab]){color:var(--nb-fg)}
 .nb-app button:focus-visible,.nb-app select:focus-visible,.nb-app input:focus-visible{outline:calc(var(--nb-border-w) * 2) solid var(--nb-accent);outline-offset:calc(var(--nb-border-w) * -2)}
 .nb-app button:disabled{opacity:.4}

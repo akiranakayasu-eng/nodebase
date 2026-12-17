@@ -1,5 +1,10 @@
 # Changelog
 
+## ui / app-kit 0.12.1 (2026-12-17) — fix
+- 日本語: 見た目のそろえ直し（Bubble Display の指摘）。(1) `ToggleButton` を `StatusButton` の toggle と同じ見た目（暗い面＋細枠、ON は淡い色と点）に統一（明るい緑の塗りつぶしをやめた）。(2)(4) `ChoiceButton` は暗い面＋細い枠で、▾ は枠の内側に（区切り線をやめた。枠なしの規則から選択欄だけ除外）。(3) Header の枠は中身の高さに合わせて伸び縮みする（下の空き行が出ない。0.10.1 は伸びるだけだった）。Preferences の左リストの選択も塗りつぶしでなく淡い色＋左の線に。基準 HDRFIT。
+- English: Visual unification (Bubble Display feedback). (1) `ToggleButton` now looks like `StatusButton` toggle (dark face + thin frame, faint colour and a dot when ON; no more bright green fill). (2)(4) `ChoiceButton` is a dark face with a thin frame and its ▾ inside the frame (no divider; choice buttons are exempt from the frameless rule). (3) The Header strip follows its content height both ways (no empty row below; 0.10.1 only grew). The Preferences category list uses a faint tint and a left bar instead of a solid fill. Criterion HDRFIT.
+- 移行 / Migration: 不要（見た目のみ） / none (look only).
+
 ## ui / app-kit 0.12.0 (2026-12-17) — additive
 - 日本語: Header の状態ボタンを落ち着いた見た目に整え、標準部品 `StatusButton`（variant: default / toggle / danger / status）を追加。(1) Simulation / Device / Both: 原色の塊をやめ、暗い面＋細い枠、ON のときだけ淡いアクセント色の面と枠、さらに点（●=ON、○=OFF）で色以外でも分かる。(2) Stop all: 赤の細い枠＋赤い文字（押している間・ラッチ中は `on` で赤い面）。(3) 高さ・角丸・文字の太さは他のボタンと同じで、状態で幅は変わらない（`labels` で幅を確保）。アプリの ARM / E-STOP も同じ部品を使う。`ActionButton / ToggleButton / ChoiceButton / StatusButton / Fixed` を `@nodebase/ui` から使えるようにした。基準 STATUSBTN。
 - English: The Header state buttons are calmer and there is a new standard component `StatusButton` (variants default / toggle / danger / status). (1) Simulation / Device / Both: no more solid primary-colour blocks; a dark face with a thin frame, a faint accent face and frame only while ON, plus a dot (● on, ○ off) so the state is not told by colour alone. (2) Stop all: thin red frame and red text (a red face while `on`, i.e. held/latched). (3) Same height, radius and weight as the other buttons; the width never changes with the state (`labels` reserves it). Apps use it for ARM / E-STOP. `ActionButton / ToggleButton / ChoiceButton / StatusButton / Fixed` are exported from `@nodebase/ui`. Criterion STATUSBTN.
