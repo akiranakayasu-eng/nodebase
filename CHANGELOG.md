@@ -1,5 +1,10 @@
 # Changelog
 
+## ui / app-kit 0.10.0 (2026-12-17) — additive
+- 日本語: (1) Preferences を Blender 風に作り直した。左に項目（インターフェース／言語とテーマ／プラグイン）、右に詳細。項目を切り替えても窓の大きさと左の欄は動かない。(2) 言語（JA/EN）とテーマ（Light/Dark）のボタンを Header の既定から外し、Preferences の「言語とテーマ」に移した（Header の設定で戻せる）。(3) 窓が 600px 以下に狭いとき、Header 以外のパネルを 1 つの領域のタブにまとめて表示する。広げると元の配置に戻り、保存済みの配置・自動保存は書き換えない。
+- English: (1) Preferences is rebuilt Blender-style: a category list on the left (Interface / Language & theme / Plugins) and the details on the right; switching categories never changes the dialog size or the left column. (2) The language (JA/EN) and theme (Light/Dark) buttons are no longer in the Header by default; they live in Preferences → Language & theme (re-addable via the Header settings). (3) When the window is 600px wide or less, all panels except the Header are shown as tabs of one area; widening restores the original arrangement, and the saved layout / autosave are never overwritten by the derived one.
+- 移行 / Migration: 不要。Header の既定から lang/theme が消える（保存済みの Header 設定は維持） / none; the Header default no longer lists lang/theme (saved Header settings are kept).
+
 ## ui / app-kit 0.9.0 (2026-12-17) — additive
 - 日本語: 第三者の点検の残りの一部。(1) パネルの ⋯ メニューの「UI を調整（Ctrl+Shift+E）」と「このパネルの設定…」を全パネルに出す（Canvas・Header にも）。個別の設定が無いパネルは「このパネルに個別の設定はありません」と答える（C8）。(2) Help タブの下に「ショートカットとヒント」を 13 件まとめた（Ctrl+, / Ctrl+Shift+E / Home / Esc、タブの畳み・最大化・ドラッグ、境界のドラッグなど。ノードを選んでいても出る）（C9・C10）。基準 MENU1・HELP2。
 - English: Part of the remaining third-party checks. (1) "Adjust UI (Ctrl+Shift+E)" and "Panel settings…" are in every panel's ⋯ menu (Canvas and Header too); a panel with no settings of its own answers "no settings for this panel" (C8). (2) The Help tab gets a "Shortcuts and tips" section with 13 entries (Ctrl+, / Ctrl+Shift+E / Home / Esc, folding, maximizing and dragging tabs, dragging dividers), shown even while a node is selected (C9, C10). Criteria MENU1 and HELP2.

@@ -28,7 +28,7 @@ export function TopBar({ onUndo, onRedo, extra, host, mode, onSave, onOpen, runn
       <div style={{ flex: 1 }} />
       {extra}
       {sh("lang") && <button style={{ ...btn, boxSizing: "border-box", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-2)" }} data-testid="lang-toggle" aria-label="Language / 言語" title="Language / 言語" onClick={() => setLang(getLang() === "ja" ? "en" : "ja")}>{getLang() === "ja" ? "EN" : "JA"}</button>}
-      <Preferences buttonHidden={!sh("prefs")} />
+      <Preferences buttonHidden={!sh("prefs")} theme={theme} onTheme={onTheme} />
       {sh("theme") && onTheme && <button data-testid="theme-toggle" style={btn} onClick={onTheme} title="ライト／ダーク / Light-Dark">{theme === "dark" ? tr("☀ ライト", "☀ Light") : tr("☾ ダーク", "☾ Dark")}</button>}
       {sh("open") && onOpen && <button data-testid="header-open" style={btn} onClick={onOpen} title="ファイルを開く / Open a file">{L("開く", "Open")}</button>}
       {sh("save") && onSave && <button data-testid="header-save" style={btn} onClick={onSave} title="ファイルに保存 / Save to a file">{L("保存", "Save")}</button>}
