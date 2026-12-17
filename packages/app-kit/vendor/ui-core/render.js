@@ -185,6 +185,40 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       dropMarker = undefined;
       showBand(box, zone);
     };
+    // A folded strip is all tab row, so a drop on it used to become one more tab of that strip. Its outer 40% on each side (the cross axis of the strip)
+    // adds a new folded strip beside it instead, so folded panels line up; the middle 20% still joins the strip as a tab.
+    if (a.collapsed) {
+      const stripZone = (ev) => {
+        const r = box.getBoundingClientRect(), v = box.dataset.fold === 'v';
+        const f = v ? (ev.clientX - r.left) / (r.width || 1) : (ev.clientY - r.top) / (r.height || 1);
+        return f < 0.4 ? (v ? 'left' : 'top') : f > 0.6 ? (v ? 'right' : 'bottom') : 'center';
+      };
+      const ownLast = () => draggedTab && draggedTab.path === path && a.tabs.length === 1;
+      box.addEventListener('dragover', (ev) => {
+        if (!draggedTab || ownLast()) return;
+        const zone = stripZone(ev);
+        if (zone === 'center') return;
+        ev.preventDefault(); ev.stopPropagation();
+        ev.dataTransfer.dropEffect = 'move';
+        if (dropMarker) delete dropMarker.dataset.drop;
+        dropMarker = undefined;
+        showBand(box, zone);
+      }, true);
+      box.addEventListener('drop', (ev) => {
+        if (!draggedTab || ownLast()) return;
+        const zone = stripZone(ev);
+        if (zone === 'center') return;
+        ev.preventDefault(); ev.stopPropagation();
+        const { path: from, index: tab } = draggedTab;
+        const src = nodeAt(layout.root, from), moved = src && src.tabs[tab] != null ? JSON.stringify(src.tabs[tab]) : null;
+        endDrag();
+        const [axis, side] = ZONE_OP[zone];
+        apply({ type: 'dropTab', from, tab, to: path, axis, ratio: 0.5, ...(side === 'before' ? { side } : {}) });
+        // the new area is folded too, so the strips stay a lineup (its path is found by its tab: removing an emptied source area shifts paths)
+        const np = moved && areaPaths(layout.root).find((q) => { const nd = nodeAt(layout.root, q); return nd.tabs.length === 1 && JSON.stringify(nd.tabs[0]) === moved && !nd.collapsed; });
+        if (np != null) apply({ type: 'setCollapsed', area: np, collapsed: true });
+      }, true);
+    }
     box.ondragleave = (ev) => { if (!box.contains(ev.relatedTarget)) clearDropMarker(); };
     box.ondrop = (ev) => {
       if (!draggedTab) return;

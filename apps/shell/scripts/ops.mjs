@@ -631,7 +631,7 @@ await guard("mute-and-reroute", async () => {
 });
 
 await guard("scope-shows-parameters", async () => {
-  const p = await open(1440, 900); await loadTG(p);
+  const p = await open(1440, 1250); await loadTG(p);
   if (await p.getByTestId("scope-param").count()) fail("the scope lists parameters with nothing selected");
   await click(p, "a"); await p.waitForTimeout(250);
   const rows = await p.getByTestId("scope-param").allInnerTexts(); if (!rows.some((r) => r.includes("value"))) fail(`the scope does not list the selected node's parameters (${rows.join(" / ")})`);
