@@ -1,5 +1,10 @@
 # Changelog
 
+## ui / app-kit 0.8.0 (2026-12-17) — additive
+- 日本語: (1) Preferences に「UI の大きさ」スライダー（80〜140 %、既定 100 %）。ボタン・タブの行・余白・文字・アイコンの大きさ（ui-core のトークン）をまとめて掛け算するので、全体が同じ比率で縮む・伸びる。「窓に合わせる」を入れると、窓が狭いときだけ自動で小さくなる（幅 1280px 未満で最小 85 %）。100 % ではトークンを上書きしない。いままでの「ボタンの高さ」（小・標準・大）はそのまま（名前を「ボタンの高さ」に）。(2) ui-core 0.22.3 を取り込み: 選択中のタブの中に開いている（▾）・畳まれている（▸）の印（タブの長さは変わらない）、分割線に薄いつまみを常に出す（マウスを載せる前から分かる）。基準 PREFSCALE。
+- English: (1) Preferences gets a "UI size" slider (80–140 %, default 100 %). It multiplies the ui-core size tokens (controls, tab row, spacing, text, icons) by one factor, so everything shrinks or grows together; "Fit window" shrinks it automatically only when the window is narrow (below 1280px wide, down to 85 %). At 100 % no token is overridden. The old Small / Standard / Large row stays, renamed "Button height". (2) ui-core 0.22.3 vendored: the selected tab shows open (▾) / folded (▸) inside itself (the tab keeps its length), and dividers always show a faint grip (visible before the pointer arrives). Criterion PREFSCALE.
+- 移行 / Migration: 不要（互換あり）。viewPrefs に scale・autoFit が増えた（既定で従来どおり）/ none (compatible); viewPrefs gains scale and autoFit (defaults keep the old look).
+
 ## ui / app-kit 0.7.2 (2026-12-17) — additive
 - 日本語: Header のボタンの間隔を詰めた（間 8px → 4px、ボタンの左右の余白 12px → 8px、外側の余白も詰めた）。日本語・英語とも幅 1100px まで 1 段に収まる。基準 HDR3。
 - English: Header buttons are tighter (gap 8px → 4px, button side padding 12px → 8px, outer padding reduced). It stays on one row down to 1100px wide in Japanese and English. Criterion HDR3.

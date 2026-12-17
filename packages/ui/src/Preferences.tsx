@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { ChoiceButton } from "./Controls";
+import { ChoiceButton, ToggleButton } from "./Controls";
 import { tr, useLang } from "./i18n";
 import { PluginsPane } from "./PluginsPane";
-import { setViewPrefs, useViewPrefs, type CtlSize } from "./viewPrefs";
+import { setViewPrefs, useViewPrefs, SCALE_MIN, SCALE_MAX, type CtlSize } from "./viewPrefs";
 
 /**
  * Preferences (Akira 2026-12-15): one small pop-up, overlaid (it never pushes the UI), opened from the top bar, Ctrl/Cmd+, or the OS menu.
@@ -18,7 +18,11 @@ export function Preferences({ buttonHidden = false }: { buttonHidden?: boolean }
     return () => { window.removeEventListener("keydown", k); window.removeEventListener("nodebase:preferences", o); window.removeEventListener("pointerdown", down, true); };
   }, []);
   const rows: { id: string; label: string; control: React.ReactNode }[] = [
-    { id: "ctl", label: tr("ボタンの大きさ", "Button size"), control: <ChoiceButton testId="pref-ctl" value={prefs.ctl} options={[{ value: "s" as CtlSize, label: tr("小", "Small") }, { value: "m" as CtlSize, label: tr("標準", "Standard") }, { value: "l" as CtlSize, label: tr("大", "Large") }]} onChange={(v) => setViewPrefs({ ctl: v })} title={tr("すべてのボタン・切り替え・選択式の高さ（標準＝パネルのボタンと同じ）", "Height of every button, toggle and choice (Standard = the panel buttons)")} /> },
+    { id: "ctl", label: tr("ボタンの高さ", "Button height"), control: <ChoiceButton testId="pref-ctl" value={prefs.ctl} options={[{ value: "s" as CtlSize, label: tr("小", "Small") }, { value: "m" as CtlSize, label: tr("標準", "Standard") }, { value: "l" as CtlSize, label: tr("大", "Large") }]} onChange={(v) => setViewPrefs({ ctl: v })} title={tr("すべてのボタン・切り替え・選択式の高さ（標準＝パネルのボタンと同じ）", "Height of every button, toggle and choice (Standard = the panel buttons)")} /> },
+    { id: "scale", label: tr("UI の大きさ", "UI size"), control: <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--nb-space-2)" }}>
+      <input type="range" data-testid="pref-scale" min={SCALE_MIN} max={SCALE_MAX} step={5} value={prefs.scale} aria-label={tr("UI の大きさ（%）", "UI size (%)")} onChange={(e) => setViewPrefs({ scale: Number(e.target.value) })} title={tr("ボタン・余白・文字・アイコンをまとめて拡大縮小（80〜140 %）。ダブルクリックで 100 %", "Scale buttons, spacing, text and icons together (80–140 %). Double-click for 100 %")} onDoubleClick={() => setViewPrefs({ scale: 100 })} style={{ width: "10rem", flex: "0 0 auto" }} />
+      <span data-testid="pref-scale-value" style={{ display: "inline-block", width: "4ch", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{prefs.scale}%</span>
+      <ToggleButton testId="pref-autofit" on={prefs.autoFit} onToggle={() => setViewPrefs({ autoFit: !prefs.autoFit })} title={tr("ウィンドウが狭いときは自動で少し小さくする（最小 85 %）", "Shrink a little automatically when the window is narrow (down to 85 %)")}>{tr("窓に合わせる", "Fit window")}</ToggleButton></span> },
   ];
   return <span ref={box} style={{ position: "relative", display: "inline-flex" }}>
     <button data-testid="prefs-open" aria-haspopup="dialog" aria-expanded={open} title={tr("設定 (Ctrl/Cmd+,)", "Preferences (Ctrl/Cmd+,)")} onClick={() => setOpen(!open)}

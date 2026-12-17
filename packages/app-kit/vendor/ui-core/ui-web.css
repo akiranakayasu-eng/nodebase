@@ -374,6 +374,8 @@
   transition: opacity var(--uw-dur-fast);
 }
 .uw-divider.h::after { inline-size: 2px; block-size: var(--uw-grip); }
+/* a faint grip is always there (it cannot be seen only by moving the pointer onto it); hover / drag make it clear. It is inside the existing gap: nothing moves. */
+.uw-divider::after { opacity: 0.55; }
 .uw-divider.v::after { block-size: 2px; inline-size: var(--uw-grip); }
 
 .uw-divider.h { cursor: col-resize; }
@@ -564,3 +566,9 @@
 .uw-area[data-fold='v'] .uw-more { display: none; }
 /* a folded row (above / below another area) is the same strip as a folded column: the whole strip is clickable (the actions and the ⋯ menu stay, so a folded panel keeps its menu) */
 .uw-area[data-collapsed='true'][data-fold='h'] { cursor: pointer; }
+
+/* the selected tab shows whether its area is open (▾) or folded (▸), inside the tab; a fixed-size box so the tab never changes width */
+.uw-tab.active::before { content: '\25be'; display: inline-block; inline-size: 1em; margin-inline-end: 0.25em; text-align: center; opacity: 0.7; }
+.uw-area[data-collapsed='true'] .uw-tab.active::before { content: '\25b8'; }
+.uw-area[data-fold='v'] .uw-tab.active::before { content: '\25b4'; margin-inline-end: 0; margin-block-end: 0.25em; }
+.uw-area[data-collapsed='true'][data-fold='v'] .uw-tab.active::before { content: '\25b4'; }
