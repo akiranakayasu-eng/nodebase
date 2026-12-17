@@ -8,6 +8,7 @@ import { GROUP_PREFIX, runIOTick, createEngine, createHistory, createHost, saveG
 import { DebugPanel, type DebugInfo } from "./DebugPanel";
 import { clear, type Selection } from "../../ui-model/src";
 import { HelpSection, insertExample } from "./HelpSection";
+import { Shortcuts } from "./Shortcuts";
 import { RfCanvas as NodeEditor } from "./RfCanvas";
 import { Inspector } from "./Inspector";
 import type { AddFrom, Placing } from "./NodeCanvas";
@@ -248,6 +249,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
         {sideTab === "help" && (selNode && registry.nodeTypes.get(selNode.type)?.help
           ? <HelpSection type={selNode.type} graph={graph} registry={registry} history={history} onChange={force} onSelect={(ids) => setSelection(new Set(ids) as typeof selection)} />
           : <div data-testid="help-empty" style={{ padding: "var(--nb-space-3)", color: "var(--nb-muted)" }}>{selNode ? tr("このノードにはまだ説明がありません", "No help for this node yet") : tr("ノードを選ぶと、説明と使用例が出ます", "Select a node to see its help and examples")}</div>)}
+        {sideTab === "help" && <Shortcuts />}
       </div>
       {sideTab === "tools" && <div data-testid="side-tool-row" style={{ padding: "var(--nb-space-2) var(--nb-space-2) 0" }}><select data-testid="side-tool-select" aria-label={tr("ツール", "Tool")} value={sideTool} onChange={(e) => chooseSideTab(e.target.value)} style={{ boxSizing: "border-box", height: "var(--nb-ctl-h)", width: "100%", color: "var(--nb-fg)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)" }}>{toolList.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></div>}
       <div role="tabpanel" style={{ display: toolShown === "debug" ? "block" : "none" }}>
