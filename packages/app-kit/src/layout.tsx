@@ -116,8 +116,8 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
         const rr = r!, el = root.current;
         const sync = () => {
           const w = el.clientWidth, h = el.clientHeight || 800;
-          if (w > 0 && w <= NARROW_MAX && !narrow) { narrow = true; saved = (rr as any).layout; rr.setLayout(narrowLayout(saved, h)); }
-          else if (w > NARROW_MAX && narrow) { narrow = false; rr.setLayout(saved); }
+          if (w > 0 && w <= NARROW_MAX && !narrow) { narrow = true; el.classList.add("nb-narrowtabs"); saved = (rr as any).layout; rr.setLayout(narrowLayout(saved, h)); }
+          else if (w > NARROW_MAX && narrow) { narrow = false; el.classList.remove("nb-narrowtabs"); rr.setLayout(saved); }
         };
         ro = new ResizeObserver(sync); ro.observe(el); sync();
       } catch (e) { setFailed(String(e)); }
@@ -134,6 +134,11 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
 }
 
 // ui-core's own stylesheet does the layout; we only map its colour variables to nodebase's theme.
-const CSS = `[data-testid=uicore-root]{color-scheme:inherit}
+const CSS = `/* narrow window: ui-core stacks areas 60vh each; we show Header over one tabbed area instead */
+[data-testid=uicore-root].nb-narrowtabs.uw-narrow{overflow:hidden}
+[data-testid=uicore-root].nb-narrowtabs.uw-narrow>.uw-split{min-block-size:0;block-size:100%;flex:1 1 0!important}
+[data-testid=uicore-root].nb-narrowtabs.uw-narrow .uw-area{flex:1 1 0!important;block-size:auto;min-block-size:0}
+[data-testid=uicore-root].nb-narrowtabs.uw-narrow .uw-area[data-path="a"]{flex:0 0 calc(var(--uw-header-h,1.5rem) * 3.5)!important}
+[data-testid=uicore-root]{color-scheme:inherit}
 [data-testid=uicore-root] .uw-area,[data-testid=uicore-root] .uw-split{color-scheme:inherit}
 [data-testid=uicore-root]>*{flex:1;min-width:0;min-height:0}.uw-content{position:relative;height:100%}[data-testid=uicore-root] .uw-kind-btn .uw-ico{font-size:16px}[data-testid=uicore-root] .uw-kind-btn .uw-caret{font-size:13px;margin-left:2px}`;

@@ -1,5 +1,10 @@
 # Changelog
 
+## ui / app-kit 0.10.1 (2026-12-17) — fix
+- 日本語: 0.10.0 の不具合 2 件（Bubble Display で発見）。(1) Preferences の選択肢の一覧（言語・テーマ）が窓の下に隠れて選べない: 窓を中央に寄せる指定（transform）が、中の固定配置の一覧の基準を窓に変えてしまっていたので、余白の指定に替えた。(2) 窓 600px 以下のタブ表示で、Header が縦に大きく伸びて本体が下の 4 分の 1 に押し込まれる: ui-core の狭い窓用の積み重ね（各領域 60vh）が効いていたので、タブ表示のときは Header（UI の大きさに追従する固定の高さ）の下に本体が残りを使うよう上書きした。基準 NARROWTAB に両方を追加。
+- English: Two 0.10.0 bugs (found in Bubble Display). (1) The Preferences choice lists (language/theme) were hidden below the window: centring the dialog with a transform made it the containing block of the fixed-position list; it now uses a margin. (2) In the ≤600px tab mode the Header grew huge and squeezed the body into the bottom quarter, because ui-core's narrow stacking (60vh per area) applied; in tab mode the Header now has a fixed height that follows the UI size and the body takes the rest. NARROWTAB now checks both.
+- 移行 / Migration: 不要 / none.
+
 ## ui / app-kit 0.10.0 (2026-12-17) — additive
 - 日本語: (1) Preferences を Blender 風に作り直した。左に項目（インターフェース／言語とテーマ／プラグイン）、右に詳細。項目を切り替えても窓の大きさと左の欄は動かない。(2) 言語（JA/EN）とテーマ（Light/Dark）のボタンを Header の既定から外し、Preferences の「言語とテーマ」に移した（Header の設定で戻せる）。(3) 窓が 600px 以下に狭いとき、Header 以外のパネルを 1 つの領域のタブにまとめて表示する。広げると元の配置に戻り、保存済みの配置・自動保存は書き換えない。
 - English: (1) Preferences is rebuilt Blender-style: a category list on the left (Interface / Language & theme / Plugins) and the details on the right; switching categories never changes the dialog size or the left column. (2) The language (JA/EN) and theme (Light/Dark) buttons are no longer in the Header by default; they live in Preferences → Language & theme (re-addable via the Header settings). (3) When the window is 600px wide or less, all panels except the Header are shown as tabs of one area; widening restores the original arrangement, and the saved layout / autosave are never overwritten by the derived one.
