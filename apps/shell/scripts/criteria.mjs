@@ -351,6 +351,12 @@ await check("FOLDALL", "Ctrl+クリックで他のパネルを全部畳んだあ
   await p.locator(".uw-more[open] .uw-expand-all").click(); await p.waitForTimeout(450);
   const n2 = await folded(); if (n2 !== 0) bad.push(`開き直らない 残り ${n2}`);
   await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || `畳んだ ${n1} 領域が「すべて開く」で全部開いた` }; });
+await check("HDRGROW", "UI の大きさを 140 % にして窓を狭めても、Header のボタンが折り返した段が全部見える（Header の枠が中身に合わせて高くなる）", async () => { const p = await open(1190, 800); const bad = [];
+  await p.getByTestId("prefs-open").click(); await p.getByTestId("pref-scale").fill("140"); await p.keyboard.press("Escape"); await p.waitForTimeout(500);
+  for (const w of [1190, 1000, 800, 700]) { await p.setViewportSize({ width: w, height: 800 }); await p.waitForTimeout(500);
+    const r = await p.evaluate(() => { const a = document.querySelector('.uw-area[data-path="a"]'); const ar = a.getBoundingClientRect(); const lost = []; for (const e of a.querySelectorAll(".uw-body button")) { const b = e.getBoundingClientRect(); if (b.width && (b.bottom > ar.bottom + 1 || b.right > ar.right + 1)) lost.push((e.textContent || e.title).trim().slice(0, 10)); } return { h: Math.round(ar.height), lost }; });
+    if (r.lost.length) bad.push(`${w}px: 隠れるボタン ${r.lost.join("/")}（枠 ${r.h}px）`); }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "1190・1000・800・700px とも隠れるボタンなし" }; });
 await check("NARROWTAB", "窓が 600px 以下だと Header 以外のパネルが 1 つの領域のタブにまとまり、広げると元の配置に戻る（保存済みの配置は書き換わらない）", async () => { const p = await open(1400, 800); const bad = [];
   const areas = () => p.locator(".uw-area").count(); const before = await areas(); if (before < 4) bad.push(`広い窓の領域が少ない ${before}`);
   const stored = () => p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("nodebase.layout")).map((k) => localStorage.getItem(k)).join("|"));
