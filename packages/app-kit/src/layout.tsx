@@ -47,7 +47,7 @@ export function VersionLabel({ appName }: { appName?: string } = {}) {
 export function ResetLayoutButton() { return null; }
 
 /** Registry overrides: exactly one Canvas and one Header (the top bar is a panel; it can be folded and moved but never closed). */
-const REG = { canvas: { minInstances: 1, maxInstances: 1 }, header: { minInstances: 1, maxInstances: 1, fixed: true } };
+const REG = { canvas: { minInstances: 1, maxInstances: 1 }, header: { minInstances: 1, maxInstances: 1, fixed: true }, library: { pin: true }, inspector: { pin: true } };
 /** A layout saved before the header became a panel has none: put it on top (about 84px high), the way the top bar always was. */
 function withHeader(l: any, height: number): any {
   const has = (n: any): boolean => (n?.tabs ? n.tabs.some((t: { kind: string }) => t.kind === "header") : n?.axis ? has(n.a) || has(n.b) : false);
