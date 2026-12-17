@@ -351,6 +351,12 @@ await check("FOLDALL", "Ctrl+クリックで他のパネルを全部畳んだあ
   await p.locator(".uw-more[open] .uw-expand-all").click(); await p.waitForTimeout(450);
   const n2 = await folded(); if (n2 !== 0) bad.push(`開き直らない 残り ${n2}`);
   await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || `畳んだ ${n1} 領域が「すべて開く」で全部開いた` }; });
+await check("HDRGROW", "UI の大きさを 140 % にして窓を狭めても、Header のボタンが折り返した段が全部見える（Header の枠が中身に合わせて高くなる）", async () => { const p = await open(1190, 800); const bad = [];
+  await p.getByTestId("prefs-open").click(); await p.getByTestId("pref-scale").fill("140"); await p.keyboard.press("Escape"); await p.waitForTimeout(500);
+  for (const w of [1190, 1000, 800, 700]) { await p.setViewportSize({ width: w, height: 800 }); await p.waitForTimeout(500);
+    const r = await p.evaluate(() => { const a = document.querySelector('.uw-area[data-path="a"]'); const ar = a.getBoundingClientRect(); const lost = []; for (const e of a.querySelectorAll(".uw-body button")) { const b = e.getBoundingClientRect(); if (b.width && (b.bottom > ar.bottom + 1 || b.right > ar.right + 1)) lost.push((e.textContent || e.title).trim().slice(0, 10)); } return { h: Math.round(ar.height), lost }; });
+    if (r.lost.length) bad.push(`${w}px: 隠れるボタン ${r.lost.join("/")}（枠 ${r.h}px）`); }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "1190・1000・800・700px とも隠れるボタンなし" }; });
 await check("NARROWTAB", "窓が 600px 以下だと Header 以外のパネルが 1 つの領域のタブにまとまり、広げると元の配置に戻る（保存済みの配置は書き換わらない）", async () => { const p = await open(1400, 800); const bad = [];
   const areas = () => p.locator(".uw-area").count(); const before = await areas(); if (before < 4) bad.push(`広い窓の領域が少ない ${before}`);
   const stored = () => p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("nodebase.layout")).map((k) => localStorage.getItem(k)).join("|"));
@@ -358,9 +364,13 @@ await check("NARROWTAB", "窓が 600px 以下だと Header 以外のパネルが
   const s1 = await stored();
   await p.setViewportSize({ width: 560, height: 800 }); await p.waitForTimeout(600);
   const n = await areas(); if (n !== 2) bad.push(`狭い窓の領域が 2 つでない ${n}`);
+  const geo = await p.evaluate(() => [...document.querySelectorAll(".uw-area")].map((a) => { const r = a.getBoundingClientRect(); return [r.y, r.height]; })); if (geo[0][1] > 140) bad.push(`Header が高い ${Math.round(geo[0][1])}px`); if (geo[1][0] + geo[1][1] > 801) bad.push(`本体が窓の下にはみ出す ${Math.round(geo[1][0] + geo[1][1])}px`); if (geo[1][1] < 400) bad.push(`本体が低い ${Math.round(geo[1][1])}px`);
   const kinds = await p.locator(".uw-area").last().locator(".uw-tab").count(); if (kinds < 4) bad.push(`タブが ${kinds} 個しかない`);
   if (await p.locator(".uw-area").first().locator(".uw-tab").count() !== 1) bad.push("Header が単独でない");
   await p.locator(".uw-area").last().locator(".uw-tab").first().click(); await p.waitForTimeout(300);
+  await p.getByTestId("prefs-open").click(); await p.getByTestId("prefs-cat-language").click(); await p.getByTestId("pref-theme").click(); await p.waitForTimeout(150);
+  const lst = await p.evaluate(() => { const l = document.querySelector("[data-testid=pref-theme-list]"); if (!l) return "なし"; const r = l.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return l.contains(t) ? "ok" : "隠れる"; }); if (lst !== "ok") bad.push(`Preferences の選択肢の一覧が ${lst}`);
+  await p.keyboard.press("Escape"); await p.keyboard.press("Escape"); await p.waitForTimeout(150);
   const s2 = await stored(); if (s2 !== s1) bad.push("狭い間に保存済みの配置が書き換わった");
   await p.setViewportSize({ width: 1400, height: 800 }); await p.waitForTimeout(600);
   const m = await areas(); if (m !== before) bad.push(`広げても元に戻らない ${m} / ${before}`);
