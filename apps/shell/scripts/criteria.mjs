@@ -341,6 +341,16 @@ await check("FOLDDROP", "畳んだ縦の帯の端にタブ（Timeline）をド�
   if (!tl) bad.push(`Timeline が単独の帯にならない ${JSON.stringify(a1.map((a) => a.t))}`);
   else { if (!tl.c) bad.push("新しい帯が畳まれていない"); if (!in1.c) bad.push("元の帯が開いてしまった"); if (Math.abs((tl.x + tl.w) - in1.x) > 10 && Math.abs((in1.x + in1.w) - tl.x) > 10) bad.push(`帯が隣に並ばない ${JSON.stringify([tl, in1])}`); if (tl.w > 60) bad.push(`新しい帯が太い ${tl.w}px`); }
   await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || `Inspector の帯の端に落とす → Timeline が隣の ${tl.w}px の帯になった` }; });
+await check("FOLDALL", "Ctrl+クリックで他のパネルを全部畳んだあと、パネルの ⋯ →「すべて開く」で全部が開き直る（畳んだ領域が無いときは項目が出ない）", async () => { const p = await open(1400, 800); const bad = [];
+  const folded = () => p.locator('.uw-area[data-collapsed="true"]').count();
+  const menu = async () => { await p.locator(".uw-area").first().locator("summary.uw-more-btn:not(.uw-kind-btn)").first().click(); await p.waitForTimeout(150); };
+  await menu(); if (await p.locator(".uw-more[open] .uw-expand-all").count()) bad.push("畳んだ領域が無いのに項目がある"); await p.keyboard.press("Escape"); await p.mouse.click(5, 5);
+  await p.locator(".uw-area").nth(2).locator(".uw-tab.active").click({ modifiers: ["ControlOrMeta"] }); await p.waitForTimeout(450);
+  const n1 = await folded(); if (n1 < 3) bad.push(`他が畳まれない ${n1}`);
+  const open1 = p.locator(".uw-area:not([data-collapsed=\"true\"])").first(); await open1.locator("summary.uw-more-btn:not(.uw-kind-btn)").first().click(); await p.waitForTimeout(150);
+  await p.locator(".uw-more[open] .uw-expand-all").click(); await p.waitForTimeout(450);
+  const n2 = await folded(); if (n2 !== 0) bad.push(`開き直らない 残り ${n2}`);
+  await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || `畳んだ ${n1} 領域が「すべて開く」で全部開いた` }; });
 await check("PREF1", "パネルの ⋯ → 「このパネルの設定」: 項目を切り替えると表示が変わり（Library の Recent / Favourites、Timeline のボタン 10 種、Inspector の検索欄。ボタンのライブラリ）、開いても他の部品は動かず、再読み込みしても残り、「既定に戻す」で戻る", async () => { const p = await open(1400, TALL); const bad = []; await pickNode(p, 1); await p.waitForTimeout(500);
   const snap = () => p.evaluate(() => { const o = {}; for (const e of document.querySelectorAll("[data-testid]")) { if (!e.offsetParent || e.closest("[data-testid=panel-settings]")) continue; const r = e.getBoundingClientRect(); o[e.dataset.testid] = Math.round(r.x) + "," + Math.round(r.y) + "," + Math.round(r.width) + "," + Math.round(r.height); } return o; });
   const openSettings = async (k) => { await p.locator(".uw-area").nth(k + 1).locator("summary.uw-more-btn:not(.uw-kind-btn)").first().click(); await p.locator(".uw-area").nth(k + 1).locator(".uw-extra-panel-settings").click(); await p.waitForTimeout(200); };

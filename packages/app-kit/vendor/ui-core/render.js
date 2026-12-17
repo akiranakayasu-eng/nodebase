@@ -551,6 +551,14 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       : action('uw-collapse', '\u25be', '折りたたむ', 'Collapse', { type: 'setCollapsed', area: path, collapsed: true });
     col.b.setAttribute('aria-expanded', String(!a.collapsed));
     controls.append(col.r);
+    // a way back after folding many areas (Ctrl+click on a tab folds all the others): open every folded area at once
+    if (paths.some((q) => nodeAt(layout.root, q).collapsed)) {
+      const r = row('\u25b8\u25b8');
+      const b = el('button', 'uw-expand-all uw-act'); b.type = 'button';
+      b.append(el('span', 'uw-ja', 'すべて開く'), el('span', 'uw-en', 'Expand all')); named(b, 'すべて開く', 'Expand all');
+      b.onclick = () => { for (const q of areaPaths(layout.root)) if (nodeAt(layout.root, q).collapsed) apply({ type: 'setCollapsed', area: q, collapsed: false }); };
+      r.append(b); controls.append(r);
+    }
     {
       const closeOp = { type: 'close', area: path };
       const c = action('uw-close', '\u2715', 'このパネルを閉じる', 'Close this panel', closeOp);
