@@ -17,6 +17,7 @@ export * from "./headerActions";
 export * from "./autolayout";
 export * from "./nodeCatalog";
 export * from "./panelPrefs";
+export { SubTabs, readSubTab, type SubTab, type SubTabsProps } from "./SubTabs";
 export * from "./pluginPrefs";
 export { HostInfoContext } from "./hostInfo";
 export { AdjustMode, setAdjusting, useAdjusting, isAdjusting } from "./adjustMode";
