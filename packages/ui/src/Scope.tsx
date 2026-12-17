@@ -2,7 +2,7 @@ import { usePanelPrefs, orderCss, declarePanelBar } from "./panelPrefs";
 declarePanelBar("scope", { record: ["timeline-mode"], auto: ["timeline-auto"], trigger: ["timeline-trigger"], window: ["timeline-window"], pause: ["timeline-pause"], transform: ["chart-transform"], robust: ["chart-robust"], mode: ["chart-mode"], expand: ["scope-expand"], export: ["export-csv", "export-png"] });
 import { tr, useLang } from "./i18n";
 import { ActionButton, ToggleButton, ChoiceButton, Fixed } from "./Controls";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { detectPeriod, autoWindow, triggerStart, smooth, derivative } from "../../analysis/src";
 import type { DebugInfo } from "./DebugPanel";
 import { TimelineChart, type ChartSeries, type ChartMode } from "./TimelineChart";
@@ -93,40 +93,60 @@ function ScopeOne({ values, label, info, fill, wide, params = [], extra = [], on
   const hasWide = !!wide && wide.length > 0;
   const wasWide = useRef(false); useEffect(() => { if (hasWide && !wasWide.current) setModeRaw("heat"); if (!hasWide && wasWide.current && mode === "heat") setModeRaw("overlay"); wasWide.current = hasWide; }, [hasWide]); // a wide signal opens as a heat map
   const [big, setBig] = useState(false); // the Timeline covers most of the window (Esc closes)
+  // Low panel: when the Timeline is short, the toolbar becomes one row (pages, Auto, Freeze, view + a ⋯ menu for the rest), the heading / time / Fit / legend-header rows go,
+  // and the time and period sit on the chart's corner. Decided by the panel's own height; the toolbar keeps one fixed row, so pressing a button never moves anything.
+  const COMPACT_H = 250;
+  const [compact, setCompact] = useState(false); const [narrow, setNarrow] = useState(false); const [more, setMore] = useState(false);
+  useEffect(() => { const el = rootEl.current; if (!el || !fill || typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver(() => { setCompact(el.clientHeight < COMPACT_H); setNarrow(el.clientWidth < 380); }); ro.observe(el); return () => ro.disconnect(); }, [fill]);
+  const lowMode = compact && !big;
+  useEffect(() => { if (!lowMode) setMore(false); }, [lowMode]);
+  useEffect(() => { if (!more) return; const f = (e: KeyboardEvent) => { if (e.key === "Escape") setMore(false); }; const d = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest?.("[data-testid=timeline-more-pop],[data-testid=timeline-more]")) setMore(false); }; window.addEventListener("keydown", f); window.addEventListener("pointerdown", d, true); return () => { window.removeEventListener("keydown", f); window.removeEventListener("pointerdown", d, true); }; }, [more]);
   useEffect(() => { if (!big) return; const f = (e: KeyboardEvent) => { if (e.key === "Escape") setBig(false); }; window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, [big]);
+  const c_record = <>{showRec && <ToggleButton testId="timeline-mode" on={rec} onToggle={() => setRec(!rec)} title={tr("記録：最大 60 秒をためる（止めて読む用）。切ると、直近の窓が流れるライブ", "Record: keep up to 60 s (to stop and read). Off = Live, a scrolling window of the latest seconds")}>{tr("記録", "Record")}</ToggleButton>}</>;
+  const c_auto = <>{sh("auto") && <ToggleButton testId="timeline-auto" disabled={rec} on={auto} onToggle={() => setAuto(!auto)} title={tr("自動＝周期を検出して窓の幅を合わせる（窓を選ぶと手動に切り替わる）", "Auto = detect the period and fit the window width (choosing a window switches to manual)")}>{tr("自動", "Auto")}</ToggleButton>}</>;
+  const c_trigger = <>{showTrig && <ToggleButton testId="timeline-trigger" disabled={rec} on={trig} onToggle={() => setTrig(!trig)} title={tr("トリガー固定：窓を立ち上がり（平均を上向きに横切る点）から始め、周期的な動きを止めて見せる（0 s = 窓の右端）", "Trigger: start the window at a rising crossing of the mean so periodic motion stands still (0 s = right edge of the window)")}>{tr("トリガー", "Trigger")}</ToggleButton>}</>;
+  const c_window = <>{sh("window") && <ChoiceButton testId="timeline-window" disabled={rec} value={effWin} options={(WINS.includes(effWin) ? WINS : [...WINS, effWin].sort((a, b) => a - b)).map((w) => ({ value: w, label: `${w} s` }))} onChange={(w) => setWin(w)} title={tr("窓の幅（直近 何秒）", "Window width (latest seconds)")} />}</>;
+  const c_pause = <>{sh("pause") && <ToggleButton testId="timeline-pause" on={paused} onToggle={() => setPaused(!paused)} title={tr("グラフの表示だけを止めて読む（実行は止まらない。もう一度で再開）", "Freeze the chart to read it (the simulation keeps running; again to resume)")}><Fixed all={[tr("▶ 再開", "▶ Resume"), tr("❄ 固定", "❄ Freeze")]}>{paused ? tr("▶ 再開", "▶ Resume") : tr("❄ 固定", "❄ Freeze")}</Fixed></ToggleButton>}</>;
+  const c_transform = <>{sh("transform") && <ChoiceButton testId="chart-transform" value={xf} options={[{ value: "raw", label: tr("生", "Raw") }, { value: "smooth", label: tr("平滑", "Smooth") }, { value: "deriv", label: "d/dt" }]} onChange={(v) => setXf(v)} title={tr("表示する値：そのまま／平滑（5 点移動平均）／微分（1 秒あたりの変化）", "What is drawn: raw / smoothed (5-sample moving average) / derivative (change per second)")} />}</>;
+  const c_robust = <>{sh("robust") && <ToggleButton testId="chart-robust" on={robust} onToggle={() => setRobust(!robust)} title={tr("縦軸を外れ値に引っ張られない範囲（1〜99 %）にする", "Vertical range ignores outliers (1st–99th percentile)")}>{tr("外れ値除外", "Robust")}</ToggleButton>}</>;
+  const c_csv = <>{showExp && <ActionButton testId="export-csv" onClick={exportCsv} title={tr("表示中の線を CSV で保存", "Save the shown lines as CSV")}>CSV</ActionButton>}</>;
+  const c_png = <>{showExp && <ActionButton testId="export-png" onClick={exportPng} title={tr("グラフを画像（PNG）で保存", "Save the chart as an image (PNG)")}>PNG</ActionButton>}</>;
+  const c_mode = <>{sh("mode") && <ChoiceButton testId="chart-mode" value={mode === "heat" && !hasWide ? "overlay" : mode} options={[{ value: "overlay" as ChartMode, label: tr("重ね", "Overlay") }, { value: "stacked" as ChartMode, label: tr("積み上げ", "Stacked") }, { value: "fold" as ChartMode, label: tr("周期重ね", "Cycles") }, ...(hasWide ? [{ value: "heat" as ChartMode, label: tr("ヒートマップ", "Heat map") }] : []), { value: "spectrum" as ChartMode, label: tr("スペクトル", "Spectrum") }]} onChange={(m) => setMode(m)} title={tr("表示の種類：重ね／積み上げ（線ごとの縦軸）／周期重ね／（多 ch ならヒートマップ）／スペクトル", "View: overlay / stacked (one axis per line) / cycles / (heat map for many channels) / spectrum")} />}</>;
+  const c_expand = <>{sh("expand") && <ToggleButton testId="scope-expand" on={big} onToggle={() => setBig(!big)} title={tr("大きく表示（Esc で戻す）", "Enlarge (Esc to close)")}><Fixed all={["✕", "⤢"]}>{big ? "✕" : "⤢"}</Fixed></ToggleButton>}</>;
+  const barKeys = ["record", "auto", "trigger", "window", "pause", "transform", "robust", "csv", "png", "mode", "expand"] as const;
+  const cs: Record<(typeof barKeys)[number], JSX.Element> = { record: c_record, auto: c_auto, trigger: c_trigger, window: c_window, pause: c_pause, transform: c_transform, robust: c_robust, csv: c_csv, png: c_png, mode: c_mode, expand: c_expand };
+  const LOW_BAR: string[] = narrow ? ["auto", "pause"] : ["auto", "pause", "mode"]; // a very narrow panel keeps only Auto and Freeze on the row; the rest (pages, view type) is inside ⋯
+  const pagesEl = pages > 1 ? <div style={{ display: "flex", gap: 4, flex: "0 0 auto" }}>{Array.from({ length: pages }, (_, i) => <ToggleButton key={i} testId={`legend-page-${i}`} on={pg === i} onToggle={() => setPage(i)}>{i * PAGE + 1}–{Math.min(chs, (i + 1) * PAGE)}</ToggleButton>)}</div> : null;
   return (
-    <div ref={rootEl} data-testid="scope" style={{ padding: "var(--nb-space-2) var(--nb-space-3)", color: "var(--nb-fg)", ...(big ? { position: "fixed", inset: "var(--nb-space-5)", zIndex: 60, background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-lg)", boxShadow: "var(--nb-shadow)", boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "auto" } : fill ? { height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "auto" } : {}) }}>
+    <div ref={rootEl} data-testid="scope" style={{ padding: lowMode ? "var(--nb-space-1) var(--nb-space-2)" : "var(--nb-space-2) var(--nb-space-3)", color: "var(--nb-fg)", ...(big ? { position: "fixed", inset: "var(--nb-space-5)", zIndex: 60, background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-lg)", boxShadow: "var(--nb-shadow)", boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "auto" } : fill ? { height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "auto" } : {}) }}>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", columnGap: "var(--nb-space-3)", rowGap: "var(--nb-space-1)", fontSize: "var(--nb-font-body)" }}>
-        <span style={{ display: "flex", alignItems: "center" }}><b>{tr("タイムライン", "Timeline")}</b>
-</span>
-        <span data-testid="timeline-info" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", minHeight: "var(--nb-ctl-h)", gap: "var(--nb-space-1) var(--nb-space-2)", flex: "1 1 46ch", minWidth: 0 }}>
+        {!lowMode && <span style={{ display: "flex", alignItems: "center" }}><b>{tr("タイムライン", "Timeline")}</b>
+</span>}
+        {!lowMode && <span data-testid="timeline-info" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", minHeight: "var(--nb-ctl-h)", gap: "var(--nb-space-1) var(--nb-space-2)", flex: "1 1 46ch", minWidth: 0 }}>
         {pages > 1 ? <div style={{ display: "flex", gap: 4, }}>{Array.from({ length: pages }, (_, i) => <ToggleButton key={i} testId={`legend-page-${i}`} on={pg === i} onToggle={() => setPage(i)}>{i * PAGE + 1}–{Math.min(chs, (i + 1) * PAGE)}</ToggleButton>)}</div> : null}
         <span style={{ display: "inline-block", minWidth: "18ch", whiteSpace: "nowrap", flex: "0 0 auto" }}>{per && <span data-testid="timeline-period" title={tr("検出した周期（自己相関）", "Detected period (autocorrelation)")} style={{ color: "var(--nb-muted)", fontVariantNumeric: "tabular-nums", display: "inline-block", minWidth: "18ch", whiteSpace: "nowrap" }}>T {per.seconds.toFixed(2)} s · {per.hz.toFixed(2)} Hz</span>}</span>
         <span data-testid="scope-time" style={{ display: "flex", gap: "var(--nb-space-1)", whiteSpace: "nowrap", flex: "1 1 auto", minWidth: 0, justifyContent: "flex-end" }}><span data-testid="scope-time-num" style={{ display: "inline-block", flex: "0 0 auto", minWidth: "11ch", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{sec.toFixed(2)} s</span><span title={label || undefined} style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>／ {label || "ノードを選ぶと波形が出ます / select a node"}</span></span>
-      </span>
-<span data-nb-bar="scope" style={{ flex: "0 1 auto", display: "flex", gap: "var(--nb-space-2)", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
+      </span>}
+<span data-nb-bar="scope" style={lowMode ? { flex: "1 1 auto", minWidth: 0, display: "flex", gap: "var(--nb-space-2)", alignItems: "center", flexWrap: "nowrap", position: "relative" } : { flex: "0 1 auto", display: "flex", gap: "var(--nb-space-2)", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
           <style>{orderCss("scope")}</style>
-          {showRec && <ToggleButton testId="timeline-mode" on={rec} onToggle={() => setRec(!rec)} title={tr("記録：最大 60 秒をためる（止めて読む用）。切ると、直近の窓が流れるライブ", "Record: keep up to 60 s (to stop and read). Off = Live, a scrolling window of the latest seconds")}>{tr("記録", "Record")}</ToggleButton>}
-          <>
-            {sh("auto") && <ToggleButton testId="timeline-auto" disabled={rec} on={auto} onToggle={() => setAuto(!auto)} title={tr("自動＝周期を検出して窓の幅を合わせる（窓を選ぶと手動に切り替わる）", "Auto = detect the period and fit the window width (choosing a window switches to manual)")}>{tr("自動", "Auto")}</ToggleButton>}
-            {showTrig && <ToggleButton testId="timeline-trigger" disabled={rec} on={trig} onToggle={() => setTrig(!trig)} title={tr("トリガー固定：窓を立ち上がり（平均を上向きに横切る点）から始め、周期的な動きを止めて見せる（0 s = 窓の右端）", "Trigger: start the window at a rising crossing of the mean so periodic motion stands still (0 s = right edge of the window)")}>{tr("トリガー", "Trigger")}</ToggleButton>}
-            {sh("window") && <ChoiceButton testId="timeline-window" disabled={rec} value={effWin} options={(WINS.includes(effWin) ? WINS : [...WINS, effWin].sort((a, b) => a - b)).map((w) => ({ value: w, label: `${w} s` }))} onChange={(w) => setWin(w)} title={tr("窓の幅（直近 何秒）", "Window width (latest seconds)")} />}
-          </>
-          {sh("pause") && <ToggleButton testId="timeline-pause" on={paused} onToggle={() => setPaused(!paused)} title={tr("グラフの表示だけを止めて読む（実行は止まらない。もう一度で再開）", "Freeze the chart to read it (the simulation keeps running; again to resume)")}><Fixed all={[tr("▶ 再開", "▶ Resume"), tr("❄ 固定", "❄ Freeze")]}>{paused ? tr("▶ 再開", "▶ Resume") : tr("❄ 固定", "❄ Freeze")}</Fixed></ToggleButton>}
-          {sh("transform") && <ChoiceButton testId="chart-transform" value={xf} options={[{ value: "raw", label: tr("生", "Raw") }, { value: "smooth", label: tr("平滑", "Smooth") }, { value: "deriv", label: "d/dt" }]} onChange={(v) => setXf(v)} title={tr("表示する値：そのまま／平滑（5 点移動平均）／微分（1 秒あたりの変化）", "What is drawn: raw / smoothed (5-sample moving average) / derivative (change per second)")} />}
-          {sh("robust") && <ToggleButton testId="chart-robust" on={robust} onToggle={() => setRobust(!robust)} title={tr("縦軸を外れ値に引っ張られない範囲（1〜99 %）にする", "Vertical range ignores outliers (1st–99th percentile)")}>{tr("外れ値除外", "Robust")}</ToggleButton>}
-          {showExp && <ActionButton testId="export-csv" onClick={exportCsv} title={tr("表示中の線を CSV で保存", "Save the shown lines as CSV")}>CSV</ActionButton>}
-          {showExp && <ActionButton testId="export-png" onClick={exportPng} title={tr("グラフを画像（PNG）で保存", "Save the chart as an image (PNG)")}>PNG</ActionButton>}
-          {sh("mode") && <ChoiceButton testId="chart-mode" value={mode === "heat" && !hasWide ? "overlay" : mode} options={[{ value: "overlay" as ChartMode, label: tr("重ね", "Overlay") }, { value: "stacked" as ChartMode, label: tr("積み上げ", "Stacked") }, { value: "fold" as ChartMode, label: tr("周期重ね", "Cycles") }, ...(hasWide ? [{ value: "heat" as ChartMode, label: tr("ヒートマップ", "Heat map") }] : []), { value: "spectrum" as ChartMode, label: tr("スペクトル", "Spectrum") }]} onChange={(m) => setMode(m)} title={tr("表示の種類：重ね／積み上げ（線ごとの縦軸）／周期重ね／（多 ch ならヒートマップ）／スペクトル", "View: overlay / stacked (one axis per line) / cycles / (heat map for many channels) / spectrum")} />}
-          {sh("expand") && <ToggleButton testId="scope-expand" on={big} onToggle={() => setBig(!big)} title={tr("大きく表示（Esc で戻す）", "Enlarge (Esc to close)")}><Fixed all={["✕", "⤢"]}>{big ? "✕" : "⤢"}</Fixed></ToggleButton>}
-</span>
-      </div>
-      <div style={{ display: "flex", gap: "var(--nb-space-2)", marginTop: 4, ...(fill ? { flex: "1 0 auto", minHeight: big ? 0 : 100 } : {}) }}>
-        {series.length > 0 && <div data-testid="scope-legend" style={{ flex: "0 0 auto", width: legW, maxWidth: "45%", overflow: "auto", maxHeight: fill || big ? undefined : 160, fontSize: "var(--nb-font-section)", display: "flex", flexDirection: "column", gap: 1 }}>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center", color: "var(--nb-muted)", marginBottom: 2 }}>
+          {lowMode && !narrow && pagesEl}
+          {barKeys.filter((k) => !lowMode || LOW_BAR.includes(k)).map((k) => <Fragment key={k}>{cs[k]}</Fragment>)}
+          {lowMode && <span style={{ flex: "1 1 auto" }} />}
+          {lowMode && <ActionButton testId="timeline-more" onClick={() => setMore(!more)} title={tr("そのほかの操作（記録・トリガー・窓・変換・保存・拡大・凡例の数値）", "More: record, trigger, window, transform, save, enlarge, legend values")}>⋯</ActionButton>}
+          {lowMode && more && <div data-testid="timeline-more-pop" style={{ position: "absolute", top: "100%", right: 0, zIndex: 40, display: "flex", flexWrap: "wrap", gap: "var(--nb-space-2)", alignItems: "center", padding: "var(--nb-space-2)", width: "max-content", maxWidth: "min(100%, 32rem)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", boxShadow: "var(--nb-shadow)" }}>
+            {narrow && pagesEl}
+            {barKeys.filter((k) => !LOW_BAR.includes(k)).map((k) => <Fragment key={k}>{cs[k]}</Fragment>)}
             <ToggleButton testId="legend-values" on={showVals} onToggle={() => setShowVals(!showVals)} title={tr("数値のリアルタイム表示 ON／OFF", "Live values on/off")}>123</ToggleButton>
             <ActionButton testId="legend-all" onClick={() => setOff(new Set())} title={tr("すべて表示", "Show all")}>{tr("すべて表示", "Show all")}</ActionButton>
-          </div>
+          </div>}
+</span>
+      </div>
+      <div style={{ display: "flex", gap: "var(--nb-space-2)", marginTop: lowMode ? 2 : 4, ...(fill ? (lowMode ? { flex: "1 1 0", minHeight: 0 } : { flex: "1 0 auto", minHeight: big ? 0 : 100 }) : {}) }}>
+        {series.length > 0 && <div data-testid="scope-legend" style={{ flex: "0 0 auto", width: legW, maxWidth: "45%", overflow: "auto", maxHeight: lowMode ? "100%" : fill || big ? undefined : 160, fontSize: "var(--nb-font-section)", display: "flex", flexDirection: "column", gap: 1 }}>
+          {!lowMode && <div style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center", color: "var(--nb-muted)", marginBottom: 2 }}>
+            <ToggleButton testId="legend-values" on={showVals} onToggle={() => setShowVals(!showVals)} title={tr("数値のリアルタイム表示 ON／OFF", "Live values on/off")}>123</ToggleButton>
+            <ActionButton testId="legend-all" onClick={() => setOff(new Set())} title={tr("すべて表示", "Show all")}>{tr("すべて表示", "Show all")}</ActionButton>
+          </div>}
           {ordered.map((x) => { const isOff = off.has(x.key); const solo = !isOff && series.every((y) => y.key === x.key || off.has(y.key)) && series.length > 1;
             return <div key={x.key} data-testid="legend-item" data-key={x.key} data-off={isOff ? "1" : "0"} draggable onDragStart={(e) => { e.dataTransfer.setData("text/plain", x.key); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); moveTo(e.dataTransfer.getData("text/plain"), x.key); }} onMouseEnter={() => setHov(x.key)} onMouseLeave={() => setHov(null)}
               style={{ display: "flex", alignItems: "center", gap: 4, minHeight: "var(--nb-ctl-h)", fontWeight: hov === x.key ? 700 : 400, background: hov === x.key ? "var(--nb-line)" : "none", borderRadius: "var(--nb-radius-sm)", padding: "0 var(--nb-space-1)" }}>
@@ -144,10 +164,15 @@ function ScopeOne({ values, label, info, fill, wide, params = [], extra = [], on
           onDoubleClick={() => setLegW(LEG_DEF)}
           onPointerDown={(e) => { const x0 = e.clientX, w0 = legW; const el = e.currentTarget as HTMLElement; el.setPointerCapture(e.pointerId); const mv = (ev: PointerEvent) => setLegW(w0 + ev.clientX - x0); const up = () => { el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); }; el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up); }}
           style={{ flex: "0 0 auto", width: "var(--nb-space-2)", margin: "0 calc(var(--nb-space-1) * -1)", cursor: "col-resize", touchAction: "none", alignSelf: "stretch", borderRight: "var(--nb-border-w) solid var(--nb-line)" }} />}
-        <TimelineChart help={big} series={(mode === "fold" || mode === "spectrum") && !paused ? (xf === "raw" ? shown : shown.map((x) => ({ ...x, vals: xf === "smooth" ? smooth(x.vals, 5) : derivative(x.vals, 44) }))) : chartSeries} n={chartN} period={per ? per.seconds : undefined} robust={robust} wide={wide} span={rec ? SCOPE_LEN : winN} mode={hasWide ? mode : mode === "heat" ? "overlay" : mode} hov={hov} setHov={setHov} />
+        <div style={{ position: "relative", flex: 1, minWidth: 0, minHeight: 0, display: "flex" }}>
+        {lowMode && <span data-testid="scope-time" title={label || undefined} style={{ position: "absolute", top: 2, right: 6, zIndex: 5, pointerEvents: "none", display: "flex", justifyContent: "flex-end", gap: "var(--nb-space-2)", width: narrow ? "auto" : "min(100%, 46ch)", maxWidth: "100%", overflow: "hidden", whiteSpace: "nowrap", fontSize: "var(--nb-font-1)", color: "var(--nb-muted)", fontVariantNumeric: "tabular-nums" }}>
+          {!narrow && <span style={{ flex: "1 1 0", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", textAlign: "right" }}>／ {label || "ノードを選ぶと波形が出ます / select a node"}</span>}
+          <span data-testid="timeline-period" style={{ flex: "0 0 auto", minWidth: narrow ? 0 : "18ch", textAlign: "right" }}>{per && !narrow ? `T ${per.seconds.toFixed(2)} s · ${per.hz.toFixed(2)} Hz` : ""}</span><span data-testid="scope-time-num" style={{ flex: "0 0 auto", minWidth: narrow ? 0 : "7ch", textAlign: "right" }}>{sec.toFixed(2)} s</span></span>}
+        <TimelineChart compact={lowMode} help={big} series={(mode === "fold" || mode === "spectrum") && !paused ? (xf === "raw" ? shown : shown.map((x) => ({ ...x, vals: xf === "smooth" ? smooth(x.vals, 5) : derivative(x.vals, 44) }))) : chartSeries} n={chartN} period={per ? per.seconds : undefined} robust={robust} wide={wide} span={rec ? SCOPE_LEN : winN} mode={hasWide ? mode : mode === "heat" ? "overlay" : mode} hov={hov} setHov={setHov} />
+        </div>
       </div>
-      {params.length > 0 && <div data-testid="scope-params" style={{ flexShrink: 0, marginTop: 6, maxHeight: fill ? 110 : 160, overflow: "auto", fontSize: "var(--nb-font-body)" }}>
-        <div style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-section)" }}>{tr("パラメータ（◆ = キー、色 = パラメータごと）", "Parameters (◆ = key, colour = per parameter)")}</div>
+      {params.length > 0 && (!lowMode || params.some((q) => (q.keys?.length ?? 0) > 0)) && <div data-testid="scope-params" style={{ flexShrink: 0, marginTop: lowMode ? 2 : 6, maxHeight: lowMode ? 56 : fill ? 110 : 160, overflow: "auto", fontSize: "var(--nb-font-body)" }}>
+        {!lowMode && <div style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-section)" }}>{tr("パラメータ（◆ = キー、色 = パラメータごと）", "Parameters (◆ = key, colour = per parameter)")}</div>}
         {params.map((p, pi) => {
           const off = hidden.has(p.name); const ks = p.keys ?? []; const t0 = ks.length ? Math.min(0, ks[0][0]) : 0, t1 = ks.length ? Math.max(sec, ks[ks.length - 1][0], 1) : 1;
           const isBool = typeof p.value === "boolean", isNum = typeof p.value === "number";
@@ -169,7 +194,7 @@ function ScopeOne({ values, label, info, fill, wide, params = [], extra = [], on
           </div>;
         })}
       </div>}
-      {chs > 0 && <div style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--nb-font-section)", color: "var(--nb-muted)" }}><span>{(-(values.length - 1) / 44).toFixed(1)} s</span><span>{tr(`（${chs} ch、${pg * PAGE + 1}–${Math.min(chs, (pg + 1) * PAGE)} を表示）`, ` (${chs} ch, showing ${pg * PAGE + 1}–${Math.min(chs, (pg + 1) * PAGE)})`)}</span><span>now</span></div>}
+      {chs > 0 && !lowMode && <div style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--nb-font-section)", color: "var(--nb-muted)" }}><span>{(-(values.length - 1) / 44).toFixed(1)} s</span><span>{tr(`（${chs} ch、${pg * PAGE + 1}–${Math.min(chs, (pg + 1) * PAGE)} を表示）`, ` (${chs} ch, showing ${pg * PAGE + 1}–${Math.min(chs, (pg + 1) * PAGE)})`)}</span><span>now</span></div>}
     </div>
   );
 }
