@@ -1,5 +1,10 @@
 # Changelog
 
+## ui / app-kit 0.9.0 (2026-12-17) — additive
+- 日本語: 第三者の点検の残りの一部。(1) パネルの ⋯ メニューの「UI を調整（Ctrl+Shift+E）」と「このパネルの設定…」を全パネルに出す（Canvas・Header にも）。個別の設定が無いパネルは「このパネルに個別の設定はありません」と答える（C8）。(2) Help タブの下に「ショートカットとヒント」を 13 件まとめた（Ctrl+, / Ctrl+Shift+E / Home / Esc、タブの畳み・最大化・ドラッグ、境界のドラッグなど。ノードを選んでいても出る）（C9・C10）。基準 MENU1・HELP2。
+- English: Part of the remaining third-party checks. (1) "Adjust UI (Ctrl+Shift+E)" and "Panel settings…" are in every panel's ⋯ menu (Canvas and Header too); a panel with no settings of its own answers "no settings for this panel" (C8). (2) The Help tab gets a "Shortcuts and tips" section with 13 entries (Ctrl+, / Ctrl+Shift+E / Home / Esc, folding, maximizing and dragging tabs, dragging dividers), shown even while a node is selected (C9, C10). Criteria MENU1 and HELP2.
+- 移行 / Migration: 不要 / none.
+
 ## ui / app-kit 0.8.1 (2026-12-17) — fix
 - 日本語: 「UI の大きさ」を 140 % にすると、窓幅 1440px 以下で Header の「Stop all」が折り返しで隠れて見えなくなる不具合を直した（Bubble Display で発見）。Stop all を Header の先頭に置き、どの大きさ・窓幅でも見える。基準 STOPVIS。
 - English: Fixed: at UI size 140 %, the Header's "Stop all" was pushed onto a clipped second row and became invisible below about 1440px wide (found in Bubble Display). Stop all now comes first in the Header, so it is visible at every size and width. Criterion STOPVIS.

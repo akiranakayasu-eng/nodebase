@@ -22,9 +22,10 @@ export function PanelSettings() {
   // keep the whole pop-up on screen (it is drawn over the UI, so it never pushes anything)
   useLayoutEffect(() => { if (!req || !box.current) { setTop(null); return; } const h = box.current.offsetHeight; setTop(Math.max(8, Math.min(req.y, window.innerHeight - h - 8))); }, [req]);
   if (!req) return null;
-  const list = panelSettingDefs(req.kind); if (list.length === 0) return null;
+  const list = panelSettingDefs(req.kind);
   const t = panelTitleOf[req.kind]; const title = t ? tr(t[0], t[1]) : req.kind;
   const W = 280;
+  if (list.length === 0) return <div ref={box} data-testid="panel-settings" role="dialog" aria-label={tr("パネルの設定", "Panel settings")} style={{ position: "fixed", zIndex: 50, left: Math.max(8, Math.min(req.x, window.innerWidth - W - 8)), top: top ?? Math.max(8, req.y), width: W, boxSizing: "border-box", padding: "var(--nb-space-3)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", boxShadow: "var(--nb-shadow)", color: "var(--nb-muted)" }}>{title} · {tr("このパネルに個別の設定はありません", "no settings for this panel")}</div>;
   return <div ref={box} data-testid="panel-settings" role="dialog" aria-label={tr("パネルの設定", "Panel settings")} style={{ position: "fixed", zIndex: 50, left: Math.max(8, Math.min(req.x, window.innerWidth - W - 8)), top: top ?? Math.max(8, req.y), width: W, boxSizing: "border-box", maxHeight: "calc(100vh - var(--nb-space-4))", overflowY: "auto", padding: "var(--nb-space-3)", display: "flex", flexDirection: "column", gap: "var(--nb-space-1)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)" }}>
     <div style={{ fontWeight: 700, color: "var(--nb-muted)", minHeight: "var(--nb-ctl-h)", display: "flex", alignItems: "center" }}>{title} · {tr("設定", "Settings")}</div>
     {list.map((d, i) => <div key={d.key} style={{ display: "contents" }}>

@@ -372,6 +372,19 @@ await check("STOPVIS", "UI の大きさ 140 % でも、Header の「Stop all」�
     const r = await p.evaluate(() => { const b = document.querySelector("[data-danger='1']"); const h = b?.closest(".uw-area")?.getBoundingClientRect(); const x = b?.getBoundingClientRect(); if (!b || !h) return null; const e = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2); return { inside: x.top >= h.top - 1 && x.bottom <= h.bottom + 1 && x.left >= h.left - 1 && x.right <= h.right + 1, top: !!e && (e === b || b.contains(e)) }; });
     if (!r) bad.push(`${w}px: Stop all が無い`); else if (!r.inside || !r.top) bad.push(`${w}px: Stop all が Header からはみ出す／隠れる ${JSON.stringify(r)}`); await p.close(); }
   return { ok: bad.length === 0, detail: bad.join(" / ") || "140 % で 1440・1100・800px とも Stop all が見える" }; });
+await check("MENU1", "パネルの ⋯ メニューは、全パネル（Header・Library・Canvas・Inspector・Timeline）に共通の項目（UI を調整・このパネルの設定・折りたたむ・最大化・閉じる）がある。個別の設定が無いパネルでも「設定」は一言で答える", async () => { const p = await open(1400, 800); const bad = []; const n = await p.locator(".uw-area").count();
+  for (let k = 0; k < n; k++) { const area = p.locator(".uw-area").nth(k); const name = (await area.locator(".uw-tab").first().textContent()).trim(); await area.locator("summary.uw-more-btn:not(.uw-kind-btn)").first().click(); await p.waitForTimeout(150);
+    for (const c of ["uw-extra-adjust-ui", "uw-extra-panel-settings", "uw-collapse", "uw-close"]) if (!(await p.locator(`.uw-more[open] .${c}`).count())) bad.push(`${name}: ${c} が無い`);
+    if (!(await p.locator(".uw-more[open] .uw-maximize").count())) bad.push(`${name}: 最大化が無い`);
+    if (name === "Canvas") { await p.locator(".uw-more[open] .uw-extra-panel-settings").click(); await p.waitForTimeout(200); if (!(await p.getByTestId("panel-settings").count())) bad.push("Canvas の設定が何も答えない"); }
+    await p.keyboard.press("Escape"); await p.mouse.click(5, 5); await p.waitForTimeout(100); }
+  await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || `${n} パネルの ⋯ に共通項目がそろっている` }; });
+await check("HELP2", "Help タブに「ショートカットとヒント」がまとまっている（Ctrl+, / Ctrl+Shift+E / Home / Esc、タブの畳み・最大化・ドラッグ、境界ドラッグなど 10 件以上）。ノードを選んでいても出る", async () => { const p = await open(1400, 800); const bad = [];
+  await p.getByTestId("side-tab-help").click(); await p.waitForTimeout(200); const rows = async () => (await p.getByTestId("help-shortcuts").locator("> div").count());
+  if (!(await p.getByTestId("help-shortcuts").count())) bad.push("ショートカットの欄が無い"); else if ((await rows()) < 10) bad.push(`項目が少ない ${await rows()}`);
+  await pickNode(p, 1); await p.waitForTimeout(300); await p.getByTestId("side-tab-help").click(); if (!(await p.getByTestId("help-shortcuts").count())) bad.push("ノード選択中は出ない");
+  const txt = await p.getByTestId("help-shortcuts").innerText(); for (const k of ["Ctrl/Cmd + ,", "Shift + E", "Home", "Esc"]) if (!txt.includes(k)) bad.push(`${k} が無い`);
+  await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || "ショートカットとヒント 13 件、ノード選択中も出る" }; });
 await check("PREF1", "パネルの ⋯ → 「このパネルの設定」: 項目を切り替えると表示が変わり（Library の Recent / Favourites、Timeline のボタン 10 種、Inspector の検索欄。ボタンのライブラリ）、開いても他の部品は動かず、再読み込みしても残り、「既定に戻す」で戻る", async () => { const p = await open(1400, TALL); const bad = []; await pickNode(p, 1); await p.waitForTimeout(500);
   const snap = () => p.evaluate(() => { const o = {}; for (const e of document.querySelectorAll("[data-testid]")) { if (!e.offsetParent || e.closest("[data-testid=panel-settings]")) continue; const r = e.getBoundingClientRect(); o[e.dataset.testid] = Math.round(r.x) + "," + Math.round(r.y) + "," + Math.round(r.width) + "," + Math.round(r.height); } return o; });
   const openSettings = async (k) => { await p.locator(".uw-area").nth(k + 1).locator("summary.uw-more-btn:not(.uw-kind-btn)").first().click(); await p.locator(".uw-area").nth(k + 1).locator(".uw-extra-panel-settings").click(); await p.waitForTimeout(200); };
