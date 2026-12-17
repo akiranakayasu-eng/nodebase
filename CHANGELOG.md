@@ -1,5 +1,10 @@
 # Changelog
 
+## ui / app-kit 0.8.1 (2026-12-17) — fix
+- 日本語: 「UI の大きさ」を 140 % にすると、窓幅 1440px 以下で Header の「Stop all」が折り返しで隠れて見えなくなる不具合を直した（Bubble Display で発見）。Stop all を Header の先頭に置き、どの大きさ・窓幅でも見える。基準 STOPVIS。
+- English: Fixed: at UI size 140 %, the Header's "Stop all" was pushed onto a clipped second row and became invisible below about 1440px wide (found in Bubble Display). Stop all now comes first in the Header, so it is visible at every size and width. Criterion STOPVIS.
+- 移行 / Migration: 不要 / none.
+
 ## ui / app-kit 0.8.0 (2026-12-17) — additive
 - 日本語: (1) Preferences に「UI の大きさ」スライダー（80〜140 %、既定 100 %）。ボタン・タブの行・余白・文字・アイコンの大きさ（ui-core のトークン）をまとめて掛け算するので、全体が同じ比率で縮む・伸びる。「窓に合わせる」を入れると、窓が狭いときだけ自動で小さくなる（幅 1280px 未満で最小 85 %）。100 % ではトークンを上書きしない。いままでの「ボタンの高さ」（小・標準・大）はそのまま（名前を「ボタンの高さ」に）。(2) ui-core 0.22.3 を取り込み: 選択中のタブの中に開いている（▾）・畳まれている（▸）の印（タブの長さは変わらない）、分割線に薄いつまみを常に出す（マウスを載せる前から分かる）。基準 PREFSCALE。
 - English: (1) Preferences gets a "UI size" slider (80–140 %, default 100 %). It multiplies the ui-core size tokens (controls, tab row, spacing, text, icons) by one factor, so everything shrinks or grows together; "Fit window" shrinks it automatically only when the window is narrow (below 1280px wide, down to 85 %). At 100 % no token is overridden. The old Small / Standard / Large row stays, renamed "Button height". (2) ui-core 0.22.3 vendored: the selected tab shows open (▾) / folded (▸) inside itself (the tab keeps its length), and dividers always show a faint grip (visible before the pointer arrives). Criterion PREFSCALE.
