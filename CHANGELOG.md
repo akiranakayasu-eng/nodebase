@@ -1,5 +1,10 @@
 # Changelog
 
+## ui / app-kit 0.7.2 (2026-12-17) — additive
+- 日本語: Header のボタンの間隔を詰めた（間 8px → 4px、ボタンの左右の余白 12px → 8px、外側の余白も詰めた）。日本語・英語とも幅 1100px まで 1 段に収まる。基準 HDR3。
+- English: Header buttons are tighter (gap 8px → 4px, button side padding 12px → 8px, outer padding reduced). It stays on one row down to 1100px wide in Japanese and English. Criterion HDR3.
+- 移行 / Migration: 不要 / none.
+
 ## ui / app-kit 0.7.1 (2026-12-17) — additive
 - 日本語: ui-core 0.22.2 を取り込み。パネルの ⋯ メニューに「すべて開く」（畳んだ領域があるときだけ）。Ctrl+クリックで他を全部畳んだあとも 1 回で戻せる。基準 FOLDALL。
 - English: ui-core 0.22.2 vendored. "Expand all" in the panel ⋯ menu (only while something is folded): one click undoes a Ctrl+click fold-everything. Criterion FOLDALL.
