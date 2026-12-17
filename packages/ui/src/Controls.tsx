@@ -27,10 +27,7 @@ export function ActionButton({ children, onClick, testId, title, disabled }: Com
 }
 
 export function ToggleButton({ on, onToggle, children, testId, title, disabled }: Common & { on: boolean; onToggle(): void; children: React.ReactNode }) {
-  return <button data-testid={testId} data-kind="toggle" aria-pressed={on} title={title} disabled={disabled} onClick={onToggle}
-    style={{ ...frame, background: on ? "var(--nb-accent)" : "transparent", color: on ? "var(--nb-on-accent)" : "var(--nb-fg)", borderColor: on ? "var(--nb-accent)" : "var(--nb-line)", cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1 }}>
-    <span aria-hidden="true" style={{ width: "var(--nb-space-2)", height: "var(--nb-space-2)", borderRadius: "50%", boxSizing: "border-box", border: "var(--nb-border-w) solid currentColor", background: on ? "currentColor" : "transparent", flex: "0 0 auto" }} />{children}
-  </button>;
+  return <StatusButton variant="toggle" on={on} onClick={onToggle} testId={testId} title={title} disabled={disabled}>{children}</StatusButton>;
 }
 
 export interface ChoiceOption<T extends string | number> { value: T; label: string }
@@ -50,9 +47,9 @@ export function ChoiceButton<T extends string | number>({ value, options, onChan
       title={`${title ?? ""}${title ? " — " : ""}${tr("クリックで一覧を開いて選ぶ", "click to open the list and pick")}`}
       onClick={() => setOpen(!open)}
       onKeyDown={(e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setOpen(true); } }}
-      style={{ ...frame, ...raised, paddingRight: 0, opacity: disabled ? 0.5 : 1, cursor: disabled ? "default" : "pointer" }}>
+      style={{ ...frame, background: "transparent", fontWeight: 500, paddingRight: "var(--nb-space-1)", opacity: disabled ? 0.5 : 1, cursor: disabled ? "default" : "pointer" }}>
       {leading}<span style={{ display: "inline-grid" }}>{options.map((o) => <span key={String(o.value)} aria-hidden={o === cur ? undefined : true} style={{ gridArea: "1 / 1", visibility: o === cur ? "visible" : "hidden", whiteSpace: "nowrap" }}>{o.label}</span>)}</span>
-      <span aria-hidden="true" style={{ alignSelf: "stretch", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-1)", marginLeft: "var(--nb-space-1)", borderLeft: "var(--nb-border-w) solid var(--nb-line)" }}>▾</span>
+      <span aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", marginLeft: "var(--nb-space-1)", color: "var(--nb-muted)" }}>▾</span>
     </button>
     {open && pos && <div role="listbox" data-testid={testId ? `${testId}-list` : undefined} style={{ position: "fixed", left: pos.left, ...(pos.top !== undefined ? { top: pos.top } : { bottom: pos.bottom }), zIndex: 70, minWidth: pos.minWidth, padding: "var(--nb-space-1)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)" }}>
       {options.map((o) => <button key={String(o.value)} role="option" aria-selected={o.value === value} data-testid={testId ? `${testId}-opt-${o.value}` : undefined} onClick={() => { setOpen(false); if (o.value !== value) onChange(o.value); }}
