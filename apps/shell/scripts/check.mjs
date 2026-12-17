@@ -21,7 +21,7 @@ async function open(w, h, theme = "dark") {
   p.setDefaultTimeout(6000);
   p.on("pageerror", (e) => errors.push(`[${section}] ${e}`)); p.on("console", (m) => { if (m.type() === "error") errors.push(`[${section}] ${m.text()}`); });
   await p.goto(url); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(400);
-  if (theme === "light") { await p.getByText("☀ ライト").click(); await p.waitForTimeout(150); }
+  if (theme === "light") { await p.getByTestId("prefs-open").click(); await p.getByTestId("prefs-cat-language").click(); await p.getByTestId("pref-theme").click(); await p.getByTestId("pref-theme-opt-light").click(); await p.waitForTimeout(150); await p.keyboard.press("Escape"); await p.waitForTimeout(150); }
   return p;
 }
 const guard = async (name, f) => { section = name; try { await f(); } catch (e) { fail(`${name}: test aborted: ${String(e).split("\n")[0]}`); } };
