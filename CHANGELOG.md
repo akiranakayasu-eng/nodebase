@@ -1,5 +1,10 @@
 # Changelog
 
+## ui / app-kit 0.7.1 (2026-12-17) — additive
+- 日本語: ui-core 0.22.2 を取り込み。パネルの ⋯ メニューに「すべて開く」（畳んだ領域があるときだけ）。Ctrl+クリックで他を全部畳んだあとも 1 回で戻せる。基準 FOLDALL。
+- English: ui-core 0.22.2 vendored. "Expand all" in the panel ⋯ menu (only while something is folded): one click undoes a Ctrl+click fold-everything. Criterion FOLDALL.
+- 移行 / Migration: 不要（互換あり）/ none (compatible).
+
 ## ui / app-kit 0.7.0 (2026-12-17) — additive
 - 日本語: (1) ui-core 0.22.1 を取り込み: 畳んだ縦（横）の帯の端にタブを落とすと、隣に畳んだ新しい帯として並ぶ（Timeline・Header も帯の並びに足せる。中央は従来どおり帯のタブ）。(2) Timeline が低いとき（パネルの高さ 250px 未満）の表示: ツールバーを 1 行（ページ・Auto・Freeze・表示の種類・⋯）にし、Record・Trigger・窓・変換・外れ値・CSV/PNG・拡大・凡例の数値は ⋯ の中へ。重複する見出し・「T …」・時刻の行・Fit の行・凡例の「123 / Show all」の行・下の時刻の行をなくし、時刻と周期はグラフの右上に重ねる（Fit はズーム中だけ左上に出る）。凡例だけスクロールする。パラメータ一覧は低い表示ではキー（◆）があるときだけ 2 行ぶん小さく出す（値の編集は Inspector）。高いときは従来のまま。基準 TLLOW1・FOLDDROP を追加。
 - English: (1) ui-core 0.22.1 vendored: dropping a tab on the edge of a folded column (row) strip puts it beside it as a new folded strip (Timeline and Header can join the lineup; the middle still joins the strip as a tab). (2) Timeline in a low panel (under 250px): one toolbar row (pages, Auto, Freeze, view type, ⋯) with Record, Trigger, window, transform, robust, CSV/PNG, enlarge and legend values inside ⋯; the duplicate heading, "T …", time row, Fit row, the legend's "123 / Show all" row and the bottom time row are gone, with time and period overlaid at the chart's top right (Fit appears at the top left only while zoomed); only the legend scrolls; the parameter list shows in the low form only when a parameter has keys (◆), as a small 2-row strip (values are edited in the Inspector). Tall panels are unchanged. Criteria TLLOW1 and FOLDDROP added.
