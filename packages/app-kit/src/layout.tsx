@@ -54,6 +54,19 @@ function withHeader(l: any, height: number): any {
   if (!l?.root || has(l.root)) return l;
   return { ...l, root: { axis: "v", ratio: Math.min(0.3, 84 / Math.max(300, height)), a: area("header"), b: l.root } };
 }
+/** A window this narrow (px) shows every panel but the Header as tabs of one area; the saved arrangement is kept aside and comes back when the window widens. */
+export const NARROW_MAX = 600;
+function narrowLayout(l: any, height: number): any {
+  const tabs: any[] = [], header: any[] = [];
+  const walk = (n: any) => { if (n?.tabs) n.tabs.forEach((t: any) => (t.kind === "header" ? header : tabs).push(t)); else if (n?.axis) { walk(n.a); walk(n.b); } };
+  walk(l?.root);
+  const rank = (k: string) => { const i = ["library", "canvas", "inspector", "scope"].indexOf(k); return i < 0 ? 9 : i; };
+  tabs.sort((a, b) => rank(a.kind) - rank(b.kind));
+  const act = Math.max(0, tabs.findIndex((t) => t.kind === "canvas"));
+  const body = { tabs, active: act, collapsed: false };
+  if (!header.length) return { ...l, root: body };
+  return { ...l, root: { axis: "v", ratio: Math.min(0.3, 84 / Math.max(300, height)), a: { tabs: header, active: 0, collapsed: false }, b: body } };
+}
 const area = (tab: string) => ({ tabs: [{ id: `t-${tab}`, kind: tab }], active: 0, collapsed: false });
 /** The usual arrangement of the four base panels: [library | canvas | inspector] over scope. An app may pass its own instead. */
 export const standardFourPanel = { version: 2, root: { axis: "v", ratio: 0.72, a: { axis: "h", ratio: 0.8, a: { axis: "h", ratio: 0.22, a: area("library"), b: area("canvas") }, b: area("inspector") }, b: area("scope") } };
@@ -83,13 +96,13 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ownKey]);
   useEffect(() => {
-    let dead = false; let r: { destroy(): void; setLayout(l: unknown): void } | undefined; let tooNew = false;
+    let dead = false; let ro: ResizeObserver | undefined; let narrow = false; let saved: any = null; let r: { destroy(): void; setLayout(l: unknown): void } | undefined; let tooNew = false;
     // ui-core's autosave: the arrangement survives a reload even before any file is saved (a layout stored in the opened file wins).
     const auto = createAutosave({ storage: (() => { try { return window.localStorage; } catch { return null; } })(), key: `nodebase.layout.${APP_ID}` });
-    const reset = () => { if (!r) return; const s = withHeader(core.loadLayout({ input: standard, registry: toUiCoreRegistry(panels, REG), standard }).layout, root.current?.clientHeight ?? 800); tooNew = false; r.setLayout(s); saveLayout(graph, APP_ID, s); auto.save(s); };
+    const reset = () => { if (!r) return; const s = withHeader(core.loadLayout({ input: standard, registry: toUiCoreRegistry(panels, REG), standard }).layout, root.current?.clientHeight ?? 800); tooNew = false; saved = s; r.setLayout(narrow ? narrowLayout(s, root.current?.clientHeight ?? 800) : s); saveLayout(graph, APP_ID, s); auto.save(s); };
     window.addEventListener(RESET_EVENT, reset);
     // A file was opened into this graph: show the arrangement saved in it (or the standard one).
-    const reload = () => { if (!r) return; const l = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? standard, registry: toUiCoreRegistry(panels, REG), standard }); tooNew = !!l.tooNew; r.setLayout(withHeader(l.layout, root.current?.clientHeight ?? 800)); };
+    const reload = () => { if (!r) return; const l = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? standard, registry: toUiCoreRegistry(panels, REG), standard }); tooNew = !!l.tooNew; saved = withHeader(l.layout, root.current?.clientHeight ?? 800); r.setLayout(narrow ? narrowLayout(saved, root.current?.clientHeight ?? 800) : saved); };
     window.addEventListener("nodebase:graph-replaced", reload);
     (async () => {
       try {
@@ -98,10 +111,18 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
         if (dead || !root.current) return;
         // A layout saved by a newer ui-core is shown as the standard one and never overwritten.
         tooNew = !!loaded.tooNew;
-        r = rend.current = createRenderer({ lang: getLang(), core, registry: reg, panels: toHostPanels(panels, () => ({}) as never), root: root.current, layout: withHeader(loaded.layout, root.current.clientHeight || 800), extraItems: [{ id: "adjust-ui", icon: "⇄", ja: "UI を調整（Ctrl+Shift+E）", en: "Adjust UI (Ctrl+Shift+E)", onSelect: () => { root.current?.querySelector("details.uw-more[open]")?.removeAttribute("open"); window.dispatchEvent(new Event("nodebase:adjust-ui")); } }, { id: "panel-settings", icon: "⚙", ja: "このパネルの設定…", en: "Panel settings…", onSelect: (path: string) => { const lay = (rend.current as unknown as { layout?: { root: unknown } } | null)?.layout; let n = lay?.root as { tabs?: { kind: string }[]; active?: number; a?: unknown; b?: unknown } | undefined; for (const c of path) n = (n as Record<string, unknown>)?.[c] as typeof n; root.current?.querySelector("details.uw-more[open]")?.removeAttribute("open"); const kind = n?.tabs?.[n.active ?? 0]?.kind; const el = root.current?.querySelector(`[data-path="${path}"] .uw-tabs`) as HTMLElement | null; const b = el?.getBoundingClientRect(); if (kind) window.dispatchEvent(new CustomEvent(PANEL_SETTINGS_EVENT, { detail: { kind, x: (b?.right ?? 200) - 270, y: (b?.bottom ?? 60) + 2 } })); } }, { id: "reset-layout", icon: "⊞", ja: "配置を最初に戻す", en: "Reset layout", when: (_p: string, a: { tabs: { kind: string }[] }) => a.tabs.some((t) => t.kind === "header"), onSelect: () => window.dispatchEvent(new Event(RESET_EVENT)) }], onChange: (l: unknown, op?: { type?: string }) => { if (!tooNew) { saveLayout(graph, APP_ID, l); auto.save(l); } /* a panel was moved/added/closed/folded: ask view panels to show everything (a manual divider drag keeps the zoom) */ if (op?.type && FIT_OPS.has(op.type)) window.dispatchEvent(new Event("nodebase:fit-view")); } });
+        r = rend.current = createRenderer({ lang: getLang(), core, registry: reg, panels: toHostPanels(panels, () => ({}) as never), root: root.current, layout: withHeader(loaded.layout, root.current.clientHeight || 800), extraItems: [{ id: "adjust-ui", icon: "⇄", ja: "UI を調整（Ctrl+Shift+E）", en: "Adjust UI (Ctrl+Shift+E)", onSelect: () => { root.current?.querySelector("details.uw-more[open]")?.removeAttribute("open"); window.dispatchEvent(new Event("nodebase:adjust-ui")); } }, { id: "panel-settings", icon: "⚙", ja: "このパネルの設定…", en: "Panel settings…", onSelect: (path: string) => { const lay = (rend.current as unknown as { layout?: { root: unknown } } | null)?.layout; let n = lay?.root as { tabs?: { kind: string }[]; active?: number; a?: unknown; b?: unknown } | undefined; for (const c of path) n = (n as Record<string, unknown>)?.[c] as typeof n; root.current?.querySelector("details.uw-more[open]")?.removeAttribute("open"); const kind = n?.tabs?.[n.active ?? 0]?.kind; const el = root.current?.querySelector(`[data-path="${path}"] .uw-tabs`) as HTMLElement | null; const b = el?.getBoundingClientRect(); if (kind) window.dispatchEvent(new CustomEvent(PANEL_SETTINGS_EVENT, { detail: { kind, x: (b?.right ?? 200) - 270, y: (b?.bottom ?? 60) + 2 } })); } }, { id: "reset-layout", icon: "⊞", ja: "配置を最初に戻す", en: "Reset layout", when: (_p: string, a: { tabs: { kind: string }[] }) => a.tabs.some((t) => t.kind === "header"), onSelect: () => window.dispatchEvent(new Event(RESET_EVENT)) }], onChange: (l: unknown, op?: { type?: string }) => { if (narrow) { /* the tab arrangement of a narrow window is derived: never stored */ } else if (!tooNew) { saved = l; saveLayout(graph, APP_ID, l); auto.save(l); } /* a panel was moved/added/closed/folded: ask view panels to show everything (a manual divider drag keeps the zoom) */ if (op?.type && FIT_OPS.has(op.type)) window.dispatchEvent(new Event("nodebase:fit-view")); } });
+        saved = loaded.layout;
+        const rr = r!, el = root.current;
+        const sync = () => {
+          const w = el.clientWidth, h = el.clientHeight || 800;
+          if (w > 0 && w <= NARROW_MAX && !narrow) { narrow = true; saved = (rr as any).layout; rr.setLayout(narrowLayout(saved, h)); }
+          else if (w > NARROW_MAX && narrow) { narrow = false; rr.setLayout(saved); }
+        };
+        ro = new ResizeObserver(sync); ro.observe(el); sync();
       } catch (e) { setFailed(String(e)); }
     })();
-    return () => { dead = true; rend.current = null; window.removeEventListener(RESET_EVENT, reset); window.removeEventListener("nodebase:graph-replaced", reload); r?.destroy(); };
+    return () => { dead = true; ro?.disconnect(); rend.current = null; window.removeEventListener(RESET_EVENT, reset); window.removeEventListener("nodebase:graph-replaced", reload); r?.destroy(); };
   }, [graph, core, panels]);
   return <>
     <style>{CSS}</style>

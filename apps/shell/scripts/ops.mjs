@@ -13,12 +13,14 @@ const b = await chromium.launch();
 const fails = []; const fail = (m) => { fails.push(m); console.log("FAIL", m); };
 let section = "";
 const errors = [];
+const setThemePref = async (p, v) => { await p.getByTestId("prefs-open").click(); await p.getByTestId("prefs-cat-language").click(); await p.getByTestId("pref-theme").click(); await p.getByTestId(`pref-theme-opt-${v}`).click(); await p.keyboard.press("Escape"); };
+const setLangPref = async (p, v) => { await p.getByTestId("prefs-open").click(); await p.getByTestId("prefs-cat-language").click(); await p.getByTestId("pref-lang").click(); await p.getByTestId(`pref-lang-opt-${v}`).click(); await p.keyboard.press("Escape"); };
 async function open(w, h, theme = "dark") {
   const p = await b.newPage({ viewport: { width: w, height: h } }); await p.addInitScript(() => { if (localStorage.getItem("nodebase-lang") === null) localStorage.setItem("nodebase-lang", "both"); if (localStorage.getItem("nodebase-minimap") === null && !localStorage.getItem("nb-test-minimap-default")) localStorage.setItem("nodebase-minimap", "off"); if (localStorage.getItem("nodebase-view-prefs") === null && !localStorage.getItem("nb-test-view-default")) localStorage.setItem("nodebase-view-prefs", JSON.stringify({ snap: false })); /* tests move nodes by exact amounts; snap has its own guard */ }); if (!process.env.NB_GUIDE) await p.addInitScript(() => localStorage.setItem("nodebase-guide-done", "1"));
   p.setDefaultTimeout(6000);
   p.on("pageerror", (e) => errors.push(`[${section}] ${e}`)); p.on("console", (m) => { if (m.type() === "error") errors.push(`[${section}] ${m.text()}`); });
   await p.goto(url); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(400);
-  if (theme === "light") { await p.getByText("☀ ライト").click(); await p.waitForTimeout(150); }
+  if (theme === "light") { await setThemePref(p, "light"); await p.waitForTimeout(150); }
   return p;
 }
 const guard = async (name, f) => { section = name; try { await f(); } catch (e) { fail(`${name}: test aborted: ${String(e).split("\n").slice(0, 9).join(" | ").slice(0, 900)}`); } };
@@ -218,7 +220,7 @@ await guard("view", async () => {
 
 await guard("theme-and-buttons", async () => {
   const p = await open(1440, 900); await loadTG(p);
-  await p.getByText("☀ ライト").click(); await p.waitForTimeout(150); if (await p.getByText("☾ ダーク").count() !== 1) fail("theme toggle did not switch to light");
+  await setThemePref(p, "light"); await p.waitForTimeout(150); if ((await p.evaluate(() => getComputedStyle(document.querySelector(".nb-app")).colorScheme)) !== "light") fail("the theme choice in Preferences did not switch to light");
   await p.getByRole("button", { name: "■ 全停止 / Stop all", exact: true }).click(); await p.waitForTimeout(300);
   const t = async () => Number((await p.getByTestId("debug-ticks").innerText()).match(/tick (\d+)/)[1]); const a = await t(); await p.waitForTimeout(400); if (await t() !== a) fail("全停止 did not stop the engine");
   await p.getByRole("button", { name: "▶ 実行 / Run", exact: true }).click(); await p.waitForTimeout(400); if (await t() <= a) fail("Run did not resume the engine");
@@ -520,10 +522,10 @@ await guard("language-default-english-and-switch", async () => {
   await p.evaluate(() => localStorage.setItem("nodebase-lang", "en")); await p.reload(); await p.waitForTimeout(800);
   const jaIn = async () => p.evaluate(() => { const bad = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const t = n.nodeValue ?? ""; const pe = n.parentElement; if (pe && (/^(STYLE|SCRIPT)$/.test(pe.tagName) || getComputedStyle(pe).display === "none")) continue; if (/[\u3040-\u30ff\u3400-\u9fff]/.test(t) && !pe?.closest("[data-testid=lang-toggle]")) bad.push(t.trim().slice(0, 40)); } document.querySelectorAll("[title],[aria-label],[placeholder]").forEach((e) => { for (const a of ["title", "aria-label", "placeholder"]) { const v = e.getAttribute(a) ?? ""; if (/[\u3040-\u30ff\u3400-\u9fff]/.test(v) && !e.closest("[data-testid=lang-toggle]")) bad.push(a + ":" + v.slice(0, 40)); } }); return bad; });
   const bad = await jaIn(); if (bad.length) fail(`English UI still shows Japanese (${bad.length}): ${bad.slice(0, 6).join(" | ")}`);
-  await p.getByTestId("lang-toggle").click(); await p.waitForTimeout(300);
+  await setLangPref(p, "ja"); await p.waitForTimeout(300);
   const after = await jaIn(); if (after.length < 3) fail("switching to Japanese changed almost nothing");
   await p.reload(); await p.waitForTimeout(800); if ((await jaIn()).length < 3) fail("the chosen language (Japanese) was not kept after reload");
-  await p.getByTestId("lang-toggle").click(); await p.waitForTimeout(300); if ((await jaIn()).length) fail("switching back to English left Japanese text");
+  await setLangPref(p, "en"); await p.waitForTimeout(300); if ((await jaIn()).length) fail("switching back to English left Japanese text");
 });
 
 await guard("canvas-fits-after-panel-change", async () => {
