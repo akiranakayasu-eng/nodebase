@@ -211,10 +211,14 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   const sidePanels = panels.filter((p) => p.slot === "side" || p.slot === "bottom" || (p.slot === "own" && !layout));
   const ownPanels = layout ? panels.filter((p) => p.slot === "own") : [];
   const shortTitle = (t: string) => { const [ja, en] = t.split(" / "); return en ? tr(ja, en) : t; };
-  const sideTabs = [{ id: "inspector", label: "Inspector" }, { id: "help", label: "Help" }, { id: "debug", label: "Debug" }, ...sidePanels.map((p) => ({ id: `panel:${p.id}`, label: shortTitle(p.title) }))];
+  // three tabs, not six: Inspector, Help, and "Tools" (Debug + the plugins' side panels, chosen from a list inside the Tools pane)
+  const toolList = [{ id: "debug", label: "Debug" }, ...sidePanels.map((p) => ({ id: `panel:${p.id}`, label: shortTitle(p.title) }))];
+  const sideTabs = [{ id: "inspector", label: "Inspector" }, { id: "help", label: "Help" }, { id: "tools", label: "Tools" }];
   const [sideTabRaw, setSideTabRaw] = useState<string>(() => { try { return localStorage.getItem("nodebase-side-tab") ?? "inspector"; } catch { return "inspector"; } });
-  const sideTab = sideTabs.some((t) => t.id === sideTabRaw) ? sideTabRaw : "inspector";
-  const chooseSideTab = (id: string) => { setSideTabRaw(id); try { localStorage.setItem("nodebase-side-tab", id); } catch { /* private mode */ } };
+  const sideTool = toolList.some((t) => t.id === sideTabRaw) ? sideTabRaw : (() => { try { const v = localStorage.getItem("nodebase-side-tool"); return toolList.some((t) => t.id === v) ? v! : "debug"; } catch { return "debug"; } })();
+  const sideTab = toolList.some((t) => t.id === sideTabRaw) || sideTabRaw === "tools" ? "tools" : sideTabs.some((t) => t.id === sideTabRaw) ? sideTabRaw : "inspector";
+  const toolShown = sideTab === "tools" ? sideTool : "";
+  const chooseSideTab = (id: string) => { const real = id === "tools" ? sideTool : id; setSideTabRaw(real); try { localStorage.setItem("nodebase-side-tab", real); if (toolList.some((t) => t.id === real)) localStorage.setItem("nodebase-side-tool", real); } catch { /* private mode */ } };
   const card = { background: "var(--nb-panel)", borderRadius: 12, border: "var(--nb-border-w) solid var(--nb-line)", overflow: "hidden", minHeight: 0 } as React.CSSProperties;
   const sec = (t: string) => <div style={{ padding: "var(--nb-space-2) var(--nb-space-3)", fontWeight: 700, borderTop: "var(--nb-border-w) solid var(--nb-line)" }}>{t}</div>;
   const slots: AppSlots = {
@@ -245,11 +249,12 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
           ? <HelpSection type={selNode.type} graph={graph} registry={registry} history={history} onChange={force} onSelect={(ids) => setSelection(new Set(ids) as typeof selection)} />
           : <div data-testid="help-empty" style={{ padding: "var(--nb-space-3)", color: "var(--nb-muted)" }}>{selNode ? tr("このノードにはまだ説明がありません", "No help for this node yet") : tr("ノードを選ぶと、説明と使用例が出ます", "Select a node to see its help and examples")}</div>)}
       </div>
-      <div role="tabpanel" style={{ display: sideTab === "debug" ? "block" : "none" }}>
+      {sideTab === "tools" && <div data-testid="side-tool-row" style={{ padding: "var(--nb-space-2) var(--nb-space-2) 0" }}><select data-testid="side-tool-select" aria-label={tr("ツール", "Tool")} value={sideTool} onChange={(e) => chooseSideTab(e.target.value)} style={{ boxSizing: "border-box", height: "var(--nb-ctl-h)", width: "100%", color: "var(--nb-fg)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)" }}>{toolList.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></div>}
+      <div role="tabpanel" style={{ display: toolShown === "debug" ? "block" : "none" }}>
         {error && <div data-testid="engine-error" style={{ color: "var(--nb-warn)", padding: 8 }}>{error}</div>}
         <DebugPanel graph={graph} registry={registry} output={outOf} info={info} log={log} errors={engRef.current?.errors()} />
       </div>
-      {sidePanels.map((p) => <div key={p.id} role="tabpanel" style={{ display: sideTab === `panel:${p.id}` ? "block" : "none" }}><div className="nb-side" ref={(el) => attachSide(p.id, el)} /></div>)}
+      {sidePanels.map((p) => <div key={p.id} role="tabpanel" style={{ display: toolShown === `panel:${p.id}` ? "block" : "none" }}><div className="nb-side" ref={(el) => attachSide(p.id, el)} /></div>)}
     </div>,
     own: ownPanels.map((p) => ({ id: p.id, title: p.title, icon: p.icon, minSize: p.minSize, node: <div key={p.id} data-testid={`own-panel-${p.id}`} ref={(el) => attachSide(p.id, el)} style={{ position: "absolute", inset: 0, overflow: "auto" }} /> })),
     scope: <Scope selectedCount={multiNodes.length} rows={rowNodes.map((n) => ({ id: n.id, label: `${n.id}.${firstOut(n) ?? ""}`, values: scopesRef.current.get(n.id)?.buf ?? [], extra: extraFor(n.id), onMoveKey: (name: string, i: number, t: number) => { history.moveKey(n.id, name, i, t); force(); }, onSetParam: (name: string, v: unknown) => { history.setParam(n.id, name, v); force(); }, params: (registry.nodeTypes.get(n.type)?.params ?? []).map((pd) => ({ name: pd.name, value: n.params[pd.name] ?? pd.default, keys: n.tracks?.[pd.name] })) }))} fill={!!layout} wide={wideRef.current.rows} extra={selId ? extraFor(selId) : []} values={scopeRef.current.buf} label={selId && selOut ? `${selId}.${selOut}` : ""} info={info} onMoveKey={(name, i, t) => { if (selNode) { history.moveKey(selNode.id, name, i, t); force(); } }} onSetParam={(name, v) => { if (selNode) { history.setParam(selNode.id, name, v); force(); } }} params={selNode ? (registry.nodeTypes.get(selNode.type)?.params ?? []).map((pd) => ({ name: pd.name, value: selNode.params[pd.name] ?? pd.default, keys: selNode.tracks?.[pd.name] })) : []} />,

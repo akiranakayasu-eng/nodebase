@@ -1,1 +1,1 @@
-ui-core 2969aa9 (main) 0.21.0 (wasm: 0.10.0 と同じ・コアの変更なし、ui_core.wasm は据え置き)。改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading
+ui-core bcb2841 (main) 0.21.1 (wasm: 0.10.0 と同じ・コアの変更なし、ui_core.wasm は据え置き)。改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading
