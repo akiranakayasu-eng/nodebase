@@ -494,12 +494,14 @@ await guard("add-menu-stays-inside", async () => {
   await p.close();
 });
 
+const tool = async (p, re) => { await p.getByTestId("side-tab-tools").click(); const v = await p.getByTestId("side-tool-select").evaluate((s, src) => [...s.options].find((o) => new RegExp(src).test(o.textContent)).value, re.source); await p.getByTestId("side-tool-select").selectOption(v); await p.waitForTimeout(100); };
 await guard("inspector-tabs", async () => {
   const p = await open(1440, 900);
   const vis = async (t) => p.getByTestId(t).isVisible();
-  if (!(await vis("side-tab-inspector")) || !(await vis("side-tab-debug")) || !(await p.getByRole("tab", { name: "Bench" }).isVisible()) || !(await p.getByRole("tab", { name: /Training|学習/ }).isVisible())) fail("right column should show Inspector / Debug and one tab per plugin panel (Training, Bench, ...)");
+  if (!(await vis("side-tab-inspector")) || !(await vis("side-tab-help")) || !(await vis("side-tab-tools")) || (await p.getByRole("tab").filter({ hasText: /^(Debug|Bench|Training|Self-test)/ }).count())) fail("right column should show three tabs: Inspector / Help / Tools (Debug and the plugin panels are chosen inside Tools)");
+  await p.getByTestId("side-tab-tools").click(); const opts = await p.getByTestId("side-tool-select").evaluate((s) => [...s.options].map((o) => o.textContent)); if (!opts.includes("Debug") || !opts.some((o) => /Bench/.test(o)) || !opts.some((o) => /Training|学習/.test(o))) fail(`Tools list should offer Debug, Bench and Training (${opts})`); await p.getByTestId("side-tab-inspector").click();
   if (await p.getByTestId("debug-panel").isVisible()) fail("Debug content should be hidden while the Inspector tab is selected");
-  await p.getByTestId("side-tab-debug").click(); await p.waitForTimeout(150);
+  await tool(p, /Debug/); await p.waitForTimeout(150);
   if (!(await p.getByTestId("debug-panel").isVisible())) fail("Debug tab did not show the debug panel");
   await p.reload(); await p.waitForTimeout(800);
   if (!(await p.getByTestId("debug-panel").isVisible())) fail("the chosen tab should be remembered after reload");
@@ -507,7 +509,7 @@ await guard("inspector-tabs", async () => {
 });
 
 await guard("plugin-panels-reachable", async () => {
-  const p = await open(1440, 900); await p.getByRole("tab", { name: "Bench" }).click(); await p.waitForTimeout(200); const t = await p.locator("body").innerText();
+  const p = await open(1440, 900); await tool(p, /Bench/); await p.waitForTimeout(200); const t = await p.locator("body").innerText();
   const labels = await p.locator(".nb-label").allInnerTexts(); // short labels, one row each (UI rule LAB1)
   if (!t.includes("Bench")) fail('a plugin panel (Bench) is not shown: "Bench" is missing from the page');
   for (const w of ["A", "B", "C", "LED"]) if (!labels.includes(w)) fail(`a plugin panel (Bench) is not shown: label "${w}" is missing (${labels.join(",")})`);

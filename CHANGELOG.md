@@ -1,5 +1,9 @@
 # Changelog
 
+## ui / app-kit 0.5.0 (2026-12-17) — tidy (compatible)
+- 日本語: 第三者の点検の整理案を反映。(1) ui-core 0.21.1 を取り込み、パネルの種類メニューは選べる別の種類があるときだけ出す（いまは出ない）。(2) 「Reset layout」は Header の ⋯ メニューの 1 か所だけ（Header のボタンと各パネルの ⋯ の重複を廃止。`ResetLayoutButton` は互換のため残るが何も描かない）。(3) 右の欄のタブを 6 つから 3 つ（Inspector・Help・Tools）に。Debug とプラグインの欄（Training・Bench・Self-test など）は Tools の中の一覧から選ぶ。(4) Timeline の Pause を「❄ 固定 / ▶ 再開」に改名（Header の Pause/Run は実行、Timeline はグラフ表示だけを止めるため）。基準 TIDY1 を追加。
+- 移行 / Migration: 不要（互換あり）。プラグインの `slot: "side"` の欄は Tools の一覧に出る。 / none (compatible): plugin `slot: "side"` panels appear in the Tools list. English: tidy from the third-party check. ui-core 0.21.1 vendored (the panel-type menu shows only when another type can be picked). "Reset layout" is one entry in the Header's ⋯ menu only (`ResetLayoutButton` stays for compatibility and renders nothing). The side column has three tabs (Inspector, Help, Tools); Debug and plugin panels are chosen from a list inside Tools. The Timeline's Pause is renamed "❄ Freeze / ▶ Resume" (the Header's Pause/Run is the simulation, the Timeline's stops only the chart). Criterion TIDY1 added.
+
 ## ui / app-kit 0.4.2 (2026-12-17) — vendor + criteria
 - 日本語: ui-core 0.21.0 を取り込み。畳む操作を 1 つに: 選択中のタブをクリックで畳む（Ctrl+クリックは他をすべて畳む）、畳んだ帯はどこをクリックしても開く。タブ行の < > の畳むボタンと、空白のダブルクリックで畳む操作は廃止。タブの行は全パネル 25px。基準 FOLD4 を追加、FOLD1・FOLD2・FOLD3・HDR1 をタブクリックに合わせて更新。
 - 移行 / Migration: 不要 / none. English: ui-core 0.21.0 vendored. One way to fold: click the selected tab (Ctrl+click folds all others); a folded strip opens on a click anywhere. The < > fold button and the double-click fold on the empty row are gone. Tab rows are 25px everywhere. Criterion FOLD4 added; FOLD1, FOLD2, FOLD3 and HDR1 now use the tab click.

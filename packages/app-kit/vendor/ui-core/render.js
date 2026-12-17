@@ -588,7 +588,10 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     };
     pa.inline.onscroll = () => fadeActions(pa.inline);
     actionHosts.set(path, pa);
-    bar.append(...(a.tabs.length ? [drawControls(a, path, paths, kinds, 'header')] : []), drawTabs(a, path), pa.inline, drawControls(a, path, paths, kinds));
+    // the panel-type menu only shows when there is another type to pick (every single-instance type already open = nothing to choose)
+    const inUseKind = (kind) => paths.some((q) => nodeAt(layout.root, q).tabs.some((t) => kindOf(t) === kind));
+    const canSwapKind = a.tabs.length > 0 && kinds.some((k) => k !== kindOf(a.tabs[a.active]) && !((registry.find((d) => d.kind === k) || {}).maxInstances === 1 && inUseKind(k)));
+    bar.append(...(canSwapKind ? [drawControls(a, path, paths, kinds, 'header')] : []), drawTabs(a, path), pa.inline, drawControls(a, path, paths, kinds));
     // a vertically folded strip: a click on it opens the area again
     // (a click anywhere on the strip does, column or row: the whole strip is the target, not only the title; the fold button has its own handler)
     if (a.collapsed) box.addEventListener('click', (ev) => { const t = ev.target; if (t && t.closest && t.closest('button, select, summary, input, a') && !t.closest('.uw-tab')) return; stripOpenAt = performance.now(); apply({ type: 'setCollapsed', area: path, collapsed: false }); });
