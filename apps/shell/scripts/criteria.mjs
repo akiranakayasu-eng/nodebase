@@ -278,6 +278,33 @@ await check("TIDY1", "整理: パネルの種類メニューは出ない（選�
   const side = (await p.locator("[data-testid^=side-tab-]").allInnerTexts()).map((t) => t.trim()); if (side.length !== 3 || !/Tools/.test(side.join(","))) bad.push(`右の欄のタブ ${side.join(" / ")}`);
   const hp = (await p.getByRole("button", { name: /Pause|一時停止/ }).allInnerTexts()).map((t) => t.trim()); const tp = (await p.getByTestId("timeline-pause").innerText()).trim(); if (hp.includes(tp)) bad.push(`Header と Timeline の Pause の名前が同じ（${tp}）`);
   await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || `種類メニュー 0、Reset layout ${n} か所、右の欄 ${side.length} タブ、Timeline は「${tp}」` }; });
+await check("ADJ2", "UI 調整モードは Header のボタンにも効く: ドラッグで並べ替え・右クリックで非表示。「すべて止める」は調整の対象外で常にある。「パネルの設定」で戻せる", async () => { const p = await open(1400, 800); const bad = [];
+  const x = (id) => p.evaluate((id) => { const e = document.querySelector(`[data-testid="${id}"]`); return e ? Math.round(e.getBoundingClientRect().x) : null; }, id);
+  const ids = ["header-save", "header-open", "header-step"]; for (const id of ids) if ((await x(id)) === null) bad.push(`${id} が無い`);
+  await p.keyboard.press("ControlOrMeta+Shift+E"); await p.waitForTimeout(250);
+  const a = await p.getByTestId("header-save").boundingBox(), b = await p.getByTestId("header-open").boundingBox();
+  await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await p.mouse.down(); await p.mouse.move(b.x + 3, b.y + b.height / 2, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(250);
+  if (!((await x("header-save")) < (await x("header-open")))) bad.push("Header のボタンをドラッグで並べ替えられない");
+  await p.getByTestId("header-step").click({ button: "right", force: true }); await p.waitForTimeout(250); if ((await p.getByTestId("header-step").count()) !== 0) bad.push("右クリックで非表示にならない");
+  await p.getByTestId("header-undo").click({ button: "right", force: true }).catch(() => {}); await p.waitForTimeout(150);
+  await p.locator("[data-danger]").click({ button: "right", force: true }).catch(() => {}); await p.waitForTimeout(150); if ((await p.locator("[data-danger]").count()) !== 1) bad.push("すべて止めるが調整で消えた");
+  await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+  await p.getByTestId("adjust-bar").count() && bad.push("Esc で終わらない");
+  await p.reload(); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(600); if ((await p.getByTestId("header-step").count()) !== 0) bad.push("再読み込みで非表示が残らない");
+  await p.evaluate(() => { localStorage.removeItem("nodebase-panel-prefs"); localStorage.removeItem("nodebase-panel-order"); }); await p.reload(); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(600); if ((await p.getByTestId("header-step").count()) !== 1) bad.push("既定に戻らない");
+  await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || "Header のボタンを並べ替え・非表示にでき、すべて止めるは残る" }; });
+await check("FOLD5", "ほかのパネルを畳んでも、Library・Inspector の幅は動かない（空きは Canvas が取る）。開き直すと元の位置。Header に潰れるようなドロップはできない", async () => { const p = await open(1400, 800); const bad = [];
+  const W = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll(".uw-area")].map((a) => [a.querySelector(".uw-tab").textContent, Math.round(a.getBoundingClientRect().width)])));
+  const w0 = await W();
+  for (const [k, keep] of [[3, "Library"], [1, "Inspector"]]) { await p.locator(".uw-area").nth(k).locator(".uw-tab.active").click(); await p.waitForTimeout(450); const w = await W(); if (Math.abs(w[keep] - w0[keep]) > 2) bad.push(`${k === 3 ? "Inspector" : "Library"} を畳むと ${keep} の幅が ${w0[keep]}→${w[keep]}`); await p.locator(".uw-area").nth(k).locator(".uw-tab.active").click(); await p.waitForTimeout(400); }
+  const w1 = await W(); if (JSON.stringify(w1) !== JSON.stringify(w0)) bad.push(`開き直しで戻らない ${JSON.stringify(w0)} → ${JSON.stringify(w1)}`);
+  // dropping onto the Header's bottom edge must not squash it
+  const geo = () => p.evaluate(() => [...document.querySelectorAll(".uw-area")].map((a) => [a.querySelector(".uw-tab").textContent, Math.round(a.getBoundingClientRect().top), Math.round(a.getBoundingClientRect().height)]));
+  const dropOn = async (idx) => { const bb = await p.locator(".uw-area").nth(idx).boundingBox(); const sb = await p.locator(".uw-area").nth(3).locator(".uw-tab").first().boundingBox(); await p.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2); await p.mouse.down(); await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2, { steps: 6 }); await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height - 8, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(450); };
+  const g0 = await geo(); await dropOn(0); const g1 = await geo(); if (JSON.stringify(g1) !== JSON.stringify(g0)) bad.push(`Header の下端へのドロップで配置が変わった ${JSON.stringify(g0[0])} → ${JSON.stringify(g1[0])}`);
+  await dropOn(2); const g2 = await geo(); const cv = g2.find((r) => r[0] === "Canvas"), ins = g2.find((r) => r[0] === "Inspector"); if (!(ins[1] > cv[1] + 50)) bad.push("入れる余地のある Canvas の下端には入れられない（対照）");
+  const h0 = g0[0][2];
+  await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || `畳んでも Library ${w0.Library}px・Inspector ${w0.Inspector}px のまま、開き直すと全部元通り、Header ${h0}px のまま` }; });
 await check("PREF1", "パネルの ⋯ → 「このパネルの設定」: 項目を切り替えると表示が変わり（Library の Recent / Favourites、Timeline のボタン 10 種、Inspector の検索欄。ボタンのライブラリ）、開いても他の部品は動かず、再読み込みしても残り、「既定に戻す」で戻る", async () => { const p = await open(1400, 800); const bad = []; await pickNode(p, 1); await p.waitForTimeout(500);
   const snap = () => p.evaluate(() => { const o = {}; for (const e of document.querySelectorAll("[data-testid]")) { if (!e.offsetParent || e.closest("[data-testid=panel-settings]")) continue; const r = e.getBoundingClientRect(); o[e.dataset.testid] = Math.round(r.x) + "," + Math.round(r.y) + "," + Math.round(r.width) + "," + Math.round(r.height); } return o; });
   const openSettings = async (k) => { await p.locator(".uw-area").nth(k + 1).locator("summary.uw-more-btn:not(.uw-kind-btn)").first().click(); await p.locator(".uw-area").nth(k + 1).locator(".uw-extra-panel-settings").click(); await p.waitForTimeout(200); };

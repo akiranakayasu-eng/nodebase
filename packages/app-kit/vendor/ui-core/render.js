@@ -77,6 +77,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   // switches and menus never remount them, so a panel keeps its own view state (zoom, scroll).
   const live = new Map(); // key -> { body, dispose }
   const areaEls = new Map(); // area path -> element of the current draw
+  let pins = null; // area path -> { w, h } px of `pin: true` areas just before a fold: they keep that size while other areas fold (see pinSize)
   const tabButtons = new Map(); // area path -> buttons from the current draw
   let menus = []; // the \u22ef menus of the current draw: only one is open at a time
   let draggedTab;
@@ -97,7 +98,18 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     else if (op.type === 'close') gone = (nodeAt(layout.root, op.area)?.tabs || []).map((t) => ({ kind: kindOf(t), area: op.area }));
     const next = core.layoutOp({ layout, registry, op });
     if (!next) return false; // not allowed: nothing changes
-    layout = next; if (op.type !== 'activate') remember(before); // switching the shown tab is view state, not worth an Undo step
+    // registry `pin: true` (Library, Inspector): when another area folds, the freed room goes to the unpinned neighbour (Canvas) and the pinned area keeps
+    // its width / height; unfolding (or any other layout change) lets the ratios decide again, so everything returns to where it was.
+    if (op.type === 'setCollapsed' && op.collapsed) {
+      pins = pins || new Map();
+      for (const q of areaPaths(layout.root)) {
+        const nd = nodeAt(layout.root, q), el = areaEls.get(q);
+        if (!nd || nd.collapsed || !el || pins.has(q) || !nd.tabs.every((t) => registry.find((d) => d.kind === kindOf(t))?.pin === true)) continue;
+        const r = el.getBoundingClientRect(); pins.set(q, { w: r.width, h: r.height });
+      }
+    } else if (op.type !== 'activate' && op.type !== 'setCollapsed') pins = null;
+    layout = next; if (pins && !areaPaths(layout.root).some((q) => nodeAt(layout.root, q).collapsed)) pins = null; // everything is open again
+    if (op.type !== 'activate') remember(before); // switching the shown tab is view state, not worth an Undo step
     closed.push(...gone); if (closed.length > 50) closed.splice(0, closed.length - 50);
     draw(); onChange(layout, op); return true;
   }
@@ -145,13 +157,30 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     dropBand.dataset.zone = zone;
     Object.assign(dropBand.style, { left: r[0] + '%', top: r[1] + '%', width: r[2] + '%', height: r[3] + '%' });
   }
+  // An edge drop needs room: both the area and the dragged panel must keep their registry minimum size (the Header never gets squashed, a wide
+  // Timeline does not go into a narrow column). Without room the edge is not a drop target (the centre still is).
+  function edgeDropFits(box, path, zone) {
+    if (!draggedTab) return false;
+    const [axis] = ZONE_OP[zone];
+    const target = nodeAt(layout.root, path), src = nodeAt(layout.root, draggedTab.path);
+    const kN = src && src.tabs[draggedTab.index] != null ? kindOf(src.tabs[draggedTab.index]) : null;
+    if (!target || !kN) return true;
+    const dN = registry.find((d) => d.kind === kN) || {};
+    const minN = (ax) => Math.max(ax === 'h' ? MIN_PX : MIN_PX_H, dN.minSize?.[ax === 'h' ? 'w' : 'h'] || 0);
+    const r = box.getBoundingClientRect();
+    const along = axis, cross = axis === 'h' ? 'v' : 'h';
+    const size = (ax) => (ax === 'h' ? r.width : r.height);
+    if (size(along) - 6 < minAlong(target, along) + minN(along)) return false;
+    return size(cross) >= Math.max(minAlong(target, cross), minN(cross));
+  }
   // The whole area accepts a dragged tab: edge = new area beside it, centre = the tab joins this area.
   function allowAreaDrop(box, path, a) {
     box.ondragover = (ev) => {
       if (!draggedTab) return;
       ev.preventDefault();
       ev.dataTransfer.dropEffect = 'move';
-      const zone = dropZone(box.getBoundingClientRect(), ev.clientX, ev.clientY);
+      let zone = dropZone(box.getBoundingClientRect(), ev.clientX, ev.clientY);
+      if (zone !== 'center' && !edgeDropFits(box, path, zone)) { ev.dataTransfer.dropEffect = 'none'; if (dropMarker) delete dropMarker.dataset.drop; dropMarker = undefined; clearDropMarker(); return; }
       if (dropMarker) delete dropMarker.dataset.drop;
       dropMarker = undefined;
       showBand(box, zone);
@@ -162,7 +191,9 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       ev.preventDefault();
       const { path: from, index: tab } = draggedTab;
       const zone = dropZone(box.getBoundingClientRect(), ev.clientX, ev.clientY);
+      const fits = zone === 'center' || edgeDropFits(box, path, zone);
       endDrag();
+      if (!fits) return;
       if (zone === 'center') { if (from !== path) apply({ type: 'moveTab', from, tab, to: path, index: a.tabs.length }); return; }
       const [axis, side] = ZONE_OP[zone];
       apply({ type: 'dropTab', from, tab, to: path, axis, ratio: 0.5, ...(side === 'before' ? { side } : {}) });
@@ -654,6 +685,13 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     const keepRest = (node, share) => (allFixed(node) ? `0 0 ${share * 100}%` : '1 1 0');
     a.style.flex = allFolded(n.b) && !allFolded(n.a) ? keepRest(n.a, n.ratio) : flexOf(n.a, n.ratio);
     b.style.flex = allFolded(n.a) && !allFolded(n.b) ? keepRest(n.b, 1 - n.ratio) : flexOf(n.b, 1 - n.ratio);
+    // a pinned area (see apply) keeps its size while the room around it changes because another area folded: the other side takes the rest
+    if (pins && !allFolded(n.a) && !allFolded(n.b)) {
+      const pa = !n.a.axis && pins.get(path + 'a'), pb = !n.b.axis && pins.get(path + 'b');
+      const px = (v) => (n.axis === 'h' ? v.w : v.h);
+      if (pa && !pb) { a.style.flex = `0 0 ${px(pa)}px`; b.style.flex = '1 1 0'; }
+      else if (pb && !pa) { b.style.flex = `0 0 ${px(pb)}px`; a.style.flex = '1 1 0'; }
+    }
     const bar = el('div', 'uw-divider ' + n.axis); bar.dataset.path = path;
     allowDividerDrop(bar, n.axis, path);
     // double-click: back to an even split (the way Blender / VS Code reset a divider)

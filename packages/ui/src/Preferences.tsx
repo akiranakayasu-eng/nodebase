@@ -8,7 +8,7 @@ import { setViewPrefs, useViewPrefs, type CtlSize } from "./viewPrefs";
  * Preferences (Akira 2026-12-15): one small pop-up, overlaid (it never pushes the UI), opened from the top bar, Ctrl/Cmd+, or the OS menu.
  * Rows are declared in a list so more settings can be added without touching the layout. Today: control size.
  */
-export function Preferences() {
+export function Preferences({ buttonHidden = false }: { buttonHidden?: boolean } = {}) {
   useLang();
   const [open, setOpenRaw] = useState(false); const [at, setAt] = useState({ top: 0, right: 0 }); const place = () => { const r = box.current?.getBoundingClientRect(); if (r) setAt({ top: r.bottom + 4, right: Math.max(0, window.innerWidth - r.right) }); }; const setOpen = (v: boolean | ((x: boolean) => boolean)) => setOpenRaw((x) => { const n = typeof v === "function" ? v(x) : v; if (n) place(); return n; }); const box = useRef<HTMLSpanElement>(null); const prefs = useViewPrefs();
   useEffect(() => {
@@ -22,7 +22,7 @@ export function Preferences() {
   ];
   return <span ref={box} style={{ position: "relative", display: "inline-flex" }}>
     <button data-testid="prefs-open" aria-haspopup="dialog" aria-expanded={open} title={tr("設定 (Ctrl/Cmd+,)", "Preferences (Ctrl/Cmd+,)")} onClick={() => setOpen(!open)}
-      style={{ boxSizing: "border-box", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-2)", color: "var(--nb-fg)", background: "transparent", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer", whiteSpace: "nowrap" }}>⚙<span className="nb-en">&nbsp;Preferences</span></button>
+      style={{ boxSizing: "border-box", height: "var(--nb-ctl-h)", display: buttonHidden ? "none" : "inline-flex", alignItems: "center", padding: "0 var(--nb-space-2)", color: "var(--nb-fg)", background: "transparent", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer", whiteSpace: "nowrap" }}>⚙<span className="nb-en">&nbsp;Preferences</span></button>
     {open && <div role="dialog" data-testid="prefs" aria-label="Preferences" style={{ position: "fixed", top: at.top, right: at.right, zIndex: 80, padding: "var(--nb-space-3)", width: "min(36em, calc(100vw - var(--nb-space-4)))", boxSizing: "border-box", maxHeight: "calc(100vh - 4 * var(--nb-space-4))", overflowY: "auto", display: "flex", flexDirection: "column", gap: "var(--nb-space-2)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", boxShadow: "var(--nb-shadow)" }}>
       <b>Preferences</b>
       {rows.map((r) => <div key={r.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--nb-space-3)" }}><span>{r.label}</span>{r.control}</div>)}

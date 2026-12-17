@@ -8,7 +8,7 @@ const defs = new Map<string, PanelSettingDef[]>();
 /** A panel (by its kind id) declares its settings. Plugins and apps may declare for their own panels. */
 export function declarePanelSettings(panelId: string, list: PanelSettingDef[]): void { defs.set(panelId, list); }
 export const panelSettingDefs = (panelId: string): PanelSettingDef[] => defs.get(panelId) ?? [];
-export const panelTitleOf: Record<string, [string, string]> = { library: ["Library", "Library"], inspector: ["Inspector", "Inspector"], scope: ["Timeline", "Timeline"] };
+export const panelTitleOf: Record<string, [string, string]> = { library: ["Library", "Library"], inspector: ["Inspector", "Inspector"], scope: ["Timeline", "Timeline"], header: ["Header", "Header"] };
 
 const KEY = "nodebase-panel-prefs";
 let cur: Record<string, Record<string, boolean>> = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } })();
@@ -72,3 +72,17 @@ declarePanelSettings("scope", [
   S("expand", "button", ["表示", "View"], ["拡大", "Expand"], "⤢", ["Timeline を大きく表示", "Show the Timeline larger"]),
   S("export", "button", ["書き出し", "Export"], ["CSV・PNG", "CSV / PNG"], "⇩", ["表示中の線を CSV または画像で保存", "Save the shown lines as CSV or an image"])]);
 declarePanelSettings("inspector", [S("search", "option", ["表示", "Show"], ["検索欄", "Search field"], "⌕", ["パラメータを検索する欄", "Field to search the parameters"])]);
+
+declarePanelSettings("header", [
+  S("mode", "button", ["実行", "Run"], ["モード", "Mode"], "◐", ["シミュレーション・機器・両方の切り替え", "Switch between simulation, device and both"]),
+  S("undo", "button", ["編集", "Edit"], ["元に戻す", "Undo"], "↶", ["直前の操作を取り消す", "Undo the last action"]),
+  S("redo", "button", ["編集", "Edit"], ["やり直す", "Redo"], "↷", ["取り消した操作をやり直す", "Redo an undone action"]),
+  S("run", "button", ["実行", "Run"], ["実行 / 一時停止", "Run / Pause"], "⏸", ["シミュレーションの実行と一時停止", "Run or pause the simulation"]),
+  S("step", "button", ["実行", "Run"], ["1 ステップ", "Step"], "⏭", ["1 ステップだけ進める", "Advance one step"]),
+  S("lang", "button", ["表示", "View"], ["言語", "Language"], "A", ["日本語 / English の切り替え", "Switch Japanese / English"]),
+  S("prefs", "button", ["表示", "View"], ["Preferences", "Preferences"], "⚙", ["設定画面を開く", "Open the preferences"]),
+  S("theme", "button", ["表示", "View"], ["ライト / ダーク", "Light / Dark"], "☀", ["見た目の明暗の切り替え", "Switch light and dark"]),
+  S("open", "button", ["ファイル", "File"], ["開く", "Open"], "⤒", ["ファイルを開く", "Open a file"]),
+  S("save", "button", ["ファイル", "File"], ["保存", "Save"], "⤓", ["ファイルに保存", "Save to a file"]),
+  S("group", "button", ["編集", "Edit"], ["グループ", "Group"], "⧉", ["選択をグループにまとめる", "Group the selection"]),
+  S("ungroup", "button", ["編集", "Edit"], ["解除", "Ungroup"], "⧈", ["グループを解除する", "Ungroup"])]);
