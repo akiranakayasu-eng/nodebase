@@ -1,5 +1,5 @@
 import { usePanelPrefs, orderCss, declarePanelBar } from "./panelPrefs";
-import { Fixed } from "./Controls";
+import { Fixed, StatusButton } from "./Controls";
 import { Preferences } from "./Preferences";
 import { tr, getLang, setLang, useLang } from "./i18n";
 import type { createHost } from "../../core/src";
@@ -19,8 +19,7 @@ export function TopBar({ onUndo, onRedo, extra, host, mode, onSave, onOpen, runn
   return (
     <div className="nb-topbar" data-nb-bar="header" style={{ display: "flex", flexWrap: "wrap", gap: "var(--nb-space-1)", alignItems: "center", padding: "var(--nb-space-1) var(--nb-space-2)", background: "var(--nb-panel)", borderBottom: "var(--nb-border-w) solid var(--nb-line)" }}>
       <style>{`@media (max-width:${layoutPx.narrow}px){.nb-topbar .nb-en{display:none}}${orderCss("header")}`}</style>
-      {sh("mode") && modes.map((m) => <button key={m.id} data-testid={`header-mode-${m.id}`} title={m.tip} aria-pressed={mode === m.id} onClick={() => host.send({ type: "setMode", mode: m.id })}
-        style={{ whiteSpace: "nowrap", boxSizing: "border-box", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-2)", color: mode === m.id ? "var(--nb-on-accent)" : "var(--nb-fg)", background: mode === m.id ? "var(--nb-accent)" : "transparent", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{m.label}</button>)}
+      {sh("mode") && modes.map((m) => <StatusButton key={m.id} variant="toggle" on={mode === m.id} testId={`header-mode-${m.id}`} title={m.tip} onClick={() => host.send({ type: "setMode", mode: m.id })}>{m.label}</StatusButton>)}
       {sh("undo") && onUndo && <button data-testid="header-undo" aria-label="元に戻す / Undo" title="元に戻す / Undo (Ctrl+Z)" onClick={onUndo} style={btn}>↶</button>}
       {sh("redo") && onRedo && <button data-testid="header-redo" aria-label="やり直す / Redo" title="やり直す / Redo (Ctrl+Shift+Z)" onClick={onRedo} style={btn}>↷</button>}
       {sh("run") && onToggle && <button data-testid="header-run" style={btn} onClick={onToggle} title={tr("実行 / 一時停止", "Run / Pause")}><Fixed all={[L("⏸ 一時停止", "Pause"), L("▶ 実行", "Run")]}>{running ? L("⏸ 一時停止", "Pause") : L("▶ 実行", "Run")}</Fixed></button>}
@@ -34,7 +33,7 @@ export function TopBar({ onUndo, onRedo, extra, host, mode, onSave, onOpen, runn
       {sh("save") && onSave && <button data-testid="header-save" style={btn} onClick={onSave} title="ファイルに保存 / Save to a file">{L("保存", "Save")}</button>}
       {sh("group") && <button data-testid="group" title="選択をグループにまとめる / Group selection (Ctrl+G)" disabled={!canGroup} onClick={onGroup} style={{ ...btn, cursor: canGroup ? "pointer" : "default", opacity: canGroup ? 1 : 0.4 }}>{L("⧉ グループ", "Group")}</button>}
       {sh("ungroup") && <button title="グループを解除して、中のノードを取り出す / Ungroup: take the inner nodes out (Ctrl+Shift+G)" data-testid="ungroup" disabled={!canUngroup} onClick={onUngroup} style={{ ...btn, cursor: canUngroup ? "pointer" : "default", opacity: canUngroup ? 1 : 0.4 }}>{L("⧈ 解除", "Ungroup")}</button>}
-      <button data-danger="1" title="すべて止める（シミュレーションと機器） / Stop everything" onClick={() => { host.send({ type: "stopAll" }); onStopAll?.(); }} style={{ whiteSpace: "nowrap", order: -1, boxSizing: "border-box", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-4)", fontWeight: 700, color: "var(--nb-on-warn)", background: "var(--nb-warn)", border: "none", borderRadius: 6, cursor: "pointer" }}>{L("■ 全停止", "Stop all")}</button>
+      <span style={{ order: -1, display: "inline-flex" }}><StatusButton variant="danger" title="すべて止める（シミュレーションと機器） / Stop everything" onClick={() => { host.send({ type: "stopAll" }); onStopAll?.(); }}>{L("■ 全停止", "Stop all")}</StatusButton></span>
     </div>
   );
 }

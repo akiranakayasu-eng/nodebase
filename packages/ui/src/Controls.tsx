@@ -60,3 +60,31 @@ export function ChoiceButton<T extends string | number>({ value, options, onChan
     </div>}
   </span>;
 }
+
+/**
+ * StatusButton: the calm state buttons of a Header or a panel toolbar (Blender / Premiere style): a dark face with a thin frame,
+ * and colour only where a state is on. Same height, radius and weight as the other buttons; the size never changes with the state.
+ *  - "default": an ordinary button (frameless like the others).
+ *  - "toggle":  ON / OFF. ON = a faint accent tint, an accent frame and a filled dot; OFF = a hollow dot. Told apart by the dot, not by colour alone. aria-pressed.
+ *  - "danger":  a dangerous action (Stop all, E-STOP): thin red frame and red text; `on` (held / latched) = a red face.
+ *  - "status":  shows a state, no click: like toggle with the dot, never pressable.
+ * `labels` lists every text the button can show so its width is reserved (no jump when the label changes).
+ */
+export type StatusVariant = "default" | "toggle" | "danger" | "status";
+export function StatusButton({ variant = "default", on = false, onClick, children, labels, testId, title, disabled }: Common & { variant?: StatusVariant; on?: boolean; onClick?(): void; children: React.ReactNode; labels?: React.ReactNode[] }) {
+  const dot = variant === "toggle" || variant === "status";
+  const danger = variant === "danger";
+  const tint = "color-mix(in srgb, var(--nb-accent) 16%, var(--nb-panel))";
+  const style: React.CSSProperties = {
+    boxSizing: "border-box", minHeight: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)", whiteSpace: "nowrap",
+    font: "inherit", fontWeight: 500, borderRadius: "var(--nb-radius-sm)", cursor: disabled || variant === "status" ? "default" : "pointer", opacity: disabled ? 0.5 : 1,
+    border: `var(--nb-border-w) solid ${danger ? "var(--nb-warn)" : dot && on ? "var(--nb-accent)" : "var(--nb-line)"}`,
+    color: danger ? (on ? "var(--nb-on-warn)" : "var(--nb-warn)") : "var(--nb-fg)",
+    background: danger ? (on ? "var(--nb-warn)" : "transparent") : dot && on ? tint : "transparent",
+  };
+  const label = labels && labels.length ? <Fixed all={labels}>{children}</Fixed> : children;
+  return <button type="button" data-testid={testId} data-kind={variant === "default" ? "action" : variant} data-variant={variant} data-on={on ? "1" : "0"} {...(variant === "toggle" ? { "aria-pressed": on } : {})} {...(danger ? { "data-danger": "1" } : {})} title={title} disabled={disabled || variant === "status"} onClick={variant === "status" ? undefined : onClick} style={style}>
+    {dot && <span aria-hidden="true" data-dot={on ? "on" : "off"} style={{ flex: "none", boxSizing: "border-box", width: "var(--nb-space-2)", height: "var(--nb-space-2)", borderRadius: "50%", border: "var(--nb-border-w) solid currentColor", background: on ? "var(--nb-accent)" : "transparent", borderColor: on ? "var(--nb-accent)" : "var(--nb-muted)" }} />}
+    {label}
+  </button>;
+}
