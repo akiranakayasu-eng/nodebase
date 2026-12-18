@@ -1,5 +1,10 @@
 # Changelog
 
+## ui / app-kit 0.14.0 (2026-12-18) — additive
+- 日本語: 共通アシスタント（Claude とのチャット）の基盤を追加。新パッケージ `@nodebase/assistant` 0.1.0（道具の登録表・指示の実行・Claude API の transport・redact・会話ファイル）、`@nodebase/ui` に `assistantPanel`、`@nodebase/core` 0.3.0 に `history.batchAsync`（1 指示＝1 回の取り消し）、`TextField` に `secret`。アプリが登録した道具だけが Claude に見え、実機に影響する道具（risk "device"）は毎回パネルで人の確認、API キーは KeyStore（OS のキーチェーン）で画面・ログ・保存ファイル・グラフに出さない。edit は既定で「適用待ち」（Apply / Reject）。仕様 `docs/assistant-spec-v0.md`、基準 ASSIST（デモ `#assistant-demo`）。
+- English: Foundation of the shared assistant (chat with Claude). New package `@nodebase/assistant` 0.1.0 (tool registry, instruction runner, Claude API transport, redact, conversation file), `assistantPanel` in `@nodebase/ui`, `history.batchAsync` in `@nodebase/core` 0.3.0 (one instruction = one undo step), `secret` on `TextField`. Only tools the app registered are visible to Claude; tools with risk "device" need a person's yes in the panel every time; the API key lives in a KeyStore (OS keychain) and never reaches the screen, logs, saved files or the graph. `edit` is "waiting" by default (Apply / Reject). Spec `docs/assistant-spec-v0.md`, criterion ASSIST (demo `#assistant-demo`).
+- 移行 / Migration: 不要 / none.
+
 ## ui / app-kit 0.13.0 (2026-12-17) — additive
 - 日本語: 共通パネルを作るための標準部品を追加（Output パネル用）。`FieldRow`（左ラベル・同じ行の右に部品、ヒント欄は幅固定）、`TextField`（Enter か外へ出たときに確定、`invalid` で赤枠、`mono`、幅固定）、`MonoValue`（等幅・固定幅の数字）、`reactPanel`（React でパネルを書く）。手順書 `docs/adding-a-panel.md`（日英）。基準 FIELDS（デモ `#fields-demo`）。
 - English: Standard parts for building shared panels (for the Output panel): `FieldRow` (label left, control right on one row, fixed-width hint), `TextField` (commits on Enter / blur, `invalid` red frame, `mono`, fixed width), `MonoValue` (monospaced fixed-width numbers), `reactPanel` (write a panel in React). Guide `docs/adding-a-panel.md` (ja/en). Criterion FIELDS (demo `#fields-demo`).
