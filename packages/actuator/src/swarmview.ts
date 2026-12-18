@@ -31,16 +31,41 @@ export function projectSwarm(d: SwarmData, v: ViewState, w: number, h: number, m
   return { lines, bend };
 }
 
+/** One tentacle seen from the side: a gentle arc from the root (0,0) up to the tip (bend, len). Returns [x,y] pairs, y up, in mm. Bend grows like the square of the height (a cantilever), so the tip stays at the given offset. */
+export function singleCurve(bendMm: number, lenMm = REAL_LEN_MM, steps = 16): Float32Array {
+  const o = new Float32Array((steps + 1) * 2);
+  for (let k = 0; k <= steps; k++) { const u = k / steps; o[k * 2] = bendMm * u * u; o[k * 2 + 1] = lenMm * u - (bendMm * bendMm / (2 * lenMm)) * u * u; }
+  return o;
+}
+
 const get = (api: PanelApi, node: string, port: string): Float32Array => (api.getOutput(node, port) as Float32Array | undefined) ?? new Float32Array(0);
 export function readSwarm(api: PanelApi, node: string): SwarmData | null {
   const d: SwarmData = { x: get(api, node, "posX"), y: get(api, node, "posY"), z: get(api, node, "posZ"), nx: get(api, node, "nx"), ny: get(api, node, "ny"), nz: get(api, node, "nz"), tipX: get(api, node, "tipX"), tipY: get(api, node, "tipY") };
   return d.x.length && d.tipX.length === d.x.length && d.nx.length === d.x.length ? d : null;
 }
 
-interface Ctx2D { clearRect(x: number, y: number, w: number, h: number): void; beginPath(): void; moveTo(x: number, y: number): void; lineTo(x: number, y: number): void; stroke(): void; strokeStyle: string; lineWidth: number; fillText(t: string, x: number, y: number): void; font: string; fillStyle: string }
+interface Ctx2D { clearRect(x: number, y: number, w: number, h: number): void; beginPath(): void; moveTo(x: number, y: number): void; lineTo(x: number, y: number): void; stroke(): void; strokeStyle: string; lineWidth: number; fillText(t: string, x: number, y: number): void; arc(x: number, y: number, r: number, a0: number, a1: number): void; fill(): void; font: string; fillStyle: string }
 interface CanvasEl { width: number; height: number; style: { width: string; height: string; display: string }; getContext(k: "2d"): Ctx2D | null; addEventListener(t: string, f: (e: never) => void, o?: unknown): void; getBoundingClientRect(): { width: number; height: number } }
 interface Host { ownerDocument: { createElement(tag: string): unknown }; appendChild(c: unknown): unknown; getBoundingClientRect(): { width: number; height: number } }
 
+/** Single-unit view: node "unit" (else the first unit of "swarm") drawn large from the side, E–W on the left and N–S on the right, at true scale (110 mm). */
+function drawSingle(g: Ctx2D, api: PanelApi, w: number, h: number) {
+  const d = readSwarm(api, "unit") ?? readSwarm(api, "swarm");
+  g.fillStyle = "#888"; g.font = "11px sans-serif";
+  if (!d) { g.fillText("— actuator.swarm (id: unit)", 12, 20); return; }
+  const scale = (h * 0.78) / REAL_LEN_MM, base = h * 0.9, pw = w / 2;
+  const views: [string, number][] = [["E–W", d.tipX[0]], ["N–S", d.tipY[0]]];
+  views.forEach(([label, bend], vi) => {
+    const cx = pw * vi + pw / 2, c = singleCurve(bend);
+    g.strokeStyle = "#555"; g.lineWidth = 1; g.beginPath(); g.moveTo(cx - 40, base); g.lineTo(cx + 40, base); g.moveTo(cx, base); g.lineTo(cx, base - REAL_LEN_MM * scale); g.stroke();
+    g.strokeStyle = "#6aa8ff"; g.lineWidth = 6; g.beginPath();
+    for (let k = 0; k < c.length / 2; k++) { const x = cx + c[k * 2] * scale, y = base - c[k * 2 + 1] * scale; if (k) g.lineTo(x, y); else g.moveTo(x, y); }
+    g.stroke();
+    g.fillStyle = "#888"; g.fillText(`${label}  ${bend.toFixed(1)} mm`, pw * vi + 10, 18);
+  });
+  g.fillText("110 mm", 8, h - 8);
+}
+let singleMode = false, redraw: (() => void) | null = null;
 export const swarmViewPanel: PanelDef = {
   id: "actuator.view",
   title: "Swarm",
@@ -48,6 +73,7 @@ export const swarmViewPanel: PanelDef = {
   slot: "own",
   minSize: { w: 240, h: 200 },
   maxInstances: 1,
+  actions() { return [{ id: "single", icon: "│", ja: "単体", en: "Single", pressed: singleMode, run() { singleMode = !singleMode; redraw?.(); } }]; },
   mount(container, api) {
     const host = container as unknown as Host;
     const cv = host.ownerDocument.createElement("canvas") as CanvasEl; cv.style.display = "block"; host.appendChild(cv);
@@ -61,6 +87,7 @@ export const swarmViewPanel: PanelDef = {
       const r = host.getBoundingClientRect(), w = Math.max(100, Math.floor(r.width)), h = Math.max(100, Math.floor(r.height));
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = `${w}px`; cv.style.height = `${h}px`; }
       const g = cv.getContext("2d"); if (!g) return; g.clearRect(0, 0, w, h);
+      if (singleMode) { drawSingle(g, api, w, h); return; }
       const d = readSwarm(api, nodeId); if (!d) { g.fillStyle = "#888"; g.font = "12px sans-serif"; g.fillText("— actuator.swarm (id: swarm)", 12, 20); return; }
       const { lines, bend } = projectSwarm(d, v, w, h);
       g.lineWidth = 1;
@@ -71,8 +98,9 @@ export const swarmViewPanel: PanelDef = {
       }
       g.fillStyle = "#888"; g.font = "11px sans-serif"; g.fillText(`${bend.length}`, 8, h - 8);
     }
+    redraw = draw;
     const off = api.on((e) => { if (e.type === "graphChanged" && !pending) { pending = true; (globalThis as unknown as { requestAnimationFrame(f: () => void): void }).requestAnimationFrame(() => { pending = false; draw(); }); } });
     draw();
-    return () => off();
+    return () => { off(); if (redraw === draw) redraw = null; };
   },
 };
