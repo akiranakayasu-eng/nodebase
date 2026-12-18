@@ -22,7 +22,15 @@ describe("output targets are safe by default", () => {
     for (let ms = 0; ms <= 1000; ms += 10) t.push(1, [1], ms);
     expect(sent.length).toBeGreaterThan(9); expect(sent.length).toBeLessThan(13);
     expect(t.controller.target.stats.fps).toBeGreaterThan(8);
-    sent.length = 0; t.controller.target.zero(); expect(sent.length).toBe(4); // zero frame + 3 terminate
+    sent.length = 0; t.controller.target.zero(); expect(sent.length).toBe(1); // zero DATA only: no stream-terminated flag
+  });
+  it("sACN: while all-zero is held, no stream-terminated packet is sent (one per disconnect only)", () => {
+    const sent: { len: number; opt: number }[] = [];
+    const t = createSacnTarget({ socket: { send: (m) => sent.push({ len: m.length, opt: (m as Uint8Array)[112] }) } });
+    t.controller.target.setEnabled(true); t.controller.target.setDryRun(false);
+    t.controller.target.zero(); for (let ms = 0; ms < 1000; ms += 23) t.push(1, [1], ms);
+    expect(sent.length).toBeGreaterThan(20); expect(sent.every((x) => (x.opt & 0x40) === 0)).toBe(true);
+    sent.length = 0; t.dispose(); expect(sent.length).toBe(3); expect(sent.every((x) => (x.opt & 0x40) !== 0)).toBe(true);
   });
   it("ENTTEC: dry-run never opens the port; live opens the chosen port and writes", async () => {
     const opened: string[] = []; const written: Uint8Array[] = [];

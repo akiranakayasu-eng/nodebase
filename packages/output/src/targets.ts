@@ -52,7 +52,7 @@ export function createSacnTarget(o: { socket?: UdpSocketLike; sender?: Sender; m
       { id: "fps", ja: "上限 fps", en: "Max fps", kind: "number", min: 1, max: 60 },
     ],
     onChange(id, v) { if (id === "fps") lim = createFrameLimiter(Math.min(60, Math.max(1, Number(v) || 44))); },
-    zero() { const v = c.target.values; if (c.target.dryRun) return; for (let u = num(v.from, 1); u <= num(v.to, 1); u++) get().blackoutSacn(u, { unicast: v.mode === "unicast" ? String(v.host) : undefined, priority: num(v.priority, 100) }); },
+    zero() { const v = c.target.values; if (c.target.dryRun) return; for (let u = num(v.from, 1); u <= num(v.to, 1); u++) get().sendSacn(u, new Uint8Array(512), { unicast: v.mode === "unicast" && v.host ? String(v.host) : undefined, priority: num(v.priority, 100) }); /* all-zero DATA only: it is held and sent every frame, so a stream-terminated flag every frame would make receivers drop this source and switch to another sender (a desk, a box) in between */ },
   });
   return {
     controller: c,
@@ -61,6 +61,6 @@ export function createSacnTarget(o: { socket?: UdpSocketLike; sender?: Sender; m
       if (!c.target.enabled || universe < num(v.from, 1) || universe > num(v.to, 1) || !lim.allow(nowMs)) return;
       c.frame(() => { get().sendSacn(universe, slots, { unicast: v.mode === "unicast" && v.host ? String(v.host) : undefined, priority: num(v.priority, 100) }); }, nowMs);
     },
-    dispose() { sender?.close(); },
+    dispose() { if (sender) { const v = c.target.values; if (c.target.enabled && !c.target.dryRun) for (let u = num(v.from, 1); u <= num(v.to, 1); u++) { try { sender.terminateSacn(u, { unicast: v.mode === "unicast" && v.host ? String(v.host) : undefined }); } catch { /* socket already gone */ } } } sender?.close(); },
   };
 }
