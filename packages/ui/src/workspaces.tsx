@@ -3,6 +3,7 @@
 // the app's id only keys the storage. The layout JSON is applied by the layout host (app-kit), which validates it through ui-core.
 import { useSyncExternalStore } from "react";
 import { SubTabs } from "./SubTabs";
+import { tr } from "./i18n";
 
 /** Panel kinds of each region. `main` is the big centre area; the others are tab groups around it. Kinds are the panel ids (library, canvas, inspector, scope, or a plugin's own id). */
 export interface WorkspaceAreas { main: string[]; left?: string[]; right?: string[]; top?: string[]; bottom?: string[]; leftRatio?: number; rightRatio?: number; topRatio?: number; bottomRatio?: number }
@@ -53,11 +54,12 @@ export function useWorkspaces(): { list: WorkspaceDef[]; active: string } {
 }
 
 /** The mode switch for the Header. Draws nothing when the app registered no modes (so apps without modes are unchanged). Fixed height; a mode's name never changes width when selected. */
-export function WorkspaceBar() {
+export function WorkspaceBar({ look = "segment", caption }: { look?: "tabs" | "segment" | "pill"; caption?: boolean } = {}) {
   const { list, active } = useWorkspaces();
   if (list.length < 2) return null;
-  return <div data-testid="workspace-bar-wrap" style={{ display: "inline-flex", alignItems: "center", minWidth: 0, maxWidth: "100%" }}>
-    <SubTabs key={list.map((d) => `${d.id}:${d.ja}:${d.en}`).join("|")} testId="workspace-bar" ariaLabel="Workspace" tabs={list.map((d) => ({ id: d.id, ja: d.ja, en: d.en }))} value={active} onChange={selectWorkspace} />
+  return <div data-testid="workspace-bar-wrap" style={{ display: "inline-flex", alignItems: "center", minWidth: 0, maxWidth: "100%", ...(caption ? { borderInline: "var(--nb-border-w) solid var(--nb-line)", paddingInline: "var(--nb-space-2)" } : {}) }}>
+    {caption && <span aria-hidden="true" style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-1)", textTransform: "uppercase", letterSpacing: "0.06em", marginRight: "var(--nb-space-1)", whiteSpace: "nowrap" }}>{tr("モード", "Mode")}</span>}
+    <SubTabs look={look} key={list.map((d) => `${d.id}:${d.ja}:${d.en}`).join("|")} testId="workspace-bar" ariaLabel="Workspace" tabs={list.map((d) => ({ id: d.id, ja: d.ja, en: d.en }))} value={active} onChange={selectWorkspace} />
   </div>;
 }
 

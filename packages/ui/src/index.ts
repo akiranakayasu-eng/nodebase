@@ -31,3 +31,7 @@ export { TimelinePanel, type TimelinePanelProps } from "./TimelinePanel";
 export { timeToX, xToTime, zoomAt, rulerTicks, clock as timelineClock, fit as fitTimeline, type TimeView } from "./timelineGeometry";
 export * from "./workspaces";
 export * from "./CueListPanel";
+export * from "./ColorPicker";
+export * from "./color";
+export * from "./senseInputs";
+export * from "./SensePanel";
