@@ -7,7 +7,7 @@ import { project, floorHit, type Camera, type Ctx2D, type Vec3 } from "./stage";
 export type StageShape = "round" | "panel";
 export type StageView = "home" | "top" | "front" | "side";
 /** A fixture as the app lays it out. Position in metres (x right, y up, z toward the audience); aim as pan/tilt degrees (0/0 = straight down; tilt leans toward +z, pan turns around the vertical axis) or a direction vector. */
-export interface StageLight { id: string; position: Vec3; pan?: number; tilt?: number; direction?: Vec3; /** opaque to the base, e.g. "moving", "par" */ kind?: string; shape?: StageShape; /** the number and name shown beside the fixture (the app's own numbering) */ number?: number | string; name?: string; /** full beam angle in degrees (default 30) */ beamDeg?: number }
+export interface StageLight { id: string; position: Vec3; pan?: number; tilt?: number; direction?: Vec3; /** opaque to the base, e.g. "moving", "par" */ kind?: string; shape?: StageShape; /** the number and name shown beside the fixture (the app's own numbering) */ number?: number | string; name?: string; /** full beam angle in degrees (default 30) */ beamDeg?: number; /** the same as `beamDeg` (accepted so either name works; `beamDeg` wins when both are given) */ beam?: number }
 /** What a fixture looks like right now. The app gives this every frame. */
 export interface StageLook { intensity: number; color: [number, number, number] }
 export interface StageRoom { width: number; depth: number; height: number; /** walls to draw (default back, left, right) */ walls?: ("back" | "left" | "right" | "front")[] }
@@ -88,7 +88,7 @@ export function drawStageScene(ctx: Ctx2D, scene: StageScene, looks: Record<stri
   const items: Item[] = [];
   for (const l of scene.lights) {
     const look = looks[l.id]; const a = clamp01(look?.intensity ?? 0); const col = look?.color ?? [1, 1, 1];
-    const dir = lightDirection(l); const half = (((l.beamDeg ?? 30) / 2) * Math.PI) / 180;
+    const dir = lightDirection(l); const half = (((l.beamDeg ?? l.beam ?? 30) / 2) * Math.PI) / 180;
     const pos = project(l.position, cam); if (!pos) continue;
     const hitsFloor = dir[1] < -0.05; const hit = floorHit(l.position, dir); const dist = Math.hypot(hit[0] - l.position[0], hit[1] - l.position[1], hit[2] - l.position[2]);
     const hp = project(hit, cam);

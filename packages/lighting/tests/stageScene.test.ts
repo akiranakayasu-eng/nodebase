@@ -81,3 +81,10 @@ describe("stage scene: framing, labels, selection", () => {
     drawStageScene(ctx, { ...big, labels: "number" }, {}, viewCamera("home", big.room, 600, 400)); expect(texts.map((x) => x.t).sort()).toEqual(["1", "12.5", "2"]);
   });
 });
+
+describe("beam angle key", () => {
+  const draw = (l: Record<string, unknown>) => { const { ctx, log } = rec(); drawStageScene(ctx, { room: defaultRoom(), lights: [{ id: "a", position: [0, 3, 0], tilt: 40, ...l } as never] }, { a: { intensity: 1, color: [1, 1, 1] } }, viewCamera("home", defaultRoom(), 400, 300)); return JSON.stringify(log); };
+  it("`beam` means the same as `beamDeg` (and the angle really changes the picture; beamDeg wins)", () => {
+    expect(draw({ beam: 60 })).toBe(draw({ beamDeg: 60 })); expect(draw({ beam: 60 })).not.toBe(draw({ beamDeg: 15 })); expect(draw({ beam: 60, beamDeg: 15 })).toBe(draw({ beamDeg: 15 }));
+  });
+});

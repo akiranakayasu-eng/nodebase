@@ -39,13 +39,15 @@ export interface AppProps {
   historyFor?: (graph: Graph, owner: string) => ReturnType<typeof createHistory>;
   /** Optional: the host's one Undo/Redo (replaces this editor's own Ctrl+Z handling). */
   undoRedo?: (redo: boolean) => void;
+  /** Optional: the part of the app's own data (`graph.app`, e.g. cues or scenes) that counts as "unsaved changes". Called when comparing with the last save; return something JSON-serialisable. Without it the app field is ignored by the check (as the window arrangement is). When it differs, opening another file asks first, so the app's data is not lost silently. */
+  unsavedState?: () => unknown;
 }
 /** A plugin panel with `slot: "own"`: the host layout gives it its own area (tabs, drag, collapse like the four main parts). `node` fills the area. */
 export interface OwnPanelSlot { id: string; title: string; icon?: string; minSize?: { w: number; h: number }; node: ReactNode }
 export interface AppSlots { library: ReactNode; canvas: ReactNode; inspector: ReactNode; scope: ReactNode; /** The top bar as a panel (only given to a layout that has a header panel). */ header?: ReactNode; own?: OwnPanelSlot[] }
 
 /** Whole editor: top bar, node canvas, inspector, and the registered panels (slot "side" or "bottom": both are listed under the inspector, so a plugin panel is always reachable). */
-export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo }: AppProps) {
+export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo, unsavedState }: AppProps) {
   useLang(); useEffect(() => { startDomTranslation(); }, []);
   const [theme, setTheme] = useState<ThemeName>(themeProp);
   // Tell the desktop shell (if any) so the window title bar matches.
@@ -65,7 +67,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   const [error, setError] = useState<string | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
   // Unsaved changes: the graph (without the window arrangement) is compared with how it was when last opened or saved.
-  const sig = () => saveGraph({ ...graph, app: undefined } as Graph);
+  const sig = () => saveGraph({ ...graph, app: undefined } as Graph) + (unsavedState ? "\u0000" + (() => { try { return JSON.stringify(unsavedState()) ?? ""; } catch { return ""; } })() : "");
   const savedRef = useRef<string>(""); useEffect(() => { savedRef.current = sig(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [pendingOpen, setPendingOpen] = useState<Graph | null>(null);
   const applyOpened = (g: Graph) => { replaceGraph(rootGraph, g); savedRef.current = sig(); setSelection(clear()); setScope([]); setRev((n) => n + 1); window.dispatchEvent(new Event("nodebase:graph-replaced")); setOpenError(null); setPendingOpen(null); };
