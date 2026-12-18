@@ -14,15 +14,15 @@ function ramp(t: number): [number, number, number] {
 export function HeatChart({ rows, span }: { rows: Float32Array[]; span: number }) {
   const cv = useRef<HTMLCanvasElement>(null); const box = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<{ ch: number; t: number; v: number } | null>(null);
-  const shown = rows.slice(-Math.max(2, span)); const R = shown.length, C = shown[0]?.length ?? 0;
+  const full = Math.max(2, span); const shown = rows.slice(-full); const R = shown.length, C = shown[0]?.length ?? 0; // the window is `full` rows long and fixed: rows that have not arrived yet are blank on the left (drawn right-aligned), so the picture never stretches while the buffer fills
   const info = useRef({ lo: 0, hi: 1 });
   useEffect(() => {
     const c = cv.current; if (!c || !R || !C) return;
-    const W = Math.min(R, 360), Hh = Math.min(C, 200); c.width = W; c.height = Hh;
+    const W = Math.min(full, 360), off = full - R, Hh = Math.min(C, 200); c.width = W; c.height = Hh;
     const sample: number[] = []; const rs = Math.max(1, Math.floor(R / 24)), cs = Math.max(1, Math.floor(C / 64)); for (let r = 0; r < R; r += rs) for (let k = 0; k < C; k += cs) sample.push(shown[r][k]);
     const rr = robustRange(sample, 0, sample.length - 1, 0.01, 0.99, 0) ?? [0, 1]; const flat = !(rr[1] > rr[0] + 1e-12); const lo = flat ? rr[0] - 0.5 : rr[0], hi = flat ? rr[0] + 0.5 : rr[1]; // a flat signal shows as mid-colour info.current = { lo, hi };
     const g = c.getContext("2d"); if (!g) return; const img = g.createImageData(W, Hh);
-    for (let x = 0; x < W; x++) { const r0 = Math.floor((x / W) * R), r1 = Math.max(r0 + 1, Math.floor(((x + 1) / W) * R));
+    for (let x = 0; x < W; x++) { const e1 = Math.floor(((x + 1) / W) * full) - off; if (e1 <= 0) continue; const r0 = Math.max(0, Math.floor((x / W) * full) - off), r1 = Math.max(r0 + 1, e1);
       for (let y = 0; y < Hh; y++) { const k0 = Math.floor((y / Hh) * C), k1 = Math.max(k0 + 1, Math.floor(((y + 1) / Hh) * C)); let s = 0, n = 0;
         for (let r = r0; r < r1; r++) { const row = shown[r]; for (let k = k0; k < k1; k++) { const v = row[k]; if (Number.isFinite(v)) { s += v; n++; } } }
         const [cr, cg, cb] = ramp(n ? (s / n - lo) / (hi - lo) : 0); const o = ((Hh - 1 - y) * W + x) * 4; img.data[o] = cr; img.data[o + 1] = cg; img.data[o + 2] = cb; img.data[o + 3] = 255; } }
@@ -34,7 +34,7 @@ export function HeatChart({ rows, span }: { rows: Float32Array[]; span: number }
     <div ref={box} data-testid="heat" onPointerMove={move} onPointerLeave={() => setHover(null)} style={{ position: "relative", flex: 1, minHeight: 64, background: "var(--nb-bg)", borderRadius: "var(--nb-radius)", overflow: "hidden" }}>
       <canvas ref={cv} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }} />
       <span style={{ ...lab, left: "var(--nb-space-1)", top: "var(--nb-space-1)" }}>ch {C - 1}</span>
-      <span style={{ ...lab, left: "var(--nb-space-1)", bottom: "var(--nb-space-1)" }}>ch 0 · {(-(R - 1) / TICK_HZ).toFixed(1)} s</span>
+      <span style={{ ...lab, left: "var(--nb-space-1)", bottom: "var(--nb-space-1)" }}>ch 0 · {(-(full - 1) / TICK_HZ).toFixed(1)} s</span>
       <span style={{ ...lab, right: "var(--nb-space-1)", bottom: "var(--nb-space-1)" }}>0 s</span>
       {hover && <span data-testid="heat-readout" style={{ ...lab, left: "50%", top: "var(--nb-space-1)", color: "var(--nb-fg)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", padding: "0 var(--nb-space-2)" }}>ch {hover.ch} · {hover.t.toFixed(2)} s · {Number(hover.v.toPrecision(4))}</span>}
     </div>
