@@ -33,5 +33,22 @@ registerWorkspaces("my-app", [
 
 - `areas` lists panel kinds per region (`main`, `left`, `right`, `top`, `bottom`; optional `*Ratio`); or give a ui-core `layout` JSON. Plugin panels use their own id. The Header is always added on top.
 - The Header shows a switch when two or more modes are registered. The arrangement the user makes in a mode is remembered for that mode; "Reset layout" resets the current mode only.
+- `without: ["canvas"]` on a mode lets that mode leave out a panel the app normally requires.
 - A plugin that cannot import the package can call `window.nodebaseWorkspaces.register(appId, defs)`.
 - Header version text: pass `headerNote` / `headerNoteChars` to `makeLayout` (monospaced, fixed width; nothing moves when it changes).
+
+
+## Cue list, chase and layers (lighting apps) / キュー・チェイス・層
+
+```ts
+import { CueListPlayer, Chase } from "../../packages/timeline-core/src";
+import { mixLayers } from "../../packages/lighting/src";
+import { cueListPanel } from "../../packages/ui/src";
+const resolve = (lookId: string) => myLooks[lookId];            // the app's own Look -> { "fixture.attr": 0..1 }
+const player = new CueListPlayer(cues, resolve);                  // cues: { id, name, ref, fade, delay?, follow? }[]
+const chase = new Chase(steps, resolve, { bpm: 120 });            // chase.tap(now), chase.beat(), chase.advance(dt)
+// every frame: player.advance(dt); chase.advance(dt); out = mixLayers([{ id: "cues", values: player.values() }, { id: "chase", values: chase.values(), opacity: 0.5 }])
+const panel = cueListPanel({ player, looks: () => [{ id, name }], onChange: save });   // register it as a plugin panel
+```
+- Keys are `"<fixture>.<attribute>"`; `dim`, `dimmer`, `intensity`, `master` are HTP, the rest LTP (pass your own `isHtp` to change).
+- A Look is the app's: the base only lists names and passes the ref back to `resolve`. Keep the cue list in the app's own field (`app.<appId>`).
