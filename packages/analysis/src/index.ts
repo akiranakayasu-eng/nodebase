@@ -161,3 +161,4 @@ export function peaks(vals: ArrayLike<number>, opts: { minProminence?: number; m
   cand.sort((a, b) => vals[b] - vals[a]); const out: number[] = []; for (const c of cand) if (out.every((o) => Math.abs(o - c) >= dist)) out.push(c);
   return out;
 }
+export * from "./sense";

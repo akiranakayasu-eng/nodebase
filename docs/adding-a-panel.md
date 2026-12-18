@@ -64,3 +64,15 @@ const panel = colorPanel({ get: () => state.color, set: (hex) => (state.color = 
 ```
 - Colours are `"#rrggbb"`. The custom palette (max 12) is kept in localStorage under `nodebase.palette.<paletteKey>`; pass `palette` and `onPalette` to keep it in the app's own saved data instead (`parsePalette` reads a saved list back safely).
 - Extra controls (colour temperature, gels, …) are plugin rows; the base draws one fixed-height row for each.
+
+
+## Live inputs: microphone and camera / ライブ入力
+
+```ts
+import { sensePlugin, sensePanel } from "../../packages/ui/src";
+// plugins: [..., sensePlugin]  -> nodes sense.audio.level / .bands / .beat and sense.camera.motion (Library: Input/Audio, Input/Camera)
+const inputs = sensePanel();                     // the Inputs panel; register it as a plugin panel
+```
+- Nothing starts by itself: the person switches an input on in the panel and the browser asks for permission. No sound or picture is stored or sent.
+- Outputs are 0..1 values read when the engine ticks (`timeDependent`). `sense.audio.beat` pulses on every beat; `bpm` is 0 until the tempo is known.
+- What the values drive (a box colour, a valve, a lamp) is the app's plugin: connect the node outputs in the graph.

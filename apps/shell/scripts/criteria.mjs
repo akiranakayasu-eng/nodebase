@@ -9,7 +9,9 @@ const root = path.resolve("dist/renderer");
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm" };
 const srv = createServer(async (q, r) => { try { const f = path.join(root, q.url === "/" ? "index.html" : q.url.split("?")[0]); r.setHeader("content-type", types[path.extname(f)] ?? "application/octet-stream"); r.end(await readFile(f)); } catch { r.statusCode = 404; r.end(); } }).listen(0);
 const url = `http://localhost:${srv.address().port}/`;
-const b = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+// Fake microphone and camera (a beeping tone, a moving picture) so the live-input criteria run without any device.
+const fakeMedia = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"];
+const b = await chromium.launch({ args: fakeMedia, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
 const rows = [];
 // Policy-B checks stay informational (△, never fail CI) until ui-core 0.16.0 is adopted in nodebase; then set CRITERIA_BPOLICY=1 in CI to make them hard.
 const SOFT_IDS = new Set([]); // policy-B checks are now hard (nodebase adopted ui-core 0.16.0 and frameless controls, 41256f9)
@@ -421,6 +423,21 @@ await check("HEATSTABLE", "ヒートマップ: 描いた列の色は後から変
   let worst = 0, wx = -1, wy = -1; for (let x = 40; x < 100; x++) for (let y = 0; y < a.h; y += 3) { const ia = (y * a.w + x) * 4, ib = (y * a.w + x - 20) * 4; if (!a.d[ia + 3] || x - 20 < 0) continue; const dd = Math.abs(a.d[ia] - b2.d[ib]) + Math.abs(a.d[ia + 1] - b2.d[ib + 1]) + Math.abs(a.d[ia + 2] - b2.d[ib + 2]); if (dd > worst) { worst = dd; wx = x; wy = y; } }
   if (worst > 6) bad.push(`範囲が広がったとき、描いた列の色が変わる（最大差 ${worst} at x=${wx} y=${wy}）`);
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || `広がっても描いた列の色の差 ${worst}（0〜765）` }; });
+await check("SENSE", "入力パネル（音・カメラ）: 入れると音量・帯域・動きが動く／切ると 0 に戻る／感度が保存される／許可されないときは文言が出る／値が動いても欄・メーター・プレビューの位置と大きさが動かない／ノードが値を読める", async () => { const p = await b.newPage({ viewport: { width: 700, height: 760 } }); p.setDefaultTimeout(6000); const bad = [];
+  await p.addInitScript(() => { if (!sessionStorage.getItem("c")) { sessionStorage.setItem("c", "1"); localStorage.clear(); } localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#sense-demo"); await p.waitForSelector("[data-testid=sense-audio]"); await p.waitForTimeout(300);
+  const snap = () => p.evaluate(() => [...document.querySelectorAll("[data-testid^=sense-]")].filter((e) => !/marker|-error$/.test(e.getAttribute("data-testid"))).map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid"), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(","); }).join("|"));
+  const s0 = await snap(); const st = () => p.evaluate(() => { const s = window.__sense(); return { al: s.audio.level, ao: s.audio.on, cm: s.camera.amount, co: s.camera.on, bpm: s.audio.bpm }; });
+  if ((await st()).ao || (await st()).co) bad.push("起動時に入力が入っている");
+  await p.getByTestId("sense-audio-on").click(); await p.getByTestId("sense-camera-on").click(); await p.waitForTimeout(500); const on = await st(); if (!on.ao) bad.push("音が入らない"); if (!on.co) bad.push("カメラが入らない");
+  let maxL = 0, maxM = 0; for (let i = 0; i < 40; i++) { await p.waitForTimeout(100); const v = await st(); maxL = Math.max(maxL, v.al); maxM = Math.max(maxM, v.cm); if ((await snap()) !== s0) { bad.push("値が動くと位置・大きさが動く"); break; } }
+  if (maxL < 0.05) bad.push(`音量が動かない（最大 ${maxL.toFixed(3)}）`); if (maxM < 0.001) bad.push(`カメラの動きが動かない（最大 ${maxM.toFixed(4)}）`);
+  const nodes = await p.evaluate(() => window.__senseNodes()); if (!(nodes["sense.audio.bands"].bands.length === 8 && nodes["sense.camera.motion"].grid.length === 16 && "bpm" in nodes["sense.audio.beat"])) bad.push("ノードの出力の形が違う");
+  await p.getByTestId("sense-audio-sens").fill("2.5"); await p.waitForTimeout(100); if (!(await p.evaluate(() => localStorage.getItem("nodebase.sense.audio"))).includes("2.5")) bad.push("感度が保存されない");
+  await p.getByTestId("sense-audio-on").click(); await p.getByTestId("sense-camera-on").click(); await p.waitForTimeout(400); const off = await st(); if (off.ao || off.co || off.al !== 0 || off.cm !== 0) bad.push("切っても値が 0 に戻らない"); if ((await snap()) !== s0) bad.push("切り替えで位置・大きさが動く");
+  await p.close();
+  const q = await b.newPage({ viewport: { width: 700, height: 760 } }); q.setDefaultTimeout(6000); await q.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error("x"), { name: "NotAllowedError" })); }); await q.goto(url + "#sense-demo"); await q.waitForSelector("[data-testid=sense-audio]"); await q.waitForTimeout(300);
+  const e0 = await q.evaluate(() => document.querySelector("[data-testid=sense-audio]").getBoundingClientRect().height); await q.getByTestId("sense-audio-on").click(); await q.waitForTimeout(300); if (!/denied/i.test(await q.getByTestId("sense-audio-error").textContent())) bad.push("許可されないときの文言が出ない"); if ((await q.evaluate(() => document.querySelector("[data-testid=sense-audio]").getBoundingClientRect().height)) !== e0) bad.push("文言が出ると欄の高さが変わる"); if ((await q.evaluate(() => window.__sense().audio.on)) !== false) bad.push("許可されないのに入になる");
+  await q.close(); return { ok: !bad.length, detail: bad.join("; ") || `音量 最大 ${maxL.toFixed(2)}・動き 最大 ${maxM.toFixed(3)}・切替・感度保存・拒否の文言・位置不変 OK` }; });
 await check("COLOR", "色指定の共通部品: ホイールのドラッグで色が変わる／明るさ・R G B のスライダーと数値・16 進欄で変わる／カスタムパレット（保存・適用・削除、12 個まで、再読込で残る）／プラグインの行／操作しても欄・ボタンの位置が動かない（印だけ動く）", async () => { const p = await b.newPage({ viewport: { width: 700, height: 600 } }); p.setDefaultTimeout(5000); const bad = [];
   await p.addInitScript(() => { if (!sessionStorage.getItem("c")) { sessionStorage.setItem("c", "1"); localStorage.clear(); } localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#color-demo"); await p.waitForSelector("[data-testid=color]"); await p.waitForTimeout(300);
   const snap = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=color] [data-testid], [data-testid=below]")].filter((e) => !/marker|preview|-sw-/.test(e.getAttribute("data-testid"))).map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid"), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(","); }).join("|"));

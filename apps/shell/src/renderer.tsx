@@ -7,6 +7,7 @@ import { createToolRegistry, type AssistantTransport, type Block } from "../../.
 import { CueListPlayer } from "../../../packages/timeline-core/src";
 import { HeatChart } from "../../../packages/ui/src/HeatChart";
 import { themes, tokens, colourAliases } from "../../../packages/ui/src/theme";
+import { sensePanel, senseNodeTypes, senseState } from "../../../packages/ui/src";
 import { ColorPicker } from "../../../packages/ui/src/ColorPicker";
 import { WorkspaceBar, registerWorkspaces, StatusButton as SB } from "../../../packages/ui/src";
 import { cueListPanel, assistantPanel, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
@@ -23,6 +24,14 @@ if (location.hash === "#subtabs-demo") {
   const rows: Float32Array[] = []; const Demo = () => { const [, bump] = useState(0); (window as unknown as { __push: (v: number) => void }).__push = (peak: number) => { const r = new Float32Array(100); for (let k = 0; k < 100; k++) r[k] = Math.abs(Math.sin(rows.length * 0.2 + k * 0.1)) * peak; rows.push(r); bump((x) => x + 1); };
     return <div className="nb-app" style={{ position: "relative", width: 400, height: 240, display: "flex" }}><HeatChart rows={rows} span={100} /></div>; };
   createRoot(document.getElementById("root")!).render(<Demo />);
+} else if (location.hash === "#sense-demo") {
+  // Demo for the SENSE criterion: the Inputs panel in a fixed box; window.__senseNodes() reads what the nodes would output.
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  const def = sensePanel(); document.getElementById("root")!.innerHTML = '<div class="nb-app" id="wrap" style="position:relative;width:420px;height:640px;background:var(--nb-bg);color:var(--nb-fg);font-family:system-ui,sans-serif"><div id="box" data-testid="demo-box" style="position:absolute;inset:0"></div></div>';
+  const wrap = document.getElementById("wrap")!; Object.entries(tstyle).forEach(([k, v]) => wrap.style.setProperty(k, v)); wrap.style.colorScheme = th;
+  def.mount(document.getElementById("box"), { getGraph: () => ({}), getOutput: () => undefined, send: () => {}, on: () => () => {} } as never);
+  (window as unknown as Record<string, unknown>).__senseNodes = () => Object.fromEntries(senseNodeTypes.map((n) => { const o: Record<string, Float32Array> = {}; n.evaluate({ outputs: o, inputs: {}, params: {} } as never); return [n.type, Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.from(v)]))]; }));
+  (window as unknown as Record<string, unknown>).__sense = () => senseState();
 } else if (location.hash === "#color-demo") {
   // Demo for the COLOR criterion: a colour picker with a plugin row (a warm/cool shift) and the colour shown as text.
   const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);

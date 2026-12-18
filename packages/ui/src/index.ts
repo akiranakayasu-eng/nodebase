@@ -33,3 +33,5 @@ export * from "./workspaces";
 export * from "./CueListPanel";
 export * from "./ColorPicker";
 export * from "./color";
+export * from "./senseInputs";
+export * from "./SensePanel";
