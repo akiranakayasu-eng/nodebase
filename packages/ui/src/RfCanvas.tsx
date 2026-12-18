@@ -18,6 +18,7 @@ import { ScrubLabel } from "./Inspector";
 import { portColor, layoutPx } from "./theme";
 import { useViewPrefs, getViewPrefs, setViewPrefs, visibleGap } from "./viewPrefs";
 import { autoLayout } from "./autolayout";
+import { NumberBox } from "./NumberBox";
 
 /** What a plugin can add to the canvas (no app names in the base). */
 export interface RfPlugin {
@@ -39,7 +40,7 @@ export interface RfCanvasProps extends NodeCanvasProps {
   onDropPatch?(json: string, at: [number, number]): void;
 }
 
-interface PinV { name: string; value: number | boolean; min?: number; max?: number }
+interface PinV { name: string; value: number | boolean; min?: number; max?: number; def?: number | boolean }
 interface PortV { name: string; color: string }
 interface NbData extends Record<string, unknown> { type: string; ins: PortV[]; outs: PortV[]; headerColor?: string; family?: { name: string; icon: string }; group?: { count: number }; pins?: PinV[]; onParam?(id: string, name: string, v: number | boolean): void; missing: boolean; muted?: boolean }
 interface FrameData extends Record<string, unknown> { label: string; color?: string }
@@ -62,8 +63,7 @@ const NbNode = memo(function NbNode({ id, data, selected }: NodeProps) {
         {typeof q.value === "number" ? <span style={{ color: "var(--nb-muted)", minWidth: 0, overflow: "hidden", display: "block" }}><ScrubLabel value={q.value} min={q.min} max={q.max} full={q.name} onCommit={(x) => d.onParam?.(id, q.name, x)}>{q.name}</ScrubLabel></span>
           : <span title={q.name} style={{ color: "var(--nb-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{q.name}</span>}
         {typeof q.value === "boolean" ? <input type="checkbox" aria-label={q.name} checked={q.value} onChange={(e) => d.onParam?.(id, q.name, e.target.checked)} style={{ justifySelf: "end", margin: 0 }} />
-          : <input type="number" aria-label={q.name} value={q.value} min={q.min} max={q.max} step={Math.abs(q.value) >= 10 ? 1 : 0.1} onChange={(e) => { const v = Number(e.target.value); if (e.target.value !== "" && Number.isFinite(v)) d.onParam?.(id, q.name, v); }}
-            style={{ boxSizing: "border-box", width: "100%", minWidth: 0, height: "calc(100% - var(--nb-space-1))", padding: "0 var(--nb-space-1)", textAlign: "right", fontVariantNumeric: "tabular-nums", fontSize: "inherit", color: "var(--nb-fg)", background: "var(--nb-bg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)" }} />}
+          : <NumberBox name={q.name} value={q.value} defaultValue={typeof q.def === "number" ? q.def : undefined} min={q.min} max={q.max} onCommit={(v) => d.onParam?.(id, q.name, v)} />}
       </div>)}
       {d.ins.map((p, i) => <Handle key={"i" + p.name} type="target" id={p.name} position={Position.Left} style={{ top: HEADER_H + PORT_GAP * (i + 0.5), width: PORT_R * 2, height: PORT_R * 2, background: p.color, border: "none" }} />)}
       {d.outs.map((p, i) => <Handle key={"o" + p.name} type="source" id={p.name} position={Position.Right} style={{ top: HEADER_H + PORT_GAP * (i + 0.5), width: PORT_R * 2, height: PORT_R * 2, background: p.color, border: "none" }} />)}
@@ -131,7 +131,7 @@ export function RfCanvas(p: RfCanvasProps) {
       const outs = def ? def.outputs(n.params) : gp ? gp.outputs.map((name) => ({ name, type: "bundle" })) : [];
       const sel = p.selection.has(n.id);
       const muted = n.params["$mute"] === true; const sig = (muted ? "M" : "") + n.type + "|" + ins.map((x) => x.name + x.type).join(",") + "|" + outs.map((x) => x.name + x.type).join(",");
-      const pins: PinV[] = pinnedParams(def, n.params).map((pd) => ({ name: pd.name, value: (n.params[pd.name] ?? pd.default) as number | boolean, min: pd.min, max: pd.max }));
+      const pins: PinV[] = pinnedParams(def, n.params).map((pd) => ({ name: pd.name, value: (n.params[pd.name] ?? pd.default) as number | boolean, min: pd.min, max: pd.max, def: pd.default as number | boolean }));
       const sigP = sig + "|P" + JSON.stringify(pins);
       const hit = c.get(n.id); seen.add(n.id);
       if (n.type === "std.frame") {
