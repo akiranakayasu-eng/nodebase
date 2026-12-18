@@ -10,3 +10,6 @@ DMX 系の出力部品（アプリ名なし）。sACN（E1.31、優先度・同�
 
 ## English
 DMX-family output parts (no app names): sACN (E1.31 with priority, sync, terminate, unicast/multicast), Art-Net, ENTTEC DMX USB Pro (injected serial port, auto-reconnect) and a frame-rate limiter. Tests use fake sockets and fake serial ports only; nothing is sent to real hardware. Real connections are the app's job, after permission. The app installs `serialport` itself.
+
+## Output パネル / Output panel (@nodebase/ui 0.3.0)
+`createEnttecTarget()` / `createSacnTarget()` give targets for the generic `makeOutputPanel(targets)` panel (settings, status, dry-run, send on/off, all-zero). Defaults are dry-run and off. The app calls `target.push(...)` with each frame. / 既定は dry-run・オフ。アプリが各フレームを `push` します。
