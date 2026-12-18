@@ -109,3 +109,5 @@
 - 移行 / Migration: v0・v1 のファイルは読み込み時に自動で v2 になる / v0 and v1 files are upgraded automatically on load.
 
 - timeline-core 0.1.0: 共有の時間軸エンジン（コンポジション・トラック・キュー・Queue）を追加。docs/timeline-core-spec-v0.md / Added the shared timeline engine.
+
+- timeline-core 0.2.0: 時間ノード（sequence）・重ねクリップ（clip・anchor）・往復編集を追加。@nodebase/ui に TimelinePanel（表示・再生位置・キュー操作）を追加 / Added sequence, overlay clips with anchors, round-trip edits; added TimelinePanel to the UI package.

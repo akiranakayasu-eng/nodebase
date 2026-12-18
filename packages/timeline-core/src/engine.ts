@@ -1,4 +1,5 @@
 import type { Composition, Cue, FlagTrack, OutEvent, Project, ValueTrack } from "./types";
+import { materialize } from "./sequence";
 
 const EPS = 1e-9;
 export function sampleValue(tr: ValueTrack, t: number): number | undefined {
@@ -23,7 +24,7 @@ export class Player {
     for (const c of project.compositions) comps[c.id] = { id: c.id, time: 0, playing: false, cueStates: {} };
     this.state = { comps, current: project.compositions[0]?.id ?? "", cuesEnabled: true };
   }
-  comp(id: string): Composition { const c = this.project.compositions.find((x) => x.id === id); if (!c) throw new Error("no composition " + id); return c; }
+  comp(id: string): Composition { const c = this.project.compositions.find((x) => x.id === id); if (!c) throw new Error("no composition " + id); return materialize(c); }
   private cs(id: string) { return this.state.comps[id]; }
   private sortedCues(c: Composition): Cue[] { return [...c.cues].sort((a, b) => a.t - b.t); }
   private index(id: string) { return this.project.compositions.findIndex((c) => c.id === id); }
@@ -64,7 +65,7 @@ export class Player {
   /** Advance every playing composition by dt seconds. */
   advance(dt: number): OutEvent[] {
     const out: OutEvent[] = [];
-    for (const c of this.project.compositions) { const s = this.cs(c.id); if (s.playing && dt > 0) this.advanceComp(c, s, dt, out); }
+    for (const src of this.project.compositions) { const s = this.cs(src.id); if (s.playing && dt > 0) this.advanceComp(materialize(src), s, dt, out); }
     return out;
   }
 
