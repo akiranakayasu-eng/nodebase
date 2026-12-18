@@ -397,6 +397,17 @@ await check("HDRNOTE", "Header タブの右に等幅の版表示（リビジョ�
   await p.setViewportSize({ width: 1400, height: 800 }); await p.waitForTimeout(400); await p.getByTestId("prefs-open").click(); await p.getByTestId("pref-scale").fill("140"); await p.keyboard.press("Escape"); await p.waitForTimeout(600);
   const c = await info(); if (!c || !c.inside) bad.push("UI 140 % で崩れる");
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || `「${a.text}」 等幅・Header の直後・900/700/500・UI 140 % OK` }; });
+await check("MODEPANEL", "モード専用パネル: モードが panels で宣言した種類は、そのモードでだけ種類メニューに出る（他のモードでは出ない）。宣言が無ければ従来どおり", async () => { const p = await open(1400, 800); const bad = [];
+  const kinds = () => p.evaluate(() => document.querySelectorAll("[data-testid=uicore-root] .uw-kind-btn").length);
+  let allKinds = [];
+  const mk = (decl) => p.evaluate(([decl, all]) => window.nodebaseWorkspaces.register("ws-modepanel", [{ id: "edit", ja: "編集", en: "Edit", areas: { main: ["canvas"], left: ["library"], right: ["inspector"], bottom: ["scope"] }, ...(decl ? { panels: all } : {}) }, { id: "watch", ja: "監視", en: "Watch", areas: { main: ["canvas"], right: ["inspector"], bottom: ["scope"] }, without: ["library"] }]), [decl, allKinds]);
+  await mk(false); await p.waitForTimeout(400); await p.evaluate(() => window.nodebaseWorkspaces.select("watch")); await p.waitForTimeout(600); const open0 = await kinds(); allKinds = await p.evaluate(() => [...new Set([...document.querySelectorAll("[data-testid=uicore-root] .uw-kindrow[data-kind]")].map((e) => e.dataset.kind))].filter((k) => k !== "header" && k !== "canvas" && k !== "inspector" && k !== "scope"));
+  await mk(true); await p.waitForTimeout(500); await p.evaluate(() => window.nodebaseWorkspaces.select("watch")); await p.waitForTimeout(600); const open1 = await kinds();
+  await p.evaluate(() => window.nodebaseWorkspaces.select("edit")); await p.waitForTimeout(600); const open2 = await kinds();
+  if (open0 === 0) bad.push("前提: 宣言なしの監視モードで未使用の種類があるのに種類メニューが出ていない（試験が成り立たない）");
+  if (open1 !== 0) bad.push(`宣言したのに別のモードで種類メニューが出る (${open1})`);
+  
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || `監視モードのメニュー 宣言なし ${open0} → あり ${open1}` }; });
 await check("WORKSPACE", "ワークスペース（作業モード）: アプリが登録したモードが Header の切替に並ぶ／切り替えるとパネル構成が変わる／最後に選んだモードが再読込で残る／切り替えても Header の他の部品の位置が動かない／狭い幅でも崩れない", async () => { const p = await open(1400, 800); const bad = [];
   const tabs = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=uicore-root] .uw-tab")].map((t) => t.textContent.trim()).filter(Boolean).sort().join(","));
   const hdr = () => p.evaluate(() => [...document.querySelectorAll(".nb-topbar [data-testid]")].map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid"), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; }).filter((e) => e[0] !== "workspace-bar-wrap" && !String(e[0]).startsWith("workspace-bar")));
