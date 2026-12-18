@@ -10,17 +10,28 @@ function ramp(t: number): [number, number, number] {
   return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
 }
 
+export interface HeatRange { lo: number; hi: number; flat: boolean; C: number; R: number }
+/** The colour range is held: it restarts when the signal changes (channel count), the history restarts (fewer rows) or the first range was flat; otherwise it only widens, with a 10 % margin so it is rare. */
+export function holdRange(h: HeatRange, rr: [number, number], flat: boolean, lo: number, hi: number, C: number, R: number): void {
+  if (h.C !== C || R < h.R || h.flat) { h.lo = lo; h.hi = hi; h.flat = flat; h.C = C; }
+  else { const m = 0.1 * (h.hi - h.lo); if (rr[0] < h.lo) h.lo = rr[0] - m; if (rr[1] > h.hi) h.hi = rr[1] + m; }
+  h.R = R;
+}
+
 /** Heat map for signals with too many channels for lines (hundreds to thousands): x = time (0 = now), y = channel, colour = value. */
 export function HeatChart({ rows, span }: { rows: Float32Array[]; span: number }) {
   const cv = useRef<HTMLCanvasElement>(null); const box = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<{ ch: number; t: number; v: number } | null>(null);
   const full = Math.max(2, span); const shown = rows.slice(-full); const R = shown.length, C = shown[0]?.length ?? 0; // the window is `full` rows long and fixed: rows that have not arrived yet are blank on the left (drawn right-aligned), so the picture never stretches while the buffer fills
-  const info = useRef({ lo: 0, hi: 1 });
+  const info = useRef<HeatRange>({ lo: 0, hi: 1, flat: true, C: -1, R: 0 });
   useEffect(() => {
     const c = cv.current; if (!c || !R || !C) return;
     const W = Math.min(full, 360), off = full - R, Hh = Math.min(C, 200); c.width = W; c.height = Hh;
     const sample: number[] = []; const rs = Math.max(1, Math.floor(R / 24)), cs = Math.max(1, Math.floor(C / 64)); for (let r = 0; r < R; r += rs) for (let k = 0; k < C; k += cs) sample.push(shown[r][k]);
-    const rr = robustRange(sample, 0, sample.length - 1, 0.01, 0.99, 0) ?? [0, 1]; const flat = !(rr[1] > rr[0] + 1e-12); const lo = flat ? rr[0] - 0.5 : rr[0], hi = flat ? rr[0] + 0.5 : rr[1]; // a flat signal shows as mid-colour info.current = { lo, hi };
+    const rr = robustRange(sample, 0, sample.length - 1, 0.01, 0.99, 0) ?? [0, 1]; const flat = !(rr[1] > rr[0] + 1e-12); let lo = flat ? rr[0] - 0.5 : rr[0], hi = flat ? rr[0] + 0.5 : rr[1]; // a flat signal shows as mid-colour
+    // The colour range is held: it only widens (with a margin, so it is rare) and is never recomputed from the rows now in the window, which
+    // would recolour columns already drawn each time a peak enters or leaves. It restarts when the signal changes (channel count) or the history restarts.
+    const hold = info.current; holdRange(hold, rr as [number, number], flat, lo, hi, C, R); lo = hold.lo; hi = hold.hi;
     const g = c.getContext("2d"); if (!g) return; const img = g.createImageData(W, Hh);
     for (let x = 0; x < W; x++) { const e1 = Math.floor(((x + 1) / W) * full) - off; if (e1 <= 0) continue; const r0 = Math.max(0, Math.floor((x / W) * full) - off), r1 = Math.max(r0 + 1, e1);
       for (let y = 0; y < Hh; y++) { const k0 = Math.floor((y / Hh) * C), k1 = Math.max(k0 + 1, Math.floor(((y + 1) / Hh) * C)); let s = 0, n = 0;

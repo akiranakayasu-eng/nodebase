@@ -1,0 +1,63 @@
+// Workspaces: named panel arrangements for working modes (like Blender's workspaces). An app registers its modes (id, names, which panels where);
+// the bar in the Header switches between them and the arrangement the user made in each mode is remembered. Neutral: no app names;
+// the app's id only keys the storage. The layout JSON is applied by the layout host (app-kit), which validates it through ui-core.
+import { useSyncExternalStore } from "react";
+import { SubTabs } from "./SubTabs";
+
+/** Panel kinds of each region. `main` is the big centre area; the others are tab groups around it. Kinds are the panel ids (library, canvas, inspector, scope, or a plugin's own id). */
+export interface WorkspaceAreas { main: string[]; left?: string[]; right?: string[]; top?: string[]; bottom?: string[]; leftRatio?: number; rightRatio?: number; topRatio?: number; bottomRatio?: number }
+export interface WorkspaceDef {
+  id: string; ja: string; en: string;
+  /** Simple arrangement by regions … */
+  areas?: WorkspaceAreas;
+  /** … or a ui-core layout JSON (version 2) written by hand. One of the two is needed. */
+  layout?: unknown;
+}
+export const WORKSPACE_EVENT = "nodebase:workspace";
+
+interface Persist { active: string; layouts: Record<string, unknown> }
+let appKey = "default", defs: WorkspaceDef[] = [], st: Persist = { active: "", layouts: {} }, ver = 0;
+const subs = new Set<() => void>();
+const store = (): Storage | null => { try { return window.localStorage; } catch { return null; } };
+const persist = () => { try { store()?.setItem(`nodebase.workspaces.${appKey}`, JSON.stringify(st)); } catch { /* full or private mode: keep in memory */ } };
+const emit = () => { ver++; subs.forEach((f) => f()); };
+
+/** Register the modes of an app (replaces earlier ones). The first one is the default. `appId` only keys the saved arrangements. */
+export function registerWorkspaces(appId: string, list: WorkspaceDef[], opts: { initial?: string } = {}): void {
+  appKey = appId; defs = list.filter((d) => d && d.id && (d.areas || d.layout));
+  let loaded: Persist = { active: "", layouts: {} };
+  try { const raw = store()?.getItem(`nodebase.workspaces.${appKey}`); if (raw) { const s = JSON.parse(raw); if (s && typeof s === "object") loaded = { active: String(s.active ?? ""), layouts: s.layouts && typeof s.layouts === "object" ? s.layouts : {} }; } } catch { /* unreadable: start fresh */ }
+  st = { active: defs.some((d) => d.id === loaded.active) ? loaded.active : (opts.initial && defs.some((d) => d.id === opts.initial) ? opts.initial : defs[0]?.id ?? ""), layouts: Object.fromEntries(Object.entries(loaded.layouts).filter(([k]) => defs.some((d) => d.id === k))) };
+  emit();
+}
+export const getWorkspaces = (): WorkspaceDef[] => defs;
+export const activeWorkspace = (): string => st.active;
+export const workspaceDef = (id: string): WorkspaceDef | undefined => defs.find((d) => d.id === id);
+/** The arrangement the user left in this mode, if any. */
+export const storedWorkspaceLayout = (id: string): unknown | undefined => st.layouts[id];
+/** Remember the arrangement of the active mode (called by the layout host on every change). */
+export function rememberWorkspaceLayout(layout: unknown, id = st.active): void { if (!id || !defs.some((d) => d.id === id)) return; st.layouts[id] = layout; persist(); }
+/** Back to the registered arrangement of a mode. */
+export function resetWorkspace(id = st.active): void { delete st.layouts[id]; persist(); window.dispatchEvent(new CustomEvent(WORKSPACE_EVENT, { detail: { id, reset: true } })); }
+/** Switch mode. The layout host listens to WORKSPACE_EVENT and shows the arrangement. */
+export function selectWorkspace(id: string): void {
+  if (!defs.some((d) => d.id === id)) return;
+  if (id !== st.active) { st.active = id; persist(); emit(); }
+  window.dispatchEvent(new CustomEvent(WORKSPACE_EVENT, { detail: { id } }));
+}
+export function useWorkspaces(): { list: WorkspaceDef[]; active: string } {
+  useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => ver, () => ver);
+  return { list: defs, active: st.active };
+}
+
+/** The mode switch for the Header. Draws nothing when the app registered no modes (so apps without modes are unchanged). Fixed height; a mode's name never changes width when selected. */
+export function WorkspaceBar() {
+  const { list, active } = useWorkspaces();
+  if (list.length < 2) return null;
+  return <div data-testid="workspace-bar-wrap" style={{ display: "inline-flex", alignItems: "center", minWidth: 0, maxWidth: "100%" }}>
+    <SubTabs testId="workspace-bar" ariaLabel="Workspace" tabs={list.map((d) => ({ id: d.id, ja: d.ja, en: d.en }))} value={active} onChange={selectWorkspace} />
+  </div>;
+}
+
+// A plugin can register its modes without importing this module: window.nodebaseWorkspaces.register(appId, defs).
+if (typeof window !== "undefined") (window as unknown as { nodebaseWorkspaces?: unknown }).nodebaseWorkspaces = { register: registerWorkspaces, select: selectWorkspace, reset: resetWorkspace, active: activeWorkspace, list: () => defs.map((d) => d.id) };

@@ -1,6 +1,7 @@
 import { usePanelPrefs, orderCss, declarePanelBar } from "./panelPrefs";
 import { Fixed, StatusButton } from "./Controls";
 import { Preferences } from "./Preferences";
+import { WorkspaceBar } from "./workspaces";
 import { tr, getLang, setLang, useLang } from "./i18n";
 import type { createHost } from "../../core/src";
 import { layoutPx } from "./theme";
@@ -10,16 +11,17 @@ const modes: { id: "sim" | "device" | "both"; label: string; tip: string }[] = [
 /** Japanese label with an English part that is hidden when the window is narrow (the tooltip keeps both). */
 /** Short commit of this build, put in at build time by the bundler (vite `define`); "dev" when not defined. */
 const L = (ja: string, en: string) => <>{tr(ja, en)}</>;
-declarePanelBar("header", { mode: ["header-mode-sim", "header-mode-device", "header-mode-both"], undo: ["header-undo"], redo: ["header-redo"], run: ["header-run"], step: ["header-step"], lang: ["lang-toggle"], prefs: ["prefs-open"], theme: ["theme-toggle"], open: ["header-open"], save: ["header-save"], group: ["group"], ungroup: ["ungroup"] });
+declarePanelBar("header", { workspace: ["workspace-bar"], mode: ["header-mode-sim", "header-mode-device", "header-mode-both"], undo: ["header-undo"], redo: ["header-redo"], run: ["header-run"], step: ["header-step"], lang: ["lang-toggle"], prefs: ["prefs-open"], theme: ["theme-toggle"], open: ["header-open"], save: ["header-save"], group: ["group"], ungroup: ["ungroup"] });
 
 /** Top bar: simulation/device/both switch and an always-visible Stop All. */
 export function TopBar({ onUndo, onRedo, extra, host, mode, onSave, onOpen, running, onToggle, onStep, theme, onTheme, onGroup, canGroup, onUngroup, canUngroup, onStopAll }: { onUndo?(): void; onRedo?(): void; extra?: React.ReactNode; onStopAll?(): void; onGroup?(): void; canGroup?: boolean; onUngroup?(): void; canUngroup?: boolean; theme?: string; onTheme?(): void; host: Host; mode: "sim" | "device" | "both"; onSave?(): void; onOpen?(): void; running?: boolean; onToggle?(): void; onStep?(): void }) {
   useLang(); const sh = usePanelPrefs("header");
   const btn = { boxSizing: "border-box", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-2)", color: "var(--nb-fg)", background: "transparent", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer", whiteSpace: "nowrap" } as const;
   return (
-    <div className="nb-topbar" data-nb-bar="header" style={{ display: "flex", flexWrap: "wrap", gap: "var(--nb-space-1)", alignItems: "center", padding: "0 var(--nb-space-2)", background: "var(--nb-panel)", borderBottom: "var(--nb-border-w) solid var(--nb-line)" }}>
+    <div className="nb-topbar" data-nb-bar="header" style={{ display: "flex", flexWrap: "wrap", gap: "var(--nb-space-1)", alignItems: "center", padding: "var(--nb-space-1) var(--nb-space-2)", background: "var(--nb-panel)", borderBottom: "var(--nb-border-w) solid var(--nb-line)" }}>
       <style>{`@media (max-width:${layoutPx.narrow}px){.nb-topbar .nb-en{display:none}}${orderCss("header")}`}</style>
       {sh("mode") && modes.map((m) => <StatusButton key={m.id} variant="toggle" on={mode === m.id} testId={`header-mode-${m.id}`} title={m.tip} onClick={() => host.send({ type: "setMode", mode: m.id })}>{m.label}</StatusButton>)}
+      {sh("workspace") && <WorkspaceBar />}
       {sh("undo") && onUndo && <button data-testid="header-undo" aria-label="元に戻す / Undo" title="元に戻す / Undo (Ctrl+Z)" onClick={onUndo} style={btn}>↶</button>}
       {sh("redo") && onRedo && <button data-testid="header-redo" aria-label="やり直す / Redo" title="やり直す / Redo (Ctrl+Shift+Z)" onClick={onRedo} style={btn}>↷</button>}
       {sh("run") && onToggle && <button data-testid="header-run" style={btn} onClick={onToggle} title={tr("実行 / 一時停止", "Run / Pause")}><Fixed all={[L("⏸ 一時停止", "Pause"), L("▶ 実行", "Run")]}>{running ? L("⏸ 一時停止", "Pause") : L("▶ 実行", "Run")}</Fixed></button>}

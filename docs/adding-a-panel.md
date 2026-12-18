@@ -17,3 +17,21 @@
 4. **Parts** (all from `@nodebase/ui`): `FieldRow` (label left, control right, one row), `TextField` (commits on Enter / blur, `invalid` = red frame, `mono`), `ChoiceButton` (one of three or more; the value changes only when picked in the list), `ToggleButton` / `StatusButton` (variants default / toggle / danger / status; connection state uses `status`), `ActionButton`, `SubTabs` (tabs inside a panel).
 5. **Colours**: only `var(--nb-*)` tokens (checked by `tools/check-tokens.sh`). No app names or app-specific logic in the base.
 6. **Tests**: look and interaction in the base (`apps/shell/scripts/criteria.mjs`; component demos at `#subtabs-demo` / `#fields-demo`); the panel's contents in the app.
+
+
+## Workspaces (working modes) / ワークスペース
+
+Register the modes of the app once at start-up (the base knows no app names; the id only keys storage):
+
+```ts
+import { registerWorkspaces } from "../../packages/ui/src";
+registerWorkspaces("my-app", [
+  { id: "edit",  ja: "編集", en: "Edit",  areas: { main: ["canvas"], left: ["library"], right: ["inspector"], bottom: ["scope"] } },
+  { id: "watch", ja: "監視", en: "Watch", areas: { main: ["canvas"], bottom: ["scope"], bottomRatio: 0.4 } },
+]);
+```
+
+- `areas` lists panel kinds per region (`main`, `left`, `right`, `top`, `bottom`; optional `*Ratio`); or give a ui-core `layout` JSON. Plugin panels use their own id. The Header is always added on top.
+- The Header shows a switch when two or more modes are registered. The arrangement the user makes in a mode is remembered for that mode; "Reset layout" resets the current mode only.
+- A plugin that cannot import the package can call `window.nodebaseWorkspaces.register(appId, defs)`.
+- Header version text: pass `headerNote` / `headerNoteChars` to `makeLayout` (monospaced, fixed width; nothing moves when it changes).

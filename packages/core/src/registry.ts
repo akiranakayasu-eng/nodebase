@@ -92,6 +92,9 @@ export interface PanelAction { id: string; icon: string; ja: string; en: string;
 export interface PanelDef {
   /** Buttons for this panel's own operations (shown at the right of the tab row). */
   actions?(): PanelAction[];
+  /** One short monospaced note drawn right after this panel's tab (e.g. app version / revision). Width is fixed to `tabNoteChars` characters so a changing text never moves anything. */
+  tabNote?(): string;
+  tabNoteChars?: number;
   id: string;
   title: string;
   icon?: string;

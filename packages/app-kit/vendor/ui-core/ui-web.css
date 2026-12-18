@@ -513,6 +513,9 @@
    a faint fade marks the hidden side. */
 .uw-pa-inline { display: flex; align-items: center; gap: 0.125rem; flex: 0 100 auto; /* shrinks first: tab names keep their width while the buttons slide */ min-inline-size: 2.25rem; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; margin-inline: 0.25rem; }
 .uw-pa-inline[hidden] { display: none; }
+/* a note right after the tabs (an app's version / revision): monospaced, one line, its width reserved by the panel (tabNoteChars) so a changing text never moves the tabs */
+.uw-tab-note { flex: 0 0 auto; align-self: center; box-sizing: content-box; padding-inline: 0.5rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; font-size: var(--uw-font-small, 0.75rem); color: var(--uw-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; cursor: default; }
+.uw-tab-note[hidden] { display: none; }
 .uw-tab-list:has(+ .uw-pa-inline:not([hidden])) { min-inline-size: 4rem; }
 .uw-pa-inline::-webkit-scrollbar { display: none; }
 .uw-pa-inline.uw-fade-end { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.25rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 1.25rem), transparent); }
