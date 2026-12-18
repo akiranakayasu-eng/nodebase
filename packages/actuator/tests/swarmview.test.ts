@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { surfacePoints } from "../src/surfaces";
-import { projectSwarm, tentacleEnds, VIEW_LEN, type SwarmData } from "../src/swarmview";
+import { projectSwarm, singleCurve, tentacleEnds, VIEW_LEN, type SwarmData } from "../src/swarmview";
 const data = (kind: "plane" | "bunny", n: number, tx = 0, ty = 0): SwarmData => { const p = surfacePoints(kind, n, 20); return { ...p, tipX: new Float32Array(p.x.length).fill(tx), tipY: new Float32Array(p.x.length).fill(ty) }; };
 describe("swarm view", () => {
   it("an unbent tentacle stands VIEW_LEN along its normal; a bent one is displaced sideways by tip/110*VIEW_LEN", () => {
@@ -26,4 +26,14 @@ describe("wave4 -> swarm on the bunny", () => {
     expect(tx.length).toBe(1500); expect(pz.length).toBe(1500); expect(nx.length).toBe(1500);
     expect(tx.some((v) => Math.abs(v) > 2)).toBe(true);
   });
+});
+
+describe("singleCurve", () => {
+  it("ends at the tip offset, root at origin", () => {
+    const c = singleCurve(13, 110, 8);
+    expect(c[0]).toBe(0); expect(c[1]).toBe(0);
+    expect(c[16]).toBeCloseTo(13, 3);
+    expect(c[17]).toBeGreaterThan(105);
+  });
+  it("is straight with no bend", () => { const c = singleCurve(0); expect(c[c.length - 2]).toBe(0); });
 });
