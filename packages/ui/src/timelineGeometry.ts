@@ -23,3 +23,20 @@ export function clock(t: number, decimals = 1): string {
   const s = Math.max(0, t), m = Math.floor(s / 60), r = s - m * 60, w = decimals ? decimals + 3 : 2;
   return `${m}:${r.toFixed(decimals).padStart(w, "0")}`;
 }
+
+/** Ruler grid: major ticks (labelled) and minor ticks (4 between two majors), so the ruler reads like a real scale. */
+export function rulerGrid(v: TimeView, width: number, minPx = 64): { t: number; major: boolean }[] {
+  const majors = rulerTicks(v, width, minPx); if (majors.length < 1) return [];
+  const raw = minPx / v.pxPerSec, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p, step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p, sub = step / 5;
+  const t0 = v.scroll, t1 = xToTime(v, width), out: { t: number; major: boolean }[] = [];
+  for (let i = Math.ceil(t0 / sub - 1e-9); i * sub <= t1 + 1e-9; i++) { const t = Number((i * sub).toFixed(9)); out.push({ t, major: i % 5 === 0 }); }
+  return out;
+}
+/** Timecode MM:SS:FF (frames from the composition's fps) for the big readout. Fixed width digits. */
+export function timecode(t: number, fps: number): string {
+  const f = Math.max(1, Math.round(fps)), total = Math.max(0, Math.round(t * f)), ff = total % f, s = Math.floor(total / f), ss = s % 60, mm = Math.floor(s / 60);
+  const d = (n: number, w = 2) => String(n).padStart(w, "0"); return `${d(mm)}:${d(ss)}:${d(ff)}`;
+}
+/** Zoom slider position (0–1, logarithmic) <-> pixels per second. */
+export const ppsToSlider = (pps: number) => (Math.log(clampPps(pps)) - Math.log(MIN_PPS)) / (Math.log(MAX_PPS) - Math.log(MIN_PPS));
+export const sliderToPps = (x: number) => clampPps(Math.exp(Math.log(MIN_PPS) + Math.min(1, Math.max(0, x)) * (Math.log(MAX_PPS) - Math.log(MIN_PPS))));

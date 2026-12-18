@@ -492,6 +492,33 @@ await check("HDRNOSCROLL", "Header の帯は中身がちょうど収まり、初
     const q = await p.evaluate(() => [...document.querySelectorAll(".uw-area[data-path=a] *")].filter((e) => { const cs = getComputedStyle(e); return (e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight) && /auto|scroll/.test(cs.overflowX + cs.overflowY) && e.clientWidth > 0; }).length);
     if (q) bad.push(`${w}x${h}${reg ? " モードあり" : ""}: スクロールの出る要素 ${q}`); await p.close(); }
   return { ok: !bad.length, detail: bad.join("; ") || "5 つの大きさ×モードあり/なしで、Header 内にスクロールなし" }; });
+await check("TLP", "Timeline（Vezér 風）: 大きなタイムコード・トラック列（色・名前・再生位置の値）・目盛り（細かい目盛り付き）・キューの旗・シーン／重ねのブロック・キーフレーム付きの曲線・全体表示（ドラッグで動く）／再生・時刻・選択で周りの部品が動かない／ボタンは 24px 以上／幅 900・1400 で崩れない", async () => { const bad = [];
+  for (const W of [900, 1400]) {
+    const p = await b.newPage({ viewport: { width: W + 40, height: 420 } }); p.setDefaultTimeout(5000); await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#timeline-demo"); await p.waitForSelector("[data-testid=timeline-panel]"); await p.waitForTimeout(400);
+    const snap = () => p.evaluate(() => [...document.querySelectorAll("[data-testid^=timeline-panel]")].filter((e) => !/playhead|clock|readout|overview$|overview-window/.test(e.getAttribute("data-testid"))).map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid"), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(); }).join("|"));
+    const s0 = await snap();
+    const m = await p.evaluate(() => { const q = (id) => document.querySelector(`[data-testid=timeline-panel-${id}]`); const bb = (e) => { const r = e.getBoundingClientRect(); return [r.width, r.height]; };
+      return { clock: q("clock").textContent, keys: document.querySelectorAll("[data-testid=timeline-panel-track-lvl] path[stroke]").length, flags: document.querySelectorAll("[data-testid=timeline-panel-track-hit] path").length, readout: q("readout-lvl")?.textContent, track: !!q("track-lvl"), overview: !!q("overview"), zoom: !!q("zoom"), minor: document.querySelectorAll("[data-testid=timeline-panel] span[aria-hidden][style*='height: 28%']").length,
+        btn: [...document.querySelectorAll("[data-testid=timeline-panel] button")].map((e) => [e.getAttribute("data-testid"), Math.round(e.getBoundingClientRect().height)]).filter(([, h]) => h < 23.5) }; });
+    if (!/^\d\d:\d\d:\d\d$/.test(m.clock)) bad.push(`${W}: タイムコード形式 ${m.clock}`); if (!m.track || !m.overview || !m.zoom) bad.push(`${W}: トラック列・全体表示・ズームのどれかが無い`); if (m.minor < 8) bad.push(`${W}: 細かい目盛りが少ない ${m.minor}`); if (m.keys < 3) bad.push(`${W}: 曲線の線が少ない ${m.keys}`); if (m.flags < 4) bad.push(`${W}: フラグが少ない ${m.flags}`); if (m.btn.length) bad.push(`${W}: 24px に届かないボタン ${JSON.stringify(m.btn)}`);
+    // time, play and selection move nothing else
+    await p.evaluate(() => { window.__tl.setT(9.2); window.__tl.setPlaying(true); window.__tl.setSel("col"); }); await p.waitForTimeout(250);
+    const s1 = await snap(); if (s0 !== s1) bad.push(`${W}: 時刻・再生・選択で周りの部品が動いた`);
+    const ro = await p.locator("[data-testid=timeline-panel-readout-lvl]").textContent(); if (ro === m.readout) bad.push(`${W}: 再生位置の値が変わらない`);
+    // click on a clip selects it, click on the ruler seeks
+    await p.locator("[data-testid=timeline-panel-clip-fx]").click(); await p.waitForTimeout(150); if ((await p.locator("[data-testid=timeline-panel-clip-fx]").getAttribute("data-selected")) !== "1") bad.push(`${W}: ブロックを押しても選ばれない`);
+    const c0 = await p.locator("[data-testid=timeline-panel-clock]").textContent(); const pl = await p.locator("[data-testid=timeline-panel-playhead]").boundingBox(); const body = await p.locator("[data-testid=timeline-panel-overview]").boundingBox();
+    const trk = await p.locator("[data-testid=timeline-panel-track-lvl]").boundingBox(); await p.mouse.click(trk.x + trk.width * 0.7, trk.y + 3); await p.waitForTimeout(150); if ((await p.locator("[data-testid=timeline-panel-clock]").textContent()) === c0) bad.push(`${W}: 目盛り・トラックを押しても再生位置が動かない`);
+    if ((await snap()) !== s1) bad.push(`${W}: 選択・シークで周りの部品が動いた`);
+    // zoom slider zooms; then the overview window moves the visible range
+    const lab0 = await p.evaluate(() => [...document.querySelectorAll("[data-testid=timeline-panel] span")].filter((e) => /^\d:\d\d(\.\d)?$/.test(e.textContent)).map((e) => e.textContent).join(","));
+    await p.locator("[data-testid=timeline-panel-zoom]").evaluate((e) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(e, "0.75"); e.dispatchEvent(new Event("input", { bubbles: true })); }); await p.waitForTimeout(250);
+    const lab1 = await p.evaluate(() => [...document.querySelectorAll("[data-testid=timeline-panel] span")].filter((e) => /^\d:\d\d(\.\d)?$/.test(e.textContent)).map((e) => e.textContent).join(",")); if (lab0 === lab1) bad.push(`${W}: ズームの目盛りが変わらない`);
+    const ob = await p.locator("[data-testid=timeline-panel-overview]").boundingBox(); await p.mouse.click(ob.x + ob.width - 20, ob.y + ob.height / 2); await p.waitForTimeout(250);
+    const lab2 = await p.evaluate(() => [...document.querySelectorAll("[data-testid=timeline-panel] span")].filter((e) => /^\d:\d\d(\.\d)?$/.test(e.textContent)).map((e) => e.textContent).join(",")); if (lab2 === lab1) bad.push(`${W}: 全体表示を押しても表示位置が動かない`);
+    await p.close();
+  }
+  return { ok: !bad.length, detail: bad.join("; ") || "幅 900・1400: タイムコード・目盛り・曲線・旗・全体表示・ズーム・選択・シーク OK、位置不変、24px 以上" }; });
 await check("CUELIST", "キューリスト（共通パネル）: Go・Back・スペースで進む／フェードで値が滑らかに変わる／Follow で自動で次へ／行の追加・削除・欄の編集／操作しても欄・ボタンの位置が動かない（現在行の印は自分の欄の中だけで動く）", async () => { const p = await b.newPage({ viewport: { width: 900, height: 520 } }); p.setDefaultTimeout(5000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#cuelist-demo"); await p.waitForSelector("[data-testid=cuelist]"); await p.waitForTimeout(300);
   const snap = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=cuelist] [data-testid]")].filter((e) => !["cue-progress", "cuelist"].includes(e.getAttribute("data-testid"))).map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid"), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(","); }).join("|"));

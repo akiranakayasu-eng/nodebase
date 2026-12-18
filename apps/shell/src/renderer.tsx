@@ -4,7 +4,8 @@ import { demoGraph } from "../../../packages/testlab/src";
 import { useState } from "react";
 import { createHistory } from "../../../packages/core/src";
 import { createToolRegistry, type AssistantTransport, type Block } from "../../../packages/assistant/src";
-import { CueListPlayer } from "../../../packages/timeline-core/src";
+import { CueListPlayer, type Composition } from "../../../packages/timeline-core/src";
+import { TimelinePanel } from "../../../packages/ui/src";
 import { HeatChart } from "../../../packages/ui/src/HeatChart";
 import { themes, tokens, colourAliases } from "../../../packages/ui/src/theme";
 import { sensePanel, senseNodeTypes, senseState, bodyPanel, bodyNodeTypes, bodyState } from "../../../packages/ui/src";
@@ -53,6 +54,20 @@ if (location.hash === "#subtabs-demo") {
   registerWorkspaces("looks", ["Layout", "Pattern", "Show", "Sim", "Live"].map((n) => ({ id: n.toLowerCase(), ja: n, en: n, areas: { main: ["canvas"] } })));
   const Row = ({ name, children }: { name: string; children: React.ReactNode }) => <div data-testid={`look-${name}`} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 8px", background: "var(--nb-panel)", borderBottom: "1px solid var(--nb-line)" }}><SB variant="danger" onClick={() => {}}>Stop all</SB>{children}<button style={{ height: 24 }}>↶</button><button style={{ height: 24 }}>↷</button><button style={{ height: 24 }}>Pause</button><button style={{ height: 24 }}>Step</button></div>;
   createRoot(document.getElementById("root")!).render(<div className="nb-app" style={{ ...tstyle, colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif", width: 620 } as React.CSSProperties}><Row name="A"><WorkspaceBar look="segment" /></Row><Row name="B"><WorkspaceBar look="pill" /></Row><Row name="C"><WorkspaceBar look="tabs" caption /></Row></div>);
+} else if (location.hash.startsWith("#timeline-demo")) {
+  // Demo for the TLP criteria: the Timeline panel (scenes, overlays, cues, value and flag tracks) with a clock the test can set.
+  const th = location.hash.endsWith("light") ? "light" : "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  const comp: Composition = { id: "m", name: "main", duration: 0, fps: 30,
+    tracks: [{ id: "lvl", kind: "value", name: "level", enabled: true, target: "x/level", keys: [{ t: 0, v: 0 }, { t: 3, v: 0.8 }, { t: 6, v: 0.3 }, { t: 9, v: 1 }, { t: 12, v: 0.1 }] },
+      { id: "hue", kind: "value", name: "hue", enabled: true, target: "x/hue", keys: [{ t: 0, v: 0.2, interp: "step" }, { t: 4, v: 0.9, interp: "step" }, { t: 8, v: 0.4, interp: "step" }] },
+      { id: "hit", kind: "flag", name: "hits", enabled: true, target: "x/hit", flags: [{ t: 1.5, name: "hit" }, { t: 3, name: "hit" }, { t: 7.25, name: "kick" }, { t: 10, name: "hit" }] }, { id: "off", kind: "value", name: "mute me", enabled: false, target: "x/off", keys: [{ t: 0, v: 0.5 }, { t: 12, v: 0.5 }] }],
+    cues: [{ id: "u", t: 2, name: "mine", type: "marker", repeat: { mode: "loop", count: 3 } }, { id: "v", t: 9.5, name: "outro", type: "marker", repeat: { mode: "once" } }],
+    sequence: [{ id: "a", ref: "s.a", duration: 4, label: "Intro" }, { id: "b", ref: "s.b", duration: 6, hold: true }, { id: "c", ref: "s.c", duration: 2 }],
+    clips: [{ id: "col", ref: "color.warm", lane: 1, start: 0, duration: 3, anchor: { segment: "b", offset: 1 } }, { id: "fx", ref: "fx.glow", lane: 1, start: 8, duration: 3 }, { id: "ov", ref: "text.title", lane: 2, start: 1, duration: 5 }] };
+  const Demo = () => { const [t, setT] = useState(3); const [playing, setPlaying] = useState(false); const [sel, setSel] = useState<string | null>(null);
+    (window as unknown as { __tl: unknown }).__tl = { setT, setPlaying, setSel };
+    return <div className="nb-app" style={{ ...tstyle, colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif", width: 900, height: 340, margin: 8, position: "relative" } as React.CSSProperties}><TimelinePanel composition={comp} time={t} playing={playing} selectedClip={sel} onSeek={setT} onJumpToCue={(id) => setT(comp.cues.find((c) => c.id === id)!.t)} onTogglePlay={() => setPlaying((p) => !p)} onSelectClip={setSel} /></div>; };
+  createRoot(document.getElementById("root")!).render(<Demo />);
 } else if (location.hash === "#cuelist-demo") {
   // Demo for the CUELIST criterion: a cue list over three Looks; the values it outputs are shown so a test can read them.
   const looks: Record<string, Record<string, number>> = { dark: { "f1.dim": 0, "f1.r": 0 }, warm: { "f1.dim": 0.8, "f1.r": 1 }, blue: { "f1.dim": 1, "f1.r": 0 } };

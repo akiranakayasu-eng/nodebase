@@ -18,3 +18,13 @@ describe("timeline geometry", () => {
   });
   it("clock has a fixed width", () => { expect(clock(0)).toBe("0:00.0"); expect(clock(75.26)).toBe("1:15.3"); expect(clock(9.04, 2)).toBe("0:09.04"); });
 });
+
+import { rulerGrid, timecode, ppsToSlider, sliderToPps, MIN_PPS, MAX_PPS } from "../src/timelineGeometry";
+describe("timeline geometry (Vezér-style ruler)", () => {
+  it("rulerGrid has 4 minor ticks between two majors", () => {
+    const g = rulerGrid({ pxPerSec: 40, scroll: 0 }, 600), maj = g.filter((k) => k.major);
+    expect(maj.length).toBeGreaterThan(2); const between = g.filter((k) => !k.major && k.t > maj[0].t && k.t < maj[1].t).length; expect(between).toBe(4);
+  });
+  it("timecode is MM:SS:FF with the frame count of the composition", () => { expect(timecode(0, 30)).toBe("00:00:00"); expect(timecode(3.5, 30)).toBe("00:03:15"); expect(timecode(61, 25)).toBe("01:01:00"); expect(timecode(-4, 30)).toBe("00:00:00"); });
+  it("the zoom slider maps to pixels per second and back", () => { expect(sliderToPps(0)).toBeCloseTo(MIN_PPS); expect(sliderToPps(1)).toBeCloseTo(MAX_PPS); for (const x of [0.1, 0.5, 0.9]) expect(ppsToSlider(sliderToPps(x))).toBeCloseTo(x, 6); });
+});
