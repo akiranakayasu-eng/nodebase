@@ -5,6 +5,8 @@
 - English: (1) A slot `tabNote` for one short monospaced, fixed-width text (version, revision…) right after the "Header" tab (vendors ui-core 0.23.0); pass `headerNote` / `headerNoteChars` to `makeLayout` (default: "revision · ui-core version"). Nothing moves when it changes; one line at narrow widths and UI 140 %. (2) **Workspaces (working modes)**: an app registers modes with `registerWorkspaces(appId, [{ id, ja, en, areas | layout }])` (name, panel set, default arrangement); a switch (SubTabs) appears in the Header, switching shows that arrangement and the user's edits are remembered per mode ("Reset layout" resets only the current mode). The last mode is saved. With fewer than two modes nothing is drawn. The base has no app names; the app id only keys storage.
 - 日本語: (3) Header の枠のあるボタン（Stop all・Simulation など）の外側に上下左右 4px 以上の余白（0.14.1 で上端をそろえた結果、枠が端に接していた）。上端は中身の上端から 4px、狭い幅（600px のタブ表示）でも下に 4px 以上。
 - English: (3) Framed Header buttons (Stop all, Simulation…) keep at least 4px to the Header's top, bottom, left and right edges (0.14.1 had put them against the edge); also in the 600px tab mode.
+- 日本語: (4) HeatChart の色の範囲を保持する（いま窓にある行から毎回計算し直さない）。広がるときだけ（余白つきで）広げ、描いた列の色が後から変わらない。信号が変わる・履歴が戻ると取り直す。値が動く信号で「最初の出方と 1 秒後にぴくっとなる」のを直す。
+- English: (4) HeatChart holds its colour range instead of recomputing it from the rows now in the window; it only widens (with a margin), so columns already drawn never change colour; it restarts when the signal or history restarts. Fixes the jump about 1 s after a moving signal first appears.
 - 移行 / Migration: 不要（加算のみ） / none (additive only).
 
 ## ui / app-kit 0.14.1 (2026-12-18) — fix
