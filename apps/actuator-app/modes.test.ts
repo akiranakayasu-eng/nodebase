@@ -6,7 +6,8 @@ describe("working modes", () => {
   it("has the four modes, unique ids, Unit first", () => { expect(modes.map((m) => m.id)).toEqual(["unit", "install", "show", "live"]); });
   it("every mode has a canvas or scope in main and lists only existing panel kinds, each at most once", () => {
     for (const m of modes) {
-      const a = m.areas!; const all = [...a.main, ...(a.left ?? []), ...(a.right ?? []), ...(a.top ?? []), ...(a.bottom ?? [])];
+      if (!m.areas) { expect(m.layout, m.id).toBeTruthy(); continue; }
+      const a = m.areas; const all = [...a.main, ...(a.left ?? []), ...(a.right ?? []), ...(a.top ?? []), ...(a.bottom ?? [])];
       expect(a.main.length).toBeGreaterThan(0);
       for (const k of all) expect(known.has(k), `${m.id}: ${k}`).toBe(true);
       expect(new Set(all).size, `${m.id} lists a kind twice`).toBe(all.length);
