@@ -3,13 +3,14 @@
 import type { BeamState } from "./beam";
 
 export type Vec3 = [number, number, number];
-export interface Camera { yawDeg: number; pitchDeg: number; distance: number; width: number; height: number; focal?: number }
+export interface Camera { yawDeg: number; pitchDeg: number; distance: number; width: number; height: number; focal?: number; /** world point the camera looks at (default the origin); with it the point sits at the middle of the picture */ target?: Vec3 }
 export interface StageFixture { id: string; position: Vec3; beam: BeamState }
 
 export const defaultCamera = (width: number, height: number): Camera => ({ yawDeg: 25, pitchDeg: 30, distance: 9, width, height });
 
 /** World (x right, y up, z toward the audience) -> screen. Returns null behind the camera. */
-export function project(p: Vec3, cam: Camera): { x: number; y: number; depth: number } | null {
+export function project(p0: Vec3, cam: Camera): { x: number; y: number; depth: number } | null {
+  const t = cam.target; const p: Vec3 = t ? [p0[0] - t[0], p0[1] - t[1], p0[2] - t[2]] : p0;
   const yaw = (cam.yawDeg * Math.PI) / 180, pit = (cam.pitchDeg * Math.PI) / 180;
   const cx = Math.cos(yaw), sx = Math.sin(yaw);
   // rotate around the vertical axis, then tilt the camera down by pitch
@@ -21,7 +22,7 @@ export function project(p: Vec3, cam: Camera): { x: number; y: number; depth: nu
   const depth = cam.distance - z2;
   if (depth <= 0.1) return null;
   const f = (cam.focal ?? Math.min(cam.width, cam.height) * 1.1) / depth;
-  return { x: cam.width / 2 + x1 * f, y: cam.height * 0.62 - y2 * f, depth };
+  return { x: cam.width / 2 + x1 * f, y: cam.height * (t ? 0.5 : 0.62) - y2 * f, depth };
 }
 
 /** Where the beam centre line meets the floor (y = 0); a short fixed length if it points up or sideways. */

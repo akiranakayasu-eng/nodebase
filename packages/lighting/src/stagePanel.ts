@@ -45,3 +45,64 @@ export const stagePanel: PanelDef = {
     return () => { dead = true; if (handle && g.cancelAnimationFrame) g.cancelAnimationFrame(handle); };
   },
 };
+
+// ---- the scene form: the app lays out fixtures, room, people and haze, and gives each fixture's look every frame ----
+import { drawStageScene, viewCamera, defaultRoom, type StageScene, type StageLook, type StageView } from "./stageScene";
+
+export interface StagePanelOptions {
+  id?: string; title?: string;
+  /** The fixtures, room, people and haze. Called every frame (return the same object while nothing changed). Default: the fixtures found in the graph in a default room. */
+  scene?(api: PanelApi): StageScene;
+  /** The look (intensity, colour) of each fixture by id, every frame. Default: decoded from the graph's slot outputs. */
+  looks?(api: PanelApi): Record<string, StageLook | undefined>;
+  view?: StageView;
+  /** Show the view buttons (Home / Top / Front / Side) over the picture (default true). */
+  viewBar?: boolean;
+}
+const VIEWS: [StageView, string][] = [["home", "Home"], ["top", "Top"], ["front", "Front"], ["side", "Side"]];
+type Styled = { style: Record<string, string>; setAttribute(k: string, v: string): void; appendChild(c: unknown): unknown; textContent: string | null; addEventListener?(t: string, f: () => void): void };
+
+/** Scene-form "Stage" panel. The view buttons float at the top left over the picture, with a fixed size, so nothing moves when the view changes. */
+export function createStagePanel(o: StagePanelOptions = {}): PanelDef {
+  return {
+    id: o.id ?? "lighting.stage3d", title: o.title ?? "Stage 3D", icon: "◉", slot: "side", minSize: { w: 240, h: 200 },
+    mount(container, api) {
+      const host = container as HostEl & { style?: Record<string, string> };
+      const doc = host.ownerDocument as unknown as { createElement(t: string): Styled & CanvasEl };
+      const wrap = doc.createElement("div"); Object.assign(wrap.style, { position: "relative", width: "100%", height: "100%", overflow: "hidden" }); wrap.setAttribute("data-testid", "stage3d");
+      const canvas = doc.createElement("canvas") as unknown as CanvasEl & Styled; Object.assign(canvas.style, { width: "100%", height: "100%", display: "block" }); canvas.setAttribute("data-testid", "stage-canvas");
+      wrap.appendChild(canvas); host.appendChild(wrap);
+      let view: StageView = o.view ?? "home";
+      const btns = new Map<StageView, Styled>();
+      if (o.viewBar !== false) {
+        const bar = doc.createElement("div"); Object.assign(bar.style, { position: "absolute", top: "0.25rem", left: "0.25rem", display: "flex", gap: "0.125rem" }); bar.setAttribute("data-testid", "stage-view-bar");
+        for (const [v, label] of VIEWS) {
+          const b = doc.createElement("button") as unknown as Styled; b.textContent = label; b.setAttribute("type", "button"); b.setAttribute("data-testid", `stage-view-${v}`);
+          Object.assign(b.style, { width: "3.25rem", height: "var(--nb-ctl-h, 1.5rem)", font: "inherit", fontSize: "var(--nb-font-1, 0.75rem)", padding: "0", cursor: "pointer", color: "var(--nb-fg, #ddd)", background: "var(--nb-panel, #1a1d21)", border: "var(--nb-border-w, 1px) solid var(--nb-line, #333a44)", borderRadius: "var(--nb-radius-sm, 0.25rem)" });
+          const mark = () => { for (const [k, el] of btns) { el.setAttribute("aria-pressed", k === view ? "true" : "false"); el.style.background = k === view ? "color-mix(in srgb, var(--nb-fg, #ddd) 16%, var(--nb-panel, #1a1d21))" : "var(--nb-panel, #1a1d21)"; } };
+          b.addEventListener?.("click", () => { view = v; mark(); }); btns.set(v, b); bar.appendChild(b);
+        }
+        for (const [k, el] of btns) el.setAttribute("aria-pressed", k === view ? "true" : "false");
+        wrap.appendChild(bar);
+      }
+      const g = globalThis as unknown as { requestAnimationFrame?: Raf; cancelAnimationFrame?: (n: number) => void };
+      let handle = 0; let dead = false;
+      const frame = () => {
+        if (dead) return;
+        const w = Math.max(240, Math.floor(host.clientWidth ?? 320)), h = Math.max(200, Math.floor(host.clientHeight ?? 240));
+        if (canvas.width !== w) canvas.width = w; if (canvas.height !== h) canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          const scene = o.scene ? o.scene(api) : sceneFromGraph(api); const looks = o.looks ? o.looks(api) : looksFromGraph(api);
+          drawStageScene(ctx, scene, looks, viewCamera(view, scene.room, w, h));
+        }
+        handle = g.requestAnimationFrame ? g.requestAnimationFrame(frame) : 0;
+      };
+      frame();
+      return () => { dead = true; if (handle && g.cancelAnimationFrame) g.cancelAnimationFrame(handle); };
+    },
+  };
+}
+/** Default scene: the fixtures in the graph (position from node params, aim from the beam), in a default room. */
+export function sceneFromGraph(api: PanelApi): StageScene { return { room: defaultRoom(), lights: collectFixtures(api).map((f) => ({ id: f.id, position: f.position, direction: f.beam.direction })), haze: 0.3 }; }
+export function looksFromGraph(api: PanelApi): Record<string, StageLook> { const o: Record<string, StageLook> = {}; for (const f of collectFixtures(api)) o[f.id] = { intensity: f.beam.intensity, color: f.beam.color }; return o; }
