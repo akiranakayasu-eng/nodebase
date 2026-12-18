@@ -14,6 +14,7 @@ import { Inspector } from "./Inspector";
 import type { AddFrom, Placing } from "./NodeCanvas";
 import { TopBar } from "./TopBar";
 import { STOP_ALL_EVENT } from "./headerActions";
+import { runStopHooks } from "./stopHooks";
 import { AddNodeMenu, placeNode } from "./AddNodeMenu";
 import { ContextMenu, type ContextItem, type ContextTarget } from "./ContextMenu";
 export type { ContextItem, ContextTarget } from "./ContextMenu";
@@ -264,7 +265,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
     scope: <Scope selectedCount={multiNodes.length} rows={rowNodes.map((n) => ({ id: n.id, label: `${n.id}.${firstOut(n) ?? ""}`, values: scopesRef.current.get(n.id)?.buf ?? [], extra: extraFor(n.id), onMoveKey: (name: string, i: number, t: number) => { history.moveKey(n.id, name, i, t); force(); }, onSetParam: (name: string, v: unknown) => { history.setParam(n.id, name, v); force(); }, params: (registry.nodeTypes.get(n.type)?.params ?? []).map((pd) => ({ name: pd.name, value: n.params[pd.name] ?? pd.default, keys: n.tracks?.[pd.name] })) }))} fill={!!layout} wide={wideRef.current.rows} extra={selId ? extraFor(selId) : []} values={scopeRef.current.buf} label={selId && selOut ? `${selId}.${selOut}` : ""} info={info} onMoveKey={(name, i, t) => { if (selNode) { history.moveKey(selNode.id, name, i, t); force(); } }} onSetParam={(name, v) => { if (selNode) { history.setParam(selNode.id, name, v); force(); } }} params={selNode ? (registry.nodeTypes.get(selNode.type)?.params ?? []).map((pd) => ({ name: pd.name, value: selNode.params[pd.name] ?? pd.default, keys: selNode.tracks?.[pd.name] })) : []} />,
   };
   // With a ui-core layout that has a header panel (makeLayout sets `headerPanel`), the top bar is that panel: it folds, moves and docks like the others.
-  useEffect(() => { const f = () => { host.send({ type: "stopAll" }); setRunning(false); }; window.addEventListener(STOP_ALL_EVENT, f); return () => window.removeEventListener(STOP_ALL_EVENT, f); }, [host]);
+  useEffect(() => { const f = () => { host.send({ type: "stopAll" }); runStopHooks(); setRunning(false); }; window.addEventListener(STOP_ALL_EVENT, f); return () => window.removeEventListener(STOP_ALL_EVENT, f); }, [host]);
   const headerInLayout = Boolean(layout && (layout as { headerPanel?: boolean }).headerPanel);
   const topBar = <TopBar onUndo={() => doUndo(false)} onRedo={() => doUndo(true)} extra={toolbarExtra} onStopAll={() => setRunning(false)} onGroup={() => doGroup()} canGroup={selection.size > 0} onUngroup={() => doUngroup()} canUngroup={canUngroup} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph).then((ok) => { if (ok) { savedRef.current = sig(); say("保存しました / Saved"); } })} onOpen={async () => { try { const g = await openFromFile(); if (g) { if (sig() !== savedRef.current) setPendingOpen(g); else applyOpened(g); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} />;
   return (

@@ -4,6 +4,7 @@ import { demoGraph } from "../../../packages/testlab/src";
 import { useState } from "react";
 import { createHistory } from "../../../packages/core/src";
 import { createToolRegistry, type AssistantTransport, type Block } from "../../../packages/assistant/src";
+import { OutputView, createOutputController, registerStopHook, runStopHooks } from "../../../packages/ui/src";
 import { CueListPlayer, type Composition } from "../../../packages/timeline-core/src";
 import { TimelinePanel } from "../../../packages/ui/src";
 import { HeatChart } from "../../../packages/ui/src/HeatChart";
@@ -64,6 +65,18 @@ if (location.hash === "#subtabs-demo") {
   registerWorkspaces("looks", ["Layout", "Pattern", "Show", "Sim", "Live"].map((n) => ({ id: n.toLowerCase(), ja: n, en: n, areas: { main: ["canvas"] } })));
   const Row = ({ name, children }: { name: string; children: React.ReactNode }) => <div data-testid={`look-${name}`} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 8px", background: "var(--nb-panel)", borderBottom: "1px solid var(--nb-line)" }}><SB variant="danger" onClick={() => {}}>Stop all</SB>{children}<button style={{ height: 24 }}>↶</button><button style={{ height: 24 }}>↷</button><button style={{ height: 24 }}>Pause</button><button style={{ height: 24 }}>Step</button></div>;
   createRoot(document.getElementById("root")!).render(<div className="nb-app" style={{ ...tstyle, colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif", width: 620 } as React.CSSProperties}><Row name="A"><WorkspaceBar look="segment" /></Row><Row name="B"><WorkspaceBar look="pill" /></Row><Row name="C"><WorkspaceBar look="tabs" caption /></Row></div>);
+} else if (location.hash.startsWith("#output-demo")) {
+  // Demo for the OUTPANEL criterion: one output target in a small box. Frames run every 33 ms; the "app" sends 1 and the all-zero sends 0, so a test can read what was sent last.
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  const w = window as unknown as { __last: string; __out: unknown; __stopped: number }; w.__last = ""; w.__stopped = 0;
+  const ctl = createOutputController({ id: "demo", ja: "デモ出力", en: "Demo output", fields: [{ id: "host", ja: "宛先", en: "Host", kind: "text" }, { id: "port", ja: "ポート", en: "Port", kind: "number", min: 1, max: 65535 }, { id: "iface", ja: "インターフェース", en: "Interface", kind: "choice", options: () => [{ value: "a", label: "en0" }] }], defaults: { host: "10.0.0.2", port: 5568, iface: "a" }, zero: () => { w.__last = "zero"; } });
+  w.__out = ctl; setInterval(() => ctl.frame(() => { w.__last = "values"; return true; }), 33);
+  registerStopHook(() => { w.__stopped++; ctl.target.zero(); });
+  const [bw, bh] = (location.hash.split(":")[1] ?? "300x230").split("x").map(Number);
+  document.getElementById("root")!.innerHTML = '<div id="host" class="nb-app" data-testid="demo-box" style="position:relative;margin:8px;overflow:hidden;border:1px solid #888"></div>';
+  const host = document.getElementById("host")!; host.style.width = bw + "px"; host.style.height = bh + "px"; Object.entries({ ...tstyle, "color-scheme": th, background: "var(--nb-bg)", color: "var(--nb-fg)" }).forEach(([k, v]) => host.style.setProperty(k, v as string));
+  (window as unknown as { __stopAll: () => void }).__stopAll = () => { runStopHooks(); };
+  createRoot(host).render(<OutputView targets={[ctl.target]} />);
 } else if (location.hash.startsWith("#timeline-demo")) {
   // Demo for the TLP criteria: the Timeline panel (scenes, overlays, cues, value and flag tracks) with a clock the test can set.
   const th = location.hash.endsWith("light") ? "light" : "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);

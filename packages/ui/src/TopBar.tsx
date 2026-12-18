@@ -1,3 +1,4 @@
+import { runStopHooks } from "./stopHooks";
 import { usePanelPrefs, orderCss, declarePanelBar } from "./panelPrefs";
 import { Fixed, StatusButton } from "./Controls";
 import { Preferences } from "./Preferences";
@@ -35,7 +36,7 @@ export function TopBar({ onUndo, onRedo, extra, host, mode, onSave, onOpen, runn
       {sh("save") && onSave && <button data-testid="header-save" style={btn} onClick={onSave} title="ファイルに保存 / Save to a file">{L("保存", "Save")}</button>}
       {sh("group") && <button data-testid="group" title="選択をグループにまとめる / Group selection (Ctrl+G)" disabled={!canGroup} onClick={onGroup} style={{ ...btn, cursor: canGroup ? "pointer" : "default", opacity: canGroup ? 1 : 0.4 }}>{L("⧉ グループ", "Group")}</button>}
       {sh("ungroup") && <button title="グループを解除して、中のノードを取り出す / Ungroup: take the inner nodes out (Ctrl+Shift+G)" data-testid="ungroup" disabled={!canUngroup} onClick={onUngroup} style={{ ...btn, cursor: canUngroup ? "pointer" : "default", opacity: canUngroup ? 1 : 0.4 }}>{L("⧈ 解除", "Ungroup")}</button>}
-      <span style={{ order: -1, display: "inline-flex" }}><StatusButton variant="danger" title="すべて止める（シミュレーションと機器） / Stop everything" onClick={() => { host.send({ type: "stopAll" }); onStopAll?.(); }}>{L("■ 全停止", "Stop all")}</StatusButton></span>
+      <span style={{ order: -1, display: "inline-flex" }}><StatusButton variant="danger" title="すべて止める（シミュレーションと機器） / Stop everything" onClick={() => { host.send({ type: "stopAll" }); runStopHooks(); onStopAll?.(); }}>{L("■ 全停止", "Stop all")}</StatusButton></span>
     </div>
   );
 }

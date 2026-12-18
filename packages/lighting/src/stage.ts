@@ -38,6 +38,8 @@ export interface Ctx2D {
   beginPath(): void; moveTo(x: number, y: number): void; lineTo(x: number, y: number): void; closePath(): void;
   arc(x: number, y: number, r: number, a0: number, a1: number): void;
   fill(): void; stroke(): void;
+  /** optional so a minimal test context still works; the labels use them when they exist */
+  font?: string; textAlign?: string; textBaseline?: string; fillText?(t: string, x: number, y: number): void;
 }
 
 const rgb = (c: [number, number, number]) => `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;

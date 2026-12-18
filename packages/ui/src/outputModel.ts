@@ -18,24 +18,28 @@ export interface OutputTarget {
   readonly state: OutputState; readonly error?: string; readonly stats: OutputStats;
   readonly dryRun: boolean; setDryRun(v: boolean): void;
   readonly enabled: boolean; setEnabled(v: boolean): void;
-  /** send an all-zero frame now (the app's own safety layer decides whether that is allowed; the panel only asks) */
+  /** Send all zero and HOLD it: every following frame sends zero instead of the app's values until `releaseZero()` (it used to flip back after one frame, about 33 ms). The app's own safety layer decides whether that is allowed; the panel only asks. */
   zero(): void;
+  /** True while all-zero is held. */
+  readonly zeroLatched: boolean;
+  /** Let the app's values through again. */
+  releaseZero(): void;
   subscribe(fn: () => void): () => void;
 }
 export interface OutputController {
   target: OutputTarget;
-  /** One frame. Nothing happens while sending is off; in dry-run the frame is counted but `doSend` is not called. `doSend` returns false (or throws) on failure. */
+  /** One frame. Nothing happens while sending is off; in dry-run the frame is counted but `doSend` is not called. While all-zero is held, the zero function of the options is sent instead of `doSend`. `doSend` returns false (or throws) on failure. */
   frame(doSend: () => boolean | void, nowMs?: number): void;
   setState(s: OutputState, error?: string): void;
 }
 export interface OutputControllerOptions {
   id: string; ja: string; en: string; fields: OutputField[]; defaults?: Record<string, unknown>;
-  zero?: () => void; onChange?: (id: string, v: unknown) => void; onEnabled?: (v: boolean) => void; onDryRun?: (v: boolean) => void;
+  zero?: () => void; onZeroLatch?: (v: boolean) => void; onChange?: (id: string, v: unknown) => void; onEnabled?: (v: boolean) => void; onDryRun?: (v: boolean) => void;
 }
 
 export function createOutputController(o: OutputControllerOptions): OutputController {
   const values: Record<string, unknown> = { ...(o.defaults ?? {}) };
-  let state: OutputState = "disconnected", error: string | undefined, dryRun = true, enabled = false;
+  let state: OutputState = "disconnected", error: string | undefined, dryRun = true, enabled = false, latched = false;
   const stats: OutputStats = { sent: 0, failed: 0, fps: 0 };
   const stamps: number[] = []; const subs = new Set<() => void>();
   const emit = () => subs.forEach((f) => f());
@@ -45,7 +49,9 @@ export function createOutputController(o: OutputControllerOptions): OutputContro
     get state() { return state; }, get error() { return error; }, get stats() { return stats; },
     get dryRun() { return dryRun; }, setDryRun(v) { dryRun = v; o.onDryRun?.(v); emit(); },
     get enabled() { return enabled; }, setEnabled(v) { enabled = v; if (!v && state === "sending") state = "disconnected"; o.onEnabled?.(v); emit(); },
-    zero() { try { o.zero?.(); } catch (e) { error = String((e as Error)?.message ?? e); state = "error"; emit(); } },
+    get zeroLatched() { return latched; },
+    zero() { latched = true; o.onZeroLatch?.(true); try { o.zero?.(); } catch (e) { error = String((e as Error)?.message ?? e); state = "error"; } emit(); },
+    releaseZero() { if (!latched) return; latched = false; o.onZeroLatch?.(false); emit(); },
     subscribe(fn) { subs.add(fn); return () => { subs.delete(fn); }; },
   };
   return {
@@ -54,7 +60,7 @@ export function createOutputController(o: OutputControllerOptions): OutputContro
     frame(doSend, nowMs = Date.now()) {
       if (!enabled) return;
       let ok = true;
-      if (!dryRun) { try { ok = doSend() !== false; } catch (e) { ok = false; error = String((e as Error)?.message ?? e); } }
+      if (!dryRun) { try { ok = (latched ? (o.zero ? (o.zero(), true) : true) : doSend() !== false); } catch (e) { ok = false; error = String((e as Error)?.message ?? e); } }
       if (ok) { stats.sent++; if (state !== "sending") { state = "sending"; error = undefined; } } else { stats.failed++; state = "error"; error = error ?? "send failed"; }
       stamps.push(nowMs); while (stamps.length && nowMs - stamps[0] > 1000) stamps.shift();
       stats.fps = stamps.length > 1 ? Math.round(((stamps.length - 1) * 1000) / Math.max(1, nowMs - stamps[0]) * 10) / 10 : 0;

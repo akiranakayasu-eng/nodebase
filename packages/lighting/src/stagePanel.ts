@@ -17,7 +17,7 @@ export function collectFixtures(api: PanelApi): StageFixture[] {
   return out;
 }
 
-interface CanvasEl { width: number; height: number; getContext(t: "2d"): Ctx2D | null; style: { width: string; height: string; display: string }; setAttribute(k: string, v: string): void }
+interface CanvasEl { width: number; height: number; getContext(t: "2d"): Ctx2D | null; style: { width: string; height: string; display: string; cursor?: string }; setAttribute(k: string, v: string): void }
 interface HostEl { clientWidth?: number; clientHeight?: number; appendChild(c: unknown): unknown; ownerDocument: { createElement(tag: "canvas"): CanvasEl } }
 type Raf = (cb: () => void) => number;
 
@@ -47,7 +47,7 @@ export const stagePanel: PanelDef = {
 };
 
 // ---- the scene form: the app lays out fixtures, room, people and haze, and gives each fixture's look every frame ----
-import { drawStageScene, viewCamera, defaultRoom, type StageScene, type StageLook, type StageView } from "./stageScene";
+import { drawStageScene, viewCamera, contentPoints, pickLight, defaultRoom, type StageScene, type StageLook, type StageView, type StageFraming } from "./stageScene";
 
 export interface StagePanelOptions {
   id?: string; title?: string;
@@ -56,6 +56,12 @@ export interface StagePanelOptions {
   /** The look (intensity, colour) of each fixture by id, every frame. Default: decoded from the graph's slot outputs. */
   looks?(api: PanelApi): Record<string, StageLook | undefined>;
   view?: StageView;
+  /** What the first picture frames: "content" (default) = the fixtures, their beams and the people; "room" = the whole room. */
+  framing?: StageFraming;
+  /** The selected fixture id (drawn with a ring); called every frame. */
+  selected?(api: PanelApi): string | null | undefined;
+  /** A click on a fixture gives its id; a click on empty floor gives null. */
+  onSelect?(id: string | null, api: PanelApi): void;
   /** Show the view buttons (Home / Top / Front / Side) over the picture (default true). */
   viewBar?: boolean;
 }
@@ -86,15 +92,22 @@ export function createStagePanel(o: StagePanelOptions = {}): PanelDef {
         wrap.appendChild(bar);
       }
       const g = globalThis as unknown as { requestAnimationFrame?: Raf; cancelAnimationFrame?: (n: number) => void };
-      let handle = 0; let dead = false;
+      let handle = 0; let dead = false; let last: StageScene | null = null; let cam: import("./stage").Camera | null = null;
+      if (o.onSelect) {
+        const cv = canvas as unknown as { addEventListener?(t: string, f: (e: { clientX: number; clientY: number }) => void): void; getBoundingClientRect?(): { left: number; top: number; width: number; height: number } };
+        cv.addEventListener?.("click", (e) => { if (!last || !cam || !cv.getBoundingClientRect) return; const r = cv.getBoundingClientRect(); const k = r.width ? canvas.width / r.width : 1; o.onSelect!(pickLight(last, cam, (e.clientX - r.left) * k, (e.clientY - r.top) * k), api); });
+        canvas.style.cursor = "pointer";
+      }
       const frame = () => {
         if (dead) return;
         const w = Math.max(240, Math.floor(host.clientWidth ?? 320)), h = Math.max(200, Math.floor(host.clientHeight ?? 240));
         if (canvas.width !== w) canvas.width = w; if (canvas.height !== h) canvas.height = h;
         const ctx = canvas.getContext("2d");
         if (ctx) {
-          const scene = o.scene ? o.scene(api) : sceneFromGraph(api); const looks = o.looks ? o.looks(api) : looksFromGraph(api);
-          drawStageScene(ctx, scene, looks, viewCamera(view, scene.room, w, h));
+          const base = o.scene ? o.scene(api) : sceneFromGraph(api); const looks = o.looks ? o.looks(api) : looksFromGraph(api);
+          const scene = o.selected ? { ...base, selected: o.selected(api) ?? null } : base; last = scene;
+          cam = viewCamera(view, scene.room, w, h, (o.framing ?? "content") === "content" ? contentPoints(scene) : undefined);
+          drawStageScene(ctx, scene, looks, cam);
         }
         handle = g.requestAnimationFrame ? g.requestAnimationFrame(frame) : 0;
       };

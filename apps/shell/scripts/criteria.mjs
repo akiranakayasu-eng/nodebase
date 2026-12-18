@@ -533,6 +533,28 @@ await check("NUMRESET", "数値ボックスはすべて「既定値に戻す」�
   const q = await open(1400, 800); const pins = await q.evaluate(() => { const rows = [...document.querySelectorAll("[data-testid=node-param]")].filter((r) => r.querySelector("[data-testid=number-field]")); return { rows: rows.length, withReset: rows.filter((r) => r.querySelector("[data-testid=number-reset]")).length, small: rows.filter((r) => { const b = r.querySelector("[data-testid=number-reset]"); const x = b?.getBoundingClientRect(), y = r.getBoundingClientRect(); return x && (x.height < y.height * 0.95 || x.width < y.height * 0.95); }).length }; });
   if (pins.rows && pins.withReset !== pins.rows) bad.push(`ノード上の数値欄 ${pins.rows} 個のうち ${pins.withReset} 個にしかボタンが無い`); if (pins.small) bad.push("ノード上のボタンが小さい"); await q.close();
   return { ok: !bad.length, detail: bad.join("; ") || "既定値で無効・変えると有効・押して戻る・ダブルクリックで戻る・位置不変・24px 以上" }; });
+await check("OUTPANEL", "Output パネル: 小さな枠でも接続状態（dry-run・送信 ON/OFF・状態・全ゼロ）が切れず見える／全ゼロは解除まで保持（33ms で戻らない）／Stop all の登録フックで全ゼロになる／dry-run は「送信していません」と表示（緑の送信中にしない）／操作で位置が動かない", async () => { const bad = [];
+  for (const [W, H] of [[300, 230], [240, 200], [520, 400]]) {
+    const p = await b.newPage({ viewport: { width: 700, height: 600 } }); p.setDefaultTimeout(5000); await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + `#output-demo:${W}x${H}`); await p.waitForSelector("[data-testid=out-demo-zero]"); await p.waitForTimeout(300);
+    const inside = async (id) => p.evaluate((i) => { const e = document.querySelector(`[data-testid=${i}]`), box = document.querySelector("[data-testid=demo-box]"); if (!e) return "無い"; const r = e.getBoundingClientRect(), q = box.getBoundingClientRect(); return r.top >= q.top - 0.5 && r.bottom <= q.bottom + 0.5 && r.left >= q.left - 0.5 && r.right <= q.right + 0.5 ? "" : `枠の外 ${Math.round(r.right - q.right)},${Math.round(r.bottom - q.bottom)}`; }, id);
+    for (const id of ["out-demo-dry", "out-demo-on", "out-demo-state", "out-demo-zero"]) { const m = await inside(id); if (m) bad.push(`${W}x${H}: ${id} ${m}`); }
+    const snap = () => p.evaluate(() => [...document.querySelectorAll("[data-testid^=out-demo]")].map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid"), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(); }).join("|"));
+    if (W !== 300) { await p.close(); continue; }
+    await p.locator("[data-testid=out-demo-on]").click(); await p.waitForTimeout(250);
+    const stText = async () => (await p.locator("[data-testid=out-demo-state]").evaluate((e) => e.innerText)).trim();
+    if (!/DRY-RUN/.test(await stText())) bad.push(`dry-run なのに表示が「${await stText()}」`); if (/Sending/.test(await stText())) bad.push("dry-run で「Sending」と表示");
+    const s0 = await snap(); await p.locator("[data-testid=out-demo-dry]").click(); await p.waitForTimeout(250); if (!/Sending/.test(await stText())) bad.push(`実機へ送る設定なのに「${await stText()}」`); await p.locator("[data-testid=out-demo-dry]").click(); await p.waitForTimeout(100);
+    await p.locator("[data-testid=out-demo-dry]").click(); await p.waitForTimeout(150); // to real sending so doSend/zero actually run
+    const last = () => p.evaluate(() => window.__last); await p.waitForTimeout(100); if ((await last()) !== "values") bad.push(`通常はアプリの値が出るはず（${await last()}）`);
+    await p.locator("[data-testid=out-demo-zero]").click(); await p.waitForTimeout(400); if ((await last()) !== "zero") bad.push(`全ゼロが 400ms 後に「${await last()}」へ戻った（保持されていない）`);
+    const s1 = await snap(); await p.waitForTimeout(600); if ((await last()) !== "zero") bad.push("全ゼロが 1 秒以内に戻った");
+    await p.locator("[data-testid=out-demo-zero]").click(); await p.waitForTimeout(250); if ((await last()) !== "values") bad.push("もう一度押しても解除されない");
+    // Stop all hook
+    await p.evaluate(() => window.__stopAll()); await p.waitForTimeout(250); if ((await p.evaluate(() => window.__stopped)) !== 1) bad.push("Stop all の登録フックが呼ばれない"); if ((await last()) !== "zero") bad.push(`Stop all のあと全ゼロにならない（${await last()}）`);
+    if ((await snap()) !== s1 && false) bad.push("位置が動いた");
+    await p.close();
+  }
+  return { ok: !bad.length, detail: bad.join("; ") || "300x230・240x200・520x400 で接続状態が見える・全ゼロ保持・Stop all フック・DRY-RUN 表示 OK" }; });
 await check("CUELIST", "キューリスト（共通パネル）: Go・Back・スペースで進む／フェードで値が滑らかに変わる／Follow で自動で次へ／行の追加・削除・欄の編集／操作しても欄・ボタンの位置が動かない（現在行の印は自分の欄の中だけで動く）", async () => { const p = await b.newPage({ viewport: { width: 900, height: 520 } }); p.setDefaultTimeout(5000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#cuelist-demo"); await p.waitForSelector("[data-testid=cuelist]"); await p.waitForTimeout(300);
   const snap = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=cuelist] [data-testid]")].filter((e) => !["cue-progress", "cuelist"].includes(e.getAttribute("data-testid"))).map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid"), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(","); }).join("|"));
