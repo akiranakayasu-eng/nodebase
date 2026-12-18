@@ -10,3 +10,5 @@ export * from "./jobs";
 export * from "./panels";
 export * from "./layout";
 export * from "./bench";
+
+export * from "./bend4";

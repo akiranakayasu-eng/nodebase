@@ -5,6 +5,11 @@ import { stdPlugin } from "../../packages/std/src";
 import { actuatorPlugin, actuatorJobs } from "../../packages/actuator/src";
 import { portColor } from "../../packages/ui/src/theme";
 import { testlabPlugin } from "../../packages/testlab/src";
+import { registerModes } from "./modes";
+import { APP_ID } from "./ui-layout";
+
+/** Working modes (Unit / Install / Show / Live) are registered once at start-up. */
+registerModes(APP_ID);
 
 /** This app's rule: wires connect only when their colours match (number/bundle/vec share blue). The base only asks; the rule lives here. */
 const sameColourPlugin: Plugin = {
