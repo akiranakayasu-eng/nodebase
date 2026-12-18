@@ -16,3 +16,4 @@ export * from "./unit";
 export * from "./surfaces";
 export * from "./swarmview";
 export * from "./motion";
+export * from "./dmx";
