@@ -23,3 +23,5 @@ export * from "./pluginPrefs";
 export { HostInfoContext } from "./hostInfo";
 export { AdjustMode, setAdjusting, useAdjusting, isAdjusting } from "./adjustMode";
 export { PanelSettings, PANEL_SETTINGS_EVENT, type PanelSettingsRequest } from "./PanelSettings";
+export { TimelinePanel, type TimelinePanelProps } from "./TimelinePanel";
+export { timeToX, xToTime, zoomAt, rulerTicks, clock as timelineClock, fit as fitTimeline, type TimeView } from "./timelineGeometry";
