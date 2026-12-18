@@ -82,3 +82,15 @@ const inputs = sensePanel();                     // the Inputs panel; register i
 
 ### Depth / skeleton input / 深度・骨格の入力
 `bodyPlugin` (nodes `sense.body.presence|center|joint|hands`) + `bodyPanel()` (address + Connect, or Load… a recording). `connectBody("ws://host:9101")` or `playBodyRecording(jsonlText)`; no sensor needed for tests. Joint index 0..31 = `BODY_JOINTS` (26 head, 8 hand_l, 15 hand_r; y points DOWN). / センサーが無いときは録画（1 行 1 コマの JSON）を読み込んで試験する。
+
+### Features and links for interactive input / 特徴ノードと連動ノード
+`bodyFeaturesPlugin` (feature.speed / height / spread / zone / energy / distance, read the body input) and `linkPlugin` (link.smooth / map / trigger / hold / quantize, work on any number). Typical chain: `sense.body.*` → `feature.energy` → `link.smooth` → `link.map` → an output (lamp level, OSC value); `feature.zone.enter` → `link.trigger` → a scene change. Smoothing trades calm for delay: keep `attack` short for things that must react at once. / 動きに即応させたい値は attack を短く。
+### 3D stage from a layout list / 配置の一覧から 3D ステージ
+```ts
+import { createStagePanel } from "@nodebase/lighting";
+host.registerPanel(createStagePanel({
+  scene: () => ({ room: { width: 5.5, depth: 7.5, height: 3 }, haze: 0.4, lights: [{ id: "a", position: [0, 3, -1], pan: 0, tilt: 20, shape: "round", beamDeg: 28 }], people: [{ x: 0, z: 0.5 }] }),
+  looks: () => ({ a: { intensity: 1, color: [1, 0.4, 0.2] } }),   // every frame
+}));
+```
+Fixture / app names stay in the app; the base only knows id, place, aim, shape. / 灯体名・アプリ名は基盤に持ち込まない。

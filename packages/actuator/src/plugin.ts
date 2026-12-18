@@ -1,6 +1,7 @@
 import { broadcast, type NodeTypeDef, type Plugin, type PluginHost } from "../../core/src";
 import { defaultSmaParams, newSmaState, stepSma, type SmaState } from "./thermal";
 import { jointTip } from "./joint";
+import { jointTip4 } from "./bend4";
 import { packChannels4 } from "./channels";
 import { legTip } from "./leg";
 import { gridPositions, rippleValue } from "./layout";
@@ -28,6 +29,21 @@ const sma: NodeTypeDef = {
       x[i] = r.x; ue[i] = r.ue; lk[i] = r.locked ? 1 : 0;
     }
     c.outputs.x = x; c.outputs.ue = ue; c.outputs.locked = lk;
+  },
+};
+
+const joint4: NodeTypeDef = {
+  type: "actuator.joint4",
+  inputs: () => ["e", "n", "w", "s"].map((k) => bun(k, Float32Array.of(0))),
+  outputs: () => [bun("tipX"), bun("tipY")],
+  // maxMm: rough estimate from one video (11-20 mm, uncertainty +-30-50%), unconfirmed / 動画 1 本からの概算（未確認）
+  params: [{ name: "maxMm", default: 13, min: 0, unit: "mm" }],
+  evaluate(c) {
+    const xs = ["e", "n", "w", "s"].map((k) => asBundle(c.inputs[k]));
+    const n = Math.max(...xs.map((x) => x.length));
+    const tx = new Float32Array(n), ty = new Float32Array(n), g = (x: Float32Array, i: number) => x[x.length === 1 ? 0 : i] ?? 0;
+    for (let i = 0; i < n; i++) [tx[i], ty[i]] = jointTip4(g(xs[0], i), g(xs[1], i), g(xs[2], i), g(xs[3], i), c.params.maxMm as number);
+    c.outputs.tipX = tx; c.outputs.tipY = ty;
   },
 };
 
@@ -161,5 +177,5 @@ export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
   name: "Soft actuator", description: "Actuator nodes, drivers and the bench / training panels.", requires: ["std"],
-  register(host: PluginHost) { [sma, joint, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); },
+  register(host: PluginHost) { [sma, joint, joint4, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); },
 };
