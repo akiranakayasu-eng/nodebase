@@ -5,6 +5,7 @@ import { useState } from "react";
 import { createHistory } from "../../../packages/core/src";
 import { createToolRegistry, type AssistantTransport, type Block } from "../../../packages/assistant/src";
 import { CueListPlayer } from "../../../packages/timeline-core/src";
+import { HeatChart } from "../../../packages/ui/src/HeatChart";
 import { cueListPanel, assistantPanel, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
 // The shell is app-neutral: the app it embeds is chosen by package.json "nodebaseApp" (aliased to "@app" in vite.config.ts).
 import * as app from "@app";
@@ -14,6 +15,11 @@ if (location.hash === "#subtabs-demo") {
   const T = [{ id: "controls", ja: "操作", en: "Controls" }, { id: "stage", ja: "ステージ", en: "Stage" }, { id: "layout", ja: "配置", en: "Layout" }, { id: "show", ja: "ショー", en: "Show" }, { id: "scenes", ja: "シーン", en: "Scenes" }, { id: "safety", ja: "安全", en: "Safety" }];
   document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
   createRoot(document.getElementById("root")!).render(<div className="nb-app" style={{ padding: 8 }}><div data-testid="demo-box" style={{ width: 600 }}><SubTabs tabs={T} storageKey="demo-subtab" ariaLabel="demo" /><div data-testid="demo-neighbour" style={{ marginTop: 4 }}>below</div></div></div>);
+} else if (location.hash === "#heat-demo") {
+  // Demo for HEATSTABLE: 100 channels, a 100-row window; the test pushes rows (window.__push) and reads the canvas.
+  const rows: Float32Array[] = []; const Demo = () => { const [, bump] = useState(0); (window as unknown as { __push: (v: number) => void }).__push = (peak: number) => { const r = new Float32Array(100); for (let k = 0; k < 100; k++) r[k] = Math.abs(Math.sin(rows.length * 0.2 + k * 0.1)) * peak; rows.push(r); bump((x) => x + 1); };
+    return <div className="nb-app" style={{ position: "relative", width: 400, height: 240, display: "flex" }}><HeatChart rows={rows} span={100} /></div>; };
+  createRoot(document.getElementById("root")!).render(<Demo />);
 } else if (location.hash === "#cuelist-demo") {
   // Demo for the CUELIST criterion: a cue list over three Looks; the values it outputs are shown so a test can read them.
   const looks: Record<string, Record<string, number>> = { dark: { "f1.dim": 0, "f1.r": 0 }, warm: { "f1.dim": 0.8, "f1.r": 1 }, blue: { "f1.dim": 1, "f1.r": 0 } };

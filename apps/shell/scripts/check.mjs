@@ -21,6 +21,8 @@ async function open(w, h, theme = "dark") {
   p.setDefaultTimeout(6000);
   p.on("pageerror", (e) => errors.push(`[${section}] ${e}`)); p.on("console", (m) => { if (m.type() === "error") errors.push(`[${section}] ${m.text()}`); });
   await p.goto(url); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(400);
+  // Four working modes (names like an app's) so every sweep also covers the Header's mode switch.
+  await p.evaluate(() => window.nodebaseWorkspaces?.register("check", [{ id: "u", ja: "単体", en: "Unit", areas: { main: ["canvas"], left: ["library"], right: ["inspector"], bottom: ["scope"] } }, { id: "i", ja: "設置", en: "Install", areas: { main: ["canvas"], left: ["library"], right: ["inspector"], bottom: ["scope"] } }, { id: "s", ja: "演出", en: "Show", areas: { main: ["canvas"], right: ["inspector"], bottom: ["scope"] } }, { id: "l", ja: "本番", en: "Live", areas: { main: ["canvas"], right: ["inspector"], bottom: ["scope"] } }])); await p.waitForTimeout(300);
   if (theme === "light") { await p.getByTestId("prefs-open").click(); await p.getByTestId("prefs-cat-language").click(); await p.getByTestId("pref-theme").click(); await p.getByTestId("pref-theme-opt-light").click(); await p.waitForTimeout(150); await p.keyboard.press("Escape"); await p.waitForTimeout(150); }
   return p;
 }
@@ -50,6 +52,7 @@ const inPage = () => {
     if (e.closest("svg") && e.tagName !== "svg") continue;
     // clipped text (own text nodes only)
     const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()); if (!own || r.width === 0) continue;
+    if (e.closest("[aria-hidden=true]")) continue; // a hidden measuring row (SubTabs) is not drawn, so it cannot be clipped
     { let fx = false; for (let a = e; a; a = a.parentElement) if (getComputedStyle(a).position === "fixed") { fx = true; break; } if (fx) continue; } // a fixed-position menu is not clipped by its area; ops.mjs checks it stays inside the window
     for (let a = e.parentElement; a && a.id !== "root"; a = a.parentElement) { const ac = getComputedStyle(a); if (ac.overflowX === "visible" && ac.overflowY === "visible") continue;
       const ar = a.getBoundingClientRect(); const vy = /(auto|scroll)/.test(ac.overflowY);
