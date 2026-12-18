@@ -180,7 +180,7 @@ const CSS = `/* narrow window: ui-core stacks areas 60vh each; we show Header ov
 [data-testid=uicore-root].nb-narrowtabs.uw-narrow{overflow:hidden}
 [data-testid=uicore-root].nb-narrowtabs.uw-narrow>.uw-split{min-block-size:0;block-size:100%;flex:1 1 0!important}
 [data-testid=uicore-root].nb-narrowtabs.uw-narrow .uw-area{flex:1 1 0!important;block-size:auto;min-block-size:0}
-[data-testid=uicore-root].nb-narrowtabs.uw-narrow .uw-area[data-path="a"]{flex:0 0 calc(var(--uw-header-h,1.5rem) * 3.5)!important}
+[data-testid=uicore-root].nb-narrowtabs.uw-narrow .uw-area[data-path="a"]{flex:0 0 calc(var(--uw-header-h,1.5rem) * 3.7)!important}
 [data-testid=uicore-root]{color-scheme:inherit}
 [data-testid=uicore-root] .uw-area,[data-testid=uicore-root] .uw-split{color-scheme:inherit}
 [data-testid=uicore-root]>*{flex:1;min-width:0;min-height:0}.uw-content{position:relative;height:100%}[data-testid=uicore-root] .uw-kind-btn .uw-ico{font-size:16px}[data-testid=uicore-root] .uw-kind-btn .uw-caret{font-size:13px;margin-left:2px}`;
