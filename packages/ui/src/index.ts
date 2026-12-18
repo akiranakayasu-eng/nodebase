@@ -36,4 +36,6 @@ export * from "./color";
 export * from "./senseInputs";
 export * from "./senseBody";
 export * from "./BodyPanel";
+export * from "./bodyFeatures";
+export * from "./linkNodes";
 export * from "./SensePanel";
