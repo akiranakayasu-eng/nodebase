@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { modes } from "./modes";
+import { modes, unitLayout } from "./modes";
 // Panel kinds that exist today: the four base parts and this app's own panels. A mode may only list kinds that exist.
 const known = new Set(["library", "canvas", "inspector", "scope", "actuator.train", "actuator.bench", "actuator.view"]);
 describe("working modes", () => {
@@ -12,5 +12,11 @@ describe("working modes", () => {
       for (const k of all) expect(known.has(k), `${m.id}: ${k}`).toBe(true);
       expect(new Set(all).size, `${m.id} lists a kind twice`).toBe(all.length);
     }
+  });
+});
+describe("default arrangement", () => {
+  it("the Swarm view is a tab of the scope area, so no panel kind is left unused (no kind menu)", () => {
+    const b = (unitLayout as { root: { b: { tabs: { kind: string }[]; active: number } } }).root.b;
+    expect(b.tabs.map((t) => t.kind)).toEqual(["scope", "actuator.view"]); expect(b.active).toBe(0);
   });
 });
