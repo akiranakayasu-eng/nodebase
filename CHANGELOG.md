@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.27.0 (2026-12-18) — additive (SliderNumber)
+- 日本語: **`SliderNumber`**: スライダー＋数値欄＋↺（既定値に戻す）を 1 行にした部品（Bubble Display の依頼）。スライダーと数値欄は同じ値を編集し、スライダーは余った幅、数値欄と↺は固定サイズなので、値を変えても周りが動かない。`defaultValue` で↺とダブルクリックのリセットが付く。試験 SLIDERNUM。
+- English: **`SliderNumber`**: a slider, a number box and the ↺ reset in one row (requested by Bubble Display). Both edit the same value; the slider takes the free width, the box and ↺ have fixed sizes, so nothing around moves when the value changes. `defaultValue` gives ↺ and double-click reset. Test SLIDERNUM.
+- 移行 / Migration: 不要（加算）。`<SliderNumber value onCommit min max step defaultValue />` / none.
 ## ui 0.26.0 (2026-12-18) — additive (mode-only panels)
 - 日本語: **`WorkspaceDef.panels`**: そのモード専用のパネル種類を宣言できる（例: Show モードだけの Inputs パネル）。宣言した種類は、他のモードでは種類メニューに出ない（配置済みのタブは残る）。宣言が無ければ従来どおり。ui-core の `poll`（文脈 `workspace`）で実現。`registerWorkspaces` のあとに自動で更新される。試験 MODEPANEL。nagi の依頼（sensePanel/bodyPanel を Show モードで使う）。
 - English: **`WorkspaceDef.panels`**: a mode can declare panel kinds that belong to it only (e.g. an Inputs panel for a Show mode). Other modes do not offer them in the panel-kind menu (a tab already placed stays). Without it nothing changes. Done with ui-core `poll` on a `workspace` context value; refreshed automatically after `registerWorkspaces`. Test MODEPANEL. Requested by nagi (use sensePanel/bodyPanel in Show mode).

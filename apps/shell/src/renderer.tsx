@@ -13,7 +13,7 @@ import { themes, tokens, colourAliases } from "../../../packages/ui/src/theme";
 import { sensePanel, senseNodeTypes, senseState, bodyPanel, bodyNodeTypes, bodyState } from "../../../packages/ui/src";
 import { ColorPicker } from "../../../packages/ui/src/ColorPicker";
 import { WorkspaceBar, registerWorkspaces, StatusButton as SB } from "../../../packages/ui/src";
-import { cueListPanel, assistantPanel, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
+import { cueListPanel, assistantPanel, SliderNumber, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
 // The shell is app-neutral: the app it embeds is chosen by package.json "nodebaseApp" (aliased to "@app" in vite.config.ts).
 import * as app from "@app";
 
@@ -26,9 +26,10 @@ if (location.hash === "#subtabs-demo") {
   // Demo for the NUMRESET criterion: number boxes with a default value, in a row with neighbours that must not move.
   document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
   const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
-  const Demo = () => { const [a, setA] = useState(0.5); const [b, setB] = useState(10); return <div className="nb-app" style={{ ...tstyle, colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)", padding: 8, width: 360 }}><div data-testid="demo-box" style={{ display: "grid", gap: 4 }}>
+  const Demo = () => { const [a, setA] = useState(0.5); const [b, setB] = useState(10); const [c, setC] = useState(50); return <div className="nb-app" style={{ ...tstyle, colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)", padding: 8, width: 360 }}><div data-testid="demo-box" style={{ display: "grid", gap: 4 }}>
     <div style={{ display: "grid", gridTemplateColumns: "6rem 1fr", alignItems: "center" }}><span>level</span><NumberBox name="level" value={a} defaultValue={0.5} min={0} max={1} onCommit={setA} testId="nb-a" /></div>
     <div style={{ display: "grid", gridTemplateColumns: "6rem 1fr", alignItems: "center" }}><span>count</span><NumberBox name="count" value={b} defaultValue={10} onCommit={setB} testId="nb-b" /></div>
+    <div style={{ display: "grid", gridTemplateColumns: "6rem 1fr", alignItems: "center" }}><span>gain</span><SliderNumber name="gain" value={c} defaultValue={50} min={0} max={100} step={1} onCommit={setC} testId="sn-c" /></div>
     <div data-testid="below">below</div></div></div>; };
   createRoot(document.getElementById("root")!).render(<Demo />);
 } else if (location.hash === "#heat-demo") {

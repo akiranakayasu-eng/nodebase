@@ -530,6 +530,18 @@ await check("TLP", "Timeline（Vezér 風）: 大きなタイムコード・ト�
     await p.close();
   }
   return { ok: !bad.length, detail: bad.join("; ") || "幅 900・1400: タイムコード・目盛り・曲線・旗・全体表示・ズーム・選択・シーク OK、位置不変、24px 以上" }; });
+await check("SLIDERNUM", "スライダー＋数値欄＋↺ の部品: スライダーと数値欄は同じ値を編集する／↺ で既定値に戻る／値を変えても周りの位置・大きさが動かない／↺ は 24px 以上", async () => { const p = await b.newPage({ viewport: { width: 700, height: 500 } }); p.setDefaultTimeout(6000); const bad = [];
+  await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#numbox-demo"); await p.waitForSelector("[data-testid=sn-c]"); await p.waitForTimeout(300);
+  const snap = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=demo-box] [data-testid]")].map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid"), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(); }).join("|"));
+  const c = p.locator("[data-testid=sn-c]"), rs = c.locator("[data-testid=number-reset]"), fld = c.locator("[data-testid=number-field]"), sl = c.locator("input[type=range]");
+  const s0 = await snap(); if (!(await rs.isDisabled())) bad.push("既定値のときに↺が有効");
+  await sl.evaluate((el) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(el, "80"); el.dispatchEvent(new Event("input", { bubbles: true })); }); await p.waitForTimeout(150);
+  if ((await fld.textContent()).trim() !== "80") bad.push(`スライダーを動かしても数値欄が変わらない ${await fld.textContent()}`); if (await rs.isDisabled()) bad.push("値を変えても↺が無効のまま");
+  if ((await snap()) !== s0) bad.push("値を変えたら周りの位置・大きさが動いた");
+  await fld.click(); await p.keyboard.press("Control+A"); await p.keyboard.type("20"); await p.keyboard.press("Enter"); await p.waitForTimeout(150); if ((await sl.inputValue()) !== "20") bad.push(`数値欄に打ってもスライダーが動かない ${await sl.inputValue()}`); if ((await snap()) !== s0) bad.push("数値入力で位置が動いた");
+  const bb = await rs.boundingBox(); if (!bb || bb.width < 23.5 || bb.height < 23.5) bad.push(`↺が小さい ${bb?.width}x${bb?.height}`);
+  await rs.click(); await p.waitForTimeout(150); if ((await sl.inputValue()) !== "50" || (await fld.textContent()).trim() !== "50") bad.push("↺で既定値に戻らない"); if ((await snap()) !== s0) bad.push("リセットで位置が動いた");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "スライダー⇄数値欄の連動・↺・位置不変・24px OK" }; });
 await check("NUMRESET", "数値ボックスはすべて「既定値に戻す」ボタンを持つ: 既定値と同じなら無効、違えば有効／押すと既定値に戻って無効になる／ダブルクリックでも戻る／ボタンは固定の大きさで、押しても周りの位置が動かない／ヒットの大きさ 24px 以上／Inspector・ノード上の欄・ヘルプの試し欄にも付く", async () => { const p = await b.newPage({ viewport: { width: 700, height: 500 } }); p.setDefaultTimeout(6000); const bad = [];
   await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#numbox-demo"); await p.waitForSelector("[data-testid=nb-a]"); await p.waitForTimeout(300);
   const snap = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=demo-box] [data-testid]")].map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid"), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(); }).join("|"));
