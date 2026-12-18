@@ -30,6 +30,9 @@ export function extend(graph: Graph): void {
   const sw = { count: 1500, cols: 40, surface: 2 };
   n("swarm", "actuator.swarm", [520, 540], { ...sw, variation: 0.15, seed: 3 }); n("swarm.wave", "actuator.wave4", [260, 900], { ...sw, periodS: 4, wavelength: 0.6, angleDeg: 30 });
   graph.edges.push({ from: ["swarm.wave", "drive"], to: ["swarm", "drive"] });
+  // Unit: ONE tentacle with 3 segments and a travelling circle (the motion design of this unit type). Feed its drive to a swarm to repeat it.
+  n("unit.motion", "actuator.motion", [260, 1020], { kind: 2, segments: 3, periodS: 4, lagS: 0.5, angleDeg: 0 }); n("unit", "actuator.swarm", [520, 1020], { count: 1, cols: 1, segments: 3, surface: 0 });
+  graph.edges.push({ from: ["unit.motion", "drive"], to: ["unit", "drive"] });
   graph.nodes.push({ id: "policy", type: "actuator.policy", pos: [740, 520], params: {} }); // kept last: a free node at the end of the list (the checks drop it onto a line)
   graph.edges.push({ from: ["bench.a", "out"], to: ["bench.sma", "drive"] }, { from: ["bench.b", "out"], to: ["bench.sma_b", "drive"] }, { from: ["bench.c", "out"], to: ["bench.sma_c", "drive"] });
 }

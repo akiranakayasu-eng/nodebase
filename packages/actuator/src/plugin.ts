@@ -3,6 +3,7 @@ import { defaultSmaParams, newSmaState, stepSma, type SmaState } from "./thermal
 import { jointTip } from "./joint";
 import { jointTip4 } from "./bend4";
 import { surfacePoints, surfaceKinds, type SurfaceKind } from "./surfaces";
+import { motionDrive, motionKinds, parseKeys, sampleTrack, type MotionKind } from "./motion";
 import { createSwarm, defaultUnitDef, type Swarm, type UnitDef } from "./unit";
 import { packChannels4 } from "./channels";
 import { legTip } from "./leg";
@@ -73,7 +74,9 @@ const swarmNode: NodeTypeDef = {
       st.swarm = createSwarm(Array.from({ length: m }, (_, i) => ({ unit: def.id, x: pts.x[i], y: pts.y[i], z: pts.z[i] })), [def], { seed: P.seed, variation: P.variation }); st.key = key;
     }
     st.swarm.setDef(def); // a definition edit reaches every tentacle
-    const r = st.swarm.step(asBundle(c.inputs.drive), c.dt);
+    let drv = asBundle(c.inputs.drive); const per = def.segments * 4;
+    if (drv.length === per && st.swarm.count > 1) { const t = new Float32Array(per * st.swarm.count); for (let i = 0; i < st.swarm.count; i++) t.set(drv, i * per); drv = t; } // one unit's drive is repeated for every tentacle
+    const r = st.swarm.step(drv, c.dt);
     c.outputs.tipX = r.tipX; c.outputs.tipY = r.tipY; c.outputs.x = r.x; c.outputs.locked = r.locked; const q = st.pts!; c.outputs.posX = q.x; c.outputs.posY = q.y; c.outputs.posZ = q.z; c.outputs.nx = q.nx; c.outputs.ny = q.ny; c.outputs.nz = q.nz;
   },
 };
@@ -99,6 +102,29 @@ const wave4: NodeTypeDef = {
     }
     c.outputs.drive = out;
   },
+};
+
+const motionNode: NodeTypeDef = {
+  type: "actuator.motion",
+  inputs: () => [],
+  outputs: () => [bun("drive")],
+  // One unit's motion design (1/2/3 segments). kind: 0 bend & release, 1 circle, 2 travelling circle (lag between segments), 3 whip. Feed `drive` to actuator.swarm (it is repeated for every tentacle).
+  params: [{ name: "kind", default: 0, min: 0, max: 3 }, { name: "segments", default: 1, min: 1, max: 3 }, { name: "periodS", default: 4, min: 0.2, unit: "s" }, { name: "angleDeg", default: 0, unit: "°" }, { name: "amount", default: 1, min: 0, max: 1 }, { name: "lagS", default: 0.5, min: 0, unit: "s" }],
+  timeDependent: true,
+  evaluate(c) {
+    const P = c.params as Record<string, number>;
+    c.outputs.drive = motionDrive(c.time, { kind: motionKinds[Math.max(0, Math.min(3, Math.round(P.kind)))] as MotionKind, periodS: P.periodS, angleDeg: P.angleDeg, amount: P.amount, segments: P.segments, lagS: P.lagS });
+  },
+};
+
+const trackNode: NodeTypeDef = {
+  type: "actuator.track",
+  inputs: () => [],
+  outputs: () => [bun("value")],
+  // A value over time from keyframes "time:value, time:value, ..." (linear). maxValue is a cap that is never exceeded; loopS repeats it.
+  params: [{ name: "keys", default: "0:0, 0.5:1, 2:1, 2.5:0" }, { name: "loopS", default: 4, min: 0, unit: "s" }, { name: "maxValue", default: 1, min: 0, max: 1 }],
+  timeDependent: true,
+  evaluate(c) { c.outputs.value = Float32Array.of(sampleTrack({ keys: parseKeys(String(c.params.keys)), loopS: c.params.loopS as number, maxValue: c.params.maxValue as number }, c.time)); },
 };
 
 const joint: NodeTypeDef = {
@@ -231,5 +257,5 @@ export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
   name: "Soft actuator", description: "Actuator nodes, drivers and the bench / training panels.", requires: ["std"],
-  register(host: PluginHost) { [sma, joint, joint4, swarmNode, wave4, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); },
+  register(host: PluginHost) { [sma, joint, joint4, swarmNode, wave4, motionNode, trackNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); },
 };
