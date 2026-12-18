@@ -1,5 +1,10 @@
 # Changelog
 
+## ui / app-kit 0.14.1 (2026-12-18) — fix
+- 日本語: Bubble Display の画面確認で見つかった 3 件。(1) プルダウンの一覧の項目（role=option）の背景を枠なしの規則が透明にしていて、選択中の面が消え、暗い文字が暗い面に載ってコントラスト 1.12 だった。一覧の項目を規則から除外し、ホバーの面を足した（通常・選択中・ホバーで 4.5 以上、ダーク・ライトとも。基準 OPTCONTRAST）。(2) Header の先頭ボタンの上が 4px 空いていた（他のパネルの内容は 0〜1px）。上の余白をなくした（基準 HDRTOP）。(3) HeatChart が、溜まった行数を横幅いっぱいに引き伸ばし、最大 660 行まで縮み続けた。窓の長さを固定し、溜まった分を右寄せで描く（基準 HEATFIX）。
+- English: Three fixes from Bubble Display's screen check. (1) The frameless rule made the dropdown list items (role=option) transparent, so the selected item lost its fill and dark text sat on a dark panel (contrast 1.12). List items are now exempt and have a hover fill (≥ 4.5 in normal / selected / hover, dark and light; criterion OPTCONTRAST). (2) The first Header button sat 4px below the top of the Header content (other panels: 0–1px); the top padding is gone (criterion HDRTOP). (3) HeatChart stretched the rows collected so far across the full width and kept shrinking until 660 rows; the window length is now fixed and the collected rows are drawn right-aligned (criterion HEATFIX).
+- 移行 / Migration: 不要（見た目のみ） / none (look only).
+
 ## shell (2026-12-18) — additive
 - 日本語: アプリの main 側ファイルが `startMain({ push })` を書き出すと、`push(id, payload)` が renderer の `nodebaseIO.on(id, cb)` に届く（main → renderer）。基盤は中身を解釈せず運ぶだけ（例: アプリが受けたネットワークのパケット）。
 - 移行 / Migration: 不要（互換あり）/ none. English: an app's main-process file may export `startMain({ push })`; `push(id, payload)` reaches the renderer's `nodebaseIO.on(id, cb)`. The base only routes the payload.

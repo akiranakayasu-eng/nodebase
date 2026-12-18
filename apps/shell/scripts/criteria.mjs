@@ -414,6 +414,29 @@ await check("ASSIST", "共通アシスタントパネル: 鍵は画面・保存�
   await inp.fill("send it"); await p.keyboard.press("Enter"); await p.waitForTimeout(400); await p.getByTestId("assistant-confirm-yes").click(); await p.waitForTimeout(400); if ((await sentLog()) !== '["v=7 dry=true"]') bad.push(`確認後の送信が不正 ${await sentLog()}`);
   const r2 = await rects(); if (JSON.stringify(fix(r1).filter((x) => x[0] !== "assistant-key")) !== JSON.stringify(fix(r2).filter((x) => x[0] !== "assistant-key"))) bad.push("会話が増えて枠の位置・大きさが動いた");
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "鍵は伏せ字・出ない／適用待ち・取り消し・適用／実機は確認、やめれば送らない、確認後も dry-run のまま／枠不動" }; });
+await check("OPTCONTRAST", "プルダウンの一覧: 項目の文字と面のコントラスト比が、通常・選択中・ホバーのどれでも 4.5 以上（ダーク・ライトとも）", async () => { const p = await open(1400, 800); const bad = [];
+  const lum = (c) => { const m = c.match(/[\d.]+/g).map(Number); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  for (const th of ["dark", "light"]) {
+    if (th === "light") { await p.getByTestId("prefs-open").click(); await p.getByTestId("prefs-cat-language").click(); await pickChoice(p, "pref-theme", "light"); await p.getByTestId("pref-theme").click(); } else { await p.getByTestId("prefs-open").click(); await p.getByTestId("prefs-cat-language").click(); await p.getByTestId("pref-theme").click(); }
+    await p.waitForTimeout(150);
+    const opts = p.locator("[data-testid=pref-theme-list] [role=option]"); const n = await opts.count(); if (n < 2) { bad.push(`${th}: 項目が少ない`); continue; }
+    const read = async (i) => opts.nth(i).evaluate((e) => { const bg = (el) => { for (let x = el; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; if (!/rgba\(0, 0, 0, 0\)|transparent/.test(c)) return c; } return "rgb(0, 0, 0)"; }; return [getComputedStyle(e).color, bg(e)]; });
+    const sel = await opts.evaluateAll((els) => els.findIndex((e) => e.getAttribute("aria-selected") === "true")); const oth = sel === 0 ? 1 : 0;
+    const s1 = await read(sel); const r1 = ratio(s1[0], s1[1]); if (r1 < 4.5) bad.push(`${th} 選択中 ${r1.toFixed(2)}`);
+    const o1 = await read(oth); const r2 = ratio(o1[0], o1[1]); if (r2 < 4.5) bad.push(`${th} 通常 ${r2.toFixed(2)}`);
+    await opts.nth(oth).hover(); await p.waitForTimeout(150); const h1 = await read(oth); const r3 = ratio(h1[0], h1[1]); if (r3 < 4.5) bad.push(`${th} ホバー ${r3.toFixed(2)}`);
+    if (JSON.stringify(s1[1]) === JSON.stringify(o1[1])) bad.push(`${th}: 選択中の面が他と同じ（見分けがつかない）`);
+    await p.keyboard.press("Escape"); await p.keyboard.press("Escape"); await p.waitForTimeout(100);
+  }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "ダーク・ライトの通常/選択中/ホバーで 4.5 以上" }; });
+await check("HDRTOP", "Header の先頭ボタンの上端が Header の中身の上端と 0〜1px でそろう（Canvas などの内容と同じ）", async () => { const p = await open(1400, 900); const r = await p.evaluate(() => { const a = document.querySelector('.uw-area[data-path="a"]'), body = a.querySelector(".uw-body"), b = a.querySelector(".nb-topbar button"); return [Math.round(b.getBoundingClientRect().top - body.getBoundingClientRect().top)]; }); await p.close(); return { ok: r[0] >= 0 && r[0] <= 1, detail: `上端の差 ${r[0]}px` }; });
+await check("HEATFIX", "ヒートマップ: 窓の長さは固定で、溜まった分だけ右寄せで描く（溜まる間に横幅いっぱいに引き伸ばされて縮み続けない）", async () => { const p = await open(1400, TALL); await pickNode(p, 0); await p.waitForTimeout(400); const bad = [];
+  const row = p.getByTestId("param-row").filter({ hasText: /length/ }).first(); await row.getByTestId("number-field").click(); await p.keyboard.press("ControlOrMeta+a"); await p.keyboard.type("300"); await p.keyboard.press("Enter");
+  for (let w = 0; w < 40 && !(await p.getByTestId("heat").count()); w++) await p.waitForTimeout(150);
+  const probe = () => p.evaluate(() => { const c = document.querySelector("[data-testid=heat] canvas"); if (!c) return null; const g = c.getContext("2d"); const px = (x) => { let a = 0; const d = g.getImageData(x, 0, 1, c.height).data; for (let i = 3; i < d.length; i += 4) a += d[i]; return a; }; let first = -1; for (let x = 0; x < c.width; x++) if (px(x) > 0) { first = x; break; } return { w: c.width, first }; });
+  const a = await probe(); await p.waitForTimeout(2500); const b = await probe(); if (!a || !b) bad.push("ヒートが出ない"); else { if (a.w !== b.w) bad.push(`溜まる間に幅が変わる ${a.w} → ${b.w}`); if (!(a.first > b.first || (a.first >= 0 && b.first >= 0 && a.first >= b.first))) bad.push(`左の空きが減らない ${a.first} → ${b.first}`); if (a.first <= 0) bad.push(`始めは左が空いているはず（絵の最初の列 ${a.first}）`); }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || `幅 ${a.w} 固定、左の空き ${a.first} → ${b.first} 列（右寄せ）` }; });
 await check("NARROWTAB", "窓が 600px 以下だと Header 以外のパネルが 1 つの領域のタブにまとまり、広げると元の配置に戻る（保存済みの配置は書き換わらない）", async () => { const p = await open(1400, 800); const bad = [];
   const areas = () => p.locator(".uw-area").count(); const before = await areas(); if (before < 4) bad.push(`広い窓の領域が少ない ${before}`);
   const stored = () => p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("nodebase.layout")).map((k) => localStorage.getItem(k)).join("|"));
