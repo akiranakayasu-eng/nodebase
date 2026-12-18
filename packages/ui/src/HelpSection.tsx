@@ -4,6 +4,7 @@ import { createEngine, SCHEMA_VERSION, type Graph, type HelpExample, type Regist
 import type { History } from "./NodeCanvas";
 import { pasteClip } from "./clipboard";
 import { tr } from "./i18n";
+import { NumberBox } from "./NumberBox";
 
 /** Put an example graph on the canvas (to the right of what is there) as ONE undo step. Returns the new node ids. */
 export function insertExample(graph: Graph, history: History, ex: HelpExample, where?: [number, number]): string[] {
@@ -33,7 +34,7 @@ function TryExample({ ex, registry }: { ex: HelpExample; registry: Registry }) {
   return <div data-testid="help-try" style={{ gridColumn: "1 / -1", marginTop: "var(--nb-space-1)", padding: "var(--nb-space-2)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", fontFamily: "ui-monospace, monospace", fontSize: "var(--nb-font-small)" }}>
     {fields.map((f) => <div key={f.key} data-testid="help-try-field" style={rowBox}><span style={{ color: "var(--nb-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={f.key}>{f.key}</span>
       {typeof f.def === "boolean" ? <input type="checkbox" aria-label={f.key} checked={(vals[f.key] ?? f.def) as boolean} onChange={(e) => setVals({ ...vals, [f.key]: e.target.checked })} style={{ justifySelf: "end", margin: 0 }} />
-        : <input type="number" aria-label={f.key} value={(vals[f.key] ?? f.def) as number} min={f.min} max={f.max} step={0.1} onChange={(e) => { const v = Number(e.target.value); if (e.target.value !== "" && Number.isFinite(v)) setVals({ ...vals, [f.key]: v }); }} style={inp} />}</div>)}
+        : <NumberBox name={f.key} value={(vals[f.key] ?? f.def) as number} defaultValue={f.def as number} min={f.min} max={f.max} onCommit={(v) => setVals({ ...vals, [f.key]: v })} />}</div>)}
     {fields.length > 0 && <div style={{ borderTop: "var(--nb-border-w) solid var(--nb-line)", margin: "var(--nb-space-1) 0" }} />}
     {rows.map((r) => <div key={r.key} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", columnGap: "var(--nb-space-2)", height: "var(--nb-ctl-h)", alignItems: "center", fontVariantNumeric: "tabular-nums" }}><span style={{ color: "var(--nb-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.key}</span><span style={{ whiteSpace: "pre" }}>{r.v}</span></div>)}
     <div style={{ color: "var(--nb-muted)", marginTop: "var(--nb-space-1)" }}>{tr("上の値を変えると結果が変わります。この例だけを別に動かしていて、本体のグラフには影響しません", "Change a value above and the result follows. This example runs on its own; your graph is not touched")}</div></div>;

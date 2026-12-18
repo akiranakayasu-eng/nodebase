@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 0.23.0 (2026-12-18) — additive
+- 日本語: **数値ボックスはすべて「既定値に戻す」↺ ボタン付きに**（共通部品 `NumberBox`）。既定値と同じなら無効（薄く）、違えば有効。ボタンは常に同じ場所・24px で、押しても周りは動かない。ダブルクリック・Ctrl+クリックでも戻る。Inspector（単独・グループ）、ノード上の欄、ヘルプの試し欄に適用。アプリ側の数値欄は `<NumberBox value onCommit defaultValue min max />` に替えるだけ。基盤がまだ対応していない欄は docs/number-box.md に一覧。
+- English: **Every number box now has a "reset to default" ↺ button** (shared `NumberBox`). Disabled (dimmed) at the default, enabled otherwise; always in the same place at 24px, so pressing never moves neighbours. Double-click / Ctrl-click also reset. Applied to the Inspector (single and group), on-node fields and the help try-it fields. Apps only swap their number fields for `<NumberBox value onCommit defaultValue min max />`. Fields the base does not cover yet are listed in docs/number-box.md.
+- 移行 / Migration: 不要（加算） / none (additive).
+
 ## ui / app-kit 0.21.1 (2026-12-18) — fix
 - 日本語: (1) **初回表示で Header の帯が 1px 足りず、右端に細いスクロールバーが出る** のを直した（Bubble Display の指摘）。原因: 帯の高さを中身に合わせる処理が「1.5px 以内の差は放置」で、中身が 0.5〜1px 高いまま残っていた。いまは中身が収まらないときだけ必ず直し（収まっているときは今まで通り 1.5px 以内は触らない）、モード切替バーが出て帯が 2 段になった直後も再確認する。基準 HDRNOSCROLL を追加。(2) **HDR3（Header のボタンの間隔）がモード切替バーの幅で誤って落ちる**のを直した（nagi の指摘）。右側のボタンを押し出す「伸びる空き」(`data-nb-spacer`) をボタンの間隔に数えない。モード 4 個でも通る形に基準 HDR3 を直した。
 - English: (1) **Fixed the 1px-short Header strip on first display (a thin scrollbar at the right edge)** (reported by Bubble Display). Cause: the fit-to-content step ignored differences within 1.5px, so a content 0.5–1px taller stayed clipped. It now always fixes a bar that does not fit (still leaves a fitting bar alone within 1.5px) and looks again right after the mode bar makes the strip two rows. New criterion HDRNOSCROLL. (2) **HDR3 (Header button spacing) no longer fails because of a wider mode bar** (reported by nagi). The flexible spacer that pushes the right-hand buttons away (`data-nb-spacer`) is not counted as a button gap; HDR3 now runs with 4 modes registered.
