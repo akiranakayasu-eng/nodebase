@@ -8,9 +8,9 @@ export const modes: WorkspaceDef[] = [
   // Unit: one tentacle (1/2/3 joints, 4 bearings). It is the app's standard arrangement (library, graph, inspector with Bench and learning in its tool tabs, scope).
   { id: "unit", ja: "単体", en: "Unit", layout: standardFourPanel },
   // Install: thousands of tentacles, placement and patch (3D / plan / patch table arrive with their panels).
-  { id: "install", ja: "設置", en: "Install", areas: { main: ["canvas"], left: ["library"], right: ["inspector"], bottom: ["scope"], bottomRatio: 0.28 } },
+  { id: "install", ja: "設置", en: "Install", areas: { main: ["actuator.view"], left: ["library"], right: ["inspector"], bottom: ["canvas"], bottomRatio: 0.38 } },
   // Show: scenes on a time axis, music / people inputs (timeline and 3D overview arrive with their panels).
-  { id: "show", ja: "演出", en: "Show", areas: { main: ["canvas"], right: ["inspector"], bottom: ["scope"], bottomRatio: 0.4 } },
+  { id: "show", ja: "演出", en: "Show", areas: { main: ["actuator.view"], right: ["inspector"], bottom: ["canvas"], bottomRatio: 0.4 } },
   // Live: real device. Output state, safety and the sim-vs-real comparison are the main thing.
   { id: "live", ja: "本番", en: "Live", areas: { main: ["scope"], right: ["inspector"], bottom: ["actuator.bench"], bottomRatio: 0.34 } },
 ];

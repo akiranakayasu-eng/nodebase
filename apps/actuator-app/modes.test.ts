@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { modes } from "./modes";
 // Panel kinds that exist today: the four base parts and this app's own panels. A mode may only list kinds that exist.
-const known = new Set(["library", "canvas", "inspector", "scope", "actuator.train", "actuator.bench"]);
+const known = new Set(["library", "canvas", "inspector", "scope", "actuator.train", "actuator.bench", "actuator.view"]);
 describe("working modes", () => {
   it("has the four modes, unique ids, Unit first", () => { expect(modes.map((m) => m.id)).toEqual(["unit", "install", "show", "live"]); });
   it("every mode has a canvas or scope in main and lists only existing panel kinds, each at most once", () => {
