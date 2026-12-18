@@ -2,6 +2,7 @@ import { broadcast, type NodeTypeDef, type Plugin, type PluginHost } from "../..
 import { defaultSmaParams, newSmaState, stepSma, type SmaState } from "./thermal";
 import { jointTip } from "./joint";
 import { jointTip4 } from "./bend4";
+import { createSwarm, defaultUnitDef, type Swarm, type UnitDef } from "./unit";
 import { packChannels4 } from "./channels";
 import { legTip } from "./leg";
 import { gridPositions, rippleValue } from "./layout";
@@ -44,6 +45,33 @@ const joint4: NodeTypeDef = {
     const tx = new Float32Array(n), ty = new Float32Array(n), g = (x: Float32Array, i: number) => x[x.length === 1 ? 0 : i] ?? 0;
     for (let i = 0; i < n; i++) [tx[i], ty[i]] = jointTip4(g(xs[0], i), g(xs[1], i), g(xs[2], i), g(xs[3], i), c.params.maxMm as number);
     c.outputs.tipX = tx; c.outputs.tipY = ty;
+  },
+};
+
+const swarmNode: NodeTypeDef = {
+  type: "actuator.swarm",
+  inputs: () => [bun("drive", Float32Array.of(0))],
+  outputs: () => [bun("tipX"), bun("tipY"), bun("x"), bun("locked"), bun("posX"), bun("posY")],
+  // One unit DEFINITION (segments, bend, thermal) shared by `count` tentacles on a grid: edit a parameter and every tentacle follows (state is kept unless the structure changes).
+  // maxMm is an unconfirmed rough estimate / 曲げ量は未確認の概算
+  params: [
+    { name: "count", default: 1000, min: 1, unit: "本" }, { name: "cols", default: 40, min: 1 }, { name: "segments", default: 1, min: 1 },
+    { name: "maxMm", default: 13, min: 0, unit: "mm" }, { name: "tauOn", default: 1, min: 0.05, unit: "s" }, { name: "tauOff", default: 1, min: 0.05, unit: "s" },
+    { name: "variation", default: 0, min: 0 }, { name: "seed", default: 1, min: 0 },
+  ],
+  timeDependent: true,
+  evaluate(c) {
+    const P = c.params as Record<string, number>, count = Math.max(1, Math.round(P.count)), cols = Math.max(1, Math.round(P.cols)), rows = Math.ceil(count / cols);
+    const def: UnitDef = { ...defaultUnitDef, segments: Math.max(1, Math.round(P.segments)), maxMm: P.maxMm, tauOn: P.tauOn, tauOff: P.tauOff };
+    const key = `${count}|${cols}|${P.variation}|${P.seed}`;
+    const st = c.state as { swarm?: Swarm; key?: string; px?: Float32Array; py?: Float32Array };
+    if (!st.swarm || st.key !== key) {
+      const g = gridPositions(cols, rows); st.px = g.x.slice(0, count); st.py = g.y.slice(0, count);
+      st.swarm = createSwarm(Array.from({ length: count }, (_, i) => ({ unit: def.id, x: st.px![i], y: st.py![i] })), [def], { seed: P.seed, variation: P.variation }); st.key = key;
+    }
+    st.swarm.setDef(def); // a definition edit reaches every tentacle
+    const r = st.swarm.step(asBundle(c.inputs.drive), c.dt);
+    c.outputs.tipX = r.tipX; c.outputs.tipY = r.tipY; c.outputs.x = r.x; c.outputs.locked = r.locked; c.outputs.posX = st.px!; c.outputs.posY = st.py!;
   },
 };
 
@@ -177,5 +205,5 @@ export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
   name: "Soft actuator", description: "Actuator nodes, drivers and the bench / training panels.", requires: ["std"],
-  register(host: PluginHost) { [sma, joint, joint4, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); },
+  register(host: PluginHost) { [sma, joint, joint4, swarmNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); },
 };
