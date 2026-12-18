@@ -15,6 +15,8 @@ export interface WorkspaceDef {
   layout?: unknown;
   /** Panel kinds this mode may leave out even though the app normally requires them (e.g. "canvas" in a mode that has no graph view). */
   without?: string[];
+  /** Accent colour of this mode (a CSS colour). The mode switch underline, tab underlines and a thin line at the window top use it. Leave out to keep the app's normal accent (the thin line is then not drawn). */
+  accent?: string;
 }
 export const WORKSPACE_EVENT = "nodebase:workspace";
 
