@@ -6,7 +6,7 @@ import { standardFourPanel } from "../../packages/app-kit/src";
 
 export const modes: WorkspaceDef[] = [
   // Unit: one tentacle (1/2/3 joints, 4 bearings). It is the app's standard arrangement (library, graph, inspector with Bench and learning in its tool tabs, scope).
-  { id: "unit", ja: "ユニット", en: "Unit", layout: standardFourPanel },
+  { id: "unit", ja: "単体", en: "Unit", layout: standardFourPanel },
   // Install: thousands of tentacles, placement and patch (3D / plan / patch table arrive with their panels).
   { id: "install", ja: "設置", en: "Install", areas: { main: ["canvas"], left: ["library"], right: ["inspector"], bottom: ["scope"], bottomRatio: 0.28 } },
   // Show: scenes on a time axis, music / people inputs (timeline and 3D overview arrive with their panels).
