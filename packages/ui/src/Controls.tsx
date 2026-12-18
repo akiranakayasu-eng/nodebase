@@ -85,3 +85,34 @@ export function StatusButton({ variant = "default", on = false, onClick, childre
     {label}
   </button>;
 }
+
+/**
+ * FieldRow: "label on the left, the control on the right, one row" (rule of 2026-12-14). The label column has a fixed width (`labelWidth`, in em),
+ * so a list of rows lines up and nothing moves when a value or a message changes. `hint` is drawn in the same row, to the right, in a reserved width (`hintWidth`, em; longer text is cut with an ellipsis).
+ */
+export function FieldRow({ label, children, hint, labelWidth = 9, hintWidth = 6, testId }: { label: React.ReactNode; children: React.ReactNode; hint?: React.ReactNode; labelWidth?: number; hintWidth?: number; testId?: string }) {
+  return <div data-testid={testId} style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
+    <span style={{ flex: `0 0 ${labelWidth}em`, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--nb-muted)" }}>{label}</span>
+    <span style={{ flex: "1 1 auto", minWidth: 0, display: "inline-flex", alignItems: "center", gap: "var(--nb-space-2)" }}>{children}</span>
+    {hint !== undefined && <span style={{ flex: `0 0 ${hintWidth}em`, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--nb-muted)", fontSize: "var(--nb-font-small)" }}>{hint}</span>}
+  </div>;
+}
+
+/**
+ * TextField: a one-line text input in the base look (dark face, thin frame; a red frame when `invalid`). `mono` uses a monospaced, tabular font (IP addresses, ports, numbers),
+ * and `width` (em) fixes the width so a value never changes it. The value is committed on Enter or when focus leaves (`onCommit`), never while typing, unless `live` is set.
+ */
+export function TextField({ value, onCommit, live, mono, width, invalid, placeholder, testId, title, disabled, ariaLabel }: Common & { value: string; onCommit(v: string): void; live?: boolean; mono?: boolean; width?: number; invalid?: boolean; placeholder?: string; ariaLabel?: string }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = draft ?? value;
+  const commit = () => { if (draft !== null && draft !== value) onCommit(draft); setDraft(null); };
+  return <input data-testid={testId} data-kind="text" data-invalid={invalid ? "1" : "0"} aria-invalid={invalid || undefined} aria-label={ariaLabel} title={title} disabled={disabled} placeholder={placeholder} value={shown}
+    onChange={(e) => { setDraft(e.target.value); if (live) onCommit(e.target.value); }} onBlur={commit}
+    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } else if (e.key === "Escape") setDraft(null); }}
+    style={{ boxSizing: "border-box", minHeight: "var(--nb-ctl-h)", width: width ? `${width}em` : "100%", minWidth: 0, padding: "0 var(--nb-space-2)", font: "inherit", ...(mono ? { fontFamily: "var(--nb-mono, ui-monospace, SFMono-Regular, Menlo, monospace)" } : {}), fontVariantNumeric: "tabular-nums", color: "var(--nb-fg)", background: "var(--nb-panel)", border: `var(--nb-border-w) solid ${invalid ? "var(--nb-warn)" : "var(--nb-line)"}`, borderRadius: "var(--nb-radius-sm)", opacity: disabled ? 0.5 : 1 }} />;
+}
+
+/** MonoValue: a number or short text that changes often (counts, rates, times): monospaced, tabular and a fixed width of `chars` characters, so it never moves its neighbours. */
+export function MonoValue({ children, chars, testId, align = "right" }: { children: React.ReactNode; chars: number; testId?: string; align?: "left" | "right" }) {
+  return <span data-testid={testId} style={{ display: "inline-block", boxSizing: "content-box", width: `${chars}ch`, textAlign: align, whiteSpace: "nowrap", overflow: "hidden", fontVariantNumeric: "tabular-nums", fontFamily: "var(--nb-mono, ui-monospace, SFMono-Regular, Menlo, monospace)" }}>{children}</span>;
+}
