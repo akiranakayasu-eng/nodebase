@@ -26,6 +26,10 @@ export function extend(graph: Graph): void {
   const n = (id: string, type: string, pos: [number, number], params: Record<string, unknown> = {}) => graph.nodes.push({ id, type, pos, params });
   n("bench.a", "std.const", [20, 540], { value: 0 }); n("bench.b", "std.const", [20, 640], { value: 0 }); n("bench.c", "std.const", [20, 740], { value: 0 }); n("bench.led", "std.const", [20, 840], { value: 0 });
   n("bench.sma", "actuator.sma", [260, 540]); n("bench.sma_b", "actuator.sma", [260, 660]); n("bench.sma_c", "actuator.sma", [260, 780]);
+  // Install / Show: a bunny of 1500 tentacles, one shared unit definition, a travelling wave (the Swarm panel reads node "swarm").
+  const sw = { count: 1500, cols: 40, surface: 2 };
+  n("swarm", "actuator.swarm", [520, 540], { ...sw, variation: 0.15, seed: 3 }); n("swarm.wave", "actuator.wave4", [260, 900], { ...sw, periodS: 4, wavelength: 0.6, angleDeg: 30 });
+  graph.edges.push({ from: ["swarm.wave", "drive"], to: ["swarm", "drive"] });
   graph.nodes.push({ id: "policy", type: "actuator.policy", pos: [740, 520], params: {} }); // kept last: a free node at the end of the list (the checks drop it onto a line)
   graph.edges.push({ from: ["bench.a", "out"], to: ["bench.sma", "drive"] }, { from: ["bench.b", "out"], to: ["bench.sma_b", "drive"] }, { from: ["bench.c", "out"], to: ["bench.sma_c", "drive"] });
 }

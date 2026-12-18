@@ -7,6 +7,7 @@ import { createToolRegistry, type AssistantTransport, type Block } from "../../.
 import { CueListPlayer, type Composition } from "../../../packages/timeline-core/src";
 import { TimelinePanel } from "../../../packages/ui/src";
 import { HeatChart } from "../../../packages/ui/src/HeatChart";
+import { NumberBox } from "../../../packages/ui/src/NumberBox";
 import { themes, tokens, colourAliases } from "../../../packages/ui/src/theme";
 import { sensePanel, senseNodeTypes, senseState, bodyPanel, bodyNodeTypes, bodyState } from "../../../packages/ui/src";
 import { ColorPicker } from "../../../packages/ui/src/ColorPicker";
@@ -20,6 +21,15 @@ if (location.hash === "#subtabs-demo") {
   const T = [{ id: "controls", ja: "操作", en: "Controls" }, { id: "stage", ja: "ステージ", en: "Stage" }, { id: "layout", ja: "配置", en: "Layout" }, { id: "show", ja: "ショー", en: "Show" }, { id: "scenes", ja: "シーン", en: "Scenes" }, { id: "safety", ja: "安全", en: "Safety" }];
   document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
   createRoot(document.getElementById("root")!).render(<div className="nb-app" style={{ padding: 8 }}><div data-testid="demo-box" style={{ width: 600 }}><SubTabs tabs={T} storageKey="demo-subtab" ariaLabel="demo" /><div data-testid="demo-neighbour" style={{ marginTop: 4 }}>below</div></div></div>);
+} else if (location.hash === "#numbox-demo") {
+  // Demo for the NUMRESET criterion: number boxes with a default value, in a row with neighbours that must not move.
+  document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  const Demo = () => { const [a, setA] = useState(0.5); const [b, setB] = useState(10); return <div className="nb-app" style={{ ...tstyle, colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)", padding: 8, width: 360 }}><div data-testid="demo-box" style={{ display: "grid", gap: 4 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "6rem 1fr", alignItems: "center" }}><span>level</span><NumberBox name="level" value={a} defaultValue={0.5} min={0} max={1} onCommit={setA} testId="nb-a" /></div>
+    <div style={{ display: "grid", gridTemplateColumns: "6rem 1fr", alignItems: "center" }}><span>count</span><NumberBox name="count" value={b} defaultValue={10} onCommit={setB} testId="nb-b" /></div>
+    <div data-testid="below">below</div></div></div>; };
+  createRoot(document.getElementById("root")!).render(<Demo />);
 } else if (location.hash === "#heat-demo") {
   // Demo for HEATSTABLE: 100 channels, a 100-row window; the test pushes rows (window.__push) and reads the canvas.
   const rows: Float32Array[] = []; const Demo = () => { const [, bump] = useState(0); (window as unknown as { __push: (v: number) => void }).__push = (peak: number) => { const r = new Float32Array(100); for (let k = 0; k < 100; k++) r[k] = Math.abs(Math.sin(rows.length * 0.2 + k * 0.1)) * peak; rows.push(r); bump((x) => x + 1); };

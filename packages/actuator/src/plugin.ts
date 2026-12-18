@@ -2,11 +2,14 @@ import { broadcast, type NodeTypeDef, type Plugin, type PluginHost } from "../..
 import { defaultSmaParams, newSmaState, stepSma, type SmaState } from "./thermal";
 import { jointTip } from "./joint";
 import { jointTip4 } from "./bend4";
+import { surfacePoints, surfaceKinds, type SurfaceKind } from "./surfaces";
+import { createSwarm, defaultUnitDef, type Swarm, type UnitDef } from "./unit";
 import { packChannels4 } from "./channels";
 import { legTip } from "./leg";
 import { gridPositions, rippleValue } from "./layout";
 import { trainPanel } from "./panels";
 import { benchPanel } from "./bench";
+import { swarmViewPanel } from "./swarmview";
 import { mlpForward, paramCount } from "./mlp";
 
 const asBundle = (v: unknown): Float32Array => (v instanceof Float32Array ? v : Float32Array.of((v as number) ?? 0));
@@ -44,6 +47,57 @@ const joint4: NodeTypeDef = {
     const tx = new Float32Array(n), ty = new Float32Array(n), g = (x: Float32Array, i: number) => x[x.length === 1 ? 0 : i] ?? 0;
     for (let i = 0; i < n; i++) [tx[i], ty[i]] = jointTip4(g(xs[0], i), g(xs[1], i), g(xs[2], i), g(xs[3], i), c.params.maxMm as number);
     c.outputs.tipX = tx; c.outputs.tipY = ty;
+  },
+};
+
+const swarmNode: NodeTypeDef = {
+  type: "actuator.swarm",
+  inputs: () => [bun("drive", Float32Array.of(0))],
+  outputs: () => [bun("tipX"), bun("tipY"), bun("x"), bun("locked"), bun("posX"), bun("posY"), bun("posZ"), bun("nx"), bun("ny"), bun("nz")],
+  // One unit DEFINITION (segments, bend, thermal) shared by `count` tentacles on a grid: edit a parameter and every tentacle follows (state is kept unless the structure changes).
+  // maxMm is an unconfirmed rough estimate / 曲げ量は未確認の概算
+  params: [
+    { name: "count", default: 1000, min: 1, unit: "本" }, { name: "cols", default: 40, min: 1 }, { name: "segments", default: 1, min: 1 },
+    { name: "maxMm", default: 13, min: 0, unit: "mm" }, { name: "tauOn", default: 1, min: 0.05, unit: "s" }, { name: "tauOff", default: 1, min: 0.05, unit: "s" },
+    { name: "variation", default: 0, min: 0 }, { name: "seed", default: 1, min: 0 }, { name: "surface", default: 0, min: 0, max: 2 }, // 0 plane / 1 wave / 2 bunny
+  ],
+  timeDependent: true,
+  evaluate(c) {
+    const P = c.params as Record<string, number>, count = Math.max(1, Math.round(P.count)), cols = Math.max(1, Math.round(P.cols));
+    const def: UnitDef = { ...defaultUnitDef, segments: Math.max(1, Math.round(P.segments)), maxMm: P.maxMm, tauOn: P.tauOn, tauOff: P.tauOff };
+    const kind: SurfaceKind = surfaceKinds[Math.max(0, Math.min(2, Math.round(P.surface)))];
+    const key = `${count}|${cols}|${P.variation}|${P.seed}|${kind}`;
+    const st = c.state as { swarm?: Swarm; key?: string; pts?: ReturnType<typeof surfacePoints> };
+    if (!st.swarm || st.key !== key) {
+      const pts = st.pts = surfacePoints(kind, count, cols), m = pts.x.length; // the bunny has at most 4000 points
+      st.swarm = createSwarm(Array.from({ length: m }, (_, i) => ({ unit: def.id, x: pts.x[i], y: pts.y[i], z: pts.z[i] })), [def], { seed: P.seed, variation: P.variation }); st.key = key;
+    }
+    st.swarm.setDef(def); // a definition edit reaches every tentacle
+    const r = st.swarm.step(asBundle(c.inputs.drive), c.dt);
+    c.outputs.tipX = r.tipX; c.outputs.tipY = r.tipY; c.outputs.x = r.x; c.outputs.locked = r.locked; const q = st.pts!; c.outputs.posX = q.x; c.outputs.posY = q.y; c.outputs.posZ = q.z; c.outputs.nx = q.nx; c.outputs.ny = q.ny; c.outputs.nz = q.nz;
+  },
+};
+
+const wave4: NodeTypeDef = {
+  type: "actuator.wave4",
+  inputs: () => [],
+  outputs: () => [bun("drive")],
+  // A travelling wave over a surface: the tip of each tentacle circles with a phase set by its place. Four wires per tentacle (E,N,W,S), each on for about half a period.
+  // count / cols / surface must match the actuator.swarm it drives (the places come from the same surface rule, so there is no wire from the swarm back to this node).
+  params: [{ name: "count", default: 1000, min: 1, unit: "本" }, { name: "cols", default: 40, min: 1 }, { name: "surface", default: 0, min: 0, max: 2 },
+    { name: "periodS", default: 4, min: 0.5, unit: "s" }, { name: "wavelength", default: 0.5, min: 0.02 }, { name: "angleDeg", default: 0, unit: "°" }, { name: "amount", default: 1, min: 0 }, { name: "segments", default: 1, min: 1 }],
+  timeDependent: true,
+  evaluate(c) {
+    const P = c.params as Record<string, number>, seg = Math.max(1, Math.round(P.segments)), kind: SurfaceKind = surfaceKinds[Math.max(0, Math.min(2, Math.round(P.surface)))];
+    const st = c.state as { key?: string; pts?: ReturnType<typeof surfacePoints> }, key = `${P.count}|${P.cols}|${kind}`;
+    if (!st.pts || st.key !== key) { st.pts = surfacePoints(kind, Math.max(1, Math.round(P.count)), Math.max(1, Math.round(P.cols))); st.key = key; }
+    const xs = st.pts.x, zs = st.pts.z, n = xs.length, th = (P.angleDeg * Math.PI) / 180, kx = Math.cos(th) / P.wavelength, kz = Math.sin(th) / P.wavelength, w = 1 / P.periodS;
+    const out = new Float32Array(n * seg * 4);
+    for (let i = 0; i < n; i++) {
+      const ph = 2 * Math.PI * (kx * xs[i] + kz * zs[i] - w * c.time), co = Math.cos(ph), si = Math.sin(ph);
+      for (let sg = 0; sg < seg; sg++) { const o = (i * seg + sg) * 4; out[o] = Math.max(0, co) * P.amount; out[o + 1] = Math.max(0, si) * P.amount; out[o + 2] = Math.max(0, -co) * P.amount; out[o + 3] = Math.max(0, -si) * P.amount; }
+    }
+    c.outputs.drive = out;
   },
 };
 
@@ -177,5 +231,5 @@ export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
   name: "Soft actuator", description: "Actuator nodes, drivers and the bench / training panels.", requires: ["std"],
-  register(host: PluginHost) { [sma, joint, joint4, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); },
+  register(host: PluginHost) { [sma, joint, joint4, swarmNode, wave4, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); },
 };

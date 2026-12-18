@@ -12,3 +12,6 @@ export * from "./layout";
 export * from "./bench";
 
 export * from "./bend4";
+export * from "./unit";
+export * from "./surfaces";
+export * from "./swarmview";
