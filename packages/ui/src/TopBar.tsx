@@ -26,7 +26,7 @@ export function TopBar({ onUndo, onRedo, extra, host, mode, onSave, onOpen, runn
       {sh("redo") && onRedo && <button data-testid="header-redo" aria-label="やり直す / Redo" title="やり直す / Redo (Ctrl+Shift+Z)" onClick={onRedo} style={btn}>↷</button>}
       {sh("run") && onToggle && <button data-testid="header-run" style={btn} onClick={onToggle} title={tr("実行 / 一時停止", "Run / Pause")}><Fixed all={[L("⏸ 一時停止", "Pause"), L("▶ 実行", "Run")]}>{running ? L("⏸ 一時停止", "Pause") : L("▶ 実行", "Run")}</Fixed></button>}
       {sh("step") && onStep && <button data-testid="header-step" style={btn} onClick={onStep} title={tr("1 ステップだけ進める", "Advance one step")}>{L("⏭ 1 ステップ", "Step")}</button>}
-      <div style={{ flex: 1 }} />
+      <div data-nb-spacer="1" aria-hidden="true" style={{ flex: 1 }} />
       {extra}
       {sh("lang") && <button style={{ ...btn, boxSizing: "border-box", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-2)" }} data-testid="lang-toggle" aria-label="Language / 言語" title="Language / 言語" onClick={() => setLang(getLang() === "ja" ? "en" : "ja")}>{getLang() === "ja" ? "EN" : "JA"}</button>}
       <Preferences buttonHidden={!sh("prefs")} theme={theme} onTheme={onTheme} />

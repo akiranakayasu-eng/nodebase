@@ -124,13 +124,13 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ownKey]);
   useEffect(() => {
-    let dead = false; let ro: ResizeObserver | undefined; let mo: MutationObserver | undefined; let hro: ResizeObserver | undefined; let narrow = false; let saved: any = null; let r: { destroy(): void; setLayout(l: unknown): void } | undefined; let tooNew = false;
+    let dead = false; let ro: ResizeObserver | undefined; let mo: MutationObserver | undefined; let hro: ResizeObserver | undefined; let narrow = false; let saved: any = null; let r: { destroy(): void; setLayout(l: unknown): void } | undefined; let tooNew = false; let unfit: (() => void) | undefined;
     // ui-core's autosave: the arrangement survives a reload even before any file is saved (a layout stored in the opened file wins).
     const auto = createAutosave({ storage: (() => { try { return window.localStorage; } catch { return null; } })(), key: `nodebase.layout.${APP_ID}` });
     const reset = () => { if (!r) return; if (getWorkspaces().length) { resetWorkspace(); return; } const s = withHeader(core.loadLayout({ input: standard, registry: toUiCoreRegistry(panels, REG), standard }).layout, root.current?.clientHeight ?? 800); tooNew = false; saved = s; r.setLayout(narrow ? narrowLayout(s, root.current?.clientHeight ?? 800) : s); saveLayout(graph, APP_ID, s); auto.save(s); };
     window.addEventListener(RESET_EVENT, reset);
     // A working mode (workspace) was chosen or reset: show its arrangement (the one the user left there, else the registered one).
-    const onWs = (e: Event) => { if (!r) return; const id = (e as CustomEvent).detail?.id as string; const d = workspaceDef(id); if (!d) return; const mine = (e as CustomEvent).detail?.reset ? undefined : storedWorkspaceLayout(id); const h = root.current?.clientHeight ?? 800; const l = withHeader(core.loadLayout({ input: withHeader(mine ?? wsInput(d), h), registry: wsRegistry(panels, d), standard }).layout, h); tooNew = false; saved = l; r.setLayout(narrow ? narrowLayout(l, h) : l); saveLayout(graph, APP_ID, l); auto.save(l); rememberWorkspaceLayout(l, id); window.dispatchEvent(new Event("nodebase:fit-view")); };
+    const onWs = (e: Event) => { if (!r) return; const id = (e as CustomEvent).detail?.id as string; const d = workspaceDef(id); if (!d) return; const mine = (e as CustomEvent).detail?.reset ? undefined : storedWorkspaceLayout(id); const h = root.current?.clientHeight ?? 800; const l = withHeader(core.loadLayout({ input: withHeader(mine ?? wsInput(d), h), registry: wsRegistry(panels, d), standard }).layout, h); tooNew = false; saved = l; r.setLayout(narrow ? narrowLayout(l, h) : l); saveLayout(graph, APP_ID, l); auto.save(l); rememberWorkspaceLayout(l, id); window.dispatchEvent(new Event("nodebase:fit-view")); for (const ms of [0, 120, 500]) setTimeout(() => window.dispatchEvent(new Event("nodebase:header-fit")), ms); };
     window.addEventListener(WORKSPACE_EVENT, onWs);
     // A file was opened into this graph: show the arrangement saved in it (or the standard one).
     const reload = () => { if (!r) return; const l = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? standard, registry: toUiCoreRegistry(panels, REG), standard }); tooNew = !!l.tooNew; saved = withHeader(l.layout, root.current?.clientHeight ?? 800); r.setLayout(narrow ? narrowLayout(saved, root.current?.clientHeight ?? 800) : saved); };
@@ -152,25 +152,30 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
         };
         // The Header (a fixed top strip) must show all its rows: when its buttons wrap to more rows (a bigger UI size, a narrower window, extra buttons)
         // and the strip is too low, make the strip taller (never shorter; the user's own drag is not undone).
-        let raf = 0; let watched: HTMLElement | null = null;
+        let raf = 0; let retries = 0; let watched: HTMLElement | null = null;
         const growHeader = () => {
           raf = 0; if (narrow || dead) return;
           const lay = (rr as any).layout, rt = lay?.root;
           if (!rt || rt.axis !== "v" || rt.a?.axis || !rt.a?.tabs?.every((t: any) => t.kind === "header") || rt.a.collapsed) return;
           const area = el.querySelector('.uw-area[data-path="a"]') as HTMLElement | null, body = area?.querySelector(".uw-body") as HTMLElement | null, bar = body?.querySelector(".nb-topbar") as HTMLElement | null;
           if (!area || !body || !bar) return;
-          if (watched !== bar) { watched = bar; hro?.disconnect(); hro = new ResizeObserver(sched); hro.observe(bar); }
+          if (watched !== bar) { watched = bar; hro?.disconnect(); hro = new ResizeObserver(sched); hro.observe(bar); hro.observe(body); }
           const have = area.getBoundingClientRect().height, need = bar.getBoundingClientRect().height + (have - body.clientHeight), total = el.clientHeight;
-          if (!total || Math.abs(need - have) <= 1.5) return;
-          const ratio = Math.min(0.45, need / total); if (Math.abs(ratio - rt.ratio) < 0.001) return;
+          // Follow the bar's height; leave it alone within 1.5px only while the bar really fits (a 1px shortfall shows a thin scrollbar at the right edge, so that is fixed too).
+          const fits = bar.getBoundingClientRect().height <= body.getBoundingClientRect().height + 0.01;
+          if (fits) retries = 0;
+          if (!total || (fits && Math.abs(need - have) <= 1.5)) return;
+          const ratio = Math.min(0.45, (need + (fits ? 0 : 0.5)) / total); if (Math.abs(ratio - rt.ratio) < 0.001) return;
           const next = { ...lay, root: { ...rt, ratio } }; saved = next; rr.setLayout(next);
+          if (!fits && retries++ < 4) setTimeout(sched, 120); // the bar may still be settling (fonts, the mode bar): look again
         };
         const sched = () => { if (!raf) raf = requestAnimationFrame(growHeader); };
         ro = new ResizeObserver(() => { sync(); sched(); }); ro.observe(el); sync(); sched();
         mo = new MutationObserver(sched); mo.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+        window.addEventListener("nodebase:header-fit", sched); unfit = () => window.removeEventListener("nodebase:header-fit", sched);
       } catch (e) { setFailed(String(e)); }
     })();
-    return () => { dead = true; ro?.disconnect(); mo?.disconnect(); hro?.disconnect(); rend.current = null; window.removeEventListener(RESET_EVENT, reset); window.removeEventListener(WORKSPACE_EVENT, onWs); window.removeEventListener("nodebase:graph-replaced", reload); r?.destroy(); };
+    return () => { dead = true; unfit?.(); ro?.disconnect(); mo?.disconnect(); hro?.disconnect(); rend.current = null; window.removeEventListener(RESET_EVENT, reset); window.removeEventListener(WORKSPACE_EVENT, onWs); window.removeEventListener("nodebase:graph-replaced", reload); r?.destroy(); };
   }, [graph, core, panels]);
   return <>
     <style>{CSS}</style>
