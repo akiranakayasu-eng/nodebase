@@ -47,6 +47,7 @@ export function clampRatio(ratio, size, minA, minB) {
  * createRenderer({ core, registry, panels, root, layout, context?, onChange? }) -> { layout, setLayout(l), destroy() }
  * - registry: ui-core PanelDef list; panels: Map kind -> { title, mount }.
  * - onChange(layout, op) is called after each user operation the core accepted.
+ * - Tab note: a panel may give `tabNote(ctx) -> string` (and `tabNoteChars`): a short monospaced text drawn right after its tabs (an app's version / revision). Refreshed with `refreshPanelActions()`.
  * - Panel actions: a panel may list buttons for the shown tab with `actions(ctx)`; they appear at the right of the tab row, next to the \u22ef menu
  *   When they do not fit, only that part scrolls sideways (mouse wheel, Shift+wheel or Ctrl+wheel over it, like a Blender header; the tab names stay put)
  *   and a faint fade marks the hidden side. `disabled` + `why` grey one out and say why (in its tooltip); `pressed` marks a toggle.
@@ -651,7 +652,8 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     const bar = el('div', 'uw-tabs');
     // (the empty part of the tab row is not a drag handle: tabs move by dragging the tab itself)
     // (fold / unfold: click the selected tab. The old double-click on the empty row is gone: one way, not two.)
-    const pa = { inline: el('div', 'uw-pa-inline') };
+    const pa = { inline: el('div', 'uw-pa-inline'), note: el('span', 'uw-tab-note') };
+    pa.note.hidden = true;
     // Blender-style header scrolling: wheel (or Shift/Ctrl + wheel) over the buttons slides only them sideways
     pa.inline.onwheel = (ev) => {
       if (pa.inline.scrollWidth <= pa.inline.clientWidth) return; // everything fits: leave the wheel alone
@@ -664,7 +666,8 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     // the panel-type menu only shows when there is another type to pick (every single-instance type already open = nothing to choose)
     const inUseKind = (kind) => paths.some((q) => nodeAt(layout.root, q).tabs.some((t) => kindOf(t) === kind));
     const canSwapKind = a.tabs.length > 0 && kinds.some((k) => k !== kindOf(a.tabs[a.active]) && !((registry.find((d) => d.kind === k) || {}).maxInstances === 1 && inUseKind(k)));
-    bar.append(...(canSwapKind ? [drawControls(a, path, paths, kinds, 'header')] : []), drawTabs(a, path), pa.inline, drawControls(a, path, paths, kinds));
+    const tabList = drawTabs(a, path); tabList.append(pa.note); // a note (version, revision …) sits right after the tabs, inside the scrolling list
+    bar.append(...(canSwapKind ? [drawControls(a, path, paths, kinds, 'header')] : []), tabList, pa.inline, drawControls(a, path, paths, kinds));
     // a vertically folded strip: a click on it opens the area again
     // (a click anywhere on the strip does, column or row: the whole strip is the target, not only the title; the fold button has its own handler)
     if (a.collapsed) box.addEventListener('click', (ev) => { const t = ev.target; if (t && t.closest && t.closest('button, select, summary, input, a') && !t.closest('.uw-tab')) return; stripOpenAt = performance.now(); apply({ type: 'setCollapsed', area: path, collapsed: false }); });
@@ -820,12 +823,16 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     const h = actionHosts.get(path);
     if (!h) return;
     h.inline.textContent = '';
+    if (h.note) { h.note.textContent = ''; h.note.hidden = true; }
     h.inline.hidden = true; // no actions: no column at all (no margin, no gap), so narrow headers keep their old width
     const a = nodeAt(layout.root, path);
     const tab = a && a.tabs[a.active];
     const def = tab !== undefined ? panels.get(kindOf(tab)) : undefined;
-    if (!def || typeof def.actions !== 'function') return;
+    if (!def) return;
     const ctx = { kind: kindOf(tab), area: path, tabId: typeof tab === 'string' ? null : tab.id };
+    // tabNote(ctx) -> string: a short monospaced text right after the tabs (an app's version / revision). tabNoteChars reserves its width (ch), so a changing text never moves the tabs.
+    if (h.note && typeof def.tabNote === 'function') { let t = ''; try { t = String(def.tabNote(ctx) ?? ''); } catch { t = ''; } if (t) { h.note.textContent = t; h.note.title = t; h.note.hidden = false; const n = Number(def.tabNoteChars); h.note.style.inlineSize = n > 0 ? `${n}ch` : ''; } }
+    if (typeof def.actions !== 'function') return;
     let list = [];
     try { list = def.actions(ctx) || []; } catch { list = []; }
     for (const act of list) {
