@@ -102,11 +102,11 @@ export function FieldRow({ label, children, hint, labelWidth = 9, hintWidth = 6,
  * TextField: a one-line text input in the base look (dark face, thin frame; a red frame when `invalid`). `mono` uses a monospaced, tabular font (IP addresses, ports, numbers),
  * and `width` (em) fixes the width so a value never changes it. The value is committed on Enter or when focus leaves (`onCommit`), never while typing, unless `live` is set.
  */
-export function TextField({ value, onCommit, live, mono, width, invalid, placeholder, testId, title, disabled, ariaLabel }: Common & { value: string; onCommit(v: string): void; live?: boolean; mono?: boolean; width?: number; invalid?: boolean; placeholder?: string; ariaLabel?: string }) {
+export function TextField({ value, onCommit, live, mono, width, invalid, placeholder, testId, title, disabled, ariaLabel, secret }: Common & { value: string; onCommit(v: string): void; live?: boolean; mono?: boolean; width?: number; invalid?: boolean; placeholder?: string; ariaLabel?: string; secret?: boolean }) {
   const [draft, setDraft] = useState<string | null>(null);
   const shown = draft ?? value;
   const commit = () => { if (draft !== null && draft !== value) onCommit(draft); setDraft(null); };
-  return <input data-testid={testId} data-kind="text" data-invalid={invalid ? "1" : "0"} aria-invalid={invalid || undefined} aria-label={ariaLabel} title={title} disabled={disabled} placeholder={placeholder} value={shown}
+  return <input type={secret ? "password" : "text"} autoComplete={secret ? "off" : undefined} data-testid={testId} data-kind="text" data-invalid={invalid ? "1" : "0"} aria-invalid={invalid || undefined} aria-label={ariaLabel} title={title} disabled={disabled} placeholder={placeholder} value={shown}
     onChange={(e) => { setDraft(e.target.value); if (live) onCommit(e.target.value); }} onBlur={commit}
     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } else if (e.key === "Escape") setDraft(null); }}
     style={{ boxSizing: "border-box", minHeight: "var(--nb-ctl-h)", width: width ? `${width}em` : "100%", minWidth: 0, padding: "0 var(--nb-space-2)", font: "inherit", ...(mono ? { fontFamily: "var(--nb-mono, ui-monospace, SFMono-Regular, Menlo, monospace)" } : {}), fontVariantNumeric: "tabular-nums", color: "var(--nb-fg)", background: "var(--nb-panel)", border: `var(--nb-border-w) solid ${invalid ? "var(--nb-warn)" : "var(--nb-line)"}`, borderRadius: "var(--nb-radius-sm)", opacity: disabled ? 0.5 : 1 }} />;

@@ -62,10 +62,16 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
     else { done.push(c); opts.onStep?.({ label, key }); if (done.length > max) done.shift(); }
     undone = [];
   }
+  /** Like `batch`, for work that waits (an assistant's instruction that calls tools one after another): everything done until `fn` settles is ONE undo step, even if `fn` throws. */
+  async function batchAsync<T>(label: string, fn: () => Promise<T>): Promise<T> {
+    if (collect) return fn();
+    const items: Cmd[] = []; collect = items;
+    try { return await fn(); } finally { collect = null; record(label, items); }
+  }
   const node = (id: string) => graph.nodes.find((n) => n.id === id);
 
   return {
-    batch,
+    batch, batchAsync,
     /** Start / end one drag: every edit with the same key in between is ONE undo step (no 0.5 s time limit). */
     beginGesture() { gesture = true; fresh = true; },
     endGesture() { gesture = false; fresh = false; const l = done[done.length - 1]; if (l) l.t = -1e15; /* never merge later edits into it */ },
