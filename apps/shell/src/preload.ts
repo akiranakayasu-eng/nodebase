@@ -11,4 +11,9 @@ contextBridge.exposeInMainWorld("nodebaseWindow", {
 // Output adapters: the renderer sends a payload to the app's handler in this process. The base does not know what the adapter does.
 contextBridge.exposeInMainWorld("nodebaseIO", {
   send: (adapterId: string, payload: unknown): void => ipcRenderer.send("nb:io", adapterId, payload),
+  /** Payloads the app's main process pushes with `push(adapterId, payload)`. Returns a function that stops listening. */
+  on: (adapterId: string, cb: (payload: unknown) => void): (() => void) => {
+    const h = (_e: unknown, id: unknown, payload: unknown): void => { if (id === adapterId) cb(payload); };
+    ipcRenderer.on("nb:io-in", h); return () => { ipcRenderer.removeListener("nb:io-in", h); };
+  },
 });
