@@ -58,7 +58,7 @@ export function SubTabs({ tabs, value, defaultValue, onChange, storageKey, testI
     {menu && <div role="menu" data-subtabs-menu data-testid={`${testId}-menu`} style={{ position: "fixed", left: menu.left, top: menu.top, zIndex: 70, padding: "var(--nb-space-1)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "0 var(--nb-space-1) var(--nb-space-3) var(--nb-line)", display: "flex", flexDirection: "column", minWidth: "8em" }}>
       {hidden.map((t) => <button key={t.id} role="menuitemradio" aria-checked={t.id === cur} disabled={t.disabled} data-testid={`${testId}-menu-${t.id}`} onClick={() => { setMenu(null); select(t.id); }} style={{ ...tabStyle(t.id === cur, t.disabled), justifyContent: "flex-start", fontWeight: t.id === cur ? 600 : 400 }}>{text(t)}</button>)}
     </div>}
-    <div ref={ruler} aria-hidden="true" style={{ position: "absolute", visibility: "hidden", pointerEvents: "none", height: 0, overflow: "hidden", display: "flex", whiteSpace: "nowrap" }}>
+    <div ref={ruler} aria-hidden="true" style={{ position: "absolute", visibility: "hidden", pointerEvents: "none", height: 0, width: "max-content", overflow: "hidden", display: "flex", whiteSpace: "nowrap" }}>
       {tabs.map((t) => <span key={t.id} data-ruler="tab" style={tabStyle(false)}>{sizer(t)}</span>)}
       <span data-ruler="more" style={tabStyle(false)}>…</span>
     </div>

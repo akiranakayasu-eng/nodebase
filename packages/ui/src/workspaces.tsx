@@ -12,6 +12,8 @@ export interface WorkspaceDef {
   areas?: WorkspaceAreas;
   /** … or a ui-core layout JSON (version 2) written by hand. One of the two is needed. */
   layout?: unknown;
+  /** Panel kinds this mode may leave out even though the app normally requires them (e.g. "canvas" in a mode that has no graph view). */
+  without?: string[];
 }
 export const WORKSPACE_EVENT = "nodebase:workspace";
 
@@ -55,7 +57,7 @@ export function WorkspaceBar() {
   const { list, active } = useWorkspaces();
   if (list.length < 2) return null;
   return <div data-testid="workspace-bar-wrap" style={{ display: "inline-flex", alignItems: "center", minWidth: 0, maxWidth: "100%" }}>
-    <SubTabs testId="workspace-bar" ariaLabel="Workspace" tabs={list.map((d) => ({ id: d.id, ja: d.ja, en: d.en }))} value={active} onChange={selectWorkspace} />
+    <SubTabs key={list.map((d) => `${d.id}:${d.ja}:${d.en}`).join("|")} testId="workspace-bar" ariaLabel="Workspace" tabs={list.map((d) => ({ id: d.id, ja: d.ja, en: d.en }))} value={active} onChange={selectWorkspace} />
   </div>;
 }
 

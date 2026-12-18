@@ -54,6 +54,12 @@ function defaultHeaderNote(): string {
 /** Kept so existing apps still compile: "Reset layout" is now one entry in the Header panel's ⋯ menu (not a top-bar button), so this renders nothing. */
 export function ResetLayoutButton() { return null; }
 
+/** Registry for loading a workspace's layout: the kinds the mode leaves out (`without`) need not be present. */
+function wsRegistry(panels: Map<string, PanelDef>, d: WorkspaceDef | undefined) {
+  const o: Record<string, any> = { ...REG }; for (const k of d?.without ?? []) o[k] = { ...(o[k] ?? {}), minInstances: 0 };
+  return toUiCoreRegistry(panels, o);
+}
+
 /** A workspace's arrangement as ui-core layout JSON: its own `layout`, or built from the regions (`areas`). */
 function wsInput(d: WorkspaceDef): unknown {
   if (d.layout) return d.layout;
@@ -124,7 +130,7 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
     const reset = () => { if (!r) return; if (getWorkspaces().length) { resetWorkspace(); return; } const s = withHeader(core.loadLayout({ input: standard, registry: toUiCoreRegistry(panels, REG), standard }).layout, root.current?.clientHeight ?? 800); tooNew = false; saved = s; r.setLayout(narrow ? narrowLayout(s, root.current?.clientHeight ?? 800) : s); saveLayout(graph, APP_ID, s); auto.save(s); };
     window.addEventListener(RESET_EVENT, reset);
     // A working mode (workspace) was chosen or reset: show its arrangement (the one the user left there, else the registered one).
-    const onWs = (e: Event) => { if (!r) return; const id = (e as CustomEvent).detail?.id as string; const d = workspaceDef(id); if (!d) return; const mine = (e as CustomEvent).detail?.reset ? undefined : storedWorkspaceLayout(id); const h = root.current?.clientHeight ?? 800; const l = withHeader(core.loadLayout({ input: withHeader(mine ?? wsInput(d), h), registry: toUiCoreRegistry(panels, REG), standard }).layout, h); tooNew = false; saved = l; r.setLayout(narrow ? narrowLayout(l, h) : l); saveLayout(graph, APP_ID, l); auto.save(l); rememberWorkspaceLayout(l, id); window.dispatchEvent(new Event("nodebase:fit-view")); };
+    const onWs = (e: Event) => { if (!r) return; const id = (e as CustomEvent).detail?.id as string; const d = workspaceDef(id); if (!d) return; const mine = (e as CustomEvent).detail?.reset ? undefined : storedWorkspaceLayout(id); const h = root.current?.clientHeight ?? 800; const l = withHeader(core.loadLayout({ input: withHeader(mine ?? wsInput(d), h), registry: wsRegistry(panels, d), standard }).layout, h); tooNew = false; saved = l; r.setLayout(narrow ? narrowLayout(l, h) : l); saveLayout(graph, APP_ID, l); auto.save(l); rememberWorkspaceLayout(l, id); window.dispatchEvent(new Event("nodebase:fit-view")); };
     window.addEventListener(WORKSPACE_EVENT, onWs);
     // A file was opened into this graph: show the arrangement saved in it (or the standard one).
     const reload = () => { if (!r) return; const l = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? standard, registry: toUiCoreRegistry(panels, REG), standard }); tooNew = !!l.tooNew; saved = withHeader(l.layout, root.current?.clientHeight ?? 800); r.setLayout(narrow ? narrowLayout(saved, root.current?.clientHeight ?? 800) : saved); };
@@ -132,7 +138,7 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
     (async () => {
       try {
         const reg = toUiCoreRegistry(panels, REG);
-        const wsd = workspaceDef(activeWorkspace()); const loaded = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? (wsd ? withHeader(storedWorkspaceLayout(wsd.id) ?? wsInput(wsd), root.current?.clientHeight || 800) : auto.load()) ?? standard, registry: reg, standard });
+        const wsd = workspaceDef(activeWorkspace()); const loaded = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? (wsd ? withHeader(storedWorkspaceLayout(wsd.id) ?? wsInput(wsd), root.current?.clientHeight || 800) : auto.load()) ?? standard, registry: wsd ? wsRegistry(panels, wsd) : reg, standard });
         if (dead || !root.current) return;
         // A layout saved by a newer ui-core is shown as the standard one and never overwritten.
         tooNew = !!loaded.tooNew;
