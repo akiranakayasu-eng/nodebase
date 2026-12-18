@@ -36,8 +36,8 @@ const joint4: NodeTypeDef = {
   type: "actuator.joint4",
   inputs: () => ["e", "n", "w", "s"].map((k) => bun(k, Float32Array.of(0))),
   outputs: () => [bun("tipX"), bun("tipY")],
-  // maxMm: placeholder, no number in the sources yet (unconfirmed) / 仮の値（未確認）
-  params: [{ name: "maxMm", default: 10, min: 0, unit: "mm" }],
+  // maxMm: rough estimate from one video (11-20 mm, uncertainty +-30-50%), unconfirmed / 動画 1 本からの概算（未確認）
+  params: [{ name: "maxMm", default: 13, min: 0, unit: "mm" }],
   evaluate(c) {
     const xs = ["e", "n", "w", "s"].map((k) => asBundle(c.inputs[k]));
     const n = Math.max(...xs.map((x) => x.length));
