@@ -6,6 +6,7 @@ import { surfacePoints, surfaceKinds, type SurfaceKind } from "./surfaces";
 import { motionDrive, motionKinds, parseKeys, sampleTrack, type MotionKind } from "./motion";
 import { createSwarm, defaultUnitDef, type Swarm, type UnitDef } from "./unit";
 import { packChannels4 } from "./channels";
+import { packFrames, actuatorFrames } from "./dmx";
 import { legTip } from "./leg";
 import { gridPositions, rippleValue } from "./layout";
 import { trainPanel } from "./panels";
@@ -253,9 +254,25 @@ const ripple: NodeTypeDef = {
   },
 };
 
+const dmxNode: NodeTypeDef = {
+  type: "actuator.dmx",
+  inputs: () => [bun("drive", Float32Array.of(0))],
+  outputs: () => [bun("units"), bun("active")],
+  // Packs the drive (e, n, w, s per segment) into 5ch units and universes. Nothing leaves the app unless the Output panel is on and armed is 1; armed 0 writes zeros.
+  params: [{ name: "armed", default: 0, min: 0, max: 1 }, { name: "unitsPerUniverse", default: 102, min: 1, max: 102 }, { name: "firstUniverse", default: 1, min: 1, max: 63999 }, { name: "led", default: 0, min: 0, max: 1 }],
+  timeDependent: true,
+  evaluate(c) {
+    const d = asBundle(c.inputs.drive), armed = (c.params.armed as number) >= 0.5;
+    const frames = packFrames(d, { armed, unitsPerUniverse: c.params.unitsPerUniverse as number, firstUniverse: c.params.firstUniverse as number, led: c.params.led as number });
+    actuatorFrames.clear(); for (const [u, f] of frames) actuatorFrames.set(u, f);
+    let active = 0; if (armed) for (let i = 0; i + 3 < d.length; i += 4) if (Math.hypot(d[i] - d[i + 2], d[i + 1] - d[i + 3]) > 0.02) active++;
+    c.outputs.units = Float32Array.of(Math.floor(d.length / 4)); c.outputs.active = Float32Array.of(active);
+  },
+};
+
 export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
   name: "Soft actuator", description: "Actuator nodes, drivers and the bench / training panels.", requires: ["std"],
-  register(host: PluginHost) { [sma, joint, joint4, swarmNode, wave4, motionNode, trackNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); },
+  register(host: PluginHost) { [sma, joint, joint4, swarmNode, wave4, motionNode, trackNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); },
 };
