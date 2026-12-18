@@ -42,7 +42,7 @@ describe("stage scene", () => {
     // a person at the back wall (far) and a light beam in front of it, seen from the front: the beam is drawn after (over) the far person
     const s: StageScene = { room: defaultRoom(), lights: [{ id: "n", position: [0, 3, 2.5], pan: 0, tilt: 0 }], people: [{ x: 0, z: -3 }, { x: 0.3, z: 3 }], haze: 1 };
     const r = rec(); drawStageScene(r.ctx, s, { n: { intensity: 1, color: [1, 1, 1] } }, viewCamera("front", s.room, 400, 300));
-    const opaque = r.log.filter((e) => e.op === "fill" && e.fill === "#3b4252" && e.alpha === 1); expect(opaque.length).toBe(4); // body + head for each of the 2 people
+    const opaque = r.log.filter((e) => e.op === "fill" && e.fill === "#46506a" && e.alpha === 1); expect(opaque.length).toBe(4); // body + head for each of the 2 people
     const idx = (e: (typeof r.log)[number]) => r.log.indexOf(e); const white = r.log.findIndex((e) => e.fill === "rgb(255,255,255)" && e.alpha < 1);
     const bodies = opaque.filter((_, i) => i % 2 === 0); const sizes = bodies.map((b) => Math.max(...b.pts.map((p) => p[1])) - Math.min(...b.pts.map((p) => p[1])));
     const far = bodies[sizes.indexOf(Math.min(...sizes))], near = bodies[sizes.indexOf(Math.max(...sizes))];
@@ -54,5 +54,30 @@ describe("stage scene", () => {
     const def = createStagePanel({ scene: () => scene(), looks: () => on }); const stop = def.mount(host, {} as never) as () => void;
     const bar = host.kid.kids.find((k: any) => k.attrs["data-testid"] === "stage-view-bar"); expect(bar.kids.map((b: any) => b.textContent)).toEqual(["Home", "Top", "Front", "Side"]);
     const before = bar.kids.map((b: any) => b.style.width); bar.kids[1].onclick(); expect(bar.kids.map((b: any) => b.style.width)).toEqual(before); expect(bar.kids[1].attrs["aria-pressed"]).toBe("true"); stop();
+  });
+});
+
+import { contentPoints, pickLight } from "../src/index";
+describe("stage scene: framing, labels, selection", () => {
+  const big: StageScene = { room: { width: 24, depth: 30, height: 6 }, lights: [{ id: "a", position: [-1, 3, -1], tilt: 10, number: 1, name: "Front L" }, { id: "b", position: [1, 3, -1], tilt: 10, number: 2, name: "Front R" }, { id: "c", position: [0, 3, 1], number: 12.5, name: "Back" }], people: [{ x: 0, z: 0 }] };
+  it("the first picture frames the action, not a room much larger than it (the content fills at least half the width)", () => {
+    for (const v of ["home", "front", "side", "top"] as const) {
+      const pts = contentPoints(big), cam = viewCamera(v, big.room, 600, 400, pts), xs = pts.map((p) => project(p, cam)!.x);
+      const room = viewCamera(v, big.room, 600, 400), rx = contentPoints(big).map((p) => project(p, room)!.x);
+      expect(Math.max(...xs) - Math.min(...xs), v).toBeGreaterThan(300);
+      expect(Math.max(...xs) - Math.min(...xs), v).toBeGreaterThan(Math.max(...rx) - Math.min(...rx));
+    }
+  });
+  it("a click picks the nearest fixture within the radius, or nothing", () => {
+    const cam = viewCamera("front", big.room, 600, 400, contentPoints(big)), p = project(big.lights[1].position, cam)!;
+    expect(pickLight(big, cam, p.x + 4, p.y - 3)).toBe("b"); expect(pickLight(big, cam, p.x + 200, p.y + 100)).toBeNull();
+  });
+  it("number and name are written beside every fixture, the selected one gets a ring and a bold label", () => {
+    const texts: { t: string; font: string; style: string }[] = []; const { ctx, log } = rec(); (ctx as unknown as { fillText: (t: string) => void }).fillText = (t: string) => texts.push({ t, font: ctx.font ?? "", style: ctx.fillStyle });
+    drawStageScene(ctx, { ...big, selected: "b" }, {}, viewCamera("home", big.room, 600, 400, contentPoints(big)));
+    expect(texts.map((x) => x.t).sort()).toEqual(["1 Front L", "12.5 Back", "2 Front R"]); expect(texts.find((x) => x.t === "2 Front R")!.font).toContain("700"); expect(texts.find((x) => x.t === "1 Front L")!.font).not.toContain("700");
+    expect(log.some((l) => l.op === "stroke" && l.stroke === "#4aa3ff")).toBe(true);
+    texts.length = 0; drawStageScene(ctx, { ...big, labels: "none" }, {}, viewCamera("home", big.room, 600, 400)); expect(texts.length).toBe(0);
+    drawStageScene(ctx, { ...big, labels: "number" }, {}, viewCamera("home", big.room, 600, 400)); expect(texts.map((x) => x.t).sort()).toEqual(["1", "12.5", "2"]);
   });
 });

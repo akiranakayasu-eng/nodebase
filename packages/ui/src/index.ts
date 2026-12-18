@@ -37,6 +37,7 @@ export * from "./senseInputs";
 export * from "./senseBody";
 export * from "./BodyPanel";
 export * from "./NumberBox";
+export { registerStopHook, runStopHooks } from "./stopHooks";
 export * from "./bodyFeatures";
 export * from "./linkNodes";
 export * from "./SensePanel";
