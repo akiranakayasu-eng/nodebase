@@ -5,6 +5,7 @@ import { stdPlugin } from "../../packages/std/src";
 import { actuatorPlugin, actuatorJobs } from "../../packages/actuator/src";
 import { portColor } from "../../packages/ui/src/theme";
 import { testlabPlugin } from "../../packages/testlab/src";
+import { sensePlugin, bodyPlugin, bodyFeaturesPlugin, linkPlugin } from "../../packages/ui/src";
 import { registerModes } from "./modes";
 import { APP_ID } from "./ui-layout";
 
@@ -16,7 +17,9 @@ const sameColourPlugin: Plugin = {
   id: "app.same-colour", version: "1.0.0", name: "Same-colour wiring", description: "Only ports of the same signal colour can be connected.",
   register(host) { host.setTypeRule((a, b) => (portColor[a] ?? portColor.bundle) === (portColor[b] ?? portColor.bundle)); },
 };
-export const plugins: Plugin[] = [stdPlugin, actuatorPlugin, testlabPlugin, sameColourPlugin];
+// Show inputs: microphone / camera and depth / skeleton nodes, and the link nodes that turn them into gains (wired in extend()).
+// The Inputs panel is NOT registered yet: an unused panel kind makes a panel-kind menu (TIDY1). It needs a base place to live (asked of the base).
+export const plugins: Plugin[] = [stdPlugin, actuatorPlugin, testlabPlugin, sensePlugin, bodyPlugin, bodyFeaturesPlugin, linkPlugin, sameColourPlugin];
 export const jobIds: string[] = Object.keys(actuatorJobs);
 /** Training runs in a Web Worker so progress streams and Cancel terminates it. */
 export const spawnWorker = (): Worker => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
@@ -29,7 +32,9 @@ export function extend(graph: Graph): void {
   // Install / Show: a bunny of 1500 tentacles, one shared unit definition, a travelling wave (the Swarm panel reads node "swarm").
   const sw = { count: 1500, cols: 40, surface: 2 };
   n("swarm", "actuator.swarm", [520, 540], { ...sw, variation: 0.15, seed: 3 }); n("swarm.wave", "actuator.wave4", [260, 900], { ...sw, periodS: 4, wavelength: 0.6, angleDeg: 30 });
-  graph.edges.push({ from: ["swarm.wave", "drive"], to: ["swarm", "drive"] });
+  // Music: the loudness (smoothed, 0.3–1) scales the wave. With the microphone off it stays at 0.3, so the bunny still moves gently.
+  n("show.level", "sense.audio.level", [20, 960]); n("show.smooth", "link.smooth", [140, 960], { attack: 0.05, release: 0.4 }); n("show.gain", "link.map", [260, 960], { inLo: 0, inHi: 0.5, outLo: 0.3, outHi: 1 }); n("show.scale", "std.mul", [400, 900]);
+  graph.edges.push({ from: ["swarm.wave", "drive"], to: ["show.scale", "a"] }, { from: ["show.level", "level"], to: ["show.smooth", "in"] }, { from: ["show.smooth", "out"], to: ["show.gain", "in"] }, { from: ["show.gain", "out"], to: ["show.scale", "b"] }, { from: ["show.scale", "out"], to: ["swarm", "drive"] });
   // Unit: ONE tentacle with 3 segments and a travelling circle (the motion design of this unit type). Feed its drive to a swarm to repeat it.
   n("unit.motion", "actuator.motion", [260, 1020], { kind: 2, segments: 3, periodS: 4, lagS: 0.5, angleDeg: 0 }); n("unit", "actuator.swarm", [520, 1020], { count: 1, cols: 1, segments: 3, surface: 0 });
   graph.edges.push({ from: ["unit.motion", "drive"], to: ["unit", "drive"] });
