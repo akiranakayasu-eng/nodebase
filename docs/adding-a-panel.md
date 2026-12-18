@@ -1,0 +1,19 @@
+# 新しい種類のパネルを足す / Adding a panel kind
+
+[日本語](#日本語) | [English](#english)
+
+## 日本語
+1. **登録**: プラグインの `PanelDef`（`id` / `title` / `icon` / `minSize` / `slot: "own"` / `maxInstances: 1`）。React で書くなら `reactPanel(def, (api, instance) => <… />)`（`@nodebase/ui`）。各種類は 1 つまで、使用中は選べない（入れ替えなし、移動はタブのドラッグだけ）。
+2. **文言**: 英語が既定、`tr("日本語", "English")` で日英切替。UI の文字を直書きしない。
+3. **位置が動かない**: 値・状態・文言が変わっても他の部品の位置・幅が動かない。可変の数字は `MonoValue`（等幅・固定幅）、状態で文言が変わるボタンは `StatusButton` の `labels`（幅を確保）、メッセージ欄は `FieldRow` の `hintWidth`。押して出る一覧は重ねて表示。
+4. **部品**（すべて `@nodebase/ui`）: `FieldRow`（左ラベル・同じ行の右に部品）、`TextField`（Enter か外へ出たときに確定、`invalid` で赤枠、`mono`）、`ChoiceButton`（3 つ以上から選ぶ。一覧から選ぶまで値は変わらない）、`ToggleButton` / `StatusButton`（variant: default / toggle / danger / status。接続状態は `status`）、`ActionButton`、`SubTabs`（パネル内のタブ）。
+5. **色**: 色・寸法は `var(--nb-*)` のトークンだけ（`tools/check-tokens.sh` が検査）。アプリ名・アプリ固有の処理は基盤に入れない。
+6. **試験**: 見た目と操作は基盤側（`apps/shell/scripts/criteria.mjs`、部品のデモは `#subtabs-demo` / `#fields-demo`）、パネルの中身はアプリ側。
+
+## English
+1. **Register**: a plugin `PanelDef` (`id` / `title` / `icon` / `minSize` / `slot: "own"` / `maxInstances: 1`). In React use `reactPanel(def, (api, instance) => <… />)` from `@nodebase/ui`. One instance per kind; a kind in use cannot be chosen again (no swapping; moving is only by dragging the tab).
+2. **Text**: English by default, `tr("日本語", "English")` for the ja/en switch. No hard-coded UI strings.
+3. **Nothing moves**: values, states and labels never move or resize other parts. Changing numbers use `MonoValue` (monospaced, fixed width); buttons whose text changes use `StatusButton` `labels` (width reserved); message areas use `FieldRow` `hintWidth`. Lists that open are drawn over the UI.
+4. **Parts** (all from `@nodebase/ui`): `FieldRow` (label left, control right, one row), `TextField` (commits on Enter / blur, `invalid` = red frame, `mono`), `ChoiceButton` (one of three or more; the value changes only when picked in the list), `ToggleButton` / `StatusButton` (variants default / toggle / danger / status; connection state uses `status`), `ActionButton`, `SubTabs` (tabs inside a panel).
+5. **Colours**: only `var(--nb-*)` tokens (checked by `tools/check-tokens.sh`). No app names or app-specific logic in the base.
+6. **Tests**: look and interaction in the base (`apps/shell/scripts/criteria.mjs`; component demos at `#subtabs-demo` / `#fields-demo`); the panel's contents in the app.

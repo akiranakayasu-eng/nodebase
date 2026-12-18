@@ -1,5 +1,10 @@
 # Changelog
 
+## ui / app-kit 0.13.0 (2026-12-17) — additive
+- 日本語: 共通パネルを作るための標準部品を追加（Output パネル用）。`FieldRow`（左ラベル・同じ行の右に部品、ヒント欄は幅固定）、`TextField`（Enter か外へ出たときに確定、`invalid` で赤枠、`mono`、幅固定）、`MonoValue`（等幅・固定幅の数字）、`reactPanel`（React でパネルを書く）。手順書 `docs/adding-a-panel.md`（日英）。基準 FIELDS（デモ `#fields-demo`）。
+- English: Standard parts for building shared panels (for the Output panel): `FieldRow` (label left, control right on one row, fixed-width hint), `TextField` (commits on Enter / blur, `invalid` red frame, `mono`, fixed width), `MonoValue` (monospaced fixed-width numbers), `reactPanel` (write a panel in React). Guide `docs/adding-a-panel.md` (ja/en). Criterion FIELDS (demo `#fields-demo`).
+- 移行 / Migration: 不要 / none.
+
 ## ui / app-kit 0.12.1 (2026-12-17) — fix
 - 日本語: 見た目のそろえ直し（Bubble Display の指摘）。(1) `ToggleButton` を `StatusButton` の toggle と同じ見た目（暗い面＋細枠、ON は淡い色と点）に統一（明るい緑の塗りつぶしをやめた）。(2)(4) `ChoiceButton` は暗い面＋細い枠で、▾ は枠の内側に（区切り線をやめた。枠なしの規則から選択欄だけ除外）。(3) Header の枠は中身の高さに合わせて伸び縮みする（下の空き行が出ない。0.10.1 は伸びるだけだった）。Preferences の左リストの選択も塗りつぶしでなく淡い色＋左の線に。基準 HDRFIT。
 - English: Visual unification (Bubble Display feedback). (1) `ToggleButton` now looks like `StatusButton` toggle (dark face + thin frame, faint colour and a dot when ON; no more bright green fill). (2)(4) `ChoiceButton` is a dark face with a thin frame and its ▾ inside the frame (no divider; choice buttons are exempt from the frameless rule). (3) The Header strip follows its content height both ways (no empty row below; 0.10.1 only grew). The Preferences category list uses a faint tint and a left bar instead of a solid fill. Criterion HDRFIT.
@@ -109,3 +114,5 @@
 - 移行 / Migration: v0・v1 のファイルは読み込み時に自動で v2 になる / v0 and v1 files are upgraded automatically on load.
 
 - timeline-core 0.1.0: 共有の時間軸エンジン（コンポジション・トラック・キュー・Queue）を追加。docs/timeline-core-spec-v0.md / Added the shared timeline engine.
+
+- timeline-core 0.2.0: 時間ノード（sequence）・重ねクリップ（clip・anchor）・往復編集を追加。@nodebase/ui に TimelinePanel（表示・再生位置・キュー操作）を追加 / Added sequence, overlay clips with anchors, round-trip edits; added TimelinePanel to the UI package.

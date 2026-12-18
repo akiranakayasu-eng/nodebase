@@ -17,7 +17,8 @@ export * from "./headerActions";
 export * from "./autolayout";
 export * from "./nodeCatalog";
 export * from "./panelPrefs";
-export { ActionButton, ToggleButton, ChoiceButton, StatusButton, Fixed, type ChoiceOption, type StatusVariant } from "./Controls";
+export { ActionButton, ToggleButton, ChoiceButton, StatusButton, FieldRow, TextField, MonoValue, Fixed, type ChoiceOption, type StatusVariant } from "./Controls";
+export { reactPanel } from "./reactPanel";
 export { SubTabs, readSubTab, type SubTab, type SubTabsProps } from "./SubTabs";
 export * from "./pluginPrefs";
 export { HostInfoContext } from "./hostInfo";
@@ -25,3 +26,5 @@ export { AdjustMode, setAdjusting, useAdjusting, isAdjusting } from "./adjustMod
 export { PanelSettings, PANEL_SETTINGS_EVENT, type PanelSettingsRequest } from "./PanelSettings";
 export * from "./outputModel";
 export { OutputView, makeOutputPanel } from "./OutputPanel";
+export { TimelinePanel, type TimelinePanelProps } from "./TimelinePanel";
+export { timeToX, xToTime, zoomAt, rulerTicks, clock as timelineClock, fit as fitTimeline, type TimeView } from "./timelineGeometry";
