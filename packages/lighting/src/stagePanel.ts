@@ -108,7 +108,7 @@ export function createStagePanel(o: StagePanelOptions = {}): PanelDef {
         wrap.appendChild(bar);
       }
       const g = globalThis as unknown as { requestAnimationFrame?: Raf; cancelAnimationFrame?: (n: number) => void };
-      let handle = 0; let dead = false; let last: StageScene | null = null; let cam: import("./stage").Camera | null = null; let user: OrbitState | null = null; let dragMoved = false;
+      let handle = 0; let dead = false; let last: StageScene | null = null; let cam: import("./stage").Camera | null = null; let user: OrbitState | null = null; let dragMoved = false; let warned = false; let fit: { key: string; cam: import("./stage").Camera } | null = null;
       if (o.onSelect) {
         const cv = canvas as unknown as { addEventListener?(t: string, f: (e: { clientX: number; clientY: number }) => void): void; getBoundingClientRect?(): { left: number; top: number; width: number; height: number } };
         cv.addEventListener?.("click", (e) => { if (dragMoved) { dragMoved = false; return; } if (!last || !cam || !cv.getBoundingClientRect) return; const r = cv.getBoundingClientRect(); const k = r.width ? canvas.width / r.width : 1; o.onSelect!(pickLight(last, cam, (e.clientX - r.left) * k, (e.clientY - r.top) * k), api); });
@@ -136,16 +136,21 @@ export function createStagePanel(o: StagePanelOptions = {}): PanelDef {
       }
       const frame = () => {
         if (dead) return;
+        try {
         const w = Math.max(240, Math.floor(host.clientWidth ?? 320)), h = Math.max(200, Math.floor(host.clientHeight ?? 240));
-        if (canvas.width !== w) canvas.width = w; if (canvas.height !== h) canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          const base = o.scene ? o.scene(api) : sceneFromGraph(api); const looks = o.looks ? o.looks(api) : looksFromGraph(api);
-          const scene = o.selected ? { ...base, selected: o.selected(api) ?? null } : base; last = scene;
-          cam = viewCamera(view, scene.room, w, h, (o.framing ?? "content") === "content" ? contentPoints(scene) : undefined);
-          if (user) cam = { ...cam, yawDeg: user.yawDeg, pitchDeg: user.pitchDeg, distance: user.distance, target: user.target };
-          drawStageScene(ctx, scene, looks, cam);
-        }
+          if (canvas.width !== w) canvas.width = w; if (canvas.height !== h) canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            const base = o.scene ? o.scene(api) : sceneFromGraph(api); const looks = o.looks ? o.looks(api) : looksFromGraph(api);
+            const scene = o.selected ? { ...base, selected: o.selected(api) ?? null } : base; last = scene;
+            // The framing is worked out when the view is chosen, the fixtures come or go, or the picture is resized: not every frame, so a moving head never makes the picture zoom by itself.
+            const fkey = `${view}|${scene.room.width}x${scene.room.depth}x${scene.room.height}|${scene.lights.map((l) => l.id).join(",")}|${(scene.people ?? []).length}|${w}x${h}`;
+            if (!fit || fit.key !== fkey) fit = { key: fkey, cam: viewCamera(view, scene.room, w, h, (o.framing ?? "content") === "content" ? contentPoints(scene) : undefined) };
+            cam = fit.cam;
+            if (user) cam = { ...cam, yawDeg: user.yawDeg, pitchDeg: user.pitchDeg, distance: user.distance, target: user.target };
+            drawStageScene(ctx, scene, looks, cam);
+          }
+        } catch (e) { /* one bad frame (e.g. a scene callback that threw) must not stop the loop: report once and go on */ if (!warned) { warned = true; console.warn("stage frame failed", e); } }
         handle = g.requestAnimationFrame ? g.requestAnimationFrame(frame) : 0;
       };
       frame();

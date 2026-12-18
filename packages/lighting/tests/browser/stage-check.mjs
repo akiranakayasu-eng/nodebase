@@ -30,6 +30,8 @@ if (process.env.SHOT_DIR) { await p.locator("[data-testid=stage-view-front]").cl
   if (JSON.stringify(await btns(p)) !== JSON.stringify(bb0)) bad.push("カメラ操作でボタンの位置が動いた");
   await p.mouse.dblclick(cx, cy); await p.waitForTimeout(200); const back = await shot(); if (back !== home) bad.push("ダブルクリックで Home に戻らない");
   await p.mouse.move(cx, cy); await p.mouse.down(); await p.mouse.move(cx + 60, cy, { steps: 4 }); await p.mouse.up(); await p.locator("[data-testid=stage-view-home]").click(); await p.waitForTimeout(200); if ((await shot()) !== home) bad.push("Home ボタンで戻らない"); }
+// a scene callback that throws once must not stop the drawing for good
+{ await p.locator("[data-testid=stage-view-home]").click(); await p.waitForTimeout(200); const before = await px(p); await p.evaluate(() => { window.__throw = true; }); await p.waitForTimeout(300); await p.locator("[data-testid=stage-view-top]").click(); await p.waitForTimeout(300); const after = await px(p); if (after.sum === before.sum) bad.push("1 度の例外のあと描画が止まった"); await p.locator("[data-testid=stage-view-home]").click(); await p.waitForTimeout(200); }
 const hi = (await px(p)).sum; const p2 = await b.newPage({ viewport: { width: 700, height: 600 } }); await p2.goto(url + "#stage-demo-nohaze"); await p2.waitForSelector("[data-testid=stage-canvas]"); await p2.waitForTimeout(400); const lo = (await px(p2)).sum;
 if (!(hi > lo * 1.01)) bad.push(`ヘイズで光が濃くならない ${lo}→${hi}`);
 await b.close(); srv.close(); fs.rmSync(out, { recursive: true, force: true });
