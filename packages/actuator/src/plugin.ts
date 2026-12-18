@@ -12,6 +12,7 @@ import { gridPositions, rippleValue } from "./layout";
 import { trainPanel } from "./panels";
 import { benchPanel } from "./bench";
 import { swarmViewPanel } from "./swarmview";
+import { unitDesignPanel } from "./unitdesign";
 import { mlpForward, paramCount } from "./mlp";
 
 const asBundle = (v: unknown): Float32Array => (v instanceof Float32Array ? v : Float32Array.of((v as number) ?? 0));
@@ -59,14 +60,15 @@ const swarmNode: NodeTypeDef = {
   // One unit DEFINITION (segments, bend, thermal) shared by `count` tentacles on a grid: edit a parameter and every tentacle follows (state is kept unless the structure changes).
   // maxMm is an unconfirmed rough estimate / 曲げ量は未確認の概算
   params: [
-    { name: "count", default: 1000, min: 1, unit: "本" }, { name: "cols", default: 40, min: 1 }, { name: "segments", default: 1, min: 1 },
+    { name: "count", default: 1000, min: 1, unit: "本" }, { name: "cols", default: 40, min: 1 }, { name: "segments", default: 1, min: 1 }, { name: "segLenMm", default: 110, min: 1, unit: "mm" }, { name: "diaMm", default: 5, min: 0.5, unit: "mm" }, { name: "wireCount", default: 4, min: 2, max: 8 },
     { name: "maxMm", default: 13, min: 0, unit: "mm" }, { name: "tauOn", default: 1, min: 0.05, unit: "s" }, { name: "tauOff", default: 1, min: 0.05, unit: "s" },
     { name: "variation", default: 0, min: 0 }, { name: "seed", default: 1, min: 0 }, { name: "surface", default: 0, min: 0, max: 2 }, // 0 plane / 1 wave / 2 bunny
   ],
   timeDependent: true,
   evaluate(c) {
     const P = c.params as Record<string, number>, count = Math.max(1, Math.round(P.count)), cols = Math.max(1, Math.round(P.cols));
-    const def: UnitDef = { ...defaultUnitDef, segments: Math.max(1, Math.round(P.segments)), maxMm: P.maxMm, tauOn: P.tauOn, tauOff: P.tauOff };
+    const wc = Math.max(2, Math.min(8, Math.round(P.wireCount ?? 4)));
+    const def: UnitDef = { ...defaultUnitDef, segments: Math.max(1, Math.round(P.segments)), maxMm: P.maxMm, tauOn: P.tauOn, tauOff: P.tauOff, segLenMm: P.segLenMm ?? 110, diaMm: P.diaMm ?? 5, ...(wc === 4 ? {} : { wires: Array.from({ length: wc }, (_, k) => (360 * k) / wc) }) };
     const kind: SurfaceKind = surfaceKinds[Math.max(0, Math.min(2, Math.round(P.surface)))];
     const key = `${count}|${cols}|${P.variation}|${P.seed}|${kind}`;
     const st = c.state as { swarm?: Swarm; key?: string; pts?: ReturnType<typeof surfacePoints> };
@@ -274,5 +276,5 @@ export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
   name: "Soft actuator", description: "Actuator nodes, drivers and the bench / training panels.", requires: ["std"],
-  register(host: PluginHost) { [sma, joint, joint4, swarmNode, wave4, motionNode, trackNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); },
+  register(host: PluginHost) { [sma, joint, joint4, swarmNode, wave4, motionNode, trackNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(unitDesignPanel); },
 };

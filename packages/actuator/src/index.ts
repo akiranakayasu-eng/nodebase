@@ -18,3 +18,4 @@ export * from "./swarmview";
 export * from "./motion";
 export * from "./dmx";
 export * from "./unitgeom";
+export * from "./unitdesign";
