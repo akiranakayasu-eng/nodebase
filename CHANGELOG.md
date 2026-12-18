@@ -1,5 +1,10 @@
 # Changelog
 
+## output 0.2.0 / timeline-core 0.20.0 (2026-12-18) — breaking (small)
+- 日本語: (1) **packages/output がブラウザ向けビルド（Electron の renderer）から取り込めるようにした**。`sender.ts` から `node:dgram`・`node:crypto` をなくし、`createSender` は `socket` を必ず受け取る（無いと説明つきで例外）。実際の UDP は新しい `@nodebase/output/src/node`（`createNodeSender` / `createNodeSocket`、main 側だけで使う）に分けた。`createSacnTarget({ sender })` に renderer から main へ転送する送り手を差し込める。(2) **キューからタイムラインを呼ぶ**: `CueItem.call`（構成の id）と `linkCueListToTimeline`。(3) **マーカーで Go**: `goOnMarkers(list, events, "Go")`（名前が Go で始まるマーカーに着いたらキューリストが Go）。
+- English: (1) **packages/output can be imported from a browser build (an Electron renderer)**. `sender.ts` no longer imports `node:dgram` / `node:crypto`; `createSender` requires a `socket` (clear error otherwise). The real UDP lives in the new `@nodebase/output/src/node` (`createNodeSender` / `createNodeSocket`, main process only). `createSacnTarget({ sender })` takes a sender that forwards from the renderer to main. (2) **Cue calls timeline**: `CueItem.call` (a composition id) and `linkCueListToTimeline`. (3) **Marker → Go**: `goOnMarkers(list, events, "Go")`.
+- 移行 / Migration: Node で `createSender()` を引数なしで呼んでいたら `createNodeSender()`（`.../output/src/node`）に替える（lighting-app は替え済み）。`createSacnTarget()` は Node では `sender: createNodeSender()` を渡す。 / In Node, replace argument-less `createSender()` with `createNodeSender()`; pass `sender: createNodeSender()` to `createSacnTarget()`.
+
 ## ui 0.19.0 (2026-12-18) — additive
 - 日本語: **Workspace のモード別アクセント色** `WorkspaceDef.accent`。指定したモードでは、切替の選択中の塗り・タブの下線・窓の上端の細い線（固定・重ねて表示）がその色になる。指定の無いモードは今までの色で線も出ない。位置は動かない（基準 WSACCENT）。
 - English: **Per-mode accent colour for Workspaces** `WorkspaceDef.accent`. In a mode that sets it, the selected segment of the switch, tab underlines and a thin line at the window top (fixed overlay) use that colour. Modes without it keep the normal colour and draw no line. Nothing moves (criterion WSACCENT).
