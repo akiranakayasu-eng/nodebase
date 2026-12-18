@@ -79,3 +79,6 @@ const inputs = sensePanel();                     // the Inputs panel; register i
 
 ### Per-mode accent colour / モード別アクセント色
 `registerWorkspaces(appId, [{ id, ja, en, areas, accent: "#b04ae0" }])` — the mode's accent (switch selection, tab underlines, thin top line). Leave `accent` out to keep the normal colour. / `accent` を指定したモードだけ色が変わる。省略すると元の色。
+
+### Depth / skeleton input / 深度・骨格の入力
+`bodyPlugin` (nodes `sense.body.presence|center|joint|hands`) + `bodyPanel()` (address + Connect, or Load… a recording). `connectBody("ws://host:9101")` or `playBodyRecording(jsonlText)`; no sensor needed for tests. Joint index 0..31 = `BODY_JOINTS` (26 head, 8 hand_l, 15 hand_r; y points DOWN). / センサーが無いときは録画（1 行 1 コマの JSON）を読み込んで試験する。
