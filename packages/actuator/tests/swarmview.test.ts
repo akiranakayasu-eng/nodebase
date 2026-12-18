@@ -1,0 +1,29 @@
+import { describe, it, expect } from "vitest";
+import { surfacePoints } from "../src/surfaces";
+import { projectSwarm, tentacleEnds, VIEW_LEN, type SwarmData } from "../src/swarmview";
+const data = (kind: "plane" | "bunny", n: number, tx = 0, ty = 0): SwarmData => { const p = surfacePoints(kind, n, 20); return { ...p, tipX: new Float32Array(p.x.length).fill(tx), tipY: new Float32Array(p.x.length).fill(ty) }; };
+describe("swarm view", () => {
+  it("an unbent tentacle stands VIEW_LEN along its normal; a bent one is displaced sideways by tip/110*VIEW_LEN", () => {
+    const a = tentacleEnds(data("plane", 4), 0); expect(Math.abs(a[4] - a[1] - VIEW_LEN)).toBeLessThan(1e-6); expect(Math.abs(a[3] - a[0])).toBeLessThan(1e-6);
+    const b = tentacleEnds(data("plane", 4, 11, 0), 0); expect(Math.abs(Math.hypot(b[3] - a[3], b[5] - a[5]) - (11 / 110) * VIEW_LEN)).toBeLessThan(1e-6);
+  });
+  it("projects 3000 bunny tentacles inside the canvas and reports bend 0..1", () => {
+    const d = data("bunny", 3000, 6.5, 0), r = projectSwarm(d, { yaw: 0.6, pitch: 0.2, zoom: 1 }, 800, 600, 13);
+    expect(r.lines.length).toBe(3000 * 4); expect(Math.abs(r.bend[0] - 0.5)).toBeLessThan(1e-6);
+    for (let i = 0; i < r.lines.length; i++) { expect(Number.isFinite(r.lines[i])).toBe(true); }
+    let inside = 0; for (let i = 0; i < 3000; i++) if (r.lines[i * 4] > 0 && r.lines[i * 4] < 800 && r.lines[i * 4 + 1] > 0 && r.lines[i * 4 + 1] < 600) inside++; expect(inside).toBe(3000);
+  });
+});
+import { createEngine, Registry, type Graph } from "../../core/src";
+import { actuatorPlugin } from "../src";
+describe("wave4 -> swarm on the bunny", () => {
+  it("the wave makes tips move, all outputs line up for the view", () => {
+    const sw = { count: 1500, cols: 40, surface: 2 };
+    const g: Graph = { schemaVersion: 1, plugins: [], groups: [], assets: [], nodes: [{ id: "swarm", type: "actuator.swarm", pos: [0, 0], params: { ...sw, variation: 0.1 } }, { id: "w", type: "actuator.wave4", pos: [0, 1], params: { ...sw, periodS: 4, wavelength: 0.6, angleDeg: 30 } }], edges: [{ from: ["w", "drive"], to: ["swarm", "drive"] }] };
+    const reg = new Registry(); reg.use(actuatorPlugin);
+    const e = createEngine(g, reg, { dt: 1 / 44, seed: 1 }); for (let i = 0; i < 100; i++) e.tick();
+    const tx = e.output("swarm", "tipX") as Float32Array, pz = e.output("swarm", "posZ") as Float32Array, nx = e.output("swarm", "nx") as Float32Array;
+    expect(tx.length).toBe(1500); expect(pz.length).toBe(1500); expect(nx.length).toBe(1500);
+    expect(tx.some((v) => Math.abs(v) > 2)).toBe(true);
+  });
+});

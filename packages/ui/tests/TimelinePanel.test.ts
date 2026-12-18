@@ -12,7 +12,7 @@ const comp: Composition = {
 };
 const noop = () => {};
 const html = (time: number, playing = false, selected: string | null = null) => renderToStaticMarkup(createElement(TimelinePanel, { composition: comp, time, playing, onSeek: noop, onJumpToCue: noop, onTogglePlay: noop, selectedClip: selected }));
-const strip = (h: string) => h.replace(/data-testid="timeline-panel-playhead"[^>]*>/, "").replace(/<span data-testid="timeline-panel-clock"[^>]*>[^<]*<\/span>/, "").replace(/data-selected="1"/g, "").replace(/<span style="grid-area:1 \/ 1;white-space:nowrap">(Play|Pause)<\/span>/, "").replace(/ +/g, " ").replace(/ >/g, ">").replace(/(background|border):[^;"]*(;|")/g, "");
+const strip = (h: string) => h.replace(/data-testid="timeline-panel-playhead"[^>]*>/, "").replace(/<span data-testid="timeline-panel-clock"[^>]*>[^<]*<\/span>/, "").replace(/<span data-testid="timeline-panel-readout-[a-z]+"[^>]*>[^<]*<\/span>/g, "").replace(/<line [^>]*y2="24" stroke="var\(--nb-accent\)" stroke-width="2"><\/line>/, "").replace(/data-selected="1"/g, "").replace(/outline:[^;"]*(;|")/g, "").replace(/<span style="grid-area:1 \/ 1;white-space:nowrap">(Play|Pause)<\/span>/, "").replace(/ +/g, " ").replace(/ >/g, ">").replace(/(background|border):[^;"]*(;|")/g, "");
 
 describe("TimelinePanel", () => {
   const h = html(5);
@@ -29,5 +29,5 @@ describe("TimelinePanel", () => {
     expect(strip(html(0))).toEqual(strip(html(9.7, true, "b")));
   });
   it("the playhead follows time", () => { const x = (t: number) => Number(/playhead"[^>]*style="position:absolute;left:([0-9.-]+)px/.exec(html(t))![1]); expect(x(8)).toBeGreaterThan(x(2)); });
-  it("every row has a fixed height regardless of content", () => { expect(h.match(/height:22px/g)!.length).toBeGreaterThanOrEqual(6); });
+  it("every row has a fixed height regardless of content", () => { expect(h.match(/height:(28|52|24)px/g)!.length).toBeGreaterThanOrEqual(8); });
 });

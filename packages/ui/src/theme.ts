@@ -35,5 +35,5 @@ export const channelPalette = ["#3ddc97", "#4aa3ff", "#e0a030", "#c77dff", "#ff7
 /** Smallest size (px) a panel may be dragged to. One rule for every panel: wide enough that its labels and fields read in full. Apps pass these to the layout registry as `minSize`. */
 export const panelMin = { library: { w: 200, h: 120 }, canvas: { w: 320, h: 200 }, inspector: { w: 300, h: 120 }, scope: { w: 380, h: 150 }, header: { w: 240, h: 44 } } as const;
 /** Fixed row heights (px) of the timeline panel: they never depend on the data or the selection (rule STAB1). */
-export const timelineLayout = { row: 22, ruler: 22, cueRow: 20, labelW: 84 } as const;
+export const timelineLayout = { row: 28, ruler: 24, cueRow: 30, labelW: 132, trackH: 52, overview: 24 } as const;
 export const layoutPx = { narrow: 1200, fitV: 28, fitSide: 24, rowFold: 28, rowOpen: 220, colName: 70, colValue: 64, portHit: 22, connectRadius: 36, ghostW: 160, ghostH: 64 } as const;
