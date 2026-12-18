@@ -1,5 +1,12 @@
 # Changelog
 
+## ui 0.16.1 (2026-12-18) — fix
+- 日本語: HeatChart: 描いた列の色が後から変わらないようにした。各行は初めて見たときの色の範囲で一度だけ色を付けて保存し、範囲が広がっても新しい行にしか効かない（これまでは広がるたびに全列が塗り直されて跳んだ）。あわせて、列と行の対応の丸め（浮動小数点）で列が 1 本ずれて飛ぶ不具合を整数計算に直した。基準 HEATSTABLE（8 倍のピークが入っても、すでにある列は同じ色のまま左へずれるだけ）。
+- English: HeatChart: columns already drawn never change colour. Each row is coloured once, with the range of the moment it is first seen, and the colour is kept; a widened range only affects new rows (before, every column was repainted at each widening and jumped). Also fixed a floating-point rounding in the column-to-row mapping that made single columns flicker. Criterion HEATSTABLE (an 8x peak enters and the old columns only shift left, same colour).
+- 日本語: 画面の見回り（check.mjs）が、SubTabs の測り用の隠し行（aria-hidden・高さ 0）を「文字が切れている」と数えていたのを除き、見回りの全ページに 4 モードの切替バーを入れて 1440・1600・1920 でも確かめる。
+- English: The screen sweep (check.mjs) no longer counts SubTabs' hidden measuring row (aria-hidden, height 0) as clipped text, and every sweep page now has a four-mode switch bar so 1440 / 1600 / 1920 are covered.
+- 移行 / Migration: 不要（見た目のみ） / none (look only).
+
 ## ui / app-kit / timeline-core / lighting 0.16.0 (2026-12-18) — additive
 - 日本語: 照明アプリ向けの再生部品（アプリ名なし。Look の中身はアプリのプラグイン）。(1) timeline-core `CueListPlayer`: キューごとのフェード・遅れ・Follow（自動で次へ）、Go / Back / 移動、フェード途中の Go は今の値から、キューが触れないキーは保持（トラッキング）。(2) timeline-core `Chase`: BPM・タップテンポ（直近 4 区間、2 秒空くとやり直し）・1 拍あたりのステップ数・外からの拍で進む `beat()`・ステップ間のクロスフェード。(3) lighting `mixLayers`: 層の重ね合わせ（明るさは HTP・層の不透明度で縮める、色や向きは LTP・不透明度で下からなじませる）。(4) ui `cueListPanel`: キューリスト用の共通パネル（名前・Look 選択・フェード・遅れ・Follow、Go / Back / 追加 / 削除、スペースで Go、フェードの進み棒）。操作しても欄・ボタンの位置は動かない（基準 CUELIST）。
 - English: Playback parts for lighting apps (no app names; what a Look contains is the app's plugin). (1) timeline-core `CueListPlayer`: per-cue fade, delay and Follow (auto-go), Go / Back / jump; a Go in mid-fade starts from the current value; keys a cue does not mention are kept (tracking). (2) timeline-core `Chase`: BPM, tap tempo (last 4 intervals, restarts after a 2 s gap), steps per beat, `beat()` for external beats, crossfade between steps. (3) lighting `mixLayers`: stacking of layers (brightness HTP scaled by layer opacity; colour/position LTP blended from below by opacity). (4) ui `cueListPanel`: a shared cue list panel (name, Look choice, fade, delay, Follow; Go / Back / add / remove; space bar = Go; fade progress bar). Nothing moves when you operate it (criterion CUELIST).
