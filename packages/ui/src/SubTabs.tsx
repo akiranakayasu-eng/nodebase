@@ -27,7 +27,7 @@ const tabStyle = (sel: boolean, disabled?: boolean, look: Look = "tabs", idx = 0
   position: "relative", flex: "0 0 auto", boxSizing: "border-box", minHeight: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", border: 0, borderRadius: 0, background: "transparent",
   font: "inherit", fontSize: "var(--nb-font-section)", fontWeight: sel ? 600 : 400, color: sel ? "var(--nb-fg)" : "var(--nb-muted)", cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1,
   whiteSpace: "nowrap", display: "inline-flex", alignItems: "center",
-  ...(look === "segment" ? { boxShadow: idx > 0 ? "inset var(--nb-border-w) 0 0 var(--nb-line)" : "none", background: sel ? "color-mix(in srgb, var(--nb-fg) 16%, var(--nb-panel))" : "transparent" } : {}),
+  ...(look === "segment" ? { boxShadow: idx > 0 ? "inset var(--nb-border-w) 0 0 var(--nb-line)" : "none", background: sel ? "color-mix(in srgb, var(--nb-seg-accent, var(--nb-fg)) var(--nb-seg-mix, 16%), var(--nb-panel))" : "transparent" } : {}),
   ...(look === "pill" ? { borderRadius: "var(--nb-ctl-h)", background: sel ? "var(--nb-fg)" : "transparent", color: sel ? "var(--nb-panel)" : "var(--nb-muted)" } : {}),
 });
 const bar = (on: boolean, look: Look = "tabs"): React.CSSProperties => look !== "tabs" ? { display: "none" } : ({ position: "absolute", left: "var(--nb-space-1)", right: "var(--nb-space-1)", bottom: 0, height: "var(--nb-bar-h, 0.125rem)", borderRadius: "var(--nb-radius-sm) var(--nb-radius-sm) 0 0", background: on ? "var(--nb-accent)" : "transparent" });

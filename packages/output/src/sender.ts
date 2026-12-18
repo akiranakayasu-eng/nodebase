@@ -1,5 +1,3 @@
-import { createSocket } from "node:dgram";
-import { randomBytes } from "node:crypto";
 import { buildSacnPacket, buildSacnSync, sacnMulticastAddress, SACN_PORT } from "./sacn";
 import { buildArtDmx, ARTNET_PORT } from "./artnet";
 
@@ -25,8 +23,10 @@ export interface Sender {
 }
 
 export function createSender(opts: { socket?: UdpSocketLike; cid?: Uint8Array; sourceName?: string; priority?: number } = {}): Sender {
-  const socket: UdpSocketLike = opts.socket ?? (createSocket("udp4") as unknown as UdpSocketLike);
-  const cid = opts.cid ?? new Uint8Array(randomBytes(16));
+  // No Node import here, so this file can go into a browser build (an Electron renderer). The real UDP socket comes from the caller: `createNodeSender()` in "./node" (main process), or any `{ send }` object.
+  const socket = opts.socket;
+  if (!socket) throw new Error("createSender: pass a socket ({ send(msg, port, address) }). In Node use createNodeSender() from @nodebase/output/src/node; in a browser renderer, pass a socket that forwards to the main process.");
+  const cid = opts.cid ?? crypto.getRandomValues(new Uint8Array(16));
   const sacnSeq = new Map<number, number>();
   const artSeq = new Map<number, number>();
   const syncSeq = new Map<number, number>();

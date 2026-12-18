@@ -41,3 +41,19 @@ describe("Chase", () => {
     c.reset(); c.advance(0.125); expect(c.values()["f1.dim"]).toBe(0); c.advance(0.25); expect(c.values()["f1.dim"]).toBeCloseTo(0.5);
   });
 });
+
+import { linkCueListToTimeline, goOnMarkers } from "../src/cuelist";
+describe("cue list <-> timeline links", () => {
+  const cues = [{ id: "a", name: "A", ref: "x", fade: 0, call: "comp1" }, { id: "b", name: "B", ref: "x", fade: 0 }, { id: "c", name: "C", ref: "x", fade: 1, delay: 2, call: "comp2" }];
+  it("calls the timeline when a cue with a call starts (after its delay)", () => {
+    const l = new CueListPlayer(cues, () => ({})); const got: string[] = [];
+    linkCueListToTimeline(l, (id) => { got.push(id); return [{ type: "comp" }]; }, () => {});
+    l.go(); expect(got).toEqual(["comp1"]); l.go(); expect(got).toEqual(["comp1"]);
+    l.go(); expect(got).toEqual(["comp1"]); l.advance(1); expect(got).toEqual(["comp1"]); l.advance(1.5); expect(got).toEqual(["comp1", "comp2"]); l.advance(5); expect(got.length).toBe(2);
+  });
+  it("Go on a marker named Go...", () => {
+    const l = new CueListPlayer(cues, () => ({}));
+    expect(goOnMarkers(l, [{ type: "cue", what: "reached", name: "Go next" }, { type: "cue", what: "reached", name: "other" }, { type: "cue", what: "stopped", name: "Go" }])).toBe(1);
+    expect(l.index).toBe(0);
+  });
+});

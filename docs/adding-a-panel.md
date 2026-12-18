@@ -76,3 +76,6 @@ const inputs = sensePanel();                     // the Inputs panel; register i
 - Nothing starts by itself: the person switches an input on in the panel and the browser asks for permission. No sound or picture is stored or sent.
 - Outputs are 0..1 values read when the engine ticks (`timeDependent`). `sense.audio.beat` pulses on every beat; `bpm` is 0 until the tempo is known.
 - What the values drive (a box colour, a valve, a lamp) is the app's plugin: connect the node outputs in the graph.
+
+### Per-mode accent colour / モード別アクセント色
+`registerWorkspaces(appId, [{ id, ja, en, areas, accent: "#b04ae0" }])` — the mode's accent (switch selection, tab underlines, thin top line). Leave `accent` out to keep the normal colour. / `accent` を指定したモードだけ色が変わる。省略すると元の色。
