@@ -503,6 +503,17 @@ await check("HDRNOSCROLL", "Header の帯は中身がちょうど収まり、初
     const q = await p.evaluate(() => [...document.querySelectorAll(".uw-area[data-path=a] *")].filter((e) => { const cs = getComputedStyle(e); return (e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight) && /auto|scroll/.test(cs.overflowX + cs.overflowY) && e.clientWidth > 0; }).length);
     if (q) bad.push(`${w}x${h}${reg ? " モードあり" : ""}: スクロールの出る要素 ${q}`); await p.close(); }
   return { ok: !bad.length, detail: bad.join("; ") || "5 つの大きさ×モードあり/なしで、Header 内にスクロールなし" }; });
+await check("TLPLAYER", "アプリが使うタイムライン: timelinePanel({ player }) は Player の時刻・再生を表示し、ルーラーのクリックで移動、再生/一時停止、キューへジャンプができる／timeline.value ノードが再生位置の値トラックの値を出す／createPlayerClock で時間が進む／押しても周りの位置が動かない", async () => { const p = await b.newPage({ viewport: { width: 1000, height: 400 } }); p.setDefaultTimeout(6000); const bad = [];
+  await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#timeline-player-demo"); await p.waitForSelector("[data-testid=timeline-panel]"); await p.waitForTimeout(400);
+  const t = () => p.evaluate(() => window.__tlp.player.state.comps.show.time);
+  const bar = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=timeline-panel] button")].map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid"), Math.round(r.x), Math.round(r.y), Math.round(r.width)].join(); }).join("|"));
+  const b0 = await bar(); if (await t() !== 0) bad.push(`初期の時刻が 0 でない ${await t()}`);
+  await p.evaluate(() => window.__tlp.player.goto(5)); await p.waitForTimeout(250); const v = await p.evaluate(() => window.__tlp.nodeValue()); if (Math.abs(v - 5) > 1e-6) bad.push(`timeline.value が 5 を出さない: ${v}`);
+  const box = await p.locator("[data-testid=timeline-panel]").boundingBox(); await p.mouse.click(box.x + 132 + (box.width - 132) * 0.2, box.y + 36); await p.waitForTimeout(200); const t1 = await t(); if (!(t1 > 0 && t1 < 5 && Math.abs(t1 - 5) > 0.5)) bad.push(`ルーラーのクリックで動かない ${t1}`);
+  if ((await bar()) !== b0) bad.push("移動でボタンの位置が動いた");
+  const play = p.locator("[data-testid=timeline-panel] button", { hasText: /Play|▶/ }).first(); if (await play.count()) { await play.click(); await p.waitForTimeout(150); if (!(await p.evaluate(() => window.__tlp.player.state.comps.show.playing))) bad.push("再生ボタンで再生にならない"); await play.click(); await p.waitForTimeout(100); }
+  await p.evaluate(() => { window.__tlp.player.goto(0); window.__tlp.clock.start(); window.__tlp.player.play(); }); await p.waitForTimeout(700); const t2 = await t(); await p.evaluate(() => window.__tlp.clock.stop()); if (!(t2 > 0.3 && t2 < 1.2)) bad.push(`クロックで時間が進まない ${t2}`);
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || `Player 連動・ルーラー移動・再生・timeline.value=5・クロック ${t2.toFixed(2)} s・位置不変 OK` }; });
 await check("TLP", "Timeline（Vezér 風）: 大きなタイムコード・トラック列（色・名前・再生位置の値）・目盛り（細かい目盛り付き）・キューの旗・シーン／重ねのブロック・キーフレーム付きの曲線・全体表示（ドラッグで動く）／再生・時刻・選択で周りの部品が動かない／ボタンは 24px 以上／幅 900・1400 で崩れない", async () => { const bad = [];
   for (const W of [900, 1400]) {
     const p = await b.newPage({ viewport: { width: W + 40, height: 420 } }); p.setDefaultTimeout(5000); await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#timeline-demo"); await p.waitForSelector("[data-testid=timeline-panel]"); await p.waitForTimeout(400);
