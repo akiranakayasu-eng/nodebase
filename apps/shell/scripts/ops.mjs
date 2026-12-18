@@ -145,14 +145,15 @@ await guard("node-params", async () => {
   const rows = p.getByTestId("node-param"); const n0 = await rows.count(); if (n0 < 1) { fail("nodes should show their main parameters inside the node"); await p.close(); return; }
   const host = p.locator("[data-node]:has([data-testid=node-param])").first(); const id = await host.getAttribute("data-node");
   const b0 = await host.boundingBox(); const other = await p.locator("[data-node]").evaluateAll((els) => els.map((e) => [e.getAttribute("data-node"), Math.round(e.getBoundingClientRect().x), Math.round(e.getBoundingClientRect().y)].join()));
-  const input = host.getByTestId("node-param").first().locator("input").first(); const kind = await input.getAttribute("type");
-  if (kind === "number") { const v0 = await input.inputValue(); await input.fill(String(Number(v0) + 1)); await p.waitForTimeout(250); if ((await host.getByTestId("node-param").first().locator("input").first().inputValue()) === v0) fail("typing in a node's parameter field should change the value");
+  const row0 = host.getByTestId("node-param").first(); const nf = row0.getByTestId("number-field"); const kind = (await nf.count()) ? "number" : "other";
+  const val = async () => (await row0.getByTestId("number-field").textContent()).trim();
+  if (kind === "number") { const v0 = await val(); await nf.click(); await p.keyboard.press("Control+A"); await p.keyboard.type(String(Number(v0) + 1)); await p.keyboard.press("Enter"); await p.waitForTimeout(250); if ((await val()) === v0) fail("typing in a node's parameter field should change the value");
     const b1 = await host.boundingBox(); if (Math.abs(b1.x - b0.x) > 1 || Math.abs(b1.y - b0.y) > 1 || Math.abs(b1.height - b0.height) > 1) fail("editing a value inside a node moved or resized the node");
-    await p.mouse.click(2, 2); await keys(p, "ControlOrMeta+z"); await p.waitForTimeout(250); if ((await host.getByTestId("node-param").first().locator("input").first().inputValue()) !== v0) fail("undo should put the value inside the node back"); }
+    await p.mouse.click(2, 2); await keys(p, "ControlOrMeta+z"); await p.waitForTimeout(250); if ((await val()) !== v0) fail("undo should put the value inside the node back"); }
   if (kind === "number") { // drag the label left/right to change the value, as in the Inspector
-    const lab = host.getByTestId("node-param").first().getByTestId("scrub-label"); const inp = host.getByTestId("node-param").first().locator("input").first(); const w0 = Number(await inp.inputValue()); const lb = await lab.boundingBox();
+    const lab = row0.getByTestId("scrub-label"); const w0 = Number(await val()); const lb = await lab.boundingBox();
     await p.mouse.move(lb.x + 6, lb.y + lb.height / 2); await p.mouse.down(); await p.mouse.move(lb.x + 66, lb.y + lb.height / 2, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(250);
-    if (!(Number(await inp.inputValue()) > w0)) fail("dragging a parameter's label to the right inside a node should raise its value");
+    if (!(Number(await val()) > w0)) fail("dragging a parameter's label to the right inside a node should raise its value");
     const b2 = await host.boundingBox(); if (Math.abs(b2.x - b0.x) > 1 || Math.abs(b2.y - b0.y) > 1) fail("dragging a parameter label moved the node"); }
   const o2 = await p.locator("[data-node]").evaluateAll((els) => els.map((e) => [e.getAttribute("data-node"), Math.round(e.getBoundingClientRect().x), Math.round(e.getBoundingClientRect().y)].join())); if (o2.join("|") !== other.join("|")) fail("editing a value moved other nodes");
   await click(p, id); await p.waitForTimeout(250); const pin = p.locator("[data-testid^=pin-][aria-pressed=true]").first();
@@ -350,7 +351,7 @@ await guard("insert-on-line-and-reasons", async () => {
 await guard("right-click-menu", async () => {
   const p = await open(1440, 900); await loadTG(p); const n0 = await nodeCount(p);
   // right-click a node: common items; Duplicate adds a node; Mute is undoable
-  await p.locator("[data-node='a'] .nb-node, .nb-node[data-node='a']").first().click({ button: "right" });
+  await p.locator("[data-node='a'] .nb-node, .nb-node[data-node='a']").first().click({ button: "right", position: { x: 24, y: 8 } });
   await p.getByTestId("context-menu").waitFor({ timeout: 3000 }).catch(() => fail("right-click on a node opened no menu"));
   for (const id of ["copy", "duplicate", "mute", "group", "delete"]) if (!(await p.getByTestId(`ctx-${id}`).count())) fail(`node menu lacks ${id}`);
   await p.getByTestId("ctx-duplicate").click(); await p.waitForTimeout(150);
@@ -362,7 +363,7 @@ await guard("right-click-menu", async () => {
   await p.getByTestId("ctx-add").waitFor({ timeout: 3000 }).catch(() => fail("right-click on empty space opened no menu"));
   await p.keyboard.press("Escape"); await p.waitForTimeout(100); if (await p.getByTestId("context-menu").count()) fail("Esc did not close the menu");
   // right-click a node then Delete from the menu
-  await p.locator(".nb-node[data-node='a']").first().click({ button: "right" }); await p.getByTestId("ctx-delete").click(); await p.waitForTimeout(150);
+  await p.locator(".nb-node[data-node='a']").first().click({ button: "right", position: { x: 24, y: 8 } }); await p.getByTestId("ctx-delete").click(); await p.waitForTimeout(150);
   if (await nodeCount(p) !== n0 - 1) fail("menu Delete did not remove the node");
 });
 
@@ -370,8 +371,8 @@ await guard("align-and-distribute", async () => {
   const p = await open(1440, 900); await loadTG(p);
   const lefts = () => p.evaluate(() => [...document.querySelectorAll(".react-flow__node")].map((e) => Math.round(e.getBoundingClientRect().left)));
   const before = await lefts();
-  await p.locator(".nb-node[data-node='a']").first().click(); await keys(p, "ControlOrMeta+a");
-  await p.locator(".nb-node[data-node='a']").first().click({ button: "right" });
+  await p.locator(".nb-node[data-node='a']").first().click({ position: { x: 24, y: 8 } }); await keys(p, "ControlOrMeta+a");
+  await p.locator(".nb-node[data-node='a']").first().click({ button: "right", position: { x: 24, y: 8 } });
   await p.getByTestId("ctx-align-left").waitFor({ timeout: 3000 }).catch(() => fail("multi-select menu lacks Align left"));
   for (const id of ["align-top", "dist-h", "dist-v"]) if (!(await p.getByTestId(`ctx-${id}`).count())) fail(`multi-select menu lacks ${id}`);
   await p.getByTestId("ctx-align-left").click(); await p.waitForTimeout(250);
@@ -404,7 +405,7 @@ await guard("inspector-number-columns", async () => {
   let checked = 0;
   for (const id of ids) {
     await clickBody(p, id); await p.waitForTimeout(80);
-    const xs = await p.locator("[data-testid=number-field]").evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().width > 0).map((e) => Math.round(e.getBoundingClientRect().left)));
+    const xs = await p.locator("[data-testid=number-field]").evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().width > 0 && !e.closest(".react-flow__viewport")).map((e) => Math.round(e.getBoundingClientRect().left)));
     if (xs.length > 1 && new Set(xs).size > 1) fail(`number fields of ${id} are not in one column: ${xs.join(",")}`);
     checked += xs.length > 1 ? 1 : 0; if (checked >= 3) break;
   }
@@ -453,8 +454,8 @@ await guard("place-like-blender", async () => {
   await pickAdd(p);
   if (await nodeCount(p) !== n0) fail("the picked node must not be added until it is placed");
   if (!(await p.getByTestId("placing-ghost").count())) fail("the picked node should follow the pointer before it is placed");
-  await p.mouse.move(cv.x + cv.width / 2, cv.y + cv.height - 120, { steps: 5 }); await p.waitForTimeout(100);
-  await p.mouse.click(cv.x + cv.width / 2, cv.y + cv.height - 120); await p.waitForTimeout(250);
+  await p.mouse.move(cv.x + 90, cv.y + cv.height - 60, { steps: 5 }); await p.waitForTimeout(100);
+  await p.mouse.click(cv.x + 90, cv.y + cv.height - 60); await p.waitForTimeout(250);
   if (await nodeCount(p) !== n0 + 1) fail(`a click should place the picked node (${n0} → ${await nodeCount(p)})`);
   if (await view() !== v0) fail("adding a node must not change the zoom or position of the canvas");
   await keys(p, "ControlOrMeta+z"); await p.waitForTimeout(150);
@@ -463,7 +464,7 @@ await guard("place-like-blender", async () => {
   for (const cancel of ["Escape", "right"]) {
     await p.mouse.dblclick(cv.x + 40, cv.y + cv.height - 60); await p.getByRole("dialog").waitFor();
     await pickAdd(p);
-    if (cancel === "Escape") await p.keyboard.press("Escape"); else await p.mouse.click(cv.x + cv.width / 2, cv.y + cv.height - 120, { button: "right" });
+    if (cancel === "Escape") await p.keyboard.press("Escape"); else await p.mouse.click(cv.x + 90, cv.y + cv.height - 60, { button: "right" });
     await p.waitForTimeout(200);
     if (await nodeCount(p) !== n0) fail(`${cancel} should cancel the placing without adding a node`);
     if (await p.getByTestId("placing-ghost").count()) fail(`${cancel} should remove the node that follows the pointer`);
