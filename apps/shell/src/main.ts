@@ -38,16 +38,20 @@ ipcMain.handle("nb:open", async () => {
 // App-specific main-process code: `nodebaseAppMain` in package.json names a file (relative to the app folder) that exports `ioHandlers: Record<string, (payload) => void>`, one per IO adapter id the renderer sends to (`nodebaseIO.send(id, payload)`). The base only routes; it does not know what a handler does.
 type IOHandler = (payload: unknown) => void;
 let ioHandlers: Record<string, IOHandler> = {};
+// Main → renderer: the app's main-process file may also export `startMain({ push })`, called once after the window exists. `push(id, payload)` reaches the renderer's `nodebaseIO.on(id, cb)`. The base only routes the payload; it does not know what it means (e.g. an app's incoming network packets).
+type StartMain = (ctx: { push(id: string, payload: unknown): void }) => void;
+let startMain: StartMain | undefined;
+const push = (id: string, payload: unknown): void => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send("nb:io-in", id, payload); };
 function loadAppMain() {
   try {
     const built = path.join(__dirname, "app-main.cjs"); // build 時に NODEBASE_APP_MAIN を指定したとき
-    if (existsSync(built)) { ioHandlers = (createRequire(__filename)(built) as { ioHandlers?: Record<string, IOHandler> }).ioHandlers ?? {}; return; }
+    if (existsSync(built)) { { const m = createRequire(__filename)(built) as { ioHandlers?: Record<string, IOHandler>; startMain?: StartMain }; ioHandlers = m.ioHandlers ?? {}; startMain = m.startMain; } return; }
     const root = app.getAppPath(); const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as { nodebaseAppMain?: string };
     if (!pkg.nodebaseAppMain) return;
-    const mod = createRequire(__filename)(path.resolve(root, pkg.nodebaseAppMain)) as { ioHandlers?: Record<string, IOHandler> };
-    ioHandlers = mod.ioHandlers ?? {};
+    const mod = createRequire(__filename)(path.resolve(root, pkg.nodebaseAppMain)) as { ioHandlers?: Record<string, IOHandler>; startMain?: StartMain };
+    ioHandlers = mod.ioHandlers ?? {}; startMain = mod.startMain;
   } catch (e) { console.error("nodebase: could not load the app's main-process code:", e); }
 }
 ipcMain.on("nb:io", (_e, id: unknown, payload: unknown) => { if (typeof id !== "string") return; const h = Object.prototype.hasOwnProperty.call(ioHandlers, id) ? ioHandlers[id] : undefined; if (!h) return; try { h(payload); } catch (e) { console.error(`nodebase: IO handler ${id} failed:`, e); } });
-app.whenReady().then(() => { loadAppMain(); createWindow(); app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); });
+app.whenReady().then(() => { loadAppMain(); createWindow(); try { startMain?.({ push }); } catch (e) { console.error("nodebase: the app's startMain failed:", e); } app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); });
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
