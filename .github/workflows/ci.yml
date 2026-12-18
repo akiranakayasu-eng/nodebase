@@ -32,6 +32,7 @@ jobs:
       - run: node scripts/criteria.mjs   # 基準表の ID ごとの確認。✗ があれば CI を赤にする（STRICT）
         env: { CRITERIA_STRICT: "1" }
         working-directory: apps/shell
+      - run: node packages/lighting/tests/browser/stage-check.mjs   # 3D ステージ（配置の一覧形）: 光・色・視点ボタン・ヘイズ
       - run: node apps/actuator-app/demo/check.mjs
       - run: npm run build:shell:lighting   # 照明アプリがビルドできること（他の確認のあとに実行）
       - uses: actions/upload-artifact@v4
