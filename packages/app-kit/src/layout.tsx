@@ -132,7 +132,7 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
     (async () => {
       try {
         const reg = toUiCoreRegistry(panels, REG);
-        const wsd = workspaceDef(activeWorkspace()); const loaded = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? (wsd ? withHeader(storedWorkspaceLayout(wsd.id) ?? wsInput(wsd), root.current.clientHeight || 800) : auto.load()) ?? standard, registry: reg, standard });
+        const wsd = workspaceDef(activeWorkspace()); const loaded = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? (wsd ? withHeader(storedWorkspaceLayout(wsd.id) ?? wsInput(wsd), root.current?.clientHeight || 800) : auto.load()) ?? standard, registry: reg, standard });
         if (dead || !root.current) return;
         // A layout saved by a newer ui-core is shown as the standard one and never overwritten.
         tooNew = !!loaded.tooNew;
