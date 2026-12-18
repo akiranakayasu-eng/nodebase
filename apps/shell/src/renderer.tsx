@@ -7,6 +7,7 @@ import { createToolRegistry, type AssistantTransport, type Block } from "../../.
 import { CueListPlayer } from "../../../packages/timeline-core/src";
 import { HeatChart } from "../../../packages/ui/src/HeatChart";
 import { themes, tokens, colourAliases } from "../../../packages/ui/src/theme";
+import { ColorPicker } from "../../../packages/ui/src/ColorPicker";
 import { WorkspaceBar, registerWorkspaces, StatusButton as SB } from "../../../packages/ui/src";
 import { cueListPanel, assistantPanel, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
 // The shell is app-neutral: the app it embeds is chosen by package.json "nodebaseApp" (aliased to "@app" in vite.config.ts).
@@ -21,6 +22,13 @@ if (location.hash === "#subtabs-demo") {
   // Demo for HEATSTABLE: 100 channels, a 100-row window; the test pushes rows (window.__push) and reads the canvas.
   const rows: Float32Array[] = []; const Demo = () => { const [, bump] = useState(0); (window as unknown as { __push: (v: number) => void }).__push = (peak: number) => { const r = new Float32Array(100); for (let k = 0; k < 100; k++) r[k] = Math.abs(Math.sin(rows.length * 0.2 + k * 0.1)) * peak; rows.push(r); bump((x) => x + 1); };
     return <div className="nb-app" style={{ position: "relative", width: 400, height: 240, display: "flex" }}><HeatChart rows={rows} span={100} /></div>; };
+  createRoot(document.getElementById("root")!).render(<Demo />);
+} else if (location.hash === "#color-demo") {
+  // Demo for the COLOR criterion: a colour picker with a plugin row (a warm/cool shift) and the colour shown as text.
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  const Demo = () => { const [c, setC] = useState("#424852"); return <div className="nb-app" style={{ ...tstyle, colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif", width: 420, padding: 8 } as React.CSSProperties}>
+    <ColorPicker value={c} onChange={setC} paletteKey="demo" extensions={[{ id: "warm", ja: "暖色", en: "Warm", render: (_v, set) => <button data-testid="ext-warm" onClick={() => set("#ffb060")}>Warm</button> }]} />
+    <div data-testid="below">below</div><pre data-testid="cv">{c}</pre></div>; };
   createRoot(document.getElementById("root")!).render(<Demo />);
 } else if (location.hash.startsWith("#mode-looks")) {
   const th = location.hash.endsWith("light") ? "light" : "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);

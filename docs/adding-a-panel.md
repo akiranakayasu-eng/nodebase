@@ -52,3 +52,15 @@ const panel = cueListPanel({ player, looks: () => [{ id, name }], onChange: save
 ```
 - Keys are `"<fixture>.<attribute>"`; `dim`, `dimmer`, `intensity`, `master` are HTP, the rest LTP (pass your own `isHtp` to change).
 - A Look is the app's: the base only lists names and passes the ref back to `resolve`. Keep the cue list in the app's own field (`app.<appId>`).
+
+
+## Colour picker and palette / 色指定
+
+```tsx
+import { ColorPicker, colorPanel } from "../../packages/ui/src";
+<ColorPicker value={hex} onChange={setHex} paletteKey="my-app" />                  // embed (e.g. instead of R/G/B sliders)
+const panel = colorPanel({ get: () => state.color, set: (hex) => (state.color = hex), paletteKey: "my-app",
+  extensions: [{ id: "cct", ja: "色温度", en: "Temperature", render: (hex, set) => <MyTemperatureSlider value={hex} onChange={set} /> }] });  // or register it as a plugin panel
+```
+- Colours are `"#rrggbb"`. The custom palette (max 12) is kept in localStorage under `nodebase.palette.<paletteKey>`; pass `palette` and `onPalette` to keep it in the app's own saved data instead (`parsePalette` reads a saved list back safely).
+- Extra controls (colour temperature, gels, …) are plugin rows; the base draws one fixed-height row for each.
