@@ -22,6 +22,7 @@ import { Library } from "./Library";
 import { Scope, SCOPE_LEN, SCOPE_MAX_ROWS, SCOPE_MAX_CH, type ScopeExtra } from "./Scope";
 import { openFromFile, replaceGraph, saveToFile } from "./fileio";
 import { themes, tokens, colourAliases, type ThemeName } from "./theme";
+import { useWorkspaces } from "./workspaces";
 
 export interface AppProps {
   graph: Graph; registry: Registry; jobs?: Record<string, JobFn>;
@@ -207,7 +208,8 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   };
   useEffect(() => () => { mounted.current.forEach((m) => m.dispose()); mounted.current.clear(); }, [registry, host]);
   const panels = [...registry.panels.values()];
-  const style = Object.entries({ ...tokens, ...colourAliases, ...themes[theme] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  const wsNow = useWorkspaces(); const wsAccent = wsNow.list.find((d) => d.id === wsNow.active)?.accent;
+  const style = Object.entries({ ...tokens, ...colourAliases, ...themes[theme], ...(wsAccent ? { "--uw-accent": wsAccent, "--nb-seg-accent": wsAccent, "--nb-seg-mix": "34%" } : {}) }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
   // Right column tabs: Inspector (selected node) / Debug (state and outputs) / one tab per plugin panel (Training, Bench, Self-test, ...). The choice is remembered.
   const sidePanels = panels.filter((p) => p.slot === "side" || p.slot === "bottom" || (p.slot === "own" && !layout));
   const ownPanels = layout ? panels.filter((p) => p.slot === "own") : [];
@@ -268,6 +270,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   return (
     <HostInfoContext.Provider value={{ registry, graph }}>
     <div className="nb-app" style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif", fontSize: "var(--nb-font-body)" } as React.CSSProperties}>
+    {wsAccent && <div data-testid="ws-accent-line" aria-hidden="true" style={{ position: "fixed", top: 0, left: 0, right: 0, height: "0.1875rem", background: "var(--uw-accent)", pointerEvents: "none", zIndex: 1000 }} />}
       <PanelSettings />
       <AdjustMode />
       <style>{ADJUST_STYLE}</style>

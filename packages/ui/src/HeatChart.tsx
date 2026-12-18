@@ -23,6 +23,7 @@ export function HeatChart({ rows, span }: { rows: Float32Array[]; span: number }
   const cv = useRef<HTMLCanvasElement>(null); const box = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<{ ch: number; t: number; v: number } | null>(null);
   const full = Math.max(2, span); const shown = rows.slice(-full); const R = shown.length, C = shown[0]?.length ?? 0; // the window is `full` rows long and fixed: rows that have not arrived yet are blank on the left (drawn right-aligned), so the picture never stretches while the buffer fills
+  const rowCache = useRef<{ map: WeakMap<Float32Array, Uint8Array>; C: number; Hh: number }>({ map: new WeakMap(), C: -1, Hh: -1 });
   const info = useRef<HeatRange>({ lo: 0, hi: 1, flat: true, C: -1, R: 0 });
   useEffect(() => {
     const c = cv.current; if (!c || !R || !C) return;
@@ -31,12 +32,20 @@ export function HeatChart({ rows, span }: { rows: Float32Array[]; span: number }
     const rr = robustRange(sample, 0, sample.length - 1, 0.01, 0.99, 0) ?? [0, 1]; const flat = !(rr[1] > rr[0] + 1e-12); let lo = flat ? rr[0] - 0.5 : rr[0], hi = flat ? rr[0] + 0.5 : rr[1]; // a flat signal shows as mid-colour
     // The colour range is held: it only widens (with a margin, so it is rare) and is never recomputed from the rows now in the window, which
     // would recolour columns already drawn each time a peak enters or leaves. It restarts when the signal changes (channel count) or the history restarts.
-    const hold = info.current; holdRange(hold, rr as [number, number], flat, lo, hi, C, R); lo = hold.lo; hi = hold.hi;
+    const hold = info.current; const cache = rowCache.current;
+    // Each row is coloured once, when it is first seen, with the range of that moment, and keeps that colour: a later widening of the range only colours rows that arrive afterwards,
+    // so what is already drawn never changes. The cache restarts with the signal (channel count, height), a restart of the history or a first, flat range.
+    if (cache.C !== C || cache.Hh !== Hh || R < hold.R || hold.flat) { cache.map = new WeakMap(); cache.C = C; cache.Hh = Hh; }
+    holdRange(hold, rr as [number, number], flat, lo, hi, C, R); lo = hold.lo; hi = hold.hi;
+    const colour = (row: Float32Array): Uint8Array => { let col = cache.map.get(row); if (col) return col; col = new Uint8Array(Hh * 3);
+      for (let y = 0; y < Hh; y++) { const k0 = Math.floor((y / Hh) * C), k1 = Math.max(k0 + 1, Math.floor(((y + 1) / Hh) * C)); let sum = 0, n = 0; for (let k = k0; k < k1; k++) { const v = row[k]; if (Number.isFinite(v)) { sum += v; n++; } }
+        const [cr, cg, cb] = ramp(n ? (sum / n - lo) / (hi - lo) : 0); col[y * 3] = cr; col[y * 3 + 1] = cg; col[y * 3 + 2] = cb; }
+      cache.map.set(row, col); return col; };
+    const cols = shown.map(colour);
     const g = c.getContext("2d"); if (!g) return; const img = g.createImageData(W, Hh);
-    for (let x = 0; x < W; x++) { const e1 = Math.floor(((x + 1) / W) * full) - off; if (e1 <= 0) continue; const r0 = Math.max(0, Math.floor((x / W) * full) - off), r1 = Math.max(r0 + 1, e1);
-      for (let y = 0; y < Hh; y++) { const k0 = Math.floor((y / Hh) * C), k1 = Math.max(k0 + 1, Math.floor(((y + 1) / Hh) * C)); let s = 0, n = 0;
-        for (let r = r0; r < r1; r++) { const row = shown[r]; for (let k = k0; k < k1; k++) { const v = row[k]; if (Number.isFinite(v)) { s += v; n++; } } }
-        const [cr, cg, cb] = ramp(n ? (s / n - lo) / (hi - lo) : 0); const o = ((Hh - 1 - y) * W + x) * 4; img.data[o] = cr; img.data[o + 1] = cg; img.data[o + 2] = cb; img.data[o + 3] = 255; } }
+    for (let x = 0; x < W; x++) { const e1 = Math.floor(((x + 1) * full) / W + 1e-9) - off; if (e1 <= 0) continue; const r0 = Math.max(0, Math.floor((x * full) / W + 1e-9) - off), r1 = Math.max(r0 + 1, e1);
+      for (let y = 0; y < Hh; y++) { let sr = 0, sg = 0, sb = 0, n = 0; for (let r = r0; r < r1 && r < R; r++) { const col = cols[r]; sr += col[y * 3]; sg += col[y * 3 + 1]; sb += col[y * 3 + 2]; n++; }
+        const o = ((Hh - 1 - y) * W + x) * 4; img.data[o] = n ? sr / n : 0; img.data[o + 1] = n ? sg / n : 0; img.data[o + 2] = n ? sb / n : 0; img.data[o + 3] = 255; } }
     g.putImageData(img, 0, 0);
   });
   const move = (e: React.PointerEvent) => { const r = box.current!.getBoundingClientRect(); const fx = (e.clientX - r.left) / r.width, fy = 1 - (e.clientY - r.top) / r.height; if (fx < 0 || fx > 1 || fy < 0 || fy > 1 || !R) return setHover(null); const ri = Math.min(R - 1, Math.floor(fx * R)), ch = Math.min(C - 1, Math.floor(fy * C)); setHover({ ch, t: (ri - (R - 1)) / TICK_HZ, v: shown[ri][ch] }); };
