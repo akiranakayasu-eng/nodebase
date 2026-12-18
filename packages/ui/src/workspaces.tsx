@@ -17,8 +17,20 @@ export interface WorkspaceDef {
   without?: string[];
   /** Accent colour of this mode (a CSS colour). The mode switch underline, tab underlines and a thin line at the window top use it. Leave out to keep the app's normal accent (the thin line is then not drawn). */
   accent?: string;
+  /** Panel kinds that belong to this mode only (e.g. an input panel of a show mode). Other modes do not offer them in the panel-kind menu; a tab already placed stays. Several modes may name the same kind. */
+  panels?: string[];
 }
 export const WORKSPACE_EVENT = "nodebase:workspace";
+/** Sent after registerWorkspaces so the layout host refreshes which kinds each mode offers. */
+export const WORKSPACES_REGISTERED_EVENT = "nodebase:workspaces-registered";
+
+/** ui-core `poll` expression that offers `kind` only in the modes whose `panels` name it; null when no mode claims it. `norm` maps a panel id to its kind id. */
+export function modeKindPoll(kind: string, list: WorkspaceDef[], norm: (id: string) => string = (x) => x): unknown | null {
+  const ids = list.filter((d) => (d.panels ?? []).some((p) => norm(p) === kind)).map((d) => d.id);
+  if (!ids.length) return null;
+  const eqs = ids.map((id) => ({ eq: ["workspace", id] }));
+  return eqs.length === 1 ? eqs[0] : { any: eqs };
+}
 
 interface Persist { active: string; layouts: Record<string, unknown> }
 let appKey = "default", defs: WorkspaceDef[] = [], st: Persist = { active: "", layouts: {} }, ver = 0;
@@ -34,6 +46,7 @@ export function registerWorkspaces(appId: string, list: WorkspaceDef[], opts: { 
   try { const raw = store()?.getItem(`nodebase.workspaces.${appKey}`); if (raw) { const s = JSON.parse(raw); if (s && typeof s === "object") loaded = { active: String(s.active ?? ""), layouts: s.layouts && typeof s.layouts === "object" ? s.layouts : {} }; } } catch { /* unreadable: start fresh */ }
   st = { active: defs.some((d) => d.id === loaded.active) ? loaded.active : (opts.initial && defs.some((d) => d.id === opts.initial) ? opts.initial : defs[0]?.id ?? ""), layouts: Object.fromEntries(Object.entries(loaded.layouts).filter(([k]) => defs.some((d) => d.id === k))) };
   emit();
+  try { window.dispatchEvent(new Event(WORKSPACES_REGISTERED_EVENT)); } catch { /* no window */ }
 }
 export const getWorkspaces = (): WorkspaceDef[] => defs;
 export const activeWorkspace = (): string => st.active;
