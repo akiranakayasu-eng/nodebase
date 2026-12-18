@@ -30,3 +30,4 @@ export { OutputView, makeOutputPanel } from "./OutputPanel";
 export { TimelinePanel, type TimelinePanelProps } from "./TimelinePanel";
 export { timeToX, xToTime, zoomAt, rulerTicks, clock as timelineClock, fit as fitTimeline, type TimeView } from "./timelineGeometry";
 export * from "./workspaces";
+export * from "./CueListPanel";

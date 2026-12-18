@@ -11,3 +11,4 @@ export { project, floorHit, drawStage, defaultCamera } from "./stage";
 export type { Camera, StageFixture, Ctx2D, Vec3 } from "./stage";
 export { stagePanel, collectFixtures } from "./stagePanel";
 export { addGdtf } from "./library";
+export * from "./layers";
