@@ -13,7 +13,19 @@ export type DemoAction =
   | { ui: "key"; keys: string }
   | { ui: "drag"; testid: string; to: { testid: string } | { dx: number; dy: number } };
 /** What must hold after the action (checked by CI). */
-export interface DemoExpect { tool: string; args?: Record<string, unknown>; equals: unknown }
+export interface DemoExpect {
+  tool: string; args?: Record<string, unknown>;
+  /** Where the value is in the tool's result, as a dotted path (e.g. "box.colour.0" or "items[2].v"). Without it the whole result is compared. */
+  path?: string;
+  equals: unknown;
+}
+/** Read `path` ("a.b[2].c" or "a.b.2.c") out of a tool result; undefined when it is not there. */
+export function pickPath(value: unknown, path?: string): unknown {
+  if (!path) return value;
+  let cur: unknown = value;
+  for (const k of path.replace(/\[(\d+)\]/g, ".$1").split(".").filter(Boolean)) { if (cur === null || typeof cur !== "object") return undefined; cur = (cur as Record<string, unknown>)[k]; }
+  return cur;
+}
 /** Wait for a time, or for a number of simulation frames (frames give the same picture every run). */
 export type DemoWait = { ms: number } | { frames: number };
 export interface DemoStep {

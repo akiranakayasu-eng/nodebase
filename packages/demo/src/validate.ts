@@ -71,7 +71,7 @@ export function validateScenario(input: unknown, ctx: ValidateContext = {}): Dem
         else bad(`${sp}.do`, "action", 'needs { tool } or { ui: "click" | "type" | "key" | "drag" }');
         if (tid && forbid.has(tid) && st.mode !== "point") bad(`${sp}.target`, "forbidden", `"${tid}" is on the forbid list: only mode "point" may aim at it`);
       }
-      if (st.expect !== undefined) { const e = st.expect; if (!isObj(e)) bad(`${sp}.expect`, "type", "must be an object"); else { tool(e.tool, `${sp}.expect.tool`); if (!("equals" in e)) bad(`${sp}.expect.equals`, "type", "needs the value that must hold"); } }
+      if (st.expect !== undefined) { const e = st.expect; if (!isObj(e)) bad(`${sp}.expect`, "type", "must be an object"); else { tool(e.tool, `${sp}.expect.tool`); if (e.path !== undefined && (!str(e.path) || !/^[A-Za-z0-9_.\[\]-]+$/.test(e.path))) bad(`${sp}.expect.path`, "path", "path must look like a.b[2].c"); if (!("equals" in e)) bad(`${sp}.expect.equals`, "type", "needs the value that must hold"); } }
     });
   });
   return out;

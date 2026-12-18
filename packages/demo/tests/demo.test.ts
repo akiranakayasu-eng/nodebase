@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateScenario, validateScenarioText, planDepth, shownSteps, synthValue, DEMO_SCHEMA, type DemoScenario, type SynthDef } from "../src";
+import { validateScenario, validateScenarioText, planDepth, shownSteps, synthValue, pickPath, DEMO_SCHEMA, type DemoScenario, type SynthDef } from "../src";
 
 const bi = (t: string) => ({ en: t, ja: t });
 const ok = (): DemoScenario => ({ schema: DEMO_SCHEMA, id: "grasp-cup", title: bi("Grasp"), project: "sample:cup", forbid: [{ testid: "connect-toggle" }], chapters: [
@@ -30,6 +30,13 @@ describe("validateScenario", () => {
     const c = validateScenario(s).map((i) => i.path); expect(c).toEqual(expect.arrayContaining(["chapters[0].steps[0].hold", "inputs.beat.bpm", "inputs.x.points"])); expect(c.some((p) => p.startsWith("inputs.v"))).toBe(false);
   });
   it("reports JSON syntax errors and non-objects", () => { expect(validateScenarioText("{").issues[0].code).toBe("json"); expect(validateScenarioText(JSON.stringify(ok())).scenario?.id).toBe("grasp-cup"); expect(codes(null)).toEqual(["type"]); });
+});
+describe("expect.path", () => {
+  it("picks a value out of a tool result and validates the path", () => {
+    expect(pickPath({ box: { colour: [1, 2, 3] }, items: [{ v: 5 }] }, "box.colour[1]")).toBe(2); expect(pickPath({ items: [{ v: 5 }] }, "items.0.v")).toBe(5); expect(pickPath({ a: 1 }, "b.c")).toBeUndefined(); expect(pickPath(7)).toBe(7);
+    const s = ok(); s.chapters[0].steps[1].expect = { tool: "hand.get", path: "a b", equals: 1 }; expect(codes(s)).toContain("path");
+    const t = ok(); t.chapters[0].steps[1].expect = { tool: "hand.get", path: "box.colour[0]", equals: 1 }; expect(codes(t)).toEqual([]);
+  });
 });
 describe("planDepth", () => {
   it("shows steps up to the depth; deeper steps that act are applied silently, those that only show are skipped", () => {
