@@ -1,0 +1,78 @@
+import type { PanelApi, PanelDef } from "../../core/src";
+
+// 数千本の見える化（Install／Show）。根元から先端まで 1 本の線で描く。ドラッグで回し、ホイールで拡大。
+// Shows thousands of tentacles as one line each (root to tip). Drag to turn, wheel to zoom. Reads the outputs of an `actuator.swarm` node.
+export interface ViewState { yaw: number; pitch: number; zoom: number }
+export interface SwarmData { x: Float32Array; y: Float32Array; z: Float32Array; nx: Float32Array; ny: Float32Array; nz: Float32Array; tipX: Float32Array; tipY: Float32Array }
+
+/** Visual tentacle length in surface units, and the real length it stands for (mm). */
+export const VIEW_LEN = 0.05, REAL_LEN_MM = 110;
+
+/** Root and tip of tentacle i in surface units. The tip is bent along the two tangent directions by tipX/tipY (mm). */
+export function tentacleEnds(d: SwarmData, i: number): [number, number, number, number, number, number] {
+  const nx = d.nx[i], ny = d.ny[i], nz = d.nz[i];
+  // tangent basis from the normal (any stable perpendicular)
+  const ax = Math.abs(ny) < 0.9 ? 0 : 1, ay = Math.abs(ny) < 0.9 ? 1 : 0;
+  let t1x = ay * nz - 0 * ny, t1y = 0 * nx - ax * nz, t1z = ax * ny - ay * nx; const l = Math.hypot(t1x, t1y, t1z) || 1; t1x /= l; t1y /= l; t1z /= l;
+  const t2x = ny * t1z - nz * t1y, t2y = nz * t1x - nx * t1z, t2z = nx * t1y - ny * t1x;
+  const bx = (d.tipX[i] / REAL_LEN_MM) * VIEW_LEN, by = (d.tipY[i] / REAL_LEN_MM) * VIEW_LEN;
+  return [d.x[i], d.y[i], d.z[i], d.x[i] + nx * VIEW_LEN + t1x * bx + t2x * by, d.y[i] + ny * VIEW_LEN + t1y * bx + t2y * by, d.z[i] + nz * VIEW_LEN + t1z * bx + t2z * by];
+}
+
+/** Project every tentacle to the screen. Returns [x0,y0,x1,y1, ...] in pixels and the bend (0..1) of each. */
+export function projectSwarm(d: SwarmData, v: ViewState, w: number, h: number, maxMm = 13): { lines: Float32Array; bend: Float32Array } {
+  const n = d.x.length, lines = new Float32Array(n * 4), bend = new Float32Array(n);
+  const cy = Math.cos(v.yaw), sy = Math.sin(v.yaw), cp = Math.cos(v.pitch), sp = Math.sin(v.pitch), s = Math.min(w, h) * 0.8 * v.zoom;
+  const pr = (x: number, y: number, z: number, o: number) => {
+    const x1 = x * cy + z * sy, z1 = -x * sy + z * cy, y1 = (y - 0.4) * cp - z1 * sp; // centre the model, tilt by pitch
+    lines[o] = w / 2 + x1 * s; lines[o + 1] = h / 2 - y1 * s;
+  };
+  for (let i = 0; i < n; i++) { const e = tentacleEnds(d, i); pr(e[0], e[1], e[2], i * 4); pr(e[3], e[4], e[5], i * 4 + 2); bend[i] = Math.min(1, Math.hypot(d.tipX[i], d.tipY[i]) / Math.max(maxMm, 1e-6)); }
+  return { lines, bend };
+}
+
+const get = (api: PanelApi, node: string, port: string): Float32Array => (api.getOutput(node, port) as Float32Array | undefined) ?? new Float32Array(0);
+export function readSwarm(api: PanelApi, node: string): SwarmData | null {
+  const d: SwarmData = { x: get(api, node, "posX"), y: get(api, node, "posY"), z: get(api, node, "posZ"), nx: get(api, node, "nx"), ny: get(api, node, "ny"), nz: get(api, node, "nz"), tipX: get(api, node, "tipX"), tipY: get(api, node, "tipY") };
+  return d.x.length && d.tipX.length === d.x.length && d.nx.length === d.x.length ? d : null;
+}
+
+interface Ctx2D { clearRect(x: number, y: number, w: number, h: number): void; beginPath(): void; moveTo(x: number, y: number): void; lineTo(x: number, y: number): void; stroke(): void; strokeStyle: string; lineWidth: number; fillText(t: string, x: number, y: number): void; font: string; fillStyle: string }
+interface CanvasEl { width: number; height: number; style: { width: string; height: string; display: string }; getContext(k: "2d"): Ctx2D | null; addEventListener(t: string, f: (e: never) => void, o?: unknown): void; getBoundingClientRect(): { width: number; height: number } }
+interface Host { ownerDocument: { createElement(tag: string): unknown }; appendChild(c: unknown): unknown; getBoundingClientRect(): { width: number; height: number } }
+
+export const swarmViewPanel: PanelDef = {
+  id: "actuator.view",
+  title: "Swarm",
+  icon: "▦",
+  slot: "own",
+  minSize: { w: 240, h: 200 },
+  maxInstances: 1,
+  mount(container, api) {
+    const host = container as unknown as Host;
+    const cv = host.ownerDocument.createElement("canvas") as CanvasEl; cv.style.display = "block"; host.appendChild(cv);
+    const v: ViewState = { yaw: 0.6, pitch: 0.25, zoom: 1 };
+    let drag: { x: number; y: number } | null = null, nodeId = "swarm", pending = false;
+    cv.addEventListener("pointerdown", ((e: { clientX: number; clientY: number }) => { drag = { x: e.clientX, y: e.clientY }; }) as never);
+    cv.addEventListener("pointermove", ((e: { clientX: number; clientY: number }) => { if (!drag) return; v.yaw += (e.clientX - drag.x) * 0.01; v.pitch = Math.max(-1.2, Math.min(1.2, v.pitch + (e.clientY - drag.y) * 0.01)); drag = { x: e.clientX, y: e.clientY }; draw(); }) as never);
+    cv.addEventListener("pointerup", (() => { drag = null; }) as never);
+    cv.addEventListener("wheel", ((e: { deltaY: number; preventDefault(): void }) => { e.preventDefault(); v.zoom = Math.max(0.3, Math.min(6, v.zoom * Math.exp(-e.deltaY * 0.001))); draw(); }) as never, { passive: false });
+    function draw() {
+      const r = host.getBoundingClientRect(), w = Math.max(100, Math.floor(r.width)), h = Math.max(100, Math.floor(r.height));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = `${w}px`; cv.style.height = `${h}px`; }
+      const g = cv.getContext("2d"); if (!g) return; g.clearRect(0, 0, w, h);
+      const d = readSwarm(api, nodeId); if (!d) { g.fillStyle = "#888"; g.font = "12px sans-serif"; g.fillText("— actuator.swarm (id: swarm)", 12, 20); return; }
+      const { lines, bend } = projectSwarm(d, v, w, h);
+      g.lineWidth = 1;
+      for (let b = 0; b < 4; b++) { // 4 colour steps by bend, so the canvas state is changed only 4 times
+        g.strokeStyle = `hsl(${210 - b * 55},75%,${60 - b * 4}%)`; g.beginPath();
+        for (let i = 0; i < bend.length; i++) if (Math.min(3, Math.floor(bend[i] * 4)) === b) { g.moveTo(lines[i * 4], lines[i * 4 + 1]); g.lineTo(lines[i * 4 + 2], lines[i * 4 + 3]); }
+        g.stroke();
+      }
+      g.fillStyle = "#888"; g.font = "11px sans-serif"; g.fillText(`${bend.length}`, 8, h - 8);
+    }
+    const off = api.on((e) => { if (e.type === "graphChanged" && !pending) { pending = true; (globalThis as unknown as { requestAnimationFrame(f: () => void): void }).requestAnimationFrame(() => { pending = false; draw(); }); } });
+    draw();
+    return () => off();
+  },
+};
