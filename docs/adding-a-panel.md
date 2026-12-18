@@ -33,6 +33,7 @@ registerWorkspaces("my-app", [
 
 - `areas` lists panel kinds per region (`main`, `left`, `right`, `top`, `bottom`; optional `*Ratio`); or give a ui-core `layout` JSON. Plugin panels use their own id. The Header is always added on top.
 - The Header shows a switch when two or more modes are registered. The arrangement the user makes in a mode is remembered for that mode; "Reset layout" resets the current mode only.
+- `without: ["canvas"]` on a mode lets that mode leave out a panel the app normally requires.
 - A plugin that cannot import the package can call `window.nodebaseWorkspaces.register(appId, defs)`.
 - Header version text: pass `headerNote` / `headerNoteChars` to `makeLayout` (monospaced, fixed width; nothing moves when it changes).
 
