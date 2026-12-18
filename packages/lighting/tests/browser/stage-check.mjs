@@ -19,7 +19,18 @@ if (process.env.SHOT_DIR) { await p.locator("[data-testid=stage-view-front]").cl
   await p.mouse.click(cb.x + 8, cb.y + cb.height - 8); await p.waitForTimeout(200); if ((await p.evaluate(() => window.__sel)) !== null) bad.push("何もない所を押しても選択が外れない"); void before;
   const fr = await p.evaluate(() => { const c = document.querySelector("[data-testid=stage-canvas]"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; for (let i = 0; i < d.length; i += 4) { const k = i / 4, x = k % c.width, y = Math.floor(k / c.width); if (d[i] + d[i + 1] + d[i + 2] > 120 && (d[i] > 150 || d[i + 1] > 150 || d[i + 2] > 150)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } } return [x1 - x0, y1 - y0, c.width, c.height]; });
   if (fr[0] < fr[2] * 0.4) bad.push(`最初の絵で灯体まわりが小さい（幅 ${fr[0]} / ${fr[2]}）`); }
+// camera control: drag orbits (down to looking up from below), wheel zooms, Shift-drag pans, double-click goes Home; the buttons never move
+{ await p.locator("[data-testid=stage-view-home]").click(); await p.waitForTimeout(200); const cb = await p.locator("[data-testid=stage-canvas]").boundingBox(); const cx = cb.x + cb.width / 2, cy = cb.y + cb.height * 0.5; const shot = () => p.evaluate(() => { const c = document.querySelector("[data-testid=stage-canvas]"); const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 4 * 7) h = (h * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7) | 0; return h; });
+  const bb0 = await btns(p), home = await shot();
+  await p.mouse.move(cx, cy); await p.mouse.down(); await p.mouse.move(cx + 120, cy + 10, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(150); const dragged = await shot(); if (dragged === home) bad.push("ドラッグしても絵が変わらない");
+  if ((await p.evaluate(() => window.__sel)) !== null) bad.push("ドラッグが灯体の選択になった");
+  await p.mouse.move(cx, cy); await p.mouse.down(); await p.mouse.move(cx, cy - 240, { steps: 10 }); await p.mouse.up(); await p.waitForTimeout(150); const under = await shot(); if (under === dragged) bad.push("上へドラッグ（下から見上げる）で絵が変わらない");
+  await p.mouse.move(cx, cy); await p.mouse.wheel(0, -400); await p.waitForTimeout(150); const zoomed = await shot(); if (zoomed === under) bad.push("ホイールで絵が変わらない");
+  await p.keyboard.down("Shift"); await p.mouse.move(cx, cy); await p.mouse.down(); await p.mouse.move(cx + 80, cy + 40, { steps: 6 }); await p.mouse.up(); await p.keyboard.up("Shift"); await p.waitForTimeout(150); const panned = await shot(); if (panned === zoomed) bad.push("Shift ドラッグで絵が変わらない");
+  if (JSON.stringify(await btns(p)) !== JSON.stringify(bb0)) bad.push("カメラ操作でボタンの位置が動いた");
+  await p.mouse.dblclick(cx, cy); await p.waitForTimeout(200); const back = await shot(); if (back !== home) bad.push("ダブルクリックで Home に戻らない");
+  await p.mouse.move(cx, cy); await p.mouse.down(); await p.mouse.move(cx + 60, cy, { steps: 4 }); await p.mouse.up(); await p.locator("[data-testid=stage-view-home]").click(); await p.waitForTimeout(200); if ((await shot()) !== home) bad.push("Home ボタンで戻らない"); }
 const hi = (await px(p)).sum; const p2 = await b.newPage({ viewport: { width: 700, height: 600 } }); await p2.goto(url + "#stage-demo-nohaze"); await p2.waitForSelector("[data-testid=stage-canvas]"); await p2.waitForTimeout(400); const lo = (await px(p2)).sum;
 if (!(hi > lo * 1.01)) bad.push(`ヘイズで光が濃くならない ${lo}→${hi}`);
 await b.close(); srv.close(); fs.rmSync(out, { recursive: true, force: true });
-if (bad.length) { console.log("✗ STAGE3D", bad.join("; ")); process.exit(1); } console.log(`✓ STAGE3D 灯 3・色 3・視点 ${names.join(" ")}・ボタン不動・ヘイズ ${lo}→${hi}`);
+if (bad.length) { console.log("✗ STAGE3D", bad.join("; ")); process.exit(1); } console.log(`✓ STAGE3D 灯 3・色 3・視点 ${names.join(" ")}・カメラ操作（回転・見上げ・ズーム・移動・Home）・ボタン不動・ヘイズ ${lo}→${hi}`);

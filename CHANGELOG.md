@@ -1,5 +1,9 @@
 # Changelog
 
+## lighting 0.5.0 (2026-12-19) — additive (stage camera control)
+- 日本語: **`createStagePanel` にカメラ操作**（miseru の 3D 操作の不満）。ドラッグで回転（下から見上げるところまで）、ホイール/ピンチでズーム、Shift ドラッグ・中ボタン・右ボタン・2 本指で移動、ダブルクリックで Home。ビューのボタンを押すと固定視点に戻る。ドラッグは灯体の選択（クリック）にならない。`orbit: false` で無効。ボタンの位置は動かない。試験 STAGE3D に回転・見上げ・ズーム・移動・Home を追加（画素が変わることを確認）。
+- English: **Camera control in `createStagePanel`** (miseru's 3D complaint). Drag = orbit (down to looking up from below), wheel / pinch = zoom, Shift-drag / middle / right button / two fingers = pan, double-click = Home. A view button returns to its fixed view. A drag is not a click-select. `orbit: false` turns it off. The buttons never move. STAGE3D now checks orbit, from-below, zoom, pan and Home by pixel change.
+- 移行 / Migration: 不要（加算）。/ none.
 ## ui 0.27.0 (2026-12-18) — additive (SliderNumber)
 - 日本語: **`SliderNumber`**: スライダー＋数値欄＋↺（既定値に戻す）を 1 行にした部品（Bubble Display の依頼）。スライダーと数値欄は同じ値を編集し、スライダーは余った幅、数値欄と↺は固定サイズなので、値を変えても周りが動かない。`defaultValue` で↺とダブルクリックのリセットが付く。試験 SLIDERNUM。
 - English: **`SliderNumber`**: a slider, a number box and the ↺ reset in one row (requested by Bubble Display). Both edit the same value; the slider takes the free width, the box and ↺ have fixed sizes, so nothing around moves when the value changes. `defaultValue` gives ↺ and double-click reset. Test SLIDERNUM.
