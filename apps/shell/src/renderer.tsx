@@ -5,6 +5,7 @@ import { useState } from "react";
 import { createHistory } from "../../../packages/core/src";
 import { createToolRegistry, type AssistantTransport, type Block } from "../../../packages/assistant/src";
 import { OutputView, createOutputController, registerStopHook, runStopHooks } from "../../../packages/ui/src";
+import { createDemoRunner, DEMO_SCHEMA } from "../../../packages/demo/src";
 import { CueListPlayer, Player, createPlayerClock, timelineValuePlugin, type Composition } from "../../../packages/timeline-core/src";
 import { TimelinePanel } from "../../../packages/ui/src";
 import { HeatChart } from "../../../packages/ui/src/HeatChart";
@@ -13,7 +14,7 @@ import { themes, tokens, colourAliases } from "../../../packages/ui/src/theme";
 import { sensePanel, senseNodeTypes, senseState, bodyPanel, bodyNodeTypes, bodyState } from "../../../packages/ui/src";
 import { ColorPicker } from "../../../packages/ui/src/ColorPicker";
 import { WorkspaceBar, registerWorkspaces, StatusButton as SB } from "../../../packages/ui/src";
-import { timelinePanel, cueListPanel, assistantPanel, SliderNumber, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
+import { DemoOverlay, createDomDemoHost, timelinePanel, cueListPanel, assistantPanel, SliderNumber, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
 // The shell is app-neutral: the app it embeds is chosen by package.json "nodebaseApp" (aliased to "@app" in vite.config.ts).
 import * as app from "@app";
 
@@ -22,6 +23,25 @@ if (location.hash === "#subtabs-demo") {
   const T = [{ id: "controls", ja: "操作", en: "Controls" }, { id: "stage", ja: "ステージ", en: "Stage" }, { id: "layout", ja: "配置", en: "Layout" }, { id: "show", ja: "ショー", en: "Show" }, { id: "scenes", ja: "シーン", en: "Scenes" }, { id: "safety", ja: "安全", en: "Safety" }];
   document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
   createRoot(document.getElementById("root")!).render(<div className="nb-app" style={{ padding: 8 }}><div data-testid="demo-box" style={{ width: 600 }}><SubTabs tabs={T} storageKey="demo-subtab" ariaLabel="demo" /><div data-testid="demo-neighbour" style={{ marginTop: 4 }}>below</div></div></div>);
+} else if (location.hash === "#demo-run") {
+  // Demo for the DEMOOVERLAY criterion: a small page, a scenario, the runner and the overlay.
+  document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  const state = { n: 0 }; const bi = (t: string) => ({ en: t, ja: `日本語 ${t}` });
+  const host = createDomDemoHost({ frameMs: 0,
+    async callTool(id, args) { if (id === "inc") { state.n += Number(args.by ?? 1); return { ok: true }; } if (id === "get") return { ok: true, result: { n: state.n } }; return { ok: false, reason: "unknown tool " + id }; },
+    async snapshot() { return state.n; }, async restore(t) { state.n = t as number; render(); } });
+  const scenario = { schema: DEMO_SCHEMA, id: "page", title: bi("page"), chapters: [
+    { id: "one", title: bi("one"), steps: [
+      { id: "s1", depth: 1, say: bi("This is the counter."), target: { testid: "demo-count" }, hold: 700 },
+      { id: "s2", depth: 2, say: bi("Press plus."), target: { testid: "demo-plus" }, do: { ui: "click" as const, testid: "demo-plus" }, expect: { tool: "get", path: "n", equals: 1 }, hold: 50 },
+      { id: "s3", depth: 3, say: bi("Add five by the tool."), note: bi("Provisional values"), do: { tool: "inc", args: { by: 5 } }, wait: { frames: 2 }, expect: { tool: "get", path: "n", equals: 6 }, hold: 50 } ] },
+    { id: "two", title: bi("two"), steps: [{ id: "s4", depth: 1, say: bi("Never pressed."), mode: "point" as const, target: { testid: "demo-guard" }, hold: 50 }] } ] };
+  const runner = createDemoRunner(scenario as never, host, { depth: 2 }); (window as unknown as { __demo: unknown }).__demo = { runner, state };
+  const root = createRoot(document.getElementById("root")!);
+  const render = () => root.render(<div className="nb-app" style={{ ...tstyle, colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)", minHeight: "100vh", padding: 16 }}><div data-testid="demo-page" style={{ display: "flex", gap: 12, alignItems: "center" }}>
+    <span data-testid="demo-count" style={{ display: "inline-block", width: "4rem", fontVariantNumeric: "tabular-nums" }}>{state.n}</span><button data-testid="demo-plus" onClick={() => { state.n++; render(); }}>+</button><button data-testid="demo-guard" onClick={() => { (window as unknown as { __guard: number }).__guard = ((window as unknown as { __guard?: number }).__guard ?? 0) + 1; }}>Connect</button><span data-testid="demo-after">after</span></div><DemoOverlay runner={runner} /></div>);
+  render(); runner.subscribe(() => render()); setInterval(render, 100);
 } else if (location.hash === "#numbox-demo") {
   // Demo for the NUMRESET criterion: number boxes with a default value, in a row with neighbours that must not move.
   document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
