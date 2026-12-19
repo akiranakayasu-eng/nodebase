@@ -8,7 +8,17 @@ const filters = [{ name: "nodebase", extensions: ["nodebase.json", "json"] }];
 
 function createWindow() {
   const win = new BrowserWindow({ width: 1280, height: 800, title: "nodebase", backgroundColor: "#0d0f11", webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "preload.cjs") } });
+  // Packaged: no reload / developer-tools keys even before the menu is set (Cmd/Ctrl+R, Cmd/Ctrl+Shift+R, F5, Cmd+Alt+I, Ctrl+Shift+I, F12).
+  if (app.isPackaged) win.webContents.on("before-input-event", (e, i) => { const k = i.key.toLowerCase(), mod = i.control || i.meta; if (i.type === "keyDown" && ((mod && k === "r") || k === "f5" || k === "f12" || (mod && i.alt && k === "i") || (mod && i.shift && k === "i"))) e.preventDefault(); });
   void win.loadFile(path.join(__dirname, "renderer", "index.html"));
+}
+// View menu: zoom and full screen only. Reload and the developer tools (Cmd+R etc.) exist in an unpackaged (development) run only:
+// in a packaged app Cmd+R would rebuild the window with no confirmation and wipe the live state (cue position, manual layers) and stop output (Opus check N2, 12/19).
+function viewMenu(): Electron.MenuItemConstructorOptions {
+  const dev = !app.isPackaged;
+  const items: Electron.MenuItemConstructorOptions[] = [{ role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }, { type: "separator" }, { role: "togglefullscreen" }];
+  if (dev) items.unshift({ role: "reload" }, { role: "forceReload" }, { role: "toggleDevTools" }, { type: "separator" });
+  return { label: "View", submenu: items };
 }
 // The OS title bar follows the in-app theme (dark by default).
 nativeTheme.themeSource = "dark";
@@ -18,7 +28,7 @@ ipcMain.on("nb:build", (e, b: { rev?: unknown; core?: unknown; name?: unknown })
   const label = `nodebase ${rev} · ui-core ${core}`; const dirty = rev.endsWith("+") || rev === "dev";
   const tpl: Electron.MenuItemConstructorOptions[] = [
     ...(process.platform === "darwin" ? [{ role: "appMenu" } as Electron.MenuItemConstructorOptions] : []),
-    { label: "File", submenu: [{ label: "Preferences…", click: () => BrowserWindow.getFocusedWindow()?.webContents.send("nb:prefs") }, { type: "separator" }, { role: "close" }] }, { role: "editMenu" }, { role: "viewMenu" },
+    { label: "File", submenu: [{ label: "Preferences…", click: () => BrowserWindow.getFocusedWindow()?.webContents.send("nb:prefs") }, { type: "separator" }, { role: "close" }] }, { role: "editMenu" }, viewMenu(),
     { label: "Window", submenu: [{ role: "minimize" }, { role: "zoom" }, { type: "separator" }, { label: dirty ? `${label}  (uncommitted)` : label, toolTip: "Click to copy", click: () => clipboard.writeText(label) }, { type: "separator" }, { role: "close" }] },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(tpl));
