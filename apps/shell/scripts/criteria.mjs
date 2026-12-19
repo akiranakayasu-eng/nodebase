@@ -520,6 +520,16 @@ await check("DEMOOVERLAY", "自動デモ: シナリオが実際に画面を操�
   await p.evaluate(() => { window.__demo.runner.stop(); window.__demo.state.n = 0; }); await p.waitForTimeout(100); await p.locator("[data-testid=demo-play]").click(); await p.waitForFunction(() => window.__demo.runner.state.status === "ended", null, { timeout: 15000 }); const shown = await p.evaluate(() => window.__demo.runner.state.shown); if (shown !== 4) bad.push(`深さ 3 で 4 手順にならない ${shown}`);
   await p.locator("[data-testid=demo-back]").click(); await p.waitForTimeout(400); const bk = await p.evaluate(() => window.__demo.runner.state); if (bk.status !== "paused" || bk.step !== 3) bad.push(`戻るで一つ前に戻らない ${bk.status} ${bk.step}`);
   await p.keyboard.press("Escape"); await p.waitForTimeout(100); await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "再生・枠・字幕・クリック・道具・期待・指すだけ・深さ・言語・戻る・位置不変 OK" }; });
+await check("APPDEMO", "アプリのデモの正式な口: アプリが installAppDemo(config) を呼ぶだけで、#demo で操作バーつきの自動デモが始まり、実際に画面を操作して最後まで再生される／window.__demoCheck が CI 用に返る／device の道具は呼ばれない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 600 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#app-demo"); await p.waitForSelector("[data-testid=ad-count]"); await p.waitForTimeout(500);
+  if (await p.getByTestId("demo-bar").count()) bad.push("デモを始める前から操作バーが出ている");
+  if (!(await p.evaluate(() => !!window.__demoCheck && window.__demoCheck.scenarios.length === 1 && typeof window.__demoCheck.scenarios[0].show === "function"))) bad.push("window.__demoCheck が無い");
+  await p.evaluate(() => window.__nbDemo.start("counter", { depth: 3 })); await p.waitForSelector("[data-testid=demo-bar]"); await p.waitForFunction(() => window.__appdemo.count() === 5, null, { timeout: 8000 }).catch(() => bad.push("デモが画面を操作して最後まで進まない（count=" + "?" + "）"));
+  if ((await p.evaluate(() => window.__appdemo.sends())) !== 0) bad.push("device の道具が呼ばれた");
+  if ((await p.evaluate(() => window.__demoCheck.deviceCalls())) !== 0) bad.push("deviceCalls が 0 でない");
+  await p.getByTestId("demo-stop").click(); await p.waitForTimeout(200); if (await p.getByTestId("demo-bar").count()) bad.push("✕ で操作バーが消えない");
+  await p.evaluate(() => { location.hash = "#demo=counter"; }); await p.waitForSelector("[data-testid=demo-bar]", { timeout: 5000 }).catch(() => bad.push("#demo=<id> で始まらない"));
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "installAppDemo で操作バー・自動再生・__demoCheck・device 0 OK" }; });
 await check("TLPLAYER", "アプリが使うタイムライン: timelinePanel({ player }) は Player の時刻・再生を表示し、ルーラーのクリックで移動、再生/一時停止、キューへジャンプができる／timeline.value ノードが再生位置の値トラックの値を出す／createPlayerClock で時間が進む／押しても周りの位置が動かない", async () => { const p = await b.newPage({ viewport: { width: 1000, height: 400 } }); p.setDefaultTimeout(6000); const bad = [];
   await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#timeline-player-demo"); await p.waitForSelector("[data-testid=timeline-panel]"); await p.waitForTimeout(400);
   const t = () => p.evaluate(() => window.__tlp.player.state.comps.show.time);
