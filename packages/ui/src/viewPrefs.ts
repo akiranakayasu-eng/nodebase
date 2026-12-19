@@ -4,16 +4,17 @@ import { useSyncExternalStore } from "react";
 
 export type CtlSize = "s" | "m" | "l";
 export const CTL_PX: Record<CtlSize, number> = { s: 20, m: 24, l: 30 };
-export interface ViewPrefs { minimap: boolean; grid: boolean; gridSize: number; snap: boolean; ctl: CtlSize; /** UI size in percent (80–140; 100 = as designed). */ scale: number; /** Shrink the UI a little when the window is narrow (down to 85 %), like a Blender resolution scale that follows the window. */ autoFit: boolean }
+export interface ViewPrefs { /** Show only the nodes within this many hops of the selection (0 = off, show all). Follows the selection; nothing selected = show all. */ focus: number; minimap: boolean; grid: boolean; gridSize: number; snap: boolean; ctl: CtlSize; /** UI size in percent (80–140; 100 = as designed). */ scale: number; /** Shrink the UI a little when the window is narrow (down to 85 %), like a Blender resolution scale that follows the window. */ autoFit: boolean }
 export const SCALE_MIN = 80, SCALE_MAX = 140;
 export const GRID_SIZES = [10, 20, 40, 80] as const;
 const KEY = "nodebase-view-prefs", OLD_MINIMAP = "nodebase-minimap";
-const defaults: ViewPrefs = { minimap: true, grid: true, gridSize: 20, snap: true, ctl: "m", scale: 100, autoFit: false };
+const defaults: ViewPrefs = { focus: 0, minimap: true, grid: true, gridSize: 20, snap: true, ctl: "m", scale: 100, autoFit: false };
 function load(): ViewPrefs {
   let p = { ...defaults };
   try { const raw = localStorage.getItem(KEY); const saved = raw ? JSON.parse(raw) : {}; p = { ...p, ...saved }; const m = localStorage.getItem(OLD_MINIMAP); if (!("minimap" in saved) && m) p.minimap = m !== "off"; } catch { /* private mode */ }
   if (!GRID_SIZES.includes(p.gridSize as never)) p.gridSize = defaults.gridSize;
   if (!(p.ctl in CTL_PX)) p.ctl = "m";
+  if (![0, 1, 2, 3].includes(p.focus)) p.focus = 0;
   if (!(p.scale >= SCALE_MIN && p.scale <= SCALE_MAX)) p.scale = 100;
   return p;
 }

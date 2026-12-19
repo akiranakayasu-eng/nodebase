@@ -808,6 +808,16 @@ await check("TLCOMPACT", "Cues 帯の整理（共通）: 再生はアイコン�
   await p.waitForTimeout(300); { const m = await p.evaluate(() => window.__osm || []); const tl = m.filter((x) => x.menu === "Timeline").map((x) => x.id); for (const id of ["timeline.addMarker", "timeline.moveEarlier", "timeline.remove", "timeline.go", "timeline.loop"]) if (!tl.includes(id)) bad.push("OS メニュー Timeline に " + id + " が無い"); }
   { const s1 = await snap(); if (s1 !== s0) bad.push("操作で固定の部品が動く: " + s0.split("|").filter((x, i) => x !== s1.split("|")[i]).slice(0, 3).join(" ; ")); }
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "アイコンのみ・⋯・＋メニュー・右クリック・位置不変 OK" }; });
+await check("FOCUS", "近くだけ表示（共通）: Canvas のボタンで「選んだノードから 2 つ先まで」だけ残り、押すたびに 1 → 3 → 切の順に変わる／何も選ばなければ全部出る／切ると元に戻る／選んだノード自身は必ず出る", async () => { const p = await open(1280, 800); const bad = [];
+  await p.evaluate(() => localStorage.removeItem("nodebase-view-prefs")); const total = await nodeCount(p); const vis = () => p.locator(".react-flow__node:visible").count(); const btn = p.locator("button[title*='近くだけ表示']").first();
+  if (!(await btn.count())) { bad.push("ボタンが無い"); await p.close(); return { ok: false, detail: bad.join("; ") }; }
+  await pickNode(p, 3); await p.waitForTimeout(150); await btn.click(); await p.waitForTimeout(250); const two = await vis(); if (!(two >= 1 && two < total)) bad.push(`2 つ先までで減らない ${two}/${total}`);
+  if ((await p.locator(".react-flow__node.selected:visible").count()) < 1) bad.push("選んだノード自身が消えた");
+  await btn.click(); await p.waitForTimeout(250); const one = await vis(); if (!(one >= 1 && one <= two)) bad.push(`1 つ先が 2 つ先より多い ${one}/${two}`);
+  await btn.click(); await p.waitForTimeout(250); const three = await vis(); if (!(three >= two)) bad.push(`3 つ先が 2 つ先より少ない ${three}/${two}`);
+  await btn.click(); await p.waitForTimeout(250); if ((await vis()) !== total) bad.push("切っても元に戻らない");
+  await btn.click(); await p.waitForTimeout(150); const sp = await paneSpot(p); await p.mouse.click(sp.x, sp.y); await p.waitForTimeout(250); if ((await vis()) !== total) bad.push("何も選ばないのに全部出ない");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || `全 ${total} → 2 つ先 ${two}・1 つ先 ${one}・3 つ先 ${three}・切で全部・未選択は全部` }; });
 await check("CUEEDIT2", "キューリストの欄（共通）: Fade Up / Fade Down・Delay Up / Down を別々に持つ（空 = 上と同じ）／キューごとのノート／呼ぶタイムラインの選択／選んだ行へ「Here」で移る／操作で周りの位置が動かない", async () => { const p = await b.newPage({ viewport: { width: 1000, height: 560 } }); p.setDefaultTimeout(5000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#cuelist-demo"); await p.waitForSelector("[data-testid=cuelist]"); await p.waitForTimeout(300);
   const snap = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=cuelist] [data-testid]")].filter((e) => !["cue-progress", "cuelist", "cue-row"].includes(e.getAttribute("data-testid"))).map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid"), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(","); }).join("|"));

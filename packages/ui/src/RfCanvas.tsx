@@ -16,6 +16,8 @@ import { HEADER_H, NODE_WIDTH, PORT_GAP, PORT_R, PARAM_ROW_H } from "../../ui-mo
 import { pinnedParams } from "./nodeParams";
 import { ScrubLabel } from "./Inspector";
 import { portColor, layoutPx } from "./theme";
+import { commandItems, registerCommand, showContextMenu } from "./commands";
+import { IconButton } from "./Controls";
 import { useViewPrefs, getViewPrefs, setViewPrefs, visibleGap } from "./viewPrefs";
 import { autoLayout } from "./autolayout";
 import { NumberBox } from "./NumberBox";
@@ -159,6 +161,14 @@ export function RfCanvas(p: RfCanvasProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.graph, p.registry, p.selection, p.plugin, p.rev ?? {}]);
 
+  // "Show only near the selection": nodes within `focus` hops (wires followed both ways) of the selected nodes; no selection = everything
+  const near = useMemo(() => {
+    if (!prefs.focus || !p.selection.size) return null; const adj = new Map<string, string[]>();
+    for (const e of p.graph.edges) { (adj.get(e.from[0]) ?? adj.set(e.from[0], []).get(e.from[0])!).push(e.to[0]); (adj.get(e.to[0]) ?? adj.set(e.to[0], []).get(e.to[0])!).push(e.from[0]); }
+    const seen = new Set<string>([...p.selection]); let ring = [...seen]; for (let h = 0; h < prefs.focus; h++) { const nx: string[] = []; for (const id of ring) for (const o of adj.get(id) ?? []) if (!seen.has(o)) { seen.add(o); nx.push(o); } ring = nx; }
+    return seen;
+  }, [prefs.focus, p.selection, p.graph, p.rev ?? {}]);
+  const shownNodes = useMemo(() => (near ? nodes.map((n) => (n.type === "nb" && !near.has(n.id) ? { ...n, hidden: true } : n)) : nodes), [nodes, near]);
   nodesRef.current = nodes;
   // a connected input's line picked up by the pointer (see startPick)
   const [pick, setPick] = useState<{ id: string; from: [string, string]; x: number; y: number } | null>(null);
@@ -193,6 +203,14 @@ export function RfCanvas(p: RfCanvasProps) {
   // While the user has not moved the view, keep everything in view when the canvas size changes (panels settle after the first draw)
   useEffect(() => { if (!auto.current || !p.width || !p.height) return; const t = window.setTimeout(() => { if (auto.current) inst.current?.fitView(FIT); }, 120); return () => window.clearTimeout(t); }, [p.width, p.height]);
   // Minimap: shown by default; button + Shift+M toggle it; the choice is kept. It is not part of the Fit calculation (nodes may sit under it).
+  useEffect(() => {
+    const set = (n: number) => setViewPrefs({ focus: n });
+    const off = [
+      registerCommand({ id: "canvas.focus", menu: "View", group: 3, ja: "選んだノードの近くだけ表示", en: "Show only near the selection", checked: () => getViewPrefs().focus > 0, run: () => set(getViewPrefs().focus ? 0 : 2) }),
+      ...[1, 2, 3].map((n) => registerCommand({ id: `canvas.focus${n}`, menu: "View", group: 3, ja: `近く: ${n} つ先まで`, en: `Near: ${n} hop${n > 1 ? "s" : ""}`, checked: () => getViewPrefs().focus === n, run: () => set(n) })),
+    ];
+    return () => off.forEach((f) => f());
+  }, []);
   const mini = prefs.minimap; const toggleMini = () => setViewPrefs({ minimap: !getViewPrefs().minimap });
   // View keys (sent by the host): fit selection (NumPad .), 100% (Ctrl+1), fit all now (Home / Ctrl+0)
   useEffect(() => {
@@ -368,6 +386,7 @@ export function RfCanvas(p: RfCanvasProps) {
         const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (w) p.onAddRequest?.(w, { x: e.clientX - r.left, y: e.clientY - r.top }); }}>
       <style>{`.nb-canvas[data-veil="1"] .react-flow__viewport{opacity:0}.react-flow__attribution{font-size:var(--nb-font-small)} /* cursors (Figma / Blender): arrow on empty space and nodes, crosshair on ports and while drawing a line, grab with Space or the middle button, grabbing while dragging */ .nb-canvas .react-flow__pane,.nb-canvas .react-flow__pane.draggable,.nb-canvas .react-flow__pane.selection,.nb-canvas .react-flow__node.draggable,.nb-canvas .react-flow__node{cursor:default}.nb-canvas .react-flow__node.dragging{cursor:move}.nb-canvas .react-flow__pane.dragging{cursor:grabbing}.nb-canvas .react-flow__minimap{cursor:grab}.nb-canvas .react-flow__handle{cursor:crosshair}.nb-canvas .react-flow__edge{cursor:pointer}.nb-canvas[data-cursor=grab] .react-flow__pane,.nb-canvas[data-cursor=grab] .react-flow__node{cursor:grab}.nb-canvas[data-cursor=grabbing],.nb-canvas[data-cursor=grabbing] *{cursor:grabbing!important}.nb-canvas[data-cursor=crosshair],.nb-canvas[data-cursor=crosshair] *{cursor:crosshair!important}.nb-canvas[data-cursor=crosshair] .react-flow__handle.connectingto:not(.valid){cursor:not-allowed!important}.react-flow__handle[data-conn=ok]{box-shadow:0 0 0 var(--nb-space-1) var(--nb-accent)}.react-flow__handle[data-conn=no]{opacity:.3} .nb-node .react-flow__handle::after{content:"";position:absolute;left:50%;top:50%;width:${layoutPx.portHit}px;height:${layoutPx.portHit}px;transform:translate(-50%,-50%);border-radius:50%} /* the port looks small but its clickable area is large */ .react-flow__attribution{background:var(--nb-panel)!important;opacity:.9}.react-flow__attribution a{color:var(--nb-fg)!important}.react-flow__edge.selected .react-flow__edge-path{stroke:var(--nb-fg)!important;stroke-width:3.5}.react-flow__edge-interaction{stroke-width:20}.react-flow__handle.connectingto.valid{box-shadow:0 0 0 var(--nb-space-1) var(--nb-accent);transform:scale(1.35)}.react-flow__handle.connectingto:not(.valid){box-shadow:0 0 0 var(--nb-space-1) var(--nb-warn)}`}</style>
       {p.showControls !== false && <div style={{ position: "absolute", right: 10, top: 10, zIndex: 5, display: "flex", gap: 6 }}>
+      <span onContextMenu={(e) => showContextMenu(e, commandItems(["canvas.focus1", "canvas.focus2", "canvas.focus3", null, "canvas.focus"]), tr("近くだけ表示", "Show near"))} style={{ display: "inline-flex" }}><IconButton testId="focus-toggle" icon="◎" pressed={prefs.focus > 0} label={prefs.focus ? tr(`選んだノードの ${prefs.focus} つ先までだけ表示（右クリックで距離）`, `Showing ${prefs.focus} hop${prefs.focus > 1 ? "s" : ""} around the selection (right-click: distance)`) : tr("選んだノードの近くだけ表示（右クリックで距離）", "Show only near the selection (right-click: distance)")} onClick={() => setViewPrefs({ focus: getViewPrefs().focus ? 0 : 2 })} /></span>
       <button data-testid="minimap-toggle" aria-pressed={mini} onClick={toggleMini} title={tr("ミニマップの表示・非表示 (Shift+M)", "Show or hide the minimap (Shift+M)")} style={{ padding: "var(--nb-space-1) var(--nb-space-3)", background: "var(--nb-panel)", color: mini ? "var(--nb-accent)" : "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>▣</button>
       <button onClick={() => { auto.current = true; inst.current?.fitView(FIT); }} title="全体表示 / Fit" style={{ padding: "var(--nb-space-1) var(--nb-space-3)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{tr("⤢ 全体表示", "⤢ Fit")}</button>
       
@@ -375,7 +394,7 @@ export function RfCanvas(p: RfCanvasProps) {
       {pickPath && <svg aria-hidden data-testid="picked-wire" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 5 }}><path d={pickPath} fill="none" stroke="var(--nb-accent)" strokeWidth={2} /></svg>}
       {p.placing && ghost && <div data-testid="placing-ghost" aria-hidden style={{ position: "absolute", left: ghost.x, top: ghost.y, width: layoutPx.ghostW, height: layoutPx.ghostH, transform: `translate(-50%, -50%) scale(${zoom})`, border: "var(--nb-border-w) dashed var(--nb-accent)", borderRadius: "var(--nb-radius-lg)", background: "var(--nb-node)", opacity: 0.8, color: "var(--nb-fg)", display: "grid", placeItems: "center", fontSize: "var(--nb-font-3)", pointerEvents: "none", zIndex: 6 }}>{p.placing.type.split(".").pop()}</div>}
       {connReason && <div role="status" data-testid="connect-reason" style={{ position: "fixed", left: connReason.x + 14, top: connReason.y + 14, zIndex: 60, padding: "var(--nb-space-1) var(--nb-space-3)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-warn)", borderRadius: "var(--nb-radius-sm)", fontSize: "var(--nb-font-3)", pointerEvents: "none" }}>{connReason.text}</div>}
-      <ReactFlow onNodeDoubleClick={(_, n) => { const t = pr.current.graph.nodes.find((x) => x.id === n.id)?.type; if (t?.startsWith(GROUP_PREFIX)) pr.current.onEnterGroup?.(n.id); }} connectionRadius={layoutPx.connectRadius} nodes={nodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
+      <ReactFlow onNodeDoubleClick={(_, n) => { const t = pr.current.graph.nodes.find((x) => x.id === n.id)?.type; if (t?.startsWith(GROUP_PREFIX)) pr.current.onEnterGroup?.(n.id); }} connectionRadius={layoutPx.connectRadius} nodes={shownNodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
         onInit={(i) => { inst.current = i; if (auto.current) requestAnimationFrame(() => i.fitView(FIT)); }}
         onNodeContextMenu={(e, n) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); p.onContextRequest?.({ kind: "node", id: n.id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}
         onEdgeContextMenu={(e, ed) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); p.onContextRequest?.({ kind: "edge", id: ed.id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}
