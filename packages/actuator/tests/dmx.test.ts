@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { wiresToMainSelect, packFrames, packChannels5 } from "../src/dmx";
+import { wiresToMainSelect, packFrames, packChannels5, sessionArm } from "../src/dmx";
 describe("DMX 5ch packing (meaning read from the PIC firmware source)", () => {
   it("the firmware drives ONE wire: the strongest one, select = 1..4 (E, N, W, S)", () => {
     expect(wiresToMainSelect(1, 0, 0, 0)).toEqual({ main: 1, select: 1 });
@@ -48,4 +48,7 @@ describe("stop notification", () => {
     createActuatorSacnAdapter().onStop!({ reason: "stopAll", send: (m: unknown) => sent.push(m as { universe: number; slots: Uint8Array }) });
     expect(sent.length > 0).toBe(true); expect(sent.every((m) => m.slots.every((v) => v === 0))).toBe(true);
   });
+});
+describe("session arm", () => {
+  it("is off at start, so a saved armed=1 cannot arm a loaded project", () => { expect(sessionArm.on).toBe(false); });
 });
