@@ -9,7 +9,7 @@ describe("host", () => {
     const { h, calls, ev } = mk({});
     h.send({ type: "setParam", node: "a", key: "k", value: 1 }); h.send({ type: "setMode", mode: "both" });
     expect(calls).toEqual([["a", "k", 1]]); expect(h.mode).toBe("both");
-    expect(ev.map((e) => e.type)).toEqual(["graphChanged", "mode"]); expect(h.api.getOutput("a", "o")).toBe(7);
+    expect(ev.map((e) => e.type)).toEqual(["graphChanged", "mode", "stop"]); expect(h.api.getOutput("a", "o")).toBe(7);
   });
   it("runs a job with progress and done", async () => {
     const { h, ev } = mk({ j: (_a: unknown, emit: any) => { emit(0.5, { x: 1 }); return { r: 1 }; } });
@@ -26,5 +26,16 @@ describe("host", () => {
     const { h, ev } = mk({ j: async (_a: unknown, _e: any, c: () => boolean) => { while (!c()) await wait(2); return 1; } });
     h.send({ type: "runJob", job: "j" }); await wait(10); h.send({ type: "stopAll" }); await wait(20);
     expect(h.stopped).toBe(true); expect(ev.some((e) => e.type === "jobDone")).toBe(true);
+  });
+  it("stop events: stopAll, mode change and stopOutputs notify; tick goes only to tick listeners", () => {
+    const { h, ev } = mk({}); const ticks: HostEvent[] = [];
+    h.api.on((e) => ticks.push(e), { tick: true });
+    h.send({ type: "setMode", mode: "both" }); h.send({ type: "setMode", mode: "both" });
+    h.send({ type: "stopOutputs", reason: "output-off" } as any); h.send({ type: "stopAll" });
+    h.emit({ type: "tick", time: 1 });
+    const stops = ev.filter((e) => e.type === "stop").map((e: any) => e.reason);
+    expect(stops).toEqual(["mode", "output-off", "stopAll"]);
+    expect(ev.some((e) => e.type === "tick")).toBe(false);
+    expect(ticks.some((e) => e.type === "tick")).toBe(true);
   });
 });

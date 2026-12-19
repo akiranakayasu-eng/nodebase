@@ -52,17 +52,29 @@ export interface IODef {
   id: string;
   /** Called after every engine tick, in the renderer. An error here is reported and does not stop the engine. */
   onTick?(ctx: IOTickContext): void;
+  /** Called when outputs must go quiet: Stop all, a mode change, the output panel switched OFF, the window closing, quitting. Send the "off" frames here (a device keeps its last value otherwise). An error here is reported and does not stop the other adapters. */
+  onStop?(ctx: IOStopContext): void;
 }
+/** Why outputs are being stopped. */
+export type StopReason = "stopAll" | "mode" | "output-off" | "close" | "quit";
+/** What an IO adapter sees when outputs must stop. */
+export interface IOStopContext { reason: StopReason; send(payload: unknown): void }
 /** Messages a panel may send to the engine host. */
 export type EngineMessage =
   | { type: "setParam"; node: string; key: string; value: unknown }
   | { type: "setMode"; mode: "sim" | "device" | "both" }
   | { type: "stopAll" }
+  /** Silence outputs without stopping the engine (e.g. the output panel went OFF): runs every adapter's onStop. */
+  | { type: "stopOutputs"; reason?: StopReason }
   | { type: "runJob"; job: string; args?: unknown }
   | { type: "cancelJob"; job: string };
 /** Events the host pushes to panels. */
 export type HostEvent =
   | { type: "graphChanged" }
+  /** Every engine tick (44 Hz while running). Delivered only to listeners that ask for it: `api.on(fn, { tick: true })`, so ordinary panels are not redrawn 44 times a second. */
+  | { type: "tick"; time: number }
+  /** Outputs are being stopped (Stop all, mode change, output OFF, close, quit). Adapters' onStop has been / is being run. */
+  | { type: "stop"; reason: StopReason }
   | { type: "mode"; mode: "sim" | "device" | "both" }
   | { type: "jobProgress"; job: string; progress: number; metrics?: Record<string, number> }
   | { type: "jobDone"; job: string; ok: boolean; result?: unknown };
@@ -71,7 +83,8 @@ export interface PanelApi {
   getGraph(): import("./graph").Graph;
   getOutput(node: string, port: string): unknown;
   send(msg: EngineMessage): void;
-  on(listener: (e: HostEvent) => void): () => void;
+  /** Listen to host events. Pass `{ tick: true }` to also get the per-tick event (for panels that draw live values). */
+  on(listener: (e: HostEvent) => void, options?: { tick?: boolean }): () => void;
 }
 /** A panel is mounted into a host-provided element and returns a dispose function. DOM-free types: `container` is unknown here; ui casts it to HTMLElement. */
 /** Per-instance context a host gives a panel. The panel keeps its own view state in `state` (the host persists it); graphs are addressed by id. */
