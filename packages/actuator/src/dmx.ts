@@ -53,5 +53,7 @@ let zeroTicks = 0;
 export const requestZeroFrames = (n = 5): void => { zeroTicks = n; };
 export const ACTUATOR_SACN_ADAPTER_ID = "actuator.sacn";
 export function createActuatorSacnAdapter(): IODef {
-  return { id: ACTUATOR_SACN_ADAPTER_ID, onTick(ctx) { const z = zeroTicks > 0; if (z) zeroTicks--; for (const [universe, slots] of actuatorFrames) ctx.send({ universe, slots: z ? new Uint8Array(512) : slots }); } };
+  return { id: ACTUATOR_SACN_ADAPTER_ID, onTick(ctx) { const z = zeroTicks > 0; if (z) zeroTicks--; for (const [universe, slots] of actuatorFrames) ctx.send({ universe, slots: z ? new Uint8Array(512) : slots }); },
+    // Stop all / mode change / output OFF / close / quit: the firmware keeps its last value, so send all-zero frames now and for the next few ticks.
+    onStop(ctx) { for (const universe of actuatorFrames.keys()) ctx.send({ universe, slots: new Uint8Array(512) }); requestZeroFrames(); } };
 }

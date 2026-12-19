@@ -41,3 +41,11 @@ describe("what the real device can do", () => {
     tick(); expect(sent.every((m) => m.slots.every((v) => v === 0))).toBe(true); tick(); tick(); expect(sent[sent.length - 1].slots[0] !== 0).toBe(true);
   });
 });
+describe("stop notification", () => {
+  it("onStop sends all-zero frames for every universe at once (the firmware keeps its last value otherwise)", () => {
+    publishFrames({}, new Map([[1, Uint8Array.from({ length: 512 }, () => 200)]]));
+    const sent: { universe: number; slots: Uint8Array }[] = [];
+    createActuatorSacnAdapter().onStop!({ reason: "stopAll", send: (m: unknown) => sent.push(m as { universe: number; slots: Uint8Array }) });
+    expect(sent.length > 0).toBe(true); expect(sent.every((m) => m.slots.every((v) => v === 0))).toBe(true);
+  });
+});
