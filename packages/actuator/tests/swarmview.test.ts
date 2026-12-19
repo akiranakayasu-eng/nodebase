@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { panBy, orbitBy } from "@nodebase/ui-model";
 import { surfacePoints } from "../src/surfaces";
-import { projectSwarm, singleCurve, tentacleEnds, VIEW_LEN, type SwarmData } from "../src/swarmview";
+import { HOME_CAM, projectSwarm, singleCurve, tentacleEnds, VIEW_LEN, type SwarmData } from "../src/swarmview";
 const data = (kind: "plane" | "bunny", n: number, tx = 0, ty = 0): SwarmData => { const p = surfacePoints(kind, n, 20); return { ...p, tipX: new Float32Array(p.x.length).fill(tx), tipY: new Float32Array(p.x.length).fill(ty) }; };
 describe("swarm view", () => {
   it("an unbent tentacle stands VIEW_LEN along its normal; a bent one is displaced sideways by tip/110*VIEW_LEN", () => {
@@ -8,7 +9,7 @@ describe("swarm view", () => {
     const b = tentacleEnds(data("plane", 4, 11, 0), 0); expect(Math.abs(Math.hypot(b[3] - a[3], b[5] - a[5]) - (11 / 110) * VIEW_LEN)).toBeLessThan(1e-6);
   });
   it("projects 3000 bunny tentacles inside the canvas and reports bend 0..1", () => {
-    const d = data("bunny", 3000, 6.5, 0), r = projectSwarm(d, { yaw: 0.6, pitch: 0.2, zoom: 1 }, 800, 600, 13);
+    const d = data("bunny", 3000, 6.5, 0), r = projectSwarm(d, HOME_CAM, 800, 600, 13);
     expect(r.lines.length).toBe(3000 * 4); expect(Math.abs(r.bend[0] - 0.5)).toBeLessThan(1e-6);
     for (let i = 0; i < r.lines.length; i++) { expect(Number.isFinite(r.lines[i])).toBe(true); }
     let inside = 0; for (let i = 0; i < 3000; i++) if (r.lines[i * 4] > 0 && r.lines[i * 4] < 800 && r.lines[i * 4 + 1] > 0 && r.lines[i * 4 + 1] < 600) inside++; expect(inside).toBe(3000);
@@ -36,4 +37,10 @@ describe("singleCurve", () => {
     expect(c[17]).toBeGreaterThan(105);
   });
   it("is straight with no bend", () => { const c = singleCurve(0); expect(c[c.length - 2]).toBe(0); });
+  it("the base's pan makes the scene follow the pointer (same convention as the stage view), and its orbit turns it", () => {
+    const d = data("plane", 9), a = projectSwarm(d, HOME_CAM, 800, 600), b = projectSwarm(d, panBy(HOME_CAM, 30, 0, 600), 800, 600), c = projectSwarm(d, panBy(HOME_CAM, 0, 20, 600), 800, 600);
+    expect(b.lines[0] - a.lines[0]).toBeCloseTo(30, 0); expect(b.lines[1] - a.lines[1]).toBeCloseTo(0, 0);
+    expect(c.lines[1] - a.lines[1]).toBeCloseTo(20, 0); // pointer down = scene down
+    const o = projectSwarm(d, orbitBy(HOME_CAM, 50, 0), 800, 600); expect(Math.abs(o.lines[0] - a.lines[0]) > 1).toBe(true);
+  });
 });
