@@ -43,3 +43,4 @@ export { registerStopHook, runStopHooks } from "./stopHooks";
 export * from "./bodyFeatures";
 export * from "./linkNodes";
 export * from "./SensePanel";
+export * from "./DemoOverlay";

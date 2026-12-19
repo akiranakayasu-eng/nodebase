@@ -17,7 +17,7 @@ export const modes: WorkspaceDef[] = [
   // Install: thousands of tentacles, placement and patch (3D / plan / patch table arrive with their panels).
   { id: "install", ja: "設置", en: "Install", areas: { main: ["actuator.view"], left: ["library"], right: ["inspector"], bottom: ["canvas"], bottomRatio: 0.38 } },
   // Show: scenes on a time axis, music / people inputs (timeline and 3D overview arrive with their panels).
-  { id: "show", ja: "演出", en: "Show", panels: ["sense", "body"], areas: { main: ["actuator.view"], right: ["inspector", "sense", "body"], bottom: ["canvas"], bottomRatio: 0.4 } },
+  { id: "show", ja: "演出", en: "Show", panels: ["sense", "body", "show.timeline"], areas: { main: ["actuator.view"], right: ["inspector", "sense", "body"], bottom: ["show.timeline", "canvas"], bottomRatio: 0.4 } },
   // Live: real device. Output state, safety and the sim-vs-real comparison are the main thing.
   { id: "live", ja: "本番", en: "Live", areas: { main: ["scope"], right: ["inspector"], bottom: ["actuator.bench"], bottomRatio: 0.34 } },
 ];

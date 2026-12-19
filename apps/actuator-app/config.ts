@@ -7,6 +7,7 @@ import { portColor } from "../../packages/ui/src/theme";
 import { testlabPlugin } from "../../packages/testlab/src";
 import { sensePlugin, sensePanel, bodyPanel, bodyPlugin, bodyFeaturesPlugin, linkPlugin } from "../../packages/ui/src";
 import { registerModes } from "./modes";
+import { showTimelinePlugins, startShowClock } from "./show";
 import { APP_ID } from "./ui-layout";
 
 /** Working modes (Unit / Install / Show / Live) are registered once at start-up. */
@@ -19,7 +20,8 @@ const sameColourPlugin: Plugin = {
 };
 // Show inputs: microphone / camera and depth / skeleton nodes, the link nodes that turn them into gains (wired in extend()), and the Inputs / Body panels, which only the Show mode offers (modes.ts `panels`).
 const showInputsPlugin: Plugin = { id: "app.show-inputs", version: "1.0.0", name: "Show inputs", description: "Inputs and Body input panels for the Show mode.", requires: ["sense", "sense-body"], register(host) { host.registerPanel(sensePanel()); host.registerPanel(bodyPanel()); } };
-export const plugins: Plugin[] = [stdPlugin, actuatorPlugin, testlabPlugin, sensePlugin, bodyPlugin, bodyFeaturesPlugin, linkPlugin, showInputsPlugin, sameColourPlugin];
+export const plugins: Plugin[] = [stdPlugin, actuatorPlugin, testlabPlugin, sensePlugin, bodyPlugin, bodyFeaturesPlugin, linkPlugin, showInputsPlugin, ...showTimelinePlugins, sameColourPlugin];
+startShowClock();
 export const jobIds: string[] = Object.keys(actuatorJobs);
 /** Training runs in a Web Worker so progress streams and Cancel terminates it. */
 export const spawnWorker = (): Worker => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
@@ -32,11 +34,11 @@ export function extend(graph: Graph): void {
   // Install / Show: a bunny of 1500 tentacles, one shared unit definition, a travelling wave (the Swarm panel reads node "swarm").
   const sw = { count: 1500, cols: 40, surface: 2 };
   n("swarm", "actuator.swarm", [520, 540], { ...sw, variation: 0.15, seed: 3 }); n("swarm.wave", "actuator.wave4", [260, 900], { ...sw, periodS: 4, wavelength: 0.6, angleDeg: 30 });
-  // Scenes: two wave patterns, switched by a keyframe track (scene 0 = slow wide wave, scene 1 = fast narrow wave from another direction; 2 s cross-fade every 20 s). The timeline panel will drive this track.
-  n("swarm.wave2", "actuator.wave4", [1240, 1400], { ...sw, periodS: 2.5, wavelength: 0.3, angleDeg: 120 }); n("show.scene", "actuator.track", [1480, 1400], { keys: "0:0, 18:0, 20:1, 38:1, 40:0", loopS: 40 }); n("show.mix", "std.mix", [1720, 1400]);
+  // Scenes: two wave patterns, switched by the value track "scene" of the Show timeline (show.ts; the base timeline panel edits/plays it): scene 0 = slow wide wave, scene 1 = fast narrow wave from another direction.
+  n("swarm.wave2", "actuator.wave4", [1240, 1400], { ...sw, periodS: 2.5, wavelength: 0.3, angleDeg: 120 }); n("show.scene", "timeline.value", [1480, 1400], { comp: "show", track: "scene" }); n("show.mix", "std.mix", [1720, 1400]);
   // Music: the loudness (smoothed, 0.3–1) scales the wave. With the microphone off it stays at 0.3, so the bunny still moves gently.
   n("show.level", "sense.audio.level", [20, 960]); n("show.smooth", "link.smooth", [260, 960], { attack: 0.05, release: 0.4 }); n("show.gain", "link.map", [500, 960], { inLo: 0, inHi: 0.5, outLo: 0.3, outHi: 1 }); n("show.scale", "std.mul", [1000, 960]);
-  graph.edges.push({ from: ["show.mix", "out"], to: ["show.scale", "a"] }, { from: ["swarm.wave", "drive"], to: ["show.mix", "a"] }, { from: ["swarm.wave2", "drive"], to: ["show.mix", "b"] }, { from: ["show.scene", "value"], to: ["show.mix", "t"] }, { from: ["show.level", "level"], to: ["show.smooth", "in"] }, { from: ["show.smooth", "out"], to: ["show.gain", "in"] }, { from: ["show.gain", "out"], to: ["show.sum", "a"] }, { from: ["show.sum", "out"], to: ["show.limit", "in"] }, { from: ["show.limit", "out"], to: ["show.scale", "b"] }, { from: ["show.scale", "out"], to: ["swarm", "drive"] });
+  graph.edges.push({ from: ["show.mix", "out"], to: ["show.scale", "a"] }, { from: ["swarm.wave", "drive"], to: ["show.mix", "a"] }, { from: ["swarm.wave2", "drive"], to: ["show.mix", "b"] }, { from: ["show.scene", "out"], to: ["show.mix", "t"] }, { from: ["show.level", "level"], to: ["show.smooth", "in"] }, { from: ["show.smooth", "out"], to: ["show.gain", "in"] }, { from: ["show.gain", "out"], to: ["show.sum", "a"] }, { from: ["show.sum", "out"], to: ["show.limit", "in"] }, { from: ["show.limit", "out"], to: ["show.scale", "b"] }, { from: ["show.scale", "out"], to: ["swarm", "drive"] });
   // Viewers: how much of the camera picture moves (0–0.3 → 0–0.7) is added to the gain, so the bunny reacts more when people move in front of it. Depth/skeleton nodes (sense.body.*) are available the same way.
   n("show.cam", "sense.camera.motion", [20, 1400]); n("show.cam.smooth", "link.smooth", [260, 1400], { attack: 0.1, release: 0.8 }); n("show.cam.gain", "link.map", [500, 1400], { inLo: 0, inHi: 0.3, outLo: 0, outHi: 0.7 }); n("show.sum", "std.add", [760, 1400]); n("show.limit", "std.clamp", [1000, 1400], { min: 0, max: 1.5 });
   graph.edges.push({ from: ["show.cam", "amount"], to: ["show.cam.smooth", "in"] }, { from: ["show.cam.smooth", "out"], to: ["show.cam.gain", "in"] }, { from: ["show.cam.gain", "out"], to: ["show.sum", "b"] });
