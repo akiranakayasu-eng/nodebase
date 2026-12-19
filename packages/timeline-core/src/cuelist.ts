@@ -17,7 +17,7 @@ export function nextCueNumber(cues: CueItem[], after: number): number {
 }
 /** Index of the cue with this number, or -1. */
 export const findCueByNumber = (cues: CueItem[], n: number): number => cues.findIndex((_, i) => Math.abs(cueNumber(cues, i) - n) < 1e-9);
-export interface CueListState { current: number; /** 0..1 progress of the running fade (1 = done) */ progress: number; waiting: boolean }
+export interface CueListState { current: number; /** 0..1 progress of the running fade (1 = done) */ progress: number; waiting: boolean; /** seconds until the fade is done, delay included (0 = done) */ left: number }
 
 export class CueListPlayer {
   /** The current cue is held by its id, so adding or removing cues elsewhere in the list never moves "where we are". */
@@ -33,7 +33,7 @@ export class CueListPlayer {
   private nextIndex(): number { const i = this.index; return i >= 0 ? i + 1 : this.curId == null ? 0 : this.lastIdx; }
   /** The values now (fade in progress included). */
   values(): Values { return { ...this.out }; }
-  state(): CueListState { const cur = this.index, c = this.cues[cur]; const d = this.fadeEnd - this.fadeStart; return { current: cur, progress: !c ? 1 : d <= 0 || this.t >= this.fadeEnd ? 1 : Math.max(0, Math.min(1, (this.t - this.fadeStart) / d)), waiting: !!c && this.t < this.fadeStart }; }
+  state(): CueListState { const cur = this.index, c = this.cues[cur]; const d = this.fadeEnd - this.fadeStart; return { current: cur, progress: !c ? 1 : d <= 0 || this.t >= this.fadeEnd ? 1 : Math.max(0, Math.min(1, (this.t - this.fadeStart) / d)), waiting: !!c && this.t < this.fadeStart, left: !c ? 0 : Math.max(0, this.fadeEnd - this.t) }; }
   /** Go to the next cue (does nothing at the end). Returns the new index. */
   go(): number { return this.goto(this.nextIndex()); }
   /** Back one cue. The cue we land on does NOT follow on by itself (a Back must stay where it was put). */
