@@ -1,5 +1,9 @@
 # Changelog
 
+## app-kit 0.x — vendored ui-core 0.24.0
+- 日本語: 取り込み済みの ui-core を 0.24.0 に入れ替え（controls.js と ui-web.css だけが差。選択肢の一覧は ✓ を選んだ行だけに出す、左の空き無し）。改変なし・丸ごと入れ替え。
+- English: Replaced the vendored ui-core with 0.24.0 (only controls.js and ui-web.css differ: the choice list shows ✓ only on the chosen row, no empty tick column). Not edited; replaced as a whole.
+
 ## ui 0.59.0 (2026-12-19) — canvas: show only the nodes near the selection
 - 日本語: Canvas のボタン「◎」で、選んだノードから N 本先（既定 2、押すたびに 2 → 1 → 3 → 切）までのノードだけを出す。選択に追従し、何も選ばなければ全部出る。選んだノード自身は必ず出る。右クリック（キャンバス内ボタン）と OS メニュー View にも同じ命令（canvas.focus / focus1〜3）。設定は ViewPrefs.focus。Bubble Display の依頼 (5) の後半。基準 FOCUS。
 - English: The Canvas button "◎" shows only the nodes within N wires of the selection (default 2; each press cycles 2 → 1 → 3 → off). It follows the selection; with nothing selected everything is shown, and the selected nodes always stay. The same commands are in the OS menu View (canvas.focus / focus1–3). Setting: ViewPrefs.focus. Second half of Bubble Display's request (5). Criterion FOCUS.

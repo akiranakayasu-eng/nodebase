@@ -78,9 +78,9 @@ export function createChoiceButton(opts) {
     for (const o of options()) {
       const it = doc.createElement('button'); it.type = 'button'; it.className = 'uw-ctl-opt'; it.setAttribute('role', 'option');
       it.setAttribute('aria-selected', String(o.value === value)); it.dataset.value = String(o.value);
-      const tick = doc.createElement('span'); tick.className = 'uw-ctl-tick'; tick.textContent = o.value === value ? '✓' : '';
       const t = doc.createElement('span'); t.textContent = o.label;
-      it.append(tick, t);
+      it.append(t);
+      if (o.value === value) { const tick = doc.createElement('span'); tick.className = 'uw-ctl-tick'; tick.textContent = '✓'; it.append(tick); } // only the chosen row carries the tick, after the label: no empty column on every row
       it.onclick = () => { close(); set(o.value); b.focus(); };
       it.onkeydown = (e) => {
         const items = [...list.querySelectorAll('.uw-ctl-opt')]; const i = items.indexOf(it);
