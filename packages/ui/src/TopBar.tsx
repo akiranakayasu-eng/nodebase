@@ -2,6 +2,7 @@ import { runStopHooks } from "./stopHooks";
 import { usePanelPrefs, orderCss, declarePanelBar } from "./panelPrefs";
 import { Fixed, StatusButton } from "./Controls";
 import { Preferences } from "./Preferences";
+import { DemoButton } from "./DemoButton";
 import { WorkspaceBar } from "./workspaces";
 import { tr, getLang, setLang, useLang } from "./i18n";
 import type { createHost } from "../../core/src";
@@ -12,7 +13,7 @@ const modes: { id: "sim" | "device" | "both"; label: string; tip: string }[] = [
 /** Japanese label with an English part that is hidden when the window is narrow (the tooltip keeps both). */
 /** Short commit of this build, put in at build time by the bundler (vite `define`); "dev" when not defined. */
 const L = (ja: string, en: string) => <>{tr(ja, en)}</>;
-declarePanelBar("header", { workspace: ["workspace-bar"], mode: ["header-mode-sim", "header-mode-device", "header-mode-both"], undo: ["header-undo"], redo: ["header-redo"], run: ["header-run"], step: ["header-step"], lang: ["lang-toggle"], prefs: ["prefs-open"], theme: ["theme-toggle"], open: ["header-open"], save: ["header-save"], group: ["group"], ungroup: ["ungroup"] });
+declarePanelBar("header", { workspace: ["workspace-bar"], mode: ["header-mode-sim", "header-mode-device", "header-mode-both"], undo: ["header-undo"], redo: ["header-redo"], run: ["header-run"], step: ["header-step"], lang: ["lang-toggle"], prefs: ["prefs-open"], theme: ["theme-toggle"], open: ["header-open"], save: ["header-save"], group: ["group"], ungroup: ["ungroup"], demo: ["header-demo"] });
 
 /** Top bar: simulation/device/both switch and an always-visible Stop All. */
 /** Per-render Header tweaks an app can ask for. Neutral: ids and words only. */
@@ -36,6 +37,7 @@ export function TopBar({ options, onUndo, onRedo, extra, host, mode, onSave, onO
       {sh("step") && onStep && <button data-testid="header-step" style={btn} onClick={onStep} title={tr("1 ステップだけ進める", "Advance one step")}>{L("⏭ 1 ステップ", "Step")}</button>}
       <div data-nb-spacer="1" aria-hidden="true" style={{ flex: 1 }} />
       {extra}
+      {sh("demo") && <DemoButton btn={btn} />}
       {sh("lang") && <button style={{ ...btn, boxSizing: "border-box", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-2)" }} data-testid="lang-toggle" aria-label="Language / 言語" title="Language / 言語" onClick={() => setLang(getLang() === "ja" ? "en" : "ja")}>{getLang() === "ja" ? "EN" : "JA"}</button>}
       <Preferences buttonHidden={!sh("prefs")} theme={theme} onTheme={onTheme} />
       {sh("theme") && onTheme && <button data-testid="theme-toggle" style={btn} onClick={onTheme} title="ライト／ダーク / Light-Dark">{theme === "dark" ? tr("☀ ライト", "☀ Light") : tr("☾ ダーク", "☾ Dark")}</button>}
