@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.56.0 (2026-12-19) — mode `hint` tooltips; `timelinePanel({ timeFormatToggle: false })`
+- 日本語: (1) モード切替ボタンにモードごとの短い説明（ツールチップ）を渡せる: `WorkspaceDef.hint = { ja, en }`（SubTabs の各タブにも `hint`）。例: Show＝編集して試す、Setup＝配置と配線。(2) `timelinePanel` の Frames 切替（秒 ↔ 分:秒:コマ）を `timeFormatToggle: false` で隠せる（`timeFormat` の指定は有効のまま。秒表示だけで使うアプリ向け）。画面試験 MODEHINT。
+- English: (1) A mode's switch button can carry a short explanation as its tooltip: `WorkspaceDef.hint = { ja, en }` (every SubTabs tab also takes `hint`). E.g. Show = "edit and try", Setup = "place and wire". (2) `timelinePanel`'s Frames switch (seconds ↔ min:sec:frame) can be hidden with `timeFormatToggle: false` (`timeFormat` still applies; for apps that only use seconds). Screen test MODEHINT.
+
 ## ui 0.55.0 (2026-12-19) — drag scenes to reorder in the Timeline (Cues); `TimelinePanel.onReorder`
 - 日本語: Scenes の帯（lane 0）で場面をつかんで動かすと順序を入れ替えられる。動かしている間は場面だけがポインターに付いて動き、落とす位置に線が出る（他の部品は動かない）。4px 未満はクリック（選択）のまま。場面の長さ・Wait・名前は場面に付いたまま、開始時刻は隙間なく並べ直し、マーカーの時刻は動かない。1 回の並べ替えは 1 回の編集（`moveSegment`、アプリの recordCueEdit で Undo 1 回分）。`timelinePanel` は編集可のとき自動で有効。画面試験 TLREORDER、timeline-core にも試験を追加。
 - English: Grab a scene in the Scenes lane (lane 0) and drag it to reorder. While dragging, only the scene follows the pointer and a drop line shows where it lands (nothing else moves); under 4 px it stays a click (select). A scene keeps its length, Wait and name; start times are laid out again with no gaps; markers keep their times. One reorder is one edit (`moveSegment`, one Undo step through the app's recordCueEdit). `timelinePanel` enables it automatically when editable. Screen test TLREORDER; timeline-core test added.
