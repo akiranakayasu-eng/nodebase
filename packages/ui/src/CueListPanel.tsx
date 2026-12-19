@@ -13,9 +13,17 @@ export interface CueListPanelOptions {
   onChange?(cues: CueItem[]): void;
   /** Called after Go / Back / jump, with the index now current. */
   onGo?(index: number): void;
+  /** "Update": the app overwrites the Look this cue points at with what is on output now. Shown only when given. */
+  updateCue?(cue: CueItem, index: number): void;
+  /** Rename a Look (id stays). Shown only when given (a name field for the selected cue's Look). Not part of the list's Undo: the Looks are the app's. */
+  renameLook?(id: string, name: string): void;
   id?: string; title?: string;
 }
 const num = (s: string): number | null => { const v = Number(s.trim()); return s.trim() !== "" && Number.isFinite(v) && v >= 0 ? v : null; };
+/** Undo/Redo of cue-list edits, kept per player (so it survives the panel being re-opened). Snapshots of the cue array. */
+const HIST = new WeakMap<CueListPlayer, { undo: string[]; redo: string[] }>();
+const hist = (p: CueListPlayer) => { let h = HIST.get(p); if (!h) { h = { undo: [], redo: [] }; HIST.set(p, h); } return h; };
+const restore = (p: CueListPlayer, snap: string) => { p.cues.splice(0, p.cues.length, ...(JSON.parse(snap) as CueItem[])); };
 const COLS = "1.5em 3.6em minmax(6em,1fr) 9em 4.6em 4.6em 4.6em";
 
 /**
@@ -30,13 +38,19 @@ export function cueListPanel(o: CueListPanelOptions) {
 function CueListView({ o }: { o: CueListPanelOptions }) {
   const p = o.player; const [, bump] = useReducer((x: number) => x + 1, 0); const [sel, setSel] = useState(0); const [badGoto, setBadGoto] = useState(false);
   useEffect(() => { const t = setInterval(bump, 100); return () => clearInterval(t); }, []);
-  const edit = (f: () => void) => { f(); o.onChange?.(p.cues); bump(); };
+  const H = hist(p);
+  const edit = (f: () => void) => { const before = JSON.stringify(p.cues); f(); const after = JSON.stringify(p.cues); if (after !== before) { H.undo.push(before); if (H.undo.length > 200) H.undo.shift(); H.redo.length = 0; } o.onChange?.(p.cues); bump(); };
+  const step = (from: string[], to: string[]) => { const snap = from.pop(); if (snap === undefined) return; to.push(JSON.stringify(p.cues)); restore(p, snap); setSel((x) => Math.max(0, Math.min(x, p.cues.length - 1))); o.onChange?.(p.cues); bump(); };
+  const undo = () => step(H.undo, H.redo), redo = () => step(H.redo, H.undo);
+  const fresh = (at: number, base?: CueItem) => { const id = `q${Date.now().toString(36)}${p.cues.length}`; const q = nextCueNumber(p.cues, at - 1); return base ? { ...base, id, num: q, name: `${base.name} copy` } : { id, name: `Cue ${cueNumberLabel(q)}`, num: q, ref: looks[0]?.id ?? "", fade: 2 } as CueItem; };
+  const insertAt = (at: number, base?: CueItem) => edit(() => { p.cues.splice(at, 0, fresh(at, base)); setSel(at); });
+  const move = (d: -1 | 1) => edit(() => { const j = sel + d; if (j < 0 || j >= p.cues.length) return; const a = p.cues[sel], b = p.cues[j]; const na = cueNumber(p.cues, sel), nb = cueNumber(p.cues, j); p.cues[sel] = b; p.cues[j] = a; a.num = nb; b.num = na; setSel(j); });
   const go = (f: () => number) => { const i = f(); o.onGo?.(i); bump(); };
   const looks = o.looks(); const st = p.state(); const n = p.cues.length;
-  const add = () => edit(() => { const at = Math.min(n, sel + 1); const id = `q${Date.now().toString(36)}${n}`; const q = nextCueNumber(p.cues, at - 1); p.cues.splice(at, 0, { id, name: `Cue ${cueNumberLabel(q)}`, num: q, ref: looks[0]?.id ?? "", fade: 2 }); setSel(at); });
+  const add = () => insertAt(Math.min(n, sel + 1));
   const remove = () => edit(() => { if (!n) return; p.cues.splice(sel, 1); setSel(Math.max(0, Math.min(sel, p.cues.length - 1))); });
   const hdr: React.CSSProperties = { color: "var(--nb-muted)", fontSize: "var(--nb-font-1)", whiteSpace: "nowrap", overflow: "hidden" };
-  return <div data-testid="cuelist" tabIndex={0} onKeyDown={(e) => { if (e.code === "Space" && !(e.target as HTMLElement).closest("input,button")) { e.preventDefault(); go(() => p.go()); } }} style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-1)", height: "100%", outline: "none" }}>
+  return <div data-testid="cuelist" tabIndex={0} onKeyDown={(e) => { const inField = !!(e.target as HTMLElement).closest("input,button"); if ((e.metaKey || e.ctrlKey) && e.code === "KeyZ" && !inField) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; } if (e.code === "Space" && !(e.target as HTMLElement).closest("input,button")) { e.preventDefault(); go(() => p.go()); } }} style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-1)", height: "100%", outline: "none" }}>
     <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-1)", flex: "0 0 auto", minHeight: "var(--nb-ctl-h)" }}>
       <StatusButton variant="toggle" on={false} testId="cue-go" title={tr("次のキューへ（スペースキー）", "Go to the next cue (space bar)")} onClick={() => go(() => p.go())}>Go</StatusButton>
       <ActionButton testId="cue-back" title={tr("前のキューへ", "Back one cue")} onClick={() => go(() => p.back())}>Back</ActionButton>
@@ -46,6 +60,18 @@ function CueListView({ o }: { o: CueListPanelOptions }) {
         onCommit={(v) => { const x = Number(v.trim()); if (v.trim() === "") { setBadGoto(false); return; } const i = Number.isFinite(x) ? p.gotoNumber(x) : -1; if (i < 0) setBadGoto(true); else { setBadGoto(false); setSel(i); o.onGo?.(i); } bump(); }} />
       <span style={{ flex: 1 }} />
       <MonoValue chars={12} testId="cue-pos" align="right">{p.index >= 0 ? `${p.index + 1} / ${n}` : `– / ${n}`}</MonoValue>
+    </div>
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-1)", flex: "0 0 auto", minHeight: "var(--nb-ctl-h)" }}>
+      <ActionButton testId="cue-insert-current" title={tr("いま出ているキューの後ろに足す（12 と 13 の間は 12.5）", "Insert after the current cue (between 12 and 13 -> 12.5)")} onClick={() => insertAt(p.index >= 0 ? p.index + 1 : Math.min(n, sel + 1))}>+▶</ActionButton>
+      <ActionButton testId="cue-dup" title={tr("選んだ行を複製（後ろに入る）", "Duplicate the selected row (goes after it)")} onClick={() => n && insertAt(sel + 1, p.cues[sel])} disabled={!n}>⧉</ActionButton>
+      <ActionButton testId="cue-up" title={tr("上へ（番号は入れ替わる）", "Move up (numbers swap)")} onClick={() => move(-1)} disabled={sel <= 0}>↑</ActionButton>
+      <ActionButton testId="cue-down" title={tr("下へ（番号は入れ替わる）", "Move down (numbers swap)")} onClick={() => move(1)} disabled={sel >= n - 1}>↓</ActionButton>
+      {o.updateCue && <ActionButton testId="cue-update" title={tr("いま出ている明かりを選んだキューに上書き記録", "Record what is on output now into the selected cue")} onClick={() => edit(() => { o.updateCue!(p.cues[sel], sel); })} disabled={!n}>Update</ActionButton>}
+      {o.renameLook && <TextField key={p.cues[sel]?.ref} value={looks.find((l) => l.id === p.cues[sel]?.ref)?.name ?? ""} testId="cue-look-name" ariaLabel={tr("選んだキューの Look の名前", "Look name of the selected cue")} width={9} disabled={!n}
+        onCommit={(v) => { const c = p.cues[sel]; if (c && v.trim() !== "") { o.renameLook!(c.ref, v.trim()); bump(); } }} />}
+      <span style={{ flex: 1 }} />
+      <ActionButton testId="cue-undo" title={tr("元に戻す（Ctrl/Cmd+Z）", "Undo (Ctrl/Cmd+Z)")} onClick={undo} disabled={!H.undo.length}>Undo</ActionButton>
+      <ActionButton testId="cue-redo" title={tr("やり直す（Shift+Ctrl/Cmd+Z）", "Redo (Shift+Ctrl/Cmd+Z)")} onClick={redo} disabled={!H.redo.length}>Redo</ActionButton>
     </div>
     <div data-testid="cue-progress" style={{ flex: "0 0 auto", height: "var(--nb-space-1)", background: "var(--nb-line)", borderRadius: "var(--nb-radius)", overflow: "hidden" }}><div style={{ width: `${Math.round(st.progress * 100)}%`, height: "100%", background: "var(--nb-accent)" }} /></div>
     <div style={{ display: "grid", gridTemplateColumns: COLS, gap: "var(--nb-space-1)", flex: "0 0 auto", alignItems: "center" }}>
@@ -65,3 +91,18 @@ function CueListView({ o }: { o: CueListPanelOptions }) {
     </div>
   </div>;
 }
+
+/** Now / Next / Fade left readout for the cue list, as a small component (the app puts it in its own control strip) and as a panel. Fixed layout: names are cut, the time is a fixed-width number. */
+export function CueStatus({ player, testId = "cue-status" }: { player: CueListPlayer; testId?: string }) {
+  const [, bump] = useReducer((x: number) => x + 1, 0); useEffect(() => { const t = setInterval(bump, 100); return () => clearInterval(t); }, []);
+  const i = player.index, st = player.state(); const cur = player.cues[i], nxt = player.cues[i >= 0 ? i + 1 : 0];
+  const lab = (c: CueItem | undefined, k: number) => (c ? `${cueNumberLabel(cueNumber(player.cues, k))} ${c.name}` : "–");
+  const cell: React.CSSProperties = { display: "flex", gap: "var(--nb-space-1)", alignItems: "center", minWidth: 0, overflow: "hidden", whiteSpace: "nowrap" };
+  const k: React.CSSProperties = { color: "var(--nb-muted)", fontSize: "var(--nb-font-1)", flex: "0 0 auto" };
+  return <div data-testid={testId} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) 9em", gap: "var(--nb-space-2)", alignItems: "center", minHeight: "var(--nb-ctl-h)" }}>
+    <div style={cell}><span style={k}>Now</span><span data-testid={`${testId}-now`} style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{lab(cur, i)}</span></div>
+    <div style={cell}><span style={k}>Next</span><span data-testid={`${testId}-next`} style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{lab(nxt, i >= 0 ? i + 1 : 0)}</span></div>
+    <div style={cell}><span style={k}>{tr("フェード残り", "Fade left")}</span><MonoValue chars={7} testId={`${testId}-left`} align="right">{st.left.toFixed(1)} s</MonoValue></div>
+  </div>;
+}
+export const cueStatusPanel = (player: CueListPlayer, o: { id?: string; title?: string } = {}) => reactPanel({ id: o.id ?? "cuestatus", title: o.title ?? "Cue status", icon: "▶", minSize: { w: 360, h: 40 } }, () => <CueStatus player={player} />);
