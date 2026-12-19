@@ -11,7 +11,7 @@ import { TimelinePanel } from "../../../packages/ui/src";
 import { HeatChart } from "../../../packages/ui/src/HeatChart";
 import { NumberBox } from "../../../packages/ui/src/NumberBox";
 import { themes, tokens, colourAliases } from "../../../packages/ui/src/theme";
-import { sensePanel, senseNodeTypes, senseState, bodyPanel, bodyNodeTypes, bodyState } from "../../../packages/ui/src";
+import { registerInputSection, notifyInputSections, sensePanel, senseNodeTypes, senseState, bodyPanel, bodyNodeTypes, bodyState } from "../../../packages/ui/src";
 import { ColorPicker } from "../../../packages/ui/src/ColorPicker";
 import { WorkspaceBar, registerWorkspaces, StatusButton as SB } from "../../../packages/ui/src";
 import { installAppDemo, type AppDemoConfig, DemoOverlay, createDomDemoHost, timelinePanel, cueListPanel, CueStatus, assistantPanel, SliderNumber, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
@@ -37,12 +37,12 @@ if (location.hash === "#subtabs-demo") {
       { id: "s2", depth: 2, say: bi("Press plus."), target: { testid: "demo-plus" }, do: { ui: "click" as const, testid: "demo-plus" }, expect: { tool: "get", path: "n", equals: 1 }, hold: 50 },
       { id: "s3", depth: 3, say: bi("Add five by the tool."), note: bi("Provisional values"), do: { tool: "inc", args: { by: 5 } }, wait: { frames: 2 }, expect: { tool: "get", path: "n", equals: 6 }, hold: 50 } ] },
     { id: "two", title: bi("two"), steps: [{ id: "s4", depth: 1, say: bi("Never pressed."), mode: "point" as const, target: { testid: "demo-guard" }, hold: 50 }] } ] };
-  const runner = createDemoRunner(scenario as never, host, { depth: 2 }); (window as unknown as { __demo: unknown }).__demo = { runner, state };
+  const runner = createDemoRunner(scenario as never, host, { depth: 2 }); let current = runner; (window as unknown as { __demo: unknown }).__demo = { runner, state };
   // Contract of tools/demo-check (apps/shell/scripts/demo-check.mjs): every app route that has a scenario lists it here.
-  (window as unknown as { __demoCheck: unknown }).__demoCheck = { scenarios: [{ id: "page", scenario, make: (depth: 1 | 2 | 3, lang: "en" | "ja") => createDemoRunner(scenario as never, host, { depth, lang }), reset: () => { state.n = 0; render(); } }], deviceCalls: () => deviceCalls, catalog: { tools: ["inc", "get"], testids: ["demo-plus", "demo-count", "demo-guard", "demo-after"] } };
+  (window as unknown as { __demoCheck: unknown }).__demoCheck = { scenarios: [{ id: "page", scenario, make: (depth: 1 | 2 | 3, lang: "en" | "ja") => createDemoRunner(scenario as never, host, { depth, lang }), reset: () => { state.n = 0; render(); }, show: (r: typeof runner) => { current = r; render(); } }], deviceCalls: () => deviceCalls, catalog: { tools: ["inc", "get"], testids: ["demo-plus", "demo-count", "demo-guard", "demo-after"] } };
   const root = createRoot(document.getElementById("root")!);
   const render = () => root.render(<div className="nb-app" style={{ ...tstyle, colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)", minHeight: "100vh", padding: 16 }}><div data-testid="demo-page" style={{ display: "flex", gap: 12, alignItems: "center" }}>
-    <span data-testid="demo-count" style={{ display: "inline-block", width: "4rem", fontVariantNumeric: "tabular-nums" }}>{state.n}</span><button data-testid="demo-plus" onClick={() => { state.n++; render(); }}>+</button><button data-testid="demo-guard" onClick={() => { (window as unknown as { __guard: number }).__guard = ((window as unknown as { __guard?: number }).__guard ?? 0) + 1; }}>Connect</button><span data-testid="demo-after">after</span></div><DemoOverlay runner={runner} /></div>);
+    <span data-testid="demo-count" style={{ display: "inline-block", width: "4rem", fontVariantNumeric: "tabular-nums" }}>{state.n}</span><button data-testid="demo-plus" onClick={() => { state.n++; render(); }}>+</button><button data-testid="demo-guard" onClick={() => { (window as unknown as { __guard: number }).__guard = ((window as unknown as { __guard?: number }).__guard ?? 0) + 1; }}>Connect</button><span data-testid="demo-after">after</span></div><DemoOverlay runner={current} /></div>);
   render(); runner.subscribe(() => render()); setInterval(render, 100);
 } else if (location.hash.startsWith("#app-demo")) {
   // Demo for the APPDEMO criterion: an "app" that carries the auto demo the official way (installAppDemo from its config), on a counter page.
@@ -78,6 +78,8 @@ if (location.hash === "#subtabs-demo") {
 } else if (location.hash === "#sense-demo") {
   // Demo for the SENSE criterion: the Inputs panel in a fixed box; window.__senseNodes() reads what the nodes would output.
   const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  // A plugin's own section in the Inputs panel (INPUTSEC criterion): a value that changes, and one that can be hidden.
+  { const w = window as unknown as { __secval: number; __sechide: boolean; __secadd: () => void }; w.__secval = 0; w.__sechide = false; (w as unknown as { __secnotify: () => void }).__secnotify = notifyInputSections; w.__secadd = () => { registerInputSection({ id: "extra", ja: "追加", en: "Extra", order: 10, visible: () => !w.__sechide, render: () => <div style={{ display: "grid", gridTemplateColumns: "5.5rem 1fr", alignItems: "center", minHeight: "var(--nb-ctl-h)" }}><span>Value</span><MonoValue chars={8} testId="sec-value">{String(w.__secval)}</MonoValue></div> }); }; if (location.search.includes("sec")) w.__secadd(); setInterval(() => { w.__secval++; }, 100); }
   const def = sensePanel(); document.getElementById("root")!.innerHTML = '<div class="nb-app" id="wrap" style="position:relative;width:420px;height:640px;background:var(--nb-bg);color:var(--nb-fg);font-family:system-ui,sans-serif"><div id="box" data-testid="demo-box" style="position:absolute;inset:0"></div></div>';
   const wrap = document.getElementById("wrap")!; Object.entries(tstyle).forEach(([k, v]) => wrap.style.setProperty(k, v)); wrap.style.colorScheme = th;
   def.mount(document.getElementById("box"), { getGraph: () => ({}), getOutput: () => undefined, send: () => {}, on: () => () => {} } as never);

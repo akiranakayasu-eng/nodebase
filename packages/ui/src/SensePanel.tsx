@@ -51,13 +51,36 @@ function CameraView() {
   </>;
 }
 
+/** A section a plugin adds to the Inputs panel (after the built-in Audio and Camera): a title and a fixed-layout view of whatever the app watches. The base knows nothing about the content. */
+export interface InputSectionDef {
+  id: string; ja: string; en: string;
+  /** Position after the built-in sections; lower first (default 100). */
+  order?: number;
+  /** The content. Keep the layout fixed (meters of fixed size, MonoValue for numbers, FieldRow for label + value). Re-rendered when the app tells it to (it may use its own subscriptions). */
+  render(): React.ReactNode;
+  /** Return false to hide the section for now (default: shown). */
+  visible?(): boolean;
+}
+const inputSections = new Map<string, InputSectionDef>(); let sectionsVer = 0; const sectionSubs = new Set<() => void>();
+/** Add (or replace) a section of the Inputs panel. Returns a function that removes it. */
+export function registerInputSection(def: InputSectionDef): () => void { inputSections.set(def.id, def); sectionsVer++; sectionSubs.forEach((f) => f()); return () => { if (inputSections.get(def.id) === def) { inputSections.delete(def.id); sectionsVer++; sectionSubs.forEach((f) => f()); } }; }
+/** Tell the Inputs panel that a section's `visible()` or content source changed, so it draws again now (otherwise it draws again when an input value changes). */
+export function notifyInputSections(): void { sectionsVer++; sectionSubs.forEach((f) => f()); }
+const useSections = () => { useSyncExternalStore((f) => { sectionSubs.add(f); return () => { sectionSubs.delete(f); }; }, () => sectionsVer, () => sectionsVer); return [...inputSections.values()].filter((d) => d.visible?.() !== false).sort((a, b) => (a.order ?? 100) - (b.order ?? 100)); };
+function ExtraSections() {
+  const list = useSections();
+  return <>{list.map((d) => <section key={d.id} data-testid={`sense-section-${d.id}`} style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-1)" }}>
+    <div style={{ display: "flex", alignItems: "center", minHeight: "var(--nb-ctl-h)" }}><strong>{tr(d.ja, d.en)}</strong></div>{d.render()}</section>)}</>;
+}
+
 /**
  * The shared Inputs panel: switch the microphone and the camera on, pick the device, watch the level, bands, beat and motion, set the sensitivity.
- * What the values drive is the app's (nodes read them; the app's plugin decides). Fixed layout: meters have a fixed size, the preview has a fixed size, the message line is always there.
+ * Plugins add their own sections with registerInputSection (one Inputs panel for everything the app watches). What the values drive is the app's (nodes read them; the app's plugin decides). Fixed layout: meters have a fixed size, the preview has a fixed size, the message line is always there.
  */
 export function sensePanel(o: { id?: string; title?: string } = {}) {
   return reactPanel({ id: o.id ?? "sense", title: o.title ?? "Inputs", icon: "◉", minSize: { w: 300, h: 320 } }, () => <div style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-3)" }}>
     <Section kind="audio" title={tr("音", "Audio")}><AudioMeters /></Section>
     <Section kind="camera" title={tr("カメラ", "Camera")}><CameraView /></Section>
+    <ExtraSections />
   </div>);
 }

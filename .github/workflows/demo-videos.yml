@@ -1,0 +1,21 @@
+# Auto-demo videos: one video + English / Japanese WebVTT per scenario x depth x chapter. Release time only (not on every push).
+# 自動デモの動画化: リリース時と手動実行のときだけ。シナリオ × 深さ × 章ごとの動画と英日の字幕を成果物に出す。
+name: demo-videos
+on:
+  release: { types: [published] }
+  workflow_dispatch: {}
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build:shell
+      - run: npx playwright install --with-deps chromium ffmpeg
+      - run: node scripts/demo-record.mjs   # headless, muted, fixed viewport; chapters are cut with the runner's ffmpeg
+        working-directory: apps/shell
+        env: { OUT: demo-out }
+      - uses: actions/upload-artifact@v4
+        with: { name: demo-videos, path: apps/shell/demo-out, retention-days: 30 }
