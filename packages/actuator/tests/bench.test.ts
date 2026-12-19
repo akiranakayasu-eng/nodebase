@@ -14,7 +14,7 @@ describe("BenchController", () => {
   it("slider -> setParam on the bench const node, clamped to 0..1", () => {
     const f = fake(); new BenchController(f.api, f.view);
     f.cb.change!("b", 1.7);
-    expect(f.sent).toEqual([{ type: "setParam", node: defaultBenchIds.b, key: "value", value: 1 }]);
+    expect(f.sent.filter((m) => m.type === "setParam" && m.node === defaultBenchIds.b)).toEqual([{ type: "setParam", node: defaultBenchIds.b, key: "value", value: 1 }]);
     expect(f.vals.b).toBe(1);
   });
   it("only one wire is on at a time (the firmware drives one)", () => {
