@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.53.0 (2026-12-19) — Inputs panel as sub-tabs with state dots; `SubTab.dot`
+- 日本語: Inputs パネルに `sensePanel({ tabs: true })` を追加。Audio / Camera / 登録した節（registerInputSection）を 1 つずつ見せるサブタブにし、各タブに状態点（off=中空、on=入力が生きている、active=反応している）を出す。節の登録側は `status()` で点を返すだけ。タブ列の位置・幅は切り替えでも点の変化でも動かない（点の場所は常にある）。SubTabs に `dot` を追加（どのサブタブでも使える）。既定（tabs なし）は従来の縦並び。画面試験 INPUTTABS。
+- English: `sensePanel({ tabs: true })` shows Audio / Camera / each registered section (registerInputSection) as sub-tabs, one at a time, each tab with a state dot (off = hollow, on = the source is live, active = reacting now). A section only returns its dot from `status()`. The tab row never moves on a switch or a dot change (the dot slot is always there). SubTabs gains `dot` for any sub-tab row. Default (no tabs) stays the old column. Screen test INPUTTABS.
+
 ## core / ui 0.51.0 (2026-12-19) — read-only with an allow-list (Bubble Display request 4)
 - 日本語: 読み取り専用（`readOnly`、接続中など）のとき、通したい操作を指定できる。`createHistory` の `readOnlyAllow(op)` と `App` の `readOnlyAllow`（シェルは `makeHost()` の `readOnlyAllow` を渡す）。`op` は `{ type: "param", id, key }`（パラメータの変更）で、true を返したものだけ実行される。例: Live の Inputs で各入力の On/Off だけ通す。構造の編集・Undo・Redo は従来どおり拒否。返さなければ全拒否（従来どおり）。
 - English: while `readOnly` is on (e.g. connected) the app can name the edits that still go through: `readOnlyAllow(op)` of `createHistory` and of `App` (the shell passes the host's `readOnlyAllow` from `makeHost()`). `op` is `{ type: "param", id, key }` (a parameter change); only those it returns true for run. Example: only each input's On/Off in the Live Inputs panel. Structure edits, undo and redo are refused as before. Without it everything is refused (as before).
