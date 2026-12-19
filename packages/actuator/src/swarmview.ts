@@ -70,6 +70,11 @@ function drawSingle(g: Ctx2D, api: PanelApi, w: number, h: number, v: View2D = H
   });
   g.fillText("110 mm", 8, h - 8);
 }
+/** True when the wave driver ("swarm.wave") was set up for a different count / cols / surface than the swarm: its drive length is not 4 wires x the swarm's tentacles. */
+export function driverMismatch(api: { getOutput(n: string, p: string): unknown }, swarmId = "swarm", driverId = "swarm.wave"): boolean {
+  const drv = api.getOutput(driverId, "drive") as Float32Array | undefined, pos = api.getOutput(swarmId, "posX") as Float32Array | undefined;
+  return !!drv && !!pos && drv.length > 0 && pos.length > 0 && drv.length % (pos.length * 4) !== 0;
+}
 let singleMode = false, redraw: (() => void) | null = null;
 /** The app tells which view each mode opens with (Unit: the single unit large; Install/Show: the swarm). Read each time the panel is mounted. */
 let initialSingle: (() => boolean) | null = null;
@@ -108,6 +113,7 @@ export const swarmViewPanel: PanelDef = {
         g.stroke();
       }
       g.fillStyle = "#888"; g.font = "11px sans-serif"; g.fillText(`${bend.length}`, 8, h - 8);
+      if (driverMismatch(api, nodeId)) { g.fillStyle = "#e6a23c"; g.fillText("⚠ drive 本数が swarm と違う / driver count differs from the swarm (wave4 count/cols/surface)", 8, 16); }
     }
     redraw = draw;
     const off = api.on((e) => { if (e.type === "tick") { draw(); return; } if (e.type === "graphChanged" && !pending) { pending = true; (globalThis as unknown as { requestAnimationFrame(f: () => void): void }).requestAnimationFrame(() => { pending = false; draw(); }); } }, { tick: true });
