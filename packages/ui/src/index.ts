@@ -17,7 +17,7 @@ export * from "./headerActions";
 export * from "./autolayout";
 export * from "./nodeCatalog";
 export * from "./panelPrefs";
-export { ActionButton, ToggleButton, ChoiceButton, StatusButton, FieldRow, TextField, MonoValue, Fixed, Section, SectionHead, type ChoiceOption, type StatusVariant } from "./Controls";
+export { IconButton, ActionButton, ToggleButton, ChoiceButton, StatusButton, FieldRow, TextField, MonoValue, Fixed, Section, SectionHead, type ChoiceOption, type StatusVariant } from "./Controls";
 export { assistantPanel, type AssistantPanelOptions } from "./AssistantPanel";
 export { reactPanel } from "./reactPanel";
 export { domActionButton, domToggleButton, domSection, onPanelResize, type DomButtonOptions, type DomToggleOptions, type DomSectionOptions, type DomWidget } from "./domWidgets";
@@ -52,3 +52,5 @@ export { registerLiveShortcuts, type LiveShortcutOptions, type KeyEvent } from "
 export { registerLiveCheck, isLive, type CloseState } from "./closeGuard";
 export * from "./senseHand";
 export * from "./senseHandPanel";
+
+export { registerCommand, commandList, getCommand, commandItems, showContextMenu, runCommand, notifyCommands, osMenuModel, subscribeCommands, commandVersion, type Command, type OsMenuEntry } from "./commands";
