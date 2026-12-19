@@ -1,8 +1,11 @@
 import type { PanelApi, PanelDef } from "../../core/src";
+import { attachView2D, attachView3D, type OrbitState, type View2D, type ViewElement } from "@nodebase/ui-model";
 
 // 数千本の見える化（Install／Show）。根元から先端まで 1 本の線で描く。ドラッグで回し、ホイールで拡大。
 // Shows thousands of tentacles as one line each (root to tip). Drag to turn, wheel to zoom. Reads the outputs of an `actuator.swarm` node.
-export interface ViewState { yaw: number; pitch: number; zoom: number }
+/** The camera is the base's standard OrbitState (drag = orbit, wheel = zoom, Shift/middle/right drag = pan, double-click = Home: ui-model attachView3D). distance 3 is 1x zoom; the model is centred on target (default y 0.4). */
+export const HOME_CAM: OrbitState = { yawDeg: -34.38, pitchDeg: 14.32, distance: 3, target: [0, 0.4, 0] };
+const D0 = 3;
 export interface SwarmData { x: Float32Array; y: Float32Array; z: Float32Array; nx: Float32Array; ny: Float32Array; nz: Float32Array; tipX: Float32Array; tipY: Float32Array }
 
 /** Visual tentacle length in surface units, and the real length it stands for (mm). */
@@ -20,9 +23,9 @@ export function tentacleEnds(d: SwarmData, i: number): [number, number, number, 
 }
 
 /** Project every tentacle to the screen. Returns [x0,y0,x1,y1, ...] in pixels and the bend (0..1) of each. */
-export function projectSwarm(d: SwarmData, v: ViewState, w: number, h: number, maxMm = 13): { lines: Float32Array; bend: Float32Array } {
+export function projectSwarm(d: SwarmData, cam: OrbitState, w: number, h: number, maxMm = 13): { lines: Float32Array; bend: Float32Array } {
   const n = d.x.length, lines = new Float32Array(n * 4), bend = new Float32Array(n);
-  const cy = Math.cos(v.yaw), sy = Math.sin(v.yaw), cp = Math.cos(v.pitch), sp = Math.sin(v.pitch), s = Math.min(w, h) * 0.8 * v.zoom;
+  const yo = (-cam.yawDeg * Math.PI) / 180, po = (cam.pitchDeg * Math.PI) / 180, cy = Math.cos(yo), sy = Math.sin(yo), cp = Math.cos(po), sp = Math.sin(po), s = Math.min(w, h) * 0.8 * (D0 / cam.distance), [tx, ty, tz] = cam.target;
   const pr = (x: number, y: number, z: number, o: number) => {
     const x1 = x * cy + z * sy, z1 = -x * sy + z * cy, y1 = (y - 0.4) * cp - z1 * sp; // centre the model, tilt by pitch
     lines[o] = w / 2 + x1 * s; lines[o + 1] = h / 2 - y1 * s;
@@ -48,8 +51,11 @@ interface Ctx2D { clearRect(x: number, y: number, w: number, h: number): void; b
 interface CanvasEl { width: number; height: number; style: { width: string; height: string; display: string }; getContext(k: "2d"): Ctx2D | null; addEventListener(t: string, f: (e: never) => void, o?: unknown): void; getBoundingClientRect(): { width: number; height: number } }
 interface Host { ownerDocument: { createElement(tag: string): unknown }; appendChild(c: unknown): unknown; getBoundingClientRect(): { width: number; height: number } }
 
+const HOME_2D: View2D = { x: 0, y: 0, zoom: 1 };
 /** Single-unit view: node "unit" (else the first unit of "swarm") drawn large from the side, E–W on the left and N–S on the right, at true scale (110 mm). */
-function drawSingle(g: Ctx2D, api: PanelApi, w: number, h: number) {
+const HOME_2D: View2D = { x: 0, y: 0, zoom: 1 };
+function drawSingle(g: Ctx2D, api: PanelApi, w: number, h: number, v: View2D = HOME_2D) {
+  (g as unknown as { setTransform?(a: number, b: number, c: number, d: number, e: number, f: number): void }).setTransform?.(v.zoom, 0, 0, v.zoom, v.x, v.y); // zoom / pan of the two side views (attachView2D)
   const d = readSwarm(api, "unit") ?? readSwarm(api, "swarm");
   g.fillStyle = "#888"; g.font = "11px sans-serif";
   if (!d) { g.fillText("— actuator.swarm (id: unit)", 12, 20); return; }
@@ -77,19 +83,22 @@ export const swarmViewPanel: PanelDef = {
   mount(container, api) {
     const host = container as unknown as Host;
     const cv = host.ownerDocument.createElement("canvas") as CanvasEl; cv.style.display = "block"; host.appendChild(cv);
-    const v: ViewState = { yaw: 0.6, pitch: 0.25, zoom: 1 };
-    let drag: { x: number; y: number } | null = null, nodeId = "swarm", pending = false;
-    cv.addEventListener("pointerdown", ((e: { clientX: number; clientY: number }) => { drag = { x: e.clientX, y: e.clientY }; }) as never);
-    cv.addEventListener("pointermove", ((e: { clientX: number; clientY: number }) => { if (!drag) return; v.yaw += (e.clientX - drag.x) * 0.01; v.pitch = Math.max(-1.2, Math.min(1.2, v.pitch + (e.clientY - drag.y) * 0.01)); drag = { x: e.clientX, y: e.clientY }; draw(); }) as never);
-    cv.addEventListener("pointerup", (() => { drag = null; }) as never);
-    cv.addEventListener("wheel", ((e: { deltaY: number; preventDefault(): void }) => { e.preventDefault(); v.zoom = Math.max(0.3, Math.min(6, v.zoom * Math.exp(-e.deltaY * 0.001))); draw(); }) as never, { passive: false });
+    let nodeId = "swarm", pending = false, v2: View2D = { ...HOME_2D };
+    // The standard camera of the base (ui-model): the 3D controller works in the Swarm view, the 2D one in the single-unit view. Each ignores events of the other mode.
+    const gate = (want: boolean): ViewElement => ({ style: cv.style as unknown as Record<string, string>, addEventListener: (t, f, o) => cv.addEventListener(t, ((e: never) => { if (singleMode === want) f(e); }) as never, o), setPointerCapture: () => {}, releasePointerCapture: () => {}, ...(({ getBoundingClientRect: () => (cv as unknown as { getBoundingClientRect(): { left: number; top: number } }).getBoundingClientRect() }) as object) });
+    const size = () => Math.min(cv.width, cv.height) || 400;
+    const ctl = attachView3D(gate(false), { base: () => ({ ...HOME_CAM, target: [...HOME_CAM.target] }), size, onHome: () => draw() });
+    attachView2D(gate(true) as never, { get: () => v2, set: (v) => { v2 = v; draw(); }, home: () => ({ ...HOME_2D }), minZoom: 0.3, maxZoom: 8 });
+    for (const t of ["pointermove", "pointerup", "wheel"]) cv.addEventListener(t, (() => draw()) as never, { passive: true });
+    const ro = (globalThis as unknown as { ResizeObserver?: new (f: () => void) => { observe(e: unknown): void; disconnect(): void } }).ResizeObserver;
+    const observer = ro ? new ro(() => draw()) : null; observer?.observe(host);
     function draw() {
       const r = host.getBoundingClientRect(), w = Math.max(100, Math.floor(r.width)), h = Math.max(100, Math.floor(r.height));
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = `${w}px`; cv.style.height = `${h}px`; }
       const g = cv.getContext("2d"); if (!g) return; g.clearRect(0, 0, w, h);
-      if (singleMode) { drawSingle(g, api, w, h); return; }
+      if (singleMode) { drawSingle(g, api, w, h, v2); (g as unknown as { setTransform?(...a: number[]): void }).setTransform?.(1, 0, 0, 1, 0, 0); return; }
       const d = readSwarm(api, nodeId); if (!d) { g.fillStyle = "#888"; g.font = "12px sans-serif"; g.fillText("— actuator.swarm (id: swarm)", 12, 20); return; }
-      const { lines, bend } = projectSwarm(d, v, w, h);
+      const { lines, bend } = projectSwarm(d, ctl.user() ?? HOME_CAM, w, h);
       g.lineWidth = 1;
       for (let b = 0; b < 4; b++) { // 4 colour steps by bend, so the canvas state is changed only 4 times
         g.strokeStyle = `hsl(${210 - b * 55},75%,${60 - b * 4}%)`; g.beginPath();
@@ -101,6 +110,6 @@ export const swarmViewPanel: PanelDef = {
     redraw = draw;
     const off = api.on((e) => { if (e.type === "graphChanged" && !pending) { pending = true; (globalThis as unknown as { requestAnimationFrame(f: () => void): void }).requestAnimationFrame(() => { pending = false; draw(); }); } });
     draw();
-    return () => { off(); if (redraw === draw) redraw = null; };
+    return () => { off(); observer?.disconnect(); ctl.dispose(); if (redraw === draw) redraw = null; };
   },
 };
