@@ -16,6 +16,8 @@ import { HEADER_H, NODE_WIDTH, PORT_GAP, PORT_R, PARAM_ROW_H } from "../../ui-mo
 import { pinnedParams } from "./nodeParams";
 import { ScrubLabel } from "./Inspector";
 import { portColor, layoutPx } from "./theme";
+import { commandItems, registerCommand, showContextMenu } from "./commands";
+import { IconButton } from "./Controls";
 import { useViewPrefs, getViewPrefs, setViewPrefs, visibleGap } from "./viewPrefs";
 import { autoLayout } from "./autolayout";
 import { NumberBox } from "./NumberBox";
@@ -42,7 +44,7 @@ export interface RfCanvasProps extends NodeCanvasProps {
 
 interface PinV { name: string; value: number | boolean; min?: number; max?: number; def?: number | boolean }
 interface PortV { name: string; color: string }
-interface NbData extends Record<string, unknown> { type: string; ins: PortV[]; outs: PortV[]; headerColor?: string; family?: { name: string; icon: string }; group?: { count: number }; pins?: PinV[]; onParam?(id: string, name: string, v: number | boolean): void; missing: boolean; muted?: boolean }
+interface NbData extends Record<string, unknown> { type: string; label?: string; ins: PortV[]; outs: PortV[]; headerColor?: string; family?: { name: string; icon: string }; group?: { count: number }; pins?: PinV[]; onParam?(id: string, name: string, v: number | boolean): void; missing: boolean; muted?: boolean }
 interface FrameData extends Record<string, unknown> { label: string; color?: string }
 interface UserFrameData extends Record<string, unknown> { label: string; onResize(id: string, w: number, h: number): void }
 
@@ -56,7 +58,7 @@ const NbNode = memo(function NbNode({ id, data, selected }: NodeProps) {
       border: `${selected ? 3 : 1.5}px ${d.muted ? "dashed" : "solid"} ${d.missing ? "var(--nb-warn)" : selected ? "var(--nb-accent)" : d.group ? "var(--nb-accent)" : "var(--nb-node-line)"}`,
       // a group looks like a stack of nodes: two more plates peek out behind it
       ...(d.group ? { boxShadow: "var(--nb-space-1) var(--nb-space-1) 0 0 var(--nb-node), var(--nb-space-1) var(--nb-space-1) 0 var(--nb-border-w) var(--nb-node-line), var(--nb-space-2) var(--nb-space-2) 0 0 var(--nb-node), var(--nb-space-2) var(--nb-space-2) 0 var(--nb-border-w) var(--nb-node-line)" } : {}) }}>
-      <div className="nb-head" style={{ height: HEADER_H - 3, lineHeight: `${HEADER_H - 3}px`, padding: "0 var(--nb-space-3)", fontSize: "var(--nb-font-body)", fontWeight: 600, background: d.headerColor, color: d.headerColor ? "var(--nb-on-band)" : undefined, borderRadius: "var(--nb-radius-sm) var(--nb-radius-sm) 0 0", whiteSpace: "nowrap", overflow: "hidden", display: "flex", alignItems: "center", gap: "var(--nb-space-1)" }} title={d.family ? `${d.family.name} · ${d.type}` : d.type}>{d.missing ? "⚠ " : ""}{d.muted ? "⏸ " : ""}{d.family && <span aria-hidden data-testid="family-icon" style={{ opacity: 0.95 }}>{d.family.icon}</span>}<span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{d.type}</span>{d.group && <span data-testid="group-badge" style={{ marginLeft: "auto", fontSize: "var(--nb-font-small)", background: "rgb(0 0 0 / .3)", borderRadius: "var(--nb-radius-lg)", padding: "0 var(--nb-space-2)" }}>⊞ {d.group.count}</span>}</div>
+      <div className="nb-head" style={{ height: HEADER_H - 3, lineHeight: `${HEADER_H - 3}px`, padding: "0 var(--nb-space-3)", fontSize: "var(--nb-font-body)", fontWeight: 600, background: d.headerColor, color: d.headerColor ? "var(--nb-on-band)" : undefined, borderRadius: "var(--nb-radius-sm) var(--nb-radius-sm) 0 0", whiteSpace: "nowrap", overflow: "hidden", display: "flex", alignItems: "center", gap: "var(--nb-space-1)" }} title={d.family ? `${d.family.name} · ${d.label ? `${d.label} (${d.type})` : d.type}` : d.label ? `${d.label} (${d.type})` : d.type}>{d.missing ? "⚠ " : ""}{d.muted ? "⏸ " : ""}{d.family && <span aria-hidden data-testid="family-icon" style={{ opacity: 0.95 }}>{d.family.icon}</span>}<span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{d.label ?? d.type}</span>{d.group && <span data-testid="group-badge" style={{ marginLeft: "auto", fontSize: "var(--nb-font-small)", background: "rgb(0 0 0 / .3)", borderRadius: "var(--nb-radius-lg)", padding: "0 var(--nb-space-2)" }}>⊞ {d.group.count}</span>}</div>
       {d.ins.map((p, i) => <span key={"il" + p.name} style={{ position: "absolute", left: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: "var(--nb-font-section)", color: "var(--nb-muted)" }}>{p.name}</span>)}
       {d.outs.map((p, i) => <span key={"ol" + p.name} style={{ position: "absolute", right: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: "var(--nb-font-section)", color: "var(--nb-muted)" }}>{p.name}</span>)}
       {d.pins?.map((q, i) => <div key={"pm" + q.name} data-testid="node-param" className="nodrag nowheel" style={{ position: "absolute", left: 8, right: 8, top: HEADER_H + Math.max(d.ins.length, d.outs.length, 1) * PORT_GAP + 4 + i * PARAM_ROW_H, height: PARAM_ROW_H, display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.2fr)", columnGap: "var(--nb-space-2)", alignItems: "center", fontSize: "var(--nb-font-small)" }}>
@@ -130,7 +132,7 @@ export function RfCanvas(p: RfCanvasProps) {
       const ins = def ? def.inputs(n.params) : gp ? gp.inputs.map((name) => ({ name, type: "bundle" })) : [];
       const outs = def ? def.outputs(n.params) : gp ? gp.outputs.map((name) => ({ name, type: "bundle" })) : [];
       const sel = p.selection.has(n.id);
-      const muted = n.params["$mute"] === true; const sig = (muted ? "M" : "") + n.type + "|" + ins.map((x) => x.name + x.type).join(",") + "|" + outs.map((x) => x.name + x.type).join(",");
+      const muted = n.params["$mute"] === true; const sig = (muted ? "M" : "") + (def?.label ? tr(def.label.ja, def.label.en) + "|" : "") + n.type + "|" + ins.map((x) => x.name + x.type).join(",") + "|" + outs.map((x) => x.name + x.type).join(",");
       const pins: PinV[] = pinnedParams(def, n.params).map((pd) => ({ name: pd.name, value: (n.params[pd.name] ?? pd.default) as number | boolean, min: pd.min, max: pd.max, def: pd.default as number | boolean }));
       const sigP = sig + "|P" + JSON.stringify(pins);
       const hit = c.get(n.id); seen.add(n.id);
@@ -143,7 +145,7 @@ export function RfCanvas(p: RfCanvasProps) {
       if (hit && hit.x === n.pos[0] && hit.y === n.pos[1] && hit.sel === sel && hit.sig === sigP) { out.push(hit.node); continue; }
       const fam = familyLook(p.registry, familyId(def, n.type));
       const colorOf = (side: "in" | "out", q: { name: string; type: string }) => pl?.portColor?.({ id: n.id, type: n.type }, side, q) ?? portColor[q.type] ?? portColor.bundle;
-      const data: NbData = { type: n.type, ins: ins.map((q) => ({ name: q.name, color: colorOf("in", q) })), outs: outs.map((q) => ({ name: q.name, color: colorOf("out", q) })), headerColor: pl?.nodeColor?.(n.type) ?? fam.color, family: { name: fam.name, icon: fam.icon }, pins, onParam: onParamCb, ...(gp ? { group: { count: ((p.graph.groups as GroupDef[]).find((g) => `${GROUP_PREFIX}${g.id}` === n.type)?.nodes.length ?? 0) } } : {}), missing: !def && !gp, muted };
+      const data: NbData = { type: n.type, label: def?.label ? tr(def.label.ja, def.label.en) : undefined, ins: ins.map((q) => ({ name: q.name, color: colorOf("in", q) })), outs: outs.map((q) => ({ name: q.name, color: colorOf("out", q) })), headerColor: pl?.nodeColor?.(n.type) ?? fam.color, family: { name: fam.name, icon: fam.icon }, pins, onParam: onParamCb, ...(gp ? { group: { count: ((p.graph.groups as GroupDef[]).find((g) => `${GROUP_PREFIX}${g.id}` === n.type)?.nodes.length ?? 0) } } : {}), missing: !def && !gp, muted };
       const node: Node = { id: n.id, type: "nb", position: { x: n.pos[0], y: n.pos[1] }, selected: sel, data, initialWidth: NODE_WIDTH, initialHeight: nodeH(data) };
       c.set(n.id, { x: n.pos[0], y: n.pos[1], sel, sig: sigP, node }); out.push(node);
     }
@@ -159,6 +161,14 @@ export function RfCanvas(p: RfCanvasProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.graph, p.registry, p.selection, p.plugin, p.rev ?? {}]);
 
+  // "Show only near the selection": nodes within `focus` hops (wires followed both ways) of the selected nodes; no selection = everything
+  const near = useMemo(() => {
+    if (!prefs.focus || !p.selection.size) return null; const adj = new Map<string, string[]>();
+    for (const e of p.graph.edges) { (adj.get(e.from[0]) ?? adj.set(e.from[0], []).get(e.from[0])!).push(e.to[0]); (adj.get(e.to[0]) ?? adj.set(e.to[0], []).get(e.to[0])!).push(e.from[0]); }
+    const seen = new Set<string>([...p.selection]); let ring = [...seen]; for (let h = 0; h < prefs.focus; h++) { const nx: string[] = []; for (const id of ring) for (const o of adj.get(id) ?? []) if (!seen.has(o)) { seen.add(o); nx.push(o); } ring = nx; }
+    return seen;
+  }, [prefs.focus, p.selection, p.graph, p.rev ?? {}]);
+  const shownNodes = useMemo(() => (near ? nodes.map((n) => (n.type === "nb" && !near.has(n.id) ? { ...n, hidden: true } : n)) : nodes), [nodes, near]);
   nodesRef.current = nodes;
   // a connected input's line picked up by the pointer (see startPick)
   const [pick, setPick] = useState<{ id: string; from: [string, string]; x: number; y: number } | null>(null);
@@ -193,6 +203,14 @@ export function RfCanvas(p: RfCanvasProps) {
   // While the user has not moved the view, keep everything in view when the canvas size changes (panels settle after the first draw)
   useEffect(() => { if (!auto.current || !p.width || !p.height) return; const t = window.setTimeout(() => { if (auto.current) inst.current?.fitView(FIT); }, 120); return () => window.clearTimeout(t); }, [p.width, p.height]);
   // Minimap: shown by default; button + Shift+M toggle it; the choice is kept. It is not part of the Fit calculation (nodes may sit under it).
+  useEffect(() => {
+    const set = (n: number) => setViewPrefs({ focus: n });
+    const off = [
+      registerCommand({ id: "canvas.focus", menu: "View", group: 3, ja: "選んだノードの近くだけ表示", en: "Show only near the selection", checked: () => getViewPrefs().focus > 0, run: () => set(getViewPrefs().focus ? 0 : 2) }),
+      ...[1, 2, 3].map((n) => registerCommand({ id: `canvas.focus${n}`, menu: "View", group: 3, ja: `近く: ${n} つ先まで`, en: `Near: ${n} hop${n > 1 ? "s" : ""}`, checked: () => getViewPrefs().focus === n, run: () => set(n) })),
+    ];
+    return () => off.forEach((f) => f());
+  }, []);
   const mini = prefs.minimap; const toggleMini = () => setViewPrefs({ minimap: !getViewPrefs().minimap });
   // View keys (sent by the host): fit selection (NumPad .), 100% (Ctrl+1), fit all now (Home / Ctrl+0)
   useEffect(() => {
@@ -368,6 +386,7 @@ export function RfCanvas(p: RfCanvasProps) {
         const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); if (w) p.onAddRequest?.(w, { x: e.clientX - r.left, y: e.clientY - r.top }); }}>
       <style>{`.nb-canvas[data-veil="1"] .react-flow__viewport{opacity:0}.react-flow__attribution{font-size:var(--nb-font-small)} /* cursors (Figma / Blender): arrow on empty space and nodes, crosshair on ports and while drawing a line, grab with Space or the middle button, grabbing while dragging */ .nb-canvas .react-flow__pane,.nb-canvas .react-flow__pane.draggable,.nb-canvas .react-flow__pane.selection,.nb-canvas .react-flow__node.draggable,.nb-canvas .react-flow__node{cursor:default}.nb-canvas .react-flow__node.dragging{cursor:move}.nb-canvas .react-flow__pane.dragging{cursor:grabbing}.nb-canvas .react-flow__minimap{cursor:grab}.nb-canvas .react-flow__handle{cursor:crosshair}.nb-canvas .react-flow__edge{cursor:pointer}.nb-canvas[data-cursor=grab] .react-flow__pane,.nb-canvas[data-cursor=grab] .react-flow__node{cursor:grab}.nb-canvas[data-cursor=grabbing],.nb-canvas[data-cursor=grabbing] *{cursor:grabbing!important}.nb-canvas[data-cursor=crosshair],.nb-canvas[data-cursor=crosshair] *{cursor:crosshair!important}.nb-canvas[data-cursor=crosshair] .react-flow__handle.connectingto:not(.valid){cursor:not-allowed!important}.react-flow__handle[data-conn=ok]{box-shadow:0 0 0 var(--nb-space-1) var(--nb-accent)}.react-flow__handle[data-conn=no]{opacity:.3} .nb-node .react-flow__handle::after{content:"";position:absolute;left:50%;top:50%;width:${layoutPx.portHit}px;height:${layoutPx.portHit}px;transform:translate(-50%,-50%);border-radius:50%} /* the port looks small but its clickable area is large */ .react-flow__attribution{background:var(--nb-panel)!important;opacity:.9}.react-flow__attribution a{color:var(--nb-fg)!important}.react-flow__edge.selected .react-flow__edge-path{stroke:var(--nb-fg)!important;stroke-width:3.5}.react-flow__edge-interaction{stroke-width:20}.react-flow__handle.connectingto.valid{box-shadow:0 0 0 var(--nb-space-1) var(--nb-accent);transform:scale(1.35)}.react-flow__handle.connectingto:not(.valid){box-shadow:0 0 0 var(--nb-space-1) var(--nb-warn)}`}</style>
       {p.showControls !== false && <div style={{ position: "absolute", right: 10, top: 10, zIndex: 5, display: "flex", gap: 6 }}>
+      <span onContextMenu={(e) => showContextMenu(e, commandItems(["canvas.focus1", "canvas.focus2", "canvas.focus3", null, "canvas.focus"]), tr("近くだけ表示", "Show near"))} style={{ display: "inline-flex" }}><IconButton testId="focus-toggle" icon="◎" pressed={prefs.focus > 0} label={prefs.focus ? tr(`選んだノードの ${prefs.focus} つ先までだけ表示（右クリックで距離）`, `Showing ${prefs.focus} hop${prefs.focus > 1 ? "s" : ""} around the selection (right-click: distance)`) : tr("選んだノードの近くだけ表示（右クリックで距離）", "Show only near the selection (right-click: distance)")} onClick={() => setViewPrefs({ focus: getViewPrefs().focus ? 0 : 2 })} /></span>
       <button data-testid="minimap-toggle" aria-pressed={mini} onClick={toggleMini} title={tr("ミニマップの表示・非表示 (Shift+M)", "Show or hide the minimap (Shift+M)")} style={{ padding: "var(--nb-space-1) var(--nb-space-3)", background: "var(--nb-panel)", color: mini ? "var(--nb-accent)" : "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>▣</button>
       <button onClick={() => { auto.current = true; inst.current?.fitView(FIT); }} title="全体表示 / Fit" style={{ padding: "var(--nb-space-1) var(--nb-space-3)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer" }}>{tr("⤢ 全体表示", "⤢ Fit")}</button>
       
@@ -375,7 +394,7 @@ export function RfCanvas(p: RfCanvasProps) {
       {pickPath && <svg aria-hidden data-testid="picked-wire" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 5 }}><path d={pickPath} fill="none" stroke="var(--nb-accent)" strokeWidth={2} /></svg>}
       {p.placing && ghost && <div data-testid="placing-ghost" aria-hidden style={{ position: "absolute", left: ghost.x, top: ghost.y, width: layoutPx.ghostW, height: layoutPx.ghostH, transform: `translate(-50%, -50%) scale(${zoom})`, border: "var(--nb-border-w) dashed var(--nb-accent)", borderRadius: "var(--nb-radius-lg)", background: "var(--nb-node)", opacity: 0.8, color: "var(--nb-fg)", display: "grid", placeItems: "center", fontSize: "var(--nb-font-3)", pointerEvents: "none", zIndex: 6 }}>{p.placing.type.split(".").pop()}</div>}
       {connReason && <div role="status" data-testid="connect-reason" style={{ position: "fixed", left: connReason.x + 14, top: connReason.y + 14, zIndex: 60, padding: "var(--nb-space-1) var(--nb-space-3)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-warn)", borderRadius: "var(--nb-radius-sm)", fontSize: "var(--nb-font-3)", pointerEvents: "none" }}>{connReason.text}</div>}
-      <ReactFlow onNodeDoubleClick={(_, n) => { const t = pr.current.graph.nodes.find((x) => x.id === n.id)?.type; if (t?.startsWith(GROUP_PREFIX)) pr.current.onEnterGroup?.(n.id); }} connectionRadius={layoutPx.connectRadius} nodes={nodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
+      <ReactFlow onNodeDoubleClick={(_, n) => { const t = pr.current.graph.nodes.find((x) => x.id === n.id)?.type; if (t?.startsWith(GROUP_PREFIX)) pr.current.onEnterGroup?.(n.id); }} connectionRadius={layoutPx.connectRadius} nodes={shownNodes} edges={edges} nodeTypes={nodeTypes} width={p.width} height={p.height}
         onInit={(i) => { inst.current = i; if (auto.current) requestAnimationFrame(() => i.fitView(FIT)); }}
         onNodeContextMenu={(e, n) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); p.onContextRequest?.({ kind: "node", id: n.id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}
         onEdgeContextMenu={(e, ed) => { e.preventDefault(); const w = inst.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }); p.onContextRequest?.({ kind: "edge", id: ed.id }, w ?? { x: 0, y: 0 }, { x: e.clientX, y: e.clientY }); }}

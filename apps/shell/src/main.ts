@@ -49,17 +49,34 @@ function viewMenu(): Electron.MenuItemConstructorOptions {
 // The OS title bar follows the in-app theme (dark by default).
 nativeTheme.themeSource = "dark";
 // The build (commit · ui-core version) lives in the OS Window menu, not in the app's top bar. Clicking the item copies it. A trailing + means uncommitted changes.
-ipcMain.on("nb:build", (e, b: { rev?: unknown; core?: unknown; name?: unknown }) => {
-  const rev = typeof b?.rev === "string" ? b.rev.slice(0, 16) : "dev"; const core = typeof b?.core === "string" ? b.core.slice(0, 16) : "?";
-  const label = `nodebase ${rev} · ui-core ${core}`; const dirty = rev.endsWith("+") || rev === "dev";
+let buildInfo: { rev?: unknown; core?: unknown; name?: unknown } = {}; let cmdModel: { id: string; menu: string; group: number; label: string; accelerator?: string; enabled: boolean; checked: boolean }[] = [];
+// Menus that commands added (renderer → main): each becomes a top-level menu (or joins File / Edit / View / Window), items grouped, a line between groups. A click goes back to the renderer as the command id.
+function commandMenus(): { before: Electron.MenuItemConstructorOptions[]; into: Record<string, Electron.MenuItemConstructorOptions[]> } {
+  const by = new Map<string, typeof cmdModel>(); for (const c of cmdModel) { if (!by.has(c.menu)) by.set(c.menu, []); by.get(c.menu)!.push(c); }
+  const sub = (list: typeof cmdModel): Electron.MenuItemConstructorOptions[] => { const out: Electron.MenuItemConstructorOptions[] = []; let g: number | null = null; for (const c of [...list].sort((a, b) => a.group - b.group)) { if (g !== null && c.group !== g) out.push({ type: "separator" }); g = c.group; out.push({ label: c.label, ...(c.accelerator ? { accelerator: c.accelerator } : {}), enabled: c.enabled, ...(c.checked ? { type: "checkbox" as const, checked: true } : {}), click: () => BrowserWindow.getFocusedWindow()?.webContents.send("nb:menu-run", c.id) }); } return out; };
+  const own = ["File", "Edit", "View", "Window"]; const before: Electron.MenuItemConstructorOptions[] = []; const into: Record<string, Electron.MenuItemConstructorOptions[]> = {};
+  for (const [m, list] of by) { if (own.includes(m)) into[m] = sub(list); else before.push({ label: m, submenu: sub(list) }); }
+  return { before, into };
+}
+function buildAppMenu(): void {
+  const rev = typeof buildInfo?.rev === "string" ? buildInfo.rev.slice(0, 16) : "dev"; const core = typeof buildInfo?.core === "string" ? buildInfo.core.slice(0, 16) : "?";
+  const label = `nodebase ${rev} · ui-core ${core}`; const dirty = rev.endsWith("+") || rev === "dev"; const cm = commandMenus(); const add = (m: string): Electron.MenuItemConstructorOptions[] => (cm.into[m] ? [{ type: "separator" }, ...cm.into[m]] : []);
   const tpl: Electron.MenuItemConstructorOptions[] = [
     ...(process.platform === "darwin" ? [{ role: "appMenu" } as Electron.MenuItemConstructorOptions] : []),
-    { label: "File", submenu: [{ label: "Preferences…", click: () => BrowserWindow.getFocusedWindow()?.webContents.send("nb:prefs") }, { type: "separator" }, { role: "close" }] }, { role: "editMenu" }, viewMenu(),
-    { label: "Window", submenu: [{ role: "minimize" }, { role: "zoom" }, { type: "separator" }, { label: dirty ? `${label}  (uncommitted)` : label, toolTip: "Click to copy", click: () => clipboard.writeText(label) }, { type: "separator" }, { role: "close" }] },
+    { label: "File", submenu: [{ label: "Preferences…", click: () => BrowserWindow.getFocusedWindow()?.webContents.send("nb:prefs") }, ...add("File"), { type: "separator" }, { role: "close" }] },
+    { label: "Edit", submenu: [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }, ...add("Edit")] },
+    ...cm.before,
+    (() => { const v = viewMenu(); return { ...v, submenu: [...(v.submenu as Electron.MenuItemConstructorOptions[]), ...add("View")] }; })(),
+    { label: "Window", submenu: [{ role: "minimize" }, { role: "zoom" }, ...add("Window"), { type: "separator" }, { label: dirty ? `${label}  (uncommitted)` : label, toolTip: "Click to copy", click: () => clipboard.writeText(label) }, { type: "separator" }, { role: "close" }] },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(tpl));
+}
+ipcMain.on("nb:build", (e, b: { rev?: unknown; core?: unknown; name?: unknown }) => {
+  buildInfo = b ?? {}; buildAppMenu();
+  const rev = typeof b?.rev === "string" ? b.rev.slice(0, 16) : "dev";
   BrowserWindow.fromWebContents(e.sender)?.setTitle(typeof b?.name === "string" && b.name ? b.name : `nodebase ${rev}`); // the app's own name when it gave one (the build is in the Window menu)
 });
+ipcMain.on("nb:menu-model", (_e, m: unknown) => { if (!Array.isArray(m) || m.length > 400) return; cmdModel = m.filter((c) => c && typeof c.id === "string" && typeof c.menu === "string" && typeof c.label === "string").map((c) => ({ id: c.id.slice(0, 80), menu: c.menu.slice(0, 40), group: Number(c.group) || 0, label: c.label.slice(0, 120), ...(typeof c.accelerator === "string" ? { accelerator: c.accelerator.slice(0, 40) } : {}), enabled: c.enabled !== false, checked: !!c.checked })); buildAppMenu(); });
 // Autosave: one backup copy in the user-data folder. It is offered at the next start, and removed when the work is saved or the user declines.
 const autosavePath = () => path.join(app.getPath("userData"), "autosave.nodebase.json");
 ipcMain.handle("nb:autosave", async (_e, text: string) => { if (typeof text !== "string" || text.length > 64 * 1024 * 1024) return false; await fs.writeFile(autosavePath(), text, "utf8"); return true; });
