@@ -12,7 +12,9 @@ import { tr, useLang } from "./i18n";
  *  - labels are `{ja, en}` (or a plain `label`) and follow the app language
  * Generic: the component knows nothing about any app.
  */
-export interface SubTab { id: string; ja?: string; en?: string; label?: string; disabled?: boolean }
+export interface SubTab { id: string; ja?: string; en?: string; label?: string; disabled?: boolean;
+  /** A small state dot before the label (same size in every state, so nothing moves): "off" hollow, "on" a quiet filled dot (the source is live), "active" an accent dot (it is reacting now). Omit for no dot. */
+  dot?: "off" | "on" | "active" }
 export interface SubTabsProps { tabs: SubTab[]; value?: string; defaultValue?: string; onChange?(id: string): void; storageKey?: string; testId?: string; ariaLabel?: string;
   /** "tabs" (default): text with an accent bar. "segment": one thin frame with dividers, the selected segment filled (a mode switch). "pill": separate rounded chips, the selected one inverted. */
   look?: "tabs" | "segment" | "pill" }
@@ -55,7 +57,8 @@ export function SubTabs({ tabs, value, defaultValue, onChange, storageKey, testI
   const move = (dir: number, to?: number) => { const en = tabs.filter((t) => !t.disabled); if (!en.length) return; const i = en.findIndex((t) => t.id === cur); const n = to !== undefined ? en[to < 0 ? en.length - 1 : to] : en[(i + dir + en.length) % en.length]; select(n.id); requestAnimationFrame(() => row.current?.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(n.id)}"]`)?.focus() ?? moreRef.current?.focus()); };
   const onKey = (e: React.KeyboardEvent) => { if (e.key === "ArrowRight") { e.preventDefault(); move(1); } else if (e.key === "ArrowLeft") { e.preventDefault(); move(-1); } else if (e.key === "Home") { e.preventDefault(); move(0, 0); } else if (e.key === "End") { e.preventDefault(); move(0, -1); } };
   const openMenu = () => { const b = moreRef.current?.getBoundingClientRect(); if (!b) return; setMenu((m) => (m ? null : { left: Math.max(0, Math.min(b.left, window.innerWidth - b.width * 6)), top: b.bottom })); };
-  const sizer = (t: SubTab) => <span style={{ display: "inline-grid" }}><span style={{ gridArea: "1 / 1", fontWeight: 600, visibility: "hidden", height: 0, overflow: "hidden" }} aria-hidden="true">{text(t)}</span><span style={{ gridArea: "1 / 1" }}>{text(t)}</span></span>;
+  const dotOf = (t: SubTab) => t.dot === undefined ? null : <span aria-hidden="true" data-dot={t.dot} style={{ flex: "0 0 auto", boxSizing: "border-box", width: "0.5rem", height: "0.5rem", marginRight: "var(--nb-space-1)", borderRadius: "50%", border: `var(--nb-border-w) solid ${t.dot === "active" ? "var(--nb-accent)" : "var(--nb-muted)"}`, background: t.dot === "active" ? "var(--nb-accent)" : t.dot === "on" ? "var(--nb-muted)" : "transparent" }} />;
+  const sizer = (t: SubTab) => <>{dotOf(t)}<span style={{ display: "inline-grid" }}><span style={{ gridArea: "1 / 1", fontWeight: 600, visibility: "hidden", height: 0, overflow: "hidden" }} aria-hidden="true">{text(t)}</span><span style={{ gridArea: "1 / 1" }}>{text(t)}</span></span></>;
   return <div ref={row} role="tablist" aria-label={ariaLabel} data-testid={testId} data-value={cur} onKeyDown={onKey}
     style={{ position: "relative", display: "flex", flexWrap: "nowrap", alignItems: "stretch", minWidth: 0, width: "100%", overflow: "hidden", ...(look === "tabs" ? { borderBottom: "var(--nb-border-w) solid var(--nb-line)" } : look === "segment" ? { border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)" } : { gap: "var(--nb-space-1)" }) }}>
     {shown.map((t, ix) => { const sel = t.id === cur; return <button key={t.id} role="tab" type="button" data-testid={`${testId}-${t.id}`} data-tab-id={t.id} aria-selected={sel} tabIndex={sel ? 0 : -1} disabled={t.disabled} onClick={() => select(t.id)} style={tabStyle(sel, t.disabled, look, ix)}>{sizer(t)}<span aria-hidden="true" data-bar={sel ? "on" : "off"} style={bar(sel, look)} /></button>; })}
