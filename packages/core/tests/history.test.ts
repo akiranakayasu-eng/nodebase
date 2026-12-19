@@ -123,3 +123,13 @@ describe("history gesture and failures", () => {
     T = 200000; h.moveNode("b", [4, 4]); expect(h.canUndo).toBe(true);
   });
 });
+
+describe("history read-only", () => {
+  it("refuses every edit, undo and redo while readOnly() is true, records nothing, and tells onRefused", () => {
+    const gr = g(); let ro = false, refused = 0; const h = createHistory(gr, { now, readOnly: () => ro, onRefused: () => { refused++; } });
+    h.setParam("a", "v", 2); expect(gr.nodes[0].params.v).toBe(2);
+    ro = true; h.setParam("a", "v", 9); h.batch("move", () => { h.moveNode("a", [7, 7]); }); h.undo();
+    expect(gr.nodes[0].params.v).toBe(2); expect(gr.nodes[0].pos).toEqual([0, 0]); expect(refused).toBeGreaterThanOrEqual(3);
+    ro = false; h.undo(); expect(gr.nodes[0].params.v).toBe(1); // the one recorded step is still there; the refused ones left nothing
+  });
+});
