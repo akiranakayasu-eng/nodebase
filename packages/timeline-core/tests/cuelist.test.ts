@@ -117,3 +117,14 @@ describe("Fade Up / Fade Down", () => {
     p.go(); p.go(); p.advance(1); const v = p.values(); expect(v.up).toBeCloseTo(0.5, 6); expect(v.dn).toBeCloseTo(0.5, 6);
   });
 });
+
+describe("freezeCueNumbers", () => {
+  it("gives unnumbered cues their number once, so inserting 1.5 or removing a cue never renumbers the others", async () => {
+    const { freezeCueNumbers, cueNumber, nextCueNumber, findCueByNumber } = await import("../src/cuelist");
+    const cues = [{ id: "a", name: "A", ref: "x", fade: 1 }, { id: "b", name: "B", ref: "x", fade: 1 }, { id: "c", name: "C", ref: "x", fade: 1 }] as import("../src/cuelist").CueItem[];
+    expect(freezeCueNumbers(cues)).toBe(3); expect(freezeCueNumbers(cues)).toBe(0);
+    const q = nextCueNumber(cues, 0); expect(q).toBe(1.5); cues.splice(1, 0, { id: "n", name: "N", ref: "x", fade: 1, num: q });
+    expect(cues.map((_, i) => cueNumber(cues, i))).toEqual([1, 1.5, 2, 3]); expect(findCueByNumber(cues, 3)).toBe(3);
+    cues.splice(0, 1); expect(cues.map((_, i) => cueNumber(cues, i))).toEqual([1.5, 2, 3]);
+  });
+});

@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 0.40.0 / timeline-core 0.27.0 (2026-12-19) — additive (cue numbers fixed once given; ColorPicker output swatch)
+- 日本語: (1) キュー番号は付けた時点で固定: `freezeCueNumbers(cues)`。キューリストの編集（挿入・複製・並べ替え・削除）の前に、番号の無いキューへ現在の番号を付ける。「+」で 1.5 を挿入しても他のキューの番号は変わらず、Go To の宛先がずれない（miseru Desktop の実動作確認）。(2) `ColorPicker` に `output`（いま出力されている色）を追加: プレビューの右半分に出力色を出す。キュー再生中にピッカー自身の値が黒のままでも、出ている色が分かる。大きさは同じ。
+- English: (1) Cue numbers are fixed once given: `freezeCueNumbers(cues)`. Before any cue list edit (insert, duplicate, move, remove), unnumbered cues get their current number, so inserting 1.5 never renumbers the others and Go To targets do not move (miseru Desktop hands-on check). (2) `ColorPicker` gains `output` (the colour actually on output): shown as the right half of the preview square, so the output colour is visible while a cue plays and the picker's own value is still black. Same size.
+- 移行 / Migration: 不要（加算）/ none.
+
 ## lighting (2026-12-19) — Stage: an empty-floor click no longer clears the selection (Opus check N5)
 - 日本語: 3D ステージの空き地のクリック（ドラッグの終わりを含む）で選択が外れなくなった。外すのは Esc。従来の動き（空き地で外す）が要るアプリは `clearOnEmptyClick: true`。miseru Desktop で空き地をクリックすると選択が外れ、Easy が「すべて」になって全灯体が変わった件の対策。
 - English: Clicking empty floor in the 3D Stage (including the end of a drag) no longer clears the selection; Esc does. Apps that want the old behaviour set `clearOnEmptyClick: true`. Fixes miseru Desktop's empty-floor click dropping the selection so Easy edited all fixtures.

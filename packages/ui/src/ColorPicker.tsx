@@ -12,6 +12,8 @@ export interface ColorPickerProps {
   /** Custom palette: given, it is controlled by the host (saved with the app's own data); omitted, it is kept in localStorage under `paletteKey`. */
   palette?: string[]; onPalette?(next: string[]): void; paletteKey?: string; paletteMax?: number;
   extensions?: ColorExtension[]; testId?: string;
+  /** The colour actually on output right now ("#rrggbb"), e.g. while a cue is playing and the picker's own value is still black. Shown as a second half of the preview square (left = set value, right = output); same size either way. */
+  output?: string;
 }
 const SIZE = 320, WHEEL = "10rem";
 const loadLocal = (key: string, max: number): string[] => { try { return parsePalette(JSON.parse(window.localStorage.getItem(`nodebase.palette.${key}`) ?? "[]"), max); } catch { return []; } };
@@ -20,7 +22,7 @@ const loadLocal = (key: string, max: number): string[] => { try { return parsePa
  * ColorPicker: a hue / saturation wheel with a brightness slider, R G B sliders with numbers, a hex field, a custom palette (click to apply, + to save the colour, − to remove the selected one)
  * and rows from plugins. Everything has a fixed size, so dragging, typing or saving never moves another part (rule STAB1). App-neutral.
  */
-export function ColorPicker({ value, onChange, palette, onPalette, paletteKey = "default", paletteMax = 12, extensions = [], testId = "color" }: ColorPickerProps) {
+export function ColorPicker({ value, onChange, palette, onPalette, paletteKey = "default", paletteMax = 12, extensions = [], testId = "color", output }: ColorPickerProps) {
   const rgb = parseHex(value) ?? [0, 0, 0]; const [hsv, setHsv] = useState<Hsv>(() => rgbToHsv(rgb));
   // The hue and saturation are kept while the colour is grey or black (they cannot be read back from the RGB); they restart when the value changes from outside.
   useEffect(() => { const mine = toHex(hsvToRgb(hsv)); if (mine !== toHex(rgb)) setHsv(rgbToHsv(rgb)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [value]);
@@ -58,7 +60,9 @@ export function ColorPicker({ value, onChange, palette, onPalette, paletteKey = 
         <div style={{ display: "grid", gridTemplateColumns: "1.2em minmax(4rem,1fr) 4.5em", gap: "var(--nb-space-2)", alignItems: "center", height: "var(--nb-ctl-h)" }}>
           <span style={{ color: "var(--nb-muted)" }}>#</span>
           <TextField mono value={value} invalid={parseHex(value) === null} onCommit={(v) => { const p = parseHex(v); if (p) { setHsv(rgbToHsv(p)); onChange(toHex(p)); } }} testId={`${testId}-hex`} ariaLabel="hex" />
-          <span data-testid={`${testId}-preview`} title={value} style={{ ...cell, background: value, border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)" }} />
+          <span data-testid={`${testId}-preview`} title={output ? `${value} / ${tr("出力", "Output")} ${output}` : value} style={{ ...cell, display: "flex", overflow: "hidden", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", background: value }}>
+            {output && <span data-testid={`${testId}-output`} data-color={output} style={{ flex: "0 0 50%", background: output, borderLeft: "var(--nb-border-w) solid var(--nb-line)", marginLeft: "auto" }} />}
+          </span>
         </div>
       </div>
     </div>

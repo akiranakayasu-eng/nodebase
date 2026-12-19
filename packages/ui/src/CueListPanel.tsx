@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState } from "react";
-import { CueListPlayer, cueNumber, cueNumberLabel, nextCueNumber, type CueItem } from "../../timeline-core/src";
+import { CueListPlayer, freezeCueNumbers, cueNumber, cueNumberLabel, nextCueNumber, type CueItem } from "../../timeline-core/src";
 import { reactPanel } from "./reactPanel";
 import { ActionButton, ChoiceButton, MonoValue, StatusButton, TextField } from "./Controls";
 import { tr } from "./i18n";
@@ -41,7 +41,7 @@ function CueListView({ o }: { o: CueListPanelOptions }) {
   const p = o.player; const [, bump] = useReducer((x: number) => x + 1, 0); const [sel, setSel] = useState(0); const [badGoto, setBadGoto] = useState(false);
   useEffect(() => { const t = setInterval(bump, 100); return () => clearInterval(t); }, []);
   const H = hist(p);
-  const edit = (f: () => void) => { const before = JSON.stringify(p.cues); f(); const after = JSON.stringify(p.cues); if (after !== before) { H.undo.push(before); if (H.undo.length > 200) H.undo.shift(); H.redo.length = 0; } o.onChange?.(p.cues); bump(); };
+  const edit = (f: () => void) => { freezeCueNumbers(p.cues); const before = JSON.stringify(p.cues); f(); const after = JSON.stringify(p.cues); if (after !== before) { H.undo.push(before); if (H.undo.length > 200) H.undo.shift(); H.redo.length = 0; } o.onChange?.(p.cues); bump(); };
   const step = (from: string[], to: string[]) => { const snap = from.pop(); if (snap === undefined) return; to.push(JSON.stringify(p.cues)); restore(p, snap); setSel((x) => Math.max(0, Math.min(x, p.cues.length - 1))); o.onChange?.(p.cues); bump(); };
   const undo = () => step(H.undo, H.redo), redo = () => step(H.redo, H.undo);
   const fresh = (at: number, base?: CueItem) => { const id = `q${Date.now().toString(36)}${p.cues.length}`; const q = nextCueNumber(p.cues, at - 1); return base ? { ...base, id, num: q, name: `${base.name} copy` } : { id, name: `Cue ${cueNumberLabel(q)}`, num: q, ref: looks[0]?.id ?? "", fade: 2 } as CueItem; };
