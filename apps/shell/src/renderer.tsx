@@ -14,7 +14,7 @@ import { themes, tokens, colourAliases } from "../../../packages/ui/src/theme";
 import { sensePanel, senseNodeTypes, senseState, bodyPanel, bodyNodeTypes, bodyState } from "../../../packages/ui/src";
 import { ColorPicker } from "../../../packages/ui/src/ColorPicker";
 import { WorkspaceBar, registerWorkspaces, StatusButton as SB } from "../../../packages/ui/src";
-import { DemoOverlay, createDomDemoHost, timelinePanel, cueListPanel, CueStatus, assistantPanel, SliderNumber, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
+import { installAppDemo, type AppDemoConfig, DemoOverlay, createDomDemoHost, timelinePanel, cueListPanel, CueStatus, assistantPanel, SliderNumber, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
 // The shell is app-neutral: the app it embeds is chosen by package.json "nodebaseApp" (aliased to "@app" in vite.config.ts).
 import * as app from "@app";
 
@@ -44,6 +44,22 @@ if (location.hash === "#subtabs-demo") {
   const render = () => root.render(<div className="nb-app" style={{ ...tstyle, colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)", minHeight: "100vh", padding: 16 }}><div data-testid="demo-page" style={{ display: "flex", gap: 12, alignItems: "center" }}>
     <span data-testid="demo-count" style={{ display: "inline-block", width: "4rem", fontVariantNumeric: "tabular-nums" }}>{state.n}</span><button data-testid="demo-plus" onClick={() => { state.n++; render(); }}>+</button><button data-testid="demo-guard" onClick={() => { (window as unknown as { __guard: number }).__guard = ((window as unknown as { __guard?: number }).__guard ?? 0) + 1; }}>Connect</button><span data-testid="demo-after">after</span></div><DemoOverlay runner={runner} /></div>);
   render(); runner.subscribe(() => render()); setInterval(render, 100);
+} else if (location.hash.startsWith("#app-demo")) {
+  // Demo for the APPDEMO criterion: an "app" that carries the auto demo the official way (installAppDemo from its config), on a counter page.
+  document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  const st = { n: 0 }; const bi = (t: string) => ({ en: t, ja: `日本語 ${t}` }); let sends = 0;
+  const root = createRoot(document.getElementById("root")!); const render = () => root.render(<div className="nb-app" style={{ ...tstyle, colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)", minHeight: "100vh", padding: 16 }}><div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+    <span data-testid="ad-count" style={{ display: "inline-block", width: "4rem", fontVariantNumeric: "tabular-nums" }}>{st.n}</span><button data-testid="ad-plus" onClick={() => { st.n++; render(); }}>+</button><span data-testid="ad-sends">{sends}</span></div></div>);
+  render();
+  const cfg: AppDemoConfig = { catalog: { tools: ["add", "get", "send"], testids: ["ad-count", "ad-plus", "ad-sends"] }, deviceTools: ["send"],
+    async callTool(id, args) { if (id === "add") { st.n += Number(args.by ?? 1); render(); return { ok: true }; } if (id === "get") return { ok: true, result: { n: st.n } }; if (id === "send") { sends++; return { ok: true }; } return { ok: false, reason: "unknown tool " + id }; },
+    async snapshot() { return st.n; }, async restore(t) { st.n = t as number; render(); }, onOpen: () => { st.n = 0; render(); },
+    scenarios: [{ id: "counter", scenario: { schema: DEMO_SCHEMA, id: "counter", title: bi("counter"), chapters: [{ id: "c1", title: bi("c1"), steps: [
+      { id: "a", depth: 1, say: bi("The counter."), target: { testid: "ad-count" }, hold: 400 }, { id: "b", depth: 2, say: bi("Press plus."), target: { testid: "ad-plus" }, do: { ui: "click" as const, testid: "ad-plus" }, expect: { tool: "get", path: "n", equals: 1 }, hold: 50 },
+      { id: "c", depth: 3, say: bi("Add four."), do: { tool: "add", args: { by: 4 } }, expect: { tool: "get", path: "n", equals: 5 }, hold: 50 }] }] } as never }] };
+  (window as unknown as { __appdemo: unknown }).__appdemo = { sends: () => sends, count: () => st.n };
+  installAppDemo(cfg);
 } else if (location.hash === "#numbox-demo") {
   // Demo for the NUMRESET criterion: number boxes with a default value, in a row with neighbours that must not move.
   document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
@@ -175,4 +191,6 @@ const runJobInWorker = createWorkerRunner(() => app.spawnWorker() as never);
 const jobs = Object.fromEntries(app.jobIds.map((id) => [id, runJobInWorker(id)]));
 const host = await app.makeHost(graph);
 createRoot(document.getElementById("root")!).render(<App graph={graph} registry={registry} jobs={jobs as never} layout={host.layout} toolbarExtra={host.toolbarExtra} historyFor={host.historyFor} undoRedo={host.undoRedo} unsavedState={(host as { unsavedState?: () => unknown }).unsavedState} />);
+// The app's config may export `demo` (an AppDemoConfig): scenarios, tools, sample snapshot. The shell then carries the auto demo: #demo or #demo=<id> opens it, window.__demoCheck serves CI.
+if ((app as unknown as { demo?: AppDemoConfig }).demo) setTimeout(() => installAppDemo((app as unknown as { demo: AppDemoConfig }).demo), 300);
 }

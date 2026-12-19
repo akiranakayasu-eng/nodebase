@@ -44,3 +44,4 @@ export * from "./bodyFeatures";
 export * from "./linkNodes";
 export * from "./SensePanel";
 export * from "./DemoOverlay";
+export * from "./AppDemo";
