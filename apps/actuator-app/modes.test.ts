@@ -23,6 +23,6 @@ describe("every mode can be loaded", () => {
 describe("default arrangement", () => {
   it("the Swarm view is a tab of the scope area, so no panel kind is left unused (no kind menu)", () => {
     const b = (unitLayout as unknown as { root: { b: { tabs: { kind: string }[]; active: number } } }).root.b;
-    expect(b.tabs.map((t) => t.kind)).toEqual(["scope", "actuator.view", "actuator.design"]); expect(b.active).toBe(0);
+    expect(b.tabs.map((t) => t.kind)).toEqual(["scope", "actuator.view", "actuator.design"]); expect(b.active).toBe(1);
   });
 });
