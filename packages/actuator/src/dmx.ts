@@ -57,3 +57,6 @@ export function createActuatorSacnAdapter(): IODef {
     // Stop all / mode change / output OFF / close / quit: the firmware keeps its last value, so send all-zero frames now and for the next few ticks.
     onStop(ctx) { for (const universe of actuatorFrames.keys()) ctx.send({ universe, slots: new Uint8Array(512) }); requestZeroFrames(); } };
 }
+
+/** Session-only arm switch: never saved, false at every start. Output is allowed only when this is on AND the node's armed param is 1 (a saved armed=1 cannot arm a freshly loaded project). */
+export const sessionArm = { on: false };

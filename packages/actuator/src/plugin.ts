@@ -6,7 +6,7 @@ import { surfacePoints, surfaceKinds, type SurfaceKind } from "./surfaces";
 import { motionDrive, motionKinds, parseKeys, sampleTrack, type MotionKind } from "./motion";
 import { createSwarm, defaultUnitDef, type Swarm, type UnitDef } from "./unit";
 import { packChannels4 } from "./channels";
-import { packFrames, publishFrames, realizeDrive, requestZeroFrames, LIMITS } from "./dmx";
+import { packFrames, publishFrames, realizeDrive, requestZeroFrames, sessionArm, LIMITS } from "./dmx";
 import { legTip } from "./leg";
 import { gridPositions, rippleValue } from "./layout";
 import { trainPanel } from "./panels";
@@ -295,7 +295,7 @@ const dmxNode: NodeTypeDef = {
     const st = c.state as { guard?: SendGuard; estop?: boolean }, guard = (st.guard ??= new SendGuard()); // one guard per node (not shared)
     const stop = (c.params.estop as number) >= 0.5; if (stop && !st.estop) requestZeroFrames(); st.estop = stop;
     guard.estop = stop; guard.setMaxOn(c.params.maxOnS as number);
-    const d = guard.apply(asBundle(c.inputs.drive), c.dt > 0 ? c.dt : 1 / 44), armed = (c.params.armed as number) >= 0.5;
+    const d = guard.apply(asBundle(c.inputs.drive), c.dt > 0 ? c.dt : 1 / 44), armed = (c.params.armed as number) >= 0.5 && sessionArm.on;
     const frames = packFrames(d, { armed, unitsPerUniverse: c.params.perUni as number, firstUniverse: c.params.firstUniverse as number, led: c.params.led as number, mainMax: c.params.mainMax as number });
     publishFrames(st, frames);
     let active = 0; if (armed) for (let i = 0; i + 3 < d.length; i += 4) if (Math.max(d[i], d[i + 1], d[i + 2], d[i + 3]) > 0.02) active++;
