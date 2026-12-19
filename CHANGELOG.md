@@ -5,6 +5,10 @@
 - English: (1) Cue numbers are fixed once given: `freezeCueNumbers(cues)`. Before any cue list edit (insert, duplicate, move, remove), unnumbered cues get their current number, so inserting 1.5 never renumbers the others and Go To targets do not move (miseru Desktop hands-on check). (2) `ColorPicker` gains `output` (the colour actually on output): shown as the right half of the preview square, so the output colour is visible while a cue plays and the picker's own value is still black. Same size.
 - 移行 / Migration: 不要（加算）/ none.
 
+## lighting (2026-12-19) — Stage: an empty-floor click no longer clears the selection (Opus check N5)
+- 日本語: 3D ステージの空き地のクリック（ドラッグの終わりを含む）で選択が外れなくなった。外すのは Esc。従来の動き（空き地で外す）が要るアプリは `clearOnEmptyClick: true`。miseru Desktop で空き地をクリックすると選択が外れ、Easy が「すべて」になって全灯体が変わった件の対策。
+- English: Clicking empty floor in the 3D Stage (including the end of a drag) no longer clears the selection; Esc does. Apps that want the old behaviour set `clearOnEmptyClick: true`. Fixes miseru Desktop's empty-floor click dropping the selection so Easy edited all fixtures.
+- 移行 / Migration: 動きの変更（既定が変わる）/ behaviour change: set `clearOnEmptyClick: true` to keep the old behaviour.
 ## shell (2026-12-19) — packaged app: no reload / developer tools (Opus check N2)
 - 日本語: シェルの OS メニュー「表示」は拡大縮小と全画面だけにした。再読み込み（Cmd+R）・強制再読み込み・開発者ツールは、パッケージ化していない開発実行だけ。パッケージ版では、メニューが設定される前でも Cmd/Ctrl+R、F5、F12、開発者ツールのキーを無効にする。本番中に Cmd+R で状態が消え送信が止まる事故の防止（miseru Desktop の Opus 点検 N2、全アプリ共通）。
 - English: The shell's OS View menu now has zoom and full screen only. Reload (Cmd+R), force reload and developer tools exist in unpackaged development runs only. In a packaged app the reload / developer-tools keys (Cmd/Ctrl+R, F5, F12, devtools chords) are blocked even before the menu is set. Prevents Cmd+R wiping live state and stopping output during a show (miseru Desktop Opus check N2; applies to every app).
