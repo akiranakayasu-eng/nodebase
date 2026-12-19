@@ -3,7 +3,7 @@
 // A unit DEFINITION (segments, 4 bearings, bend, thermal coefficients) is shared by reference: edit it and every instance that points to it follows.
 // Per-instance differences (spread, placement) live apart from it and survive a definition edit.
 import { defaultSmaParams, newSmaState, stepSma, type SmaParams, type SmaState } from "./thermal";
-import { jointTip4 } from "./bend4";
+import { jointTip4, jointTipN } from "./bend4";
 
 export interface UnitDef {
   id: string;
@@ -11,13 +11,24 @@ export interface UnitDef {
   segments: number;
   /** Tip deflection of one segment at full drive. UNCONFIRMED rough estimate (about 13 mm, +-30-50%), see bend4.ts. */
   maxMm: number;
+  /** Optional structure (design mode). Defaults reproduce the 4-bearing Tentacles Fever unit. Angles of the SMA wires around the axis in degrees, default [0,90,180,270]. */
+  wires?: number[];
+  /** Length of one segment in mm (default 110/segments is not assumed: default 110). Unconfirmed for the hand. */
+  segLenMm?: number;
+  /** Outer diameter in mm (default 5). */
+  diaMm?: number;
   tauOn: number; tauOff: number;
   tOnMax: number; tCool: number; threshold: number;
 }
 export const defaultUnitDef: UnitDef = { id: "fever4", segments: 1, maxMm: 13, tauOn: defaultSmaParams.tauOn, tauOff: defaultSmaParams.tauOff, tOnMax: defaultSmaParams.tOnMax, tCool: defaultSmaParams.tCool, threshold: defaultSmaParams.threshold };
 
 /** One placed tentacle: which definition it uses, where it is, and its own spread seed. Not part of the definition. */
-export interface UnitInstance { unit: string; x: number; y: number; z?: number }
+export interface UnitInstance {
+  unit: string; x: number; y: number; z?: number;
+  /** Optional orientation of the root frame (degrees): yaw about z, then tilt about y. Used when a unit is placed on a body (e.g. a finger on a palm). */
+  yawDeg?: number; tiltDeg?: number;
+}
+export const wiresOf = (d: UnitDef): number[] => d.wires && d.wires.length >= 2 ? d.wires : [0, 90, 180, 270];
 
 const mulberry = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
@@ -30,7 +41,7 @@ export function instanceSpread(index: number, seed: number, variation: number): 
 
 export interface Swarm {
   readonly count: number;
-  /** Drive values per instance: segments*4 numbers (E,N,W,S per segment). Layout: index i*segments*4 + seg*4 + wire; one value broadcasts to all. */
+  /** Drive values per instance: segments*wires numbers (E,N,W,S per segment for the default 4 wires). Layout: unit offset + seg*wires + wire; one value broadcasts to all. */
   step(drive: Float32Array, dt: number): { tipX: Float32Array; tipY: Float32Array; x: Float32Array; locked: Float32Array };
   /** Replace the definition. The thermal state of every wire is kept when the structure (segments) is unchanged. */
   setDef(def: UnitDef): void;
@@ -43,7 +54,7 @@ export function createSwarm(instances: UnitInstance[], defs: UnitDef[], opts: { 
   const byId = new Map(defs.map((d) => [d.id, d]));
   let lay: { seg: number[]; off: number[]; total: number } | null = null;
   let states: SmaState[] = [];
-  const layout = () => { const seg: number[] = [], off: number[] = []; let t = 0; for (const it of instances) { const d = byId.get(it.unit) ?? defs[0]; seg.push(d.segments); off.push(t); t += d.segments * 4; } return { seg, off, total: t }; };
+  const layout = () => { const seg: number[] = [], off: number[] = []; let t = 0; for (const it of instances) { const d = byId.get(it.unit) ?? defs[0]; seg.push(d.segments * wiresOf(d).length); off.push(t); t += d.segments * wiresOf(d).length; } return { seg, off, total: t }; };
   const build = () => { const nl = layout(); const same = lay && lay.total === nl.total && lay.seg.every((s, i) => s === nl.seg[i]); lay = nl; if (!same) states = Array.from({ length: nl.total }, newSmaState); };
   build();
   const params = (d: UnitDef, i: number): { p: SmaParams; gain: number } => {
@@ -58,13 +69,14 @@ export function createSwarm(instances: UnitInstance[], defs: UnitDef[], opts: { 
       for (let i = 0; i < n; i++) {
         const d = byId.get(instances[i].unit) ?? defs[0], { p, gain } = params(d, i);
         let tx = 0, ty = 0, xm = 0, locked = 0;
+        const wa = wiresOf(d), nw = wa.length;
         for (let sg = 0; sg < d.segments; sg++) {
-          const x4: number[] = [0, 0, 0, 0];
-          for (let w = 0; w < 4; w++) {
-            const di = L.off[i] + sg * 4 + w, u = drive.length === 1 ? drive[0] : (drive[di] ?? 0);
-            const r = stepSma(states[di], u, dt, p); x4[w] = r.x; if (r.locked) locked = 1; if (r.x > xm) xm = r.x;
+          const xs: number[] = new Array(nw).fill(0);
+          for (let w = 0; w < nw; w++) {
+            const di = L.off[i] + sg * nw + w, u = drive.length === 1 ? drive[0] : (drive[di] ?? 0);
+            const r = stepSma(states[di], u, dt, p); xs[w] = r.x; if (r.locked) locked = 1; if (r.x > xm) xm = r.x;
           }
-          const [dx, dy] = jointTip4(x4[0], x4[1], x4[2], x4[3], d.maxMm * gain); tx += dx; ty += dy;
+          const [dx, dy] = nw === 4 && !d.wires ? jointTip4(xs[0], xs[1], xs[2], xs[3], d.maxMm * gain) : jointTipN(xs, wa, d.maxMm * gain); tx += dx; ty += dy;
         }
         tipX[i] = tx; tipY[i] = ty; xo[i] = xm; lk[i] = locked;
       }
