@@ -71,6 +71,9 @@ function drawSingle(g: Ctx2D, api: PanelApi, w: number, h: number, v: View2D = H
   g.fillText("110 mm", 8, h - 8);
 }
 let singleMode = false, redraw: (() => void) | null = null;
+/** The app tells which view each mode opens with (Unit: the single unit large; Install/Show: the swarm). Read each time the panel is mounted. */
+let initialSingle: (() => boolean) | null = null;
+export const setViewInitial = (fn: (() => boolean) | null): void => { initialSingle = fn; };
 export const swarmViewPanel: PanelDef = {
   id: "actuator.view",
   title: "Swarm",
@@ -81,6 +84,7 @@ export const swarmViewPanel: PanelDef = {
   actions() { return [{ id: "single", icon: "│", ja: "単体", en: "Single", pressed: singleMode, run() { singleMode = !singleMode; redraw?.(); } }]; },
   mount(container, api) {
     const host = container as unknown as Host;
+    if (initialSingle) singleMode = initialSingle();
     const cv = host.ownerDocument.createElement("canvas") as CanvasEl; cv.style.display = "block"; host.appendChild(cv);
     let nodeId = "swarm", pending = false, v2: View2D = { ...HOME_2D };
     // The standard camera of the base (ui-model): the 3D controller works in the Swarm view, the 2D one in the single-unit view. Each ignores events of the other mode.
