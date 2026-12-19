@@ -128,11 +128,14 @@ export function drawStageScene(ctx: Ctx2D, scene: StageScene, looks: Record<stri
   items.sort((a, b) => b.depth - a.depth); for (const it of items) it.draw();
   // labels (number and name) and the selection ring go on top of everything, so they stay readable
   const mode = scene.labels ?? "both";
+  const placed: { x: number; y: number; w: number; h: number }[] = []; // label boxes already drawn: a later label that would cover one is moved down so every name stays readable
   for (const l of scene.lights) {
     const pos = project(l.position, cam); if (!pos) continue; const sel = scene.selected === l.id;
     if (sel) { const f = pos.depth > 0.1 ? (cam.focal ?? Math.min(cam.width, cam.height) * 1.1) / pos.depth : 1, r = Math.max(9, 0.13 * f + 6); ctx.globalAlpha = 1; ctx.strokeStyle = colors.select; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2); ctx.stroke(); }
     const txt = mode === "none" ? "" : [mode !== "name" && l.number !== undefined ? String(l.number) : "", mode !== "number" ? l.name ?? "" : ""].filter(Boolean).join(" ");
-    if (txt && ctx.fillText) { ctx.globalAlpha = 1; ctx.font = `${sel ? "700 " : ""}12px system-ui, sans-serif`; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillStyle = "#0e1117"; ctx.strokeStyle = "#0e1117"; ctx.lineWidth = 4; (ctx as unknown as { strokeText?(t: string, x: number, y: number): void }).strokeText?.(txt, pos.x + 10, pos.y - 10); ctx.fillStyle = sel ? colors.select : colors.label; ctx.fillText(txt, pos.x + 10, pos.y - 10); }
+    let lx = pos.x + 10, ly = pos.y - 10;
+    if (txt) { const bw = txt.length * 7 + 4, bh = 14; for (let k = 0; k < 12 && placed.some((b) => lx < b.x + b.w && lx + bw > b.x && ly - bh / 2 < b.y + b.h && ly + bh / 2 > b.y); k++) ly += bh; placed.push({ x: lx, y: ly - bh / 2, w: bw, h: bh }); }
+    if (txt && ctx.fillText) { ctx.globalAlpha = 1; ctx.font = `${sel ? "700 " : ""}12px system-ui, sans-serif`; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillStyle = "#0e1117"; ctx.strokeStyle = "#0e1117"; ctx.lineWidth = 4; (ctx as unknown as { strokeText?(t: string, x: number, y: number): void }).strokeText?.(txt, lx, ly); ctx.fillStyle = sel ? colors.select : colors.label; ctx.fillText(txt, lx, ly); }
   }
   ctx.globalAlpha = 1;
 }

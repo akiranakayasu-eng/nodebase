@@ -87,4 +87,12 @@ describe("beam angle key", () => {
   it("`beam` means the same as `beamDeg` (and the angle really changes the picture; beamDeg wins)", () => {
     expect(draw({ beam: 60 })).toBe(draw({ beamDeg: 60 })); expect(draw({ beam: 60 })).not.toBe(draw({ beamDeg: 15 })); expect(draw({ beam: 60, beamDeg: 15 })).toBe(draw({ beamDeg: 15 }));
   });
+  it("labels of fixtures at nearly the same spot do not cover each other", () => {
+    const r = rec(); const texts: { t: string; x: number; y: number }[] = [];
+    (r.ctx as unknown as { fillText: (t: string, x: number, y: number) => void }).fillText = (t, x, y) => { texts.push({ t, x, y }); };
+    const sc = scene({ lights: [3, 4, 5, 6].map((n) => ({ id: "l" + n, number: n, name: "Spot " + n, position: [0.05 * n, 3, 0] as [number, number, number], tilt: 0 })) });
+    drawStageScene(r.ctx, sc, {}, viewCamera("home", defaultRoom(), 400, 300));
+    expect(texts.length).toBe(4);
+    for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) expect(Math.abs(texts[i].y - texts[j].y) >= 14 || Math.abs(texts[i].x - texts[j].x) > 60).toBe(true);
+  });
 });
