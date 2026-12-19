@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.55.0 (2026-12-19) — drag scenes to reorder in the Timeline (Cues); `TimelinePanel.onReorder`
+- 日本語: Scenes の帯（lane 0）で場面をつかんで動かすと順序を入れ替えられる。動かしている間は場面だけがポインターに付いて動き、落とす位置に線が出る（他の部品は動かない）。4px 未満はクリック（選択）のまま。場面の長さ・Wait・名前は場面に付いたまま、開始時刻は隙間なく並べ直し、マーカーの時刻は動かない。1 回の並べ替えは 1 回の編集（`moveSegment`、アプリの recordCueEdit で Undo 1 回分）。`timelinePanel` は編集可のとき自動で有効。画面試験 TLREORDER、timeline-core にも試験を追加。
+- English: Grab a scene in the Scenes lane (lane 0) and drag it to reorder. While dragging, only the scene follows the pointer and a drop line shows where it lands (nothing else moves); under 4 px it stays a click (select). A scene keeps its length, Wait and name; start times are laid out again with no gaps; markers keep their times. One reorder is one edit (`moveSegment`, one Undo step through the app's recordCueEdit). `timelinePanel` enables it automatically when editable. Screen test TLREORDER; timeline-core test added.
+
 ## core / ui 0.51.0 (2026-12-19) — read-only with an allow-list (Bubble Display request 4)
 - 日本語: 読み取り専用（`readOnly`、接続中など）のとき、通したい操作を指定できる。`createHistory` の `readOnlyAllow(op)` と `App` の `readOnlyAllow`（シェルは `makeHost()` の `readOnlyAllow` を渡す）。`op` は `{ type: "param", id, key }`（パラメータの変更）で、true を返したものだけ実行される。例: Live の Inputs で各入力の On/Off だけ通す。構造の編集・Undo・Redo は従来どおり拒否。返さなければ全拒否（従来どおり）。
 - English: while `readOnly` is on (e.g. connected) the app can name the edits that still go through: `readOnlyAllow(op)` of `createHistory` and of `App` (the shell passes the host's `readOnlyAllow` from `makeHost()`). `op` is `{ type: "param", id, key }` (a parameter change); only those it returns true for run. Example: only each input's On/Off in the Live Inputs panel. Structure edits, undo and redo are refused as before. Without it everything is refused (as before).
