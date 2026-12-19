@@ -47,6 +47,8 @@ export interface AppProps {
   unsavedState?: () => unknown;
   /** Optional: while this returns true the nodes, lines and parameters in the Canvas and Inspector cannot be changed (every edit, undo and redo is refused with a one-line notice). For "connected to a device: look but do not edit". */
   readOnly?: () => boolean;
+  /** With `readOnly`: parameter edits this returns true for stay allowed (an On/Off switch while the rest is look-only). */
+  readOnlyAllow?: (op: { type: "param"; id: string; key: string }) => boolean;
   /** Optional: per-render tweaks of the Header: `hide` item ids (e.g. "group", "ungroup" in a mode with no Canvas), and how Stop all looks (label, tooltip, red or plain). Called on every render, so it can follow the mode. */
   headerOptions?: () => HeaderOptions;
 }
@@ -55,7 +57,7 @@ export interface OwnPanelSlot { id: string; title: string; icon?: string; minSiz
 export interface AppSlots { library: ReactNode; canvas: ReactNode; inspector: ReactNode; scope: ReactNode; /** The top bar as a panel (only given to a layout that has a header panel). */ header?: ReactNode; own?: OwnPanelSlot[] }
 
 /** Whole editor: top bar, node canvas, inspector, and the registered panels (slot "side" or "bottom": both are listed under the inspector, so a plugin panel is always reachable). */
-export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo, undoState, unsavedState, readOnly, headerOptions }: AppProps) {
+export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo, undoState, unsavedState, readOnly, readOnlyAllow, headerOptions }: AppProps) {
   useLang(); useEffect(() => { startDomTranslation(); }, []);
   const [theme, setTheme] = useState<ThemeName>(themeProp);
   // Tell the desktop shell (if any) so the window title bar matches.
@@ -64,7 +66,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   const [selection, setSelection] = useState<Selection>(clear());
   const [mode, setMode] = useState<"sim" | "device" | "both">("sim");
   const [rev, setRev] = useState(0);
-  const roOpts = useMemo(() => (readOnly ? { readOnly, onRefused: () => say(tr("接続中は編集できません", "Read-only while connected")) } : {}), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const roOpts = useMemo(() => (readOnly ? { readOnly, readOnlyAllow, onRefused: () => say(tr("接続中は編集できません", "Read-only while connected")) } : {}), []); // eslint-disable-line react-hooks/exhaustive-deps
   const rootHistory = useMemo(() => (historyFor ? historyFor(rootGraph, "main") : createHistory(rootGraph, roOpts)), [rootGraph, rev]);
   // Live engine: rebuilt when the graph structure or parameters change; ticks at 44 Hz while running.
   // Parameter edits of plain nodes do NOT rebuild the engine (that would reset time and every node's state); they just re-evaluate that node.

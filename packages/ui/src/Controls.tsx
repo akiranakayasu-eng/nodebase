@@ -53,9 +53,45 @@ export function ChoiceButton<T extends string | number>({ value, options, onChan
     </button>
     {open && pos && <div role="listbox" data-testid={testId ? `${testId}-list` : undefined} style={{ position: "fixed", left: pos.left, ...(pos.top !== undefined ? { top: pos.top } : { bottom: pos.bottom }), zIndex: 70, minWidth: pos.minWidth, padding: "var(--nb-space-1)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)" }}>
       {options.map((o) => <button key={String(o.value)} role="option" aria-selected={o.value === value} data-testid={testId ? `${testId}-opt-${o.value}` : undefined} onClick={() => { setOpen(false); if (o.value !== value) onChange(o.value); }}
-        style={{ display: "flex", width: "100%", gap: "var(--nb-space-2)", padding: "var(--nb-space-1) var(--nb-space-3)", font: "inherit", textAlign: "left", cursor: "pointer", border: 0, borderRadius: "var(--nb-radius-sm)", whiteSpace: "nowrap", background: o.value === value ? "var(--nb-accent)" : "transparent", color: o.value === value ? "var(--nb-on-accent)" : "var(--nb-fg)" }}><span style={{ width: "1ch" }}>{o.value === value ? "✓" : ""}</span>{o.label}</button>)}
+        style={{ display: "flex", width: "100%", gap: "var(--nb-space-2)", padding: "var(--nb-space-1) var(--nb-space-3)", font: "inherit", textAlign: "left", cursor: "pointer", border: 0, borderRadius: "var(--nb-radius-sm)", whiteSpace: "nowrap", background: o.value === value ? "var(--nb-accent)" : "transparent", color: o.value === value ? "var(--nb-on-accent)" : "var(--nb-fg)" }}>{o.label}{o.value === value && <span aria-hidden="true" style={{ marginInlineStart: "auto", paddingInlineStart: "var(--nb-space-2)" }}>✓</span>}</button>)}
     </div>}
   </span>;
+}
+
+
+/**
+ * IconButton: a button that shows only an icon (Akira 12/19: keep a function as an icon only, or in a right-click menu, instead of a labelled button).
+ * `label` is required: it is the tooltip and the accessible name. 24 px hit target, fixed square, never resizes. `pressed` makes it a toggle (aria-pressed, accent tint).
+ */
+export function IconButton({ icon, label, onClick, pressed, testId, disabled }: { icon: React.ReactNode; label: string; onClick(e: React.MouseEvent<HTMLButtonElement>): void; pressed?: boolean; testId?: string; disabled?: boolean }) {
+  return <button type="button" data-testid={testId} data-kind="icon" aria-label={label} title={label} aria-pressed={pressed} disabled={disabled} onClick={(e) => onClick(e)}
+    style={{ boxSizing: "border-box", width: "var(--nb-ctl-h)", height: "var(--nb-ctl-h)", minWidth: "var(--nb-ctl-h)", padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", flex: "0 0 auto", font: "inherit", lineHeight: 1,
+      border: pressed ? "var(--nb-border-w) solid var(--nb-accent)" : "var(--nb-border-w) solid transparent", borderRadius: "var(--nb-radius-sm)", cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1, color: pressed ? "var(--nb-accent)" : "var(--nb-fg)",
+      background: pressed ? "color-mix(in srgb, var(--nb-accent) 16%, var(--nb-panel))" : "transparent" }}>{icon}</button>;
+}
+
+/**
+ * Section: a closable group (Akira 12/19: the old framed "▾ Reactions" button looked nested INSIDE its own content, because the content was not indented).
+ * The head is frameless, at the left edge, with a caret (▾ open / ▸ closed) in a fixed 1ch cell and a bold title; the body is indented under a thin guide line,
+ * so the hierarchy reads head → body at a glance. The head never changes size when it opens or closes; only the body shows or hides (a user-requested change).
+ */
+export function SectionHead({ title, open, onToggle, count, testId }: { title: React.ReactNode; open: boolean; onToggle(): void; count?: React.ReactNode; testId?: string }) {
+  return <button type="button" data-testid={testId} data-kind="section" aria-expanded={open} onClick={onToggle}
+    title={open ? tr("クリックで閉じる", "Click to close") : tr("クリックで開く", "Click to open")}
+    style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", width: "100%", minHeight: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", font: "inherit", fontWeight: 600, textAlign: "left", color: "var(--nb-fg)", background: "transparent", border: 0, borderRadius: "var(--nb-radius-sm)", cursor: "pointer", boxSizing: "border-box" }}>
+    <span aria-hidden="true" style={{ display: "inline-block", width: "1ch", color: "var(--nb-muted)" }}>{open ? "▾" : "▸"}</span>
+    <span>{title}</span>
+    {count !== undefined && <span style={{ marginLeft: "auto", fontWeight: 400, color: "var(--nb-muted)" }}>{count}</span>}
+  </button>;
+}
+export function sectionBodyStyle(): React.CSSProperties { return { marginLeft: "calc(var(--nb-space-2) + 0.5ch)", paddingLeft: "calc(0.5ch + var(--nb-space-2))", borderLeft: "var(--nb-border-w) solid var(--nb-line)" }; }
+export function Section({ title, open, defaultOpen = true, onToggle, count, testId, children }: { title: React.ReactNode; open?: boolean; defaultOpen?: boolean; onToggle?(open: boolean): void; count?: React.ReactNode; testId?: string; children: React.ReactNode }) {
+  const [own, setOwn] = useState(defaultOpen); const isOpen = open ?? own;
+  const toggle = () => { const n = !isOpen; if (open === undefined) setOwn(n); onToggle?.(n); };
+  return <div data-testid={testId ? `${testId}-section` : undefined}>
+    <SectionHead title={title} open={isOpen} onToggle={toggle} count={count} testId={testId} />
+    {isOpen && <div style={sectionBodyStyle()}>{children}</div>}
+  </div>;
 }
 
 /**

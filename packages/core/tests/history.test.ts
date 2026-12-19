@@ -132,4 +132,10 @@ describe("history read-only", () => {
     expect(gr.nodes[0].params.v).toBe(2); expect(gr.nodes[0].pos).toEqual([0, 0]); expect(refused).toBeGreaterThanOrEqual(3);
     ro = false; h.undo(); expect(gr.nodes[0].params.v).toBe(1); // the one recorded step is still there; the refused ones left nothing
   });
+  it("readOnlyAllow lets chosen parameter edits through while everything else stays refused", () => {
+    const gr = g(); let refused = 0; const h = createHistory(gr, { now, readOnly: () => true, readOnlyAllow: (o) => o.key === "on", onRefused: () => { refused++; } });
+    h.setParam("a", "on", true); expect(gr.nodes[0].params.on).toBe(true); expect(refused).toBe(0);
+    h.setParam("a", "v", 9); h.moveNode("a", [3, 3]); h.undo();
+    expect(gr.nodes[0].params.v).toBe(1); expect(gr.nodes[0].pos).toEqual([0, 0]); expect(gr.nodes[0].params.on).toBe(true); expect(refused).toBe(3);
+  });
 });

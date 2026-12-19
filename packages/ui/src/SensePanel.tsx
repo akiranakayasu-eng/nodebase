@@ -1,24 +1,50 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { BANDS, cameraVideo, listDevices, senseState, senseVersion, setDevice, setSensitivity, subscribeSense, switchInput } from "./senseInputs";
+import { BANDS, cameraVideo, listDevices, loadSong, playSong, senseState, senseVersion, setAudioSource, setDevice, setSensitivity, stopSong, subscribeSense, switchInput } from "./senseInputs";
 import { reactPanel } from "./reactPanel";
-import { ChoiceButton, MonoValue, StatusButton, TextField } from "./Controls";
+import { ActionButton, ChoiceButton, MonoValue, StatusButton, TextField } from "./Controls";
 import { tr } from "./i18n";
+import { SubTabs, type SubTab } from "./SubTabs";
 
 const useSense = () => { useSyncExternalStore(subscribeSense, senseVersion, senseVersion); return senseState(); };
 const bar = (v: number): React.CSSProperties => ({ width: `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`, height: "100%", background: "var(--nb-accent)" });
 const track: React.CSSProperties = { height: "var(--nb-space-2)", background: "var(--nb-line)", borderRadius: "var(--nb-radius-sm)", overflow: "hidden" };
 const row: React.CSSProperties = { display: "grid", gridTemplateColumns: "5.5rem minmax(4rem,1fr) 4.5em", gap: "var(--nb-space-2)", alignItems: "center", minHeight: "var(--nb-ctl-h)" };
 
+const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+/** The two top rows of the Audio section: row 1 = title, On/Play toggle, source (Microphone / Song file); row 2 = the device (microphone) or Load + the song's name, length and tempo (song). Same height either way, so switching the source moves nothing. */
+function AudioHead() {
+  const s = useSense().audio; const [devs, setDevs] = useState<{ id: string; label: string }[]>([]); const file = useRef<HTMLInputElement>(null); const song = s.source === "song";
+  useEffect(() => { let dead = false; const load = () => void listDevices("audio").then((d) => { if (!dead) setDevs(d); }); load(); navigator.mediaDevices?.addEventListener?.("devicechange", load); return () => { dead = true; navigator.mediaDevices?.removeEventListener?.("devicechange", load); }; }, [s.on]);
+  const opts = [{ value: "", label: tr("既定の機器", "Default device") }, ...devs.map((d) => ({ value: d.id, label: d.label }))];
+  const running = song ? s.song.playing : s.on, ready = !song || (!!s.song.name && !s.song.loading);
+  const info = s.song.loading ? tr("解析中…", "Analysing…") : s.song.name ? `${s.song.name} · ${mmss(s.song.playing ? s.song.position : s.song.duration)} · ${s.song.bpm ? `${s.song.bpm} bpm` : tr("拍が不明", "no clear beat")}` : tr("曲が読み込まれていません。ファイルはこの端末から出ません。", "No song loaded. The file stays on this device.");
+  return <>
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
+      <strong style={{ flex: "0 0 5.5rem" }}>{tr("音", "Audio")}</strong>
+      <StatusButton variant="toggle" on={running} disabled={!ready} testId="sense-audio-on" labels={song ? ["Play", "Stop"] : ["On", "Off"]} title={song ? tr("曲を頭から再生／停止", "Play the song from the start / stop") : tr("入力を入れる（ブラウザが許可を聞きます）", "Switch the input on (the browser asks for permission)")}
+        onClick={() => { if (song) { if (s.song.playing) stopSong(); else playSong(); } else void switchInput("audio", !s.on); }}>{running ? (song ? "Stop" : "On") : (song ? "Play" : "Off")}</StatusButton>
+      <div style={{ minWidth: 0, flex: 1, overflow: "hidden" }}><ChoiceButton value={s.source} options={[{ value: "mic" as const, label: tr("マイク", "Microphone") }, { value: "song" as const, label: tr("曲ファイル", "Song file") }]} onChange={(v) => setAudioSource(v)} testId="sense-audio-source" /></div>
+    </div>
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
+      {song ? <>
+        <input ref={file} type="file" accept="audio/*" data-testid="sense-audio-file" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void f.arrayBuffer().then((b) => loadSong(f.name, b)); }} />
+        <ActionButton testId="sense-audio-load" disabled={s.song.loading} onClick={() => file.current?.click()} title={tr("音楽ファイルを選ぶ", "Choose an audio file")}>{tr("読み込み…", "Load…")}</ActionButton>
+        <span data-testid="sense-audio-song" style={{ minWidth: 0, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--nb-muted)" }}>{info}</span></>
+        : <div style={{ minWidth: 0, flex: 1, overflow: "hidden" }}><ChoiceButton value={s.deviceId} options={opts} onChange={(v) => setDevice("audio", v)} testId="sense-audio-device" /></div>}
+    </div>
+  </>;
+}
+
 function Section({ kind, title, children }: { kind: "audio" | "camera"; title: string; children: React.ReactNode }) {
   const s = useSense()[kind]; const [devs, setDevs] = useState<{ id: string; label: string }[]>([]);
   useEffect(() => { let dead = false; const load = () => void listDevices(kind).then((d) => { if (!dead) setDevs(d); }); load(); navigator.mediaDevices?.addEventListener?.("devicechange", load); return () => { dead = true; navigator.mediaDevices?.removeEventListener?.("devicechange", load); }; }, [kind, s.on]);
   const opts = [{ value: "", label: tr("既定の機器", "Default device") }, ...devs.map((d) => ({ value: d.id, label: d.label }))];
   return <section data-testid={`sense-${kind}`} style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-1)" }}>
-    <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
+    {kind === "audio" ? <AudioHead /> : <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
       <strong style={{ flex: "0 0 5.5rem" }}>{title}</strong>
       <StatusButton variant="toggle" on={s.on} testId={`sense-${kind}-on`} labels={["On", "Off"]} title={tr("入力を入れる（ブラウザが許可を聞きます）", "Switch the input on (the browser asks for permission)")} onClick={() => void switchInput(kind, !s.on)}>{s.on ? "On" : "Off"}</StatusButton>
       <div style={{ minWidth: 0, flex: 1, overflow: "hidden" }}><ChoiceButton value={s.deviceId} options={opts} onChange={(v) => setDevice(kind, v)} testId={`sense-${kind}-device`} /></div>
-    </div>
+    </div>}
     {children}
     <div style={row}><span style={{ color: "var(--nb-muted)" }}>{tr("感度", "Sensitivity")}</span>
       <input type="range" min={0.25} max={4} step={0.05} value={s.sensitivity} aria-label="sensitivity" data-testid={`sense-${kind}-sens`} onChange={(e) => setSensitivity(kind, Number(e.target.value))} style={{ width: "100%", margin: 0, minWidth: 0 }} />
@@ -33,6 +59,8 @@ function AudioMeters() {
     <div style={row}><span style={{ color: "var(--nb-muted)" }}>{tr("音量", "Level")}</span><div style={track} data-testid="sense-level"><div style={bar(a.level)} /></div><MonoValue chars={5}>{a.level.toFixed(2)}</MonoValue></div>
     <div style={row}><span style={{ color: "var(--nb-muted)" }}>{tr("帯域", "Bands")}</span>
       <div data-testid="sense-bands" style={{ display: "grid", gridTemplateColumns: `repeat(${BANDS}, 1fr)`, gap: "var(--nb-space-1)", height: "2.5rem", alignItems: "end" }}>{a.bands.map((v, i) => <div key={i} style={{ height: "100%", background: "var(--nb-line)", borderRadius: "var(--nb-radius-sm)", display: "flex", alignItems: "flex-end", overflow: "hidden" }}><div style={{ width: "100%", height: `${Math.round(v * 100)}%`, background: "var(--nb-accent)" }} /></div>)}</div><span /></div>
+    <div style={row}><span style={{ color: "var(--nb-muted)" }}>{tr("低音", "Bass")}</span><div style={track} data-testid="sense-bass"><div style={bar(a.bass)} /></div><MonoValue chars={5}>{a.bass.toFixed(2)}</MonoValue></div>
+    <div style={row}><span style={{ color: "var(--nb-muted)" }}>{tr("盛り上がり", "Build-up")}</span><div style={track} data-testid="sense-intensity"><div style={bar(a.intensity)} /></div><MonoValue chars={5}>{a.intensity.toFixed(2)}</MonoValue></div>
     <div style={row}><span style={{ color: "var(--nb-muted)" }}>{tr("拍", "Beat")}</span>
       <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)" }}><span data-testid="sense-beat" data-on={a.beat ? "1" : "0"} style={{ width: "0.75rem", height: "0.75rem", borderRadius: "50%", border: "var(--nb-border-w) solid var(--nb-accent)", background: a.beat ? "var(--nb-accent)" : "transparent", flex: "0 0 auto" }} /><span style={{ color: "var(--nb-muted)" }}>BPM</span></div><MonoValue chars={5} testId="sense-bpm">{a.bpm ? Math.round(a.bpm) : "–"}</MonoValue></div>
   </>;
@@ -60,6 +88,8 @@ export interface InputSectionDef {
   render(): React.ReactNode;
   /** Return false to hide the section for now (default: shown). */
   visible?(): boolean;
+  /** Tabs look only: the small state dot on this section's tab. "off" (hollow), "on" (the source is live), "active" (it is reacting now). Default: no dot. */
+  status?(): "off" | "on" | "active";
 }
 const inputSections = new Map<string, InputSectionDef>(); let sectionsVer = 0; const sectionSubs = new Set<() => void>();
 /** Add (or replace) a section of the Inputs panel. Returns a function that removes it. */
@@ -77,10 +107,25 @@ function ExtraSections() {
  * The shared Inputs panel: switch the microphone and the camera on, pick the device, watch the level, bands, beat and motion, set the sensitivity.
  * Plugins add their own sections with registerInputSection (one Inputs panel for everything the app watches). What the values drive is the app's (nodes read them; the app's plugin decides). Fixed layout: meters have a fixed size, the preview has a fixed size, the message line is always there.
  */
-export function sensePanel(o: { id?: string; title?: string } = {}) {
-  return reactPanel({ id: o.id ?? "sense", title: o.title ?? "Inputs", icon: "◉", minSize: { w: 300, h: 320 } }, () => <div style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-3)" }}>
+export function sensePanel(o: { id?: string; title?: string; /** Show Audio / Camera / the registered sections as sub-tabs (one at a time, each tab with a state dot) instead of one long column. */ tabs?: boolean } = {}) {
+  return reactPanel({ id: o.id ?? "sense", title: o.title ?? "Inputs", icon: "◉", minSize: { w: 300, h: 320 } }, () => o.tabs ? <InputTabs /> : <div style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-3)" }}>
     <Section kind="audio" title={tr("音", "Audio")}><AudioMeters /></Section>
     <Section kind="camera" title={tr("カメラ", "Camera")}><CameraView /></Section>
     <ExtraSections />
   </div>);
+}
+
+/** Inputs as sub-tabs: the tab row has a fixed height and fixed tab widths (the dot slot is always there), so switching tabs moves nothing but the content under it. Read-only (Live) never disables the tabs or the dots. */
+function InputTabs() {
+  const st = useSense(); const list = useSections();
+  const [cur, setCur] = useState<string>(() => { try { return window.localStorage.getItem("nodebase-inputs-tab") ?? "audio"; } catch { return "audio"; } });
+  const dotA: SubTab["dot"] = !st.audio.on ? "off" : st.audio.level > 0.02 || st.audio.beat ? "active" : "on";
+  const dotC: SubTab["dot"] = !st.camera.on ? "off" : st.camera.amount > 0.02 ? "active" : "on";
+  const tabs: SubTab[] = [{ id: "audio", ja: "音", en: "Audio", dot: dotA }, { id: "camera", ja: "カメラ", en: "Camera", dot: dotC }, ...list.map((d) => ({ id: d.id, ja: d.ja, en: d.en, ...(d.status ? { dot: d.status() } : {}) }))];
+  const id = tabs.some((t) => t.id === cur) ? cur : "audio";
+  const body = id === "audio" ? <Section kind="audio" title={tr("音", "Audio")}><AudioMeters /></Section> : id === "camera" ? <Section kind="camera" title={tr("カメラ", "Camera")}><CameraView /></Section> : <section data-testid={`sense-section-${id}`} style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-1)" }}>{list.find((d) => d.id === id)?.render()}</section>;
+  return <div style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-2)" }}>
+    <SubTabs tabs={tabs} value={id} onChange={(v) => { setCur(v); try { window.localStorage.setItem("nodebase-inputs-tab", v); } catch { /* ignore */ } }} testId="inputs-tabs" ariaLabel={tr("入力", "Inputs")} />
+    {body}
+  </div>;
 }

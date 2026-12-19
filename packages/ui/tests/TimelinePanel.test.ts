@@ -12,7 +12,7 @@ const comp: Composition = {
 };
 const noop = () => {};
 const html = (time: number, playing = false, selected: string | null = null) => renderToStaticMarkup(createElement(TimelinePanel, { composition: comp, time, playing, onSeek: noop, onJumpToCue: noop, onTogglePlay: noop, selectedClip: selected }));
-const strip = (h: string) => h.replace(/data-testid="timeline-panel-playhead"[^>]*>/, "").replace(/<span data-testid="timeline-panel-clock"[^>]*>[^<]*<\/span>/, "").replace(/<span data-testid="timeline-panel-readout-[a-z]+"[^>]*>[^<]*<\/span>/g, "").replace(/<line [^>]*y2="24" stroke="var\(--nb-accent\)" stroke-width="2"><\/line>/, "").replace(/data-selected="1"/g, "").replace(/outline:[^;"]*(;|")/g, "").replace(/<span style="grid-area:1 \/ 1;white-space:nowrap">(Play|Pause)<\/span>/, "").replace(/ +/g, " ").replace(/ >/g, ">").replace(/(background|border):[^;"]*(;|")/g, "");
+const strip = (h: string) => h.replace(/<button[^>]*data-testid="timeline-panel-play"[^>]*>[^<]*<\/button>/, "<play/>").replace(/data-testid="timeline-panel-playhead"[^>]*>/, "").replace(/<span data-testid="timeline-panel-clock"[^>]*>[^<]*<\/span>/, "").replace(/<span data-testid="timeline-panel-readout-[a-z]+"[^>]*>[^<]*<\/span>/g, "").replace(/<line [^>]*y2="24" stroke="var\(--nb-accent\)" stroke-width="2"><\/line>/, "").replace(/data-selected="1"/g, "").replace(/outline:[^;"]*(;|")/g, "").replace(/<span style="grid-area:1 \/ 1;white-space:nowrap">(Play|Pause)<\/span>/, "").replace(/ +/g, " ").replace(/ >/g, ">").replace(/(background|border):[^;"]*(;|")/g, "");
 
 describe("TimelinePanel", () => {
   const h = html(5);

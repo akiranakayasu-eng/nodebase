@@ -9,6 +9,10 @@ import { createDemoRunner, DEMO_SCHEMA } from "../../../packages/demo/src";
 import { CueListPlayer, Player, createPlayerClock, timelineValuePlugin, type Composition } from "../../../packages/timeline-core/src";
 import { TimelinePanel } from "../../../packages/ui/src";
 import { HeatChart } from "../../../packages/ui/src/HeatChart";
+import { registerCommand, runCommand, notifyCommands, commandItems, showContextMenu } from "../../../packages/ui/src/commands";
+import { IconButton } from "../../../packages/ui/src/Controls";
+import { ChoiceButton, Section, ToggleButton } from "../../../packages/ui/src/Controls";
+import { domSection } from "../../../packages/ui/src/domWidgets";
 import { NumberBox } from "../../../packages/ui/src/NumberBox";
 import { themes, tokens, colourAliases } from "../../../packages/ui/src/theme";
 import { registerInputSection, notifyInputSections, sensePanel, senseNodeTypes, senseState, bodyPanel, bodyNodeTypes, bodyState } from "../../../packages/ui/src";
@@ -81,16 +85,52 @@ if (location.hash.startsWith("#hdr-keep=")) {
   const rows: Float32Array[] = []; const Demo = () => { const [, bump] = useState(0); (window as unknown as { __push: (v: number) => void }).__push = (peak: number) => { const r = new Float32Array(100); for (let k = 0; k < 100; k++) r[k] = Math.abs(Math.sin(rows.length * 0.2 + k * 0.1)) * peak; rows.push(r); bump((x) => x + 1); };
     return <div className="nb-app" style={{ position: "relative", width: 400, height: 240, display: "flex" }}><HeatChart rows={rows} span={100} /></div>; };
   createRoot(document.getElementById("root")!).render(<Demo />);
-} else if (location.hash === "#sense-demo") {
+} else if (location.hash === "#sense-demo" || location.hash === "#sense-demo-tabs") {
   // Demo for the SENSE criterion: the Inputs panel in a fixed box; window.__senseNodes() reads what the nodes would output.
   const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
   // A plugin's own section in the Inputs panel (INPUTSEC criterion): a value that changes, and one that can be hidden.
-  { const w = window as unknown as { __secval: number; __sechide: boolean; __secadd: () => void }; w.__secval = 0; w.__sechide = false; (w as unknown as { __secnotify: () => void }).__secnotify = notifyInputSections; w.__secadd = () => { registerInputSection({ id: "extra", ja: "追加", en: "Extra", order: 10, visible: () => !w.__sechide, render: () => <div style={{ display: "grid", gridTemplateColumns: "5.5rem 1fr", alignItems: "center", minHeight: "var(--nb-ctl-h)" }}><span>Value</span><MonoValue chars={8} testId="sec-value">{String(w.__secval)}</MonoValue></div> }); }; if (location.search.includes("sec")) w.__secadd(); setInterval(() => { w.__secval++; }, 100); }
-  const def = sensePanel(); document.getElementById("root")!.innerHTML = '<div class="nb-app" id="wrap" style="position:relative;width:420px;height:640px;background:var(--nb-bg);color:var(--nb-fg);font-family:system-ui,sans-serif"><div id="box" data-testid="demo-box" style="position:absolute;inset:0"></div></div>';
+  { const w = window as unknown as { __secval: number; __sechide: boolean; __secadd: () => void }; w.__secval = 0; w.__sechide = false; (w as unknown as { __secnotify: () => void }).__secnotify = notifyInputSections; w.__secadd = () => { registerInputSection({ id: "extra", ja: "追加", en: "Extra", order: 10, visible: () => !w.__sechide, status: () => (w.__secval > 5 ? "active" : "on"), render: () => <div style={{ display: "grid", gridTemplateColumns: "5.5rem 1fr", alignItems: "center", minHeight: "var(--nb-ctl-h)" }}><span>Value</span><MonoValue chars={8} testId="sec-value">{String(w.__secval)}</MonoValue></div> }); }; if (location.search.includes("sec")) w.__secadd(); setInterval(() => { w.__secval++; }, 100); }
+  const def = sensePanel({ tabs: location.hash.endsWith("-tabs") }); document.getElementById("root")!.innerHTML = '<div class="nb-app" id="wrap" style="position:relative;width:420px;height:640px;background:var(--nb-bg);color:var(--nb-fg);font-family:system-ui,sans-serif"><div id="box" data-testid="demo-box" style="position:absolute;inset:0"></div></div>';
   const wrap = document.getElementById("wrap")!; Object.entries(tstyle).forEach(([k, v]) => wrap.style.setProperty(k, v)); wrap.style.colorScheme = th;
   def.mount(document.getElementById("box"), { getGraph: () => ({}), getOutput: () => undefined, send: () => {}, on: () => () => {} } as never);
   (window as unknown as Record<string, unknown>).__senseNodes = () => Object.fromEntries(senseNodeTypes.map((n) => { const o: Record<string, Float32Array> = {}; n.evaluate({ outputs: o, inputs: {}, params: {} } as never); return [n.type, Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.from(v)]))]; }));
   (window as unknown as Record<string, unknown>).__sense = () => senseState();
+} else if (location.hash === "#cmd-demo") {
+  // Demo for the CMD criterion: two commands in a "Demo" menu, a right-click area and an icon button; window.nodebaseMenu is a stub that records the menu model the OS would get.
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  const w = window as unknown as { __menuModel: unknown; __menuRun: (id: string) => void; __ran: string[]; __on: boolean; nodebaseMenu: unknown };
+  w.__ran = []; w.__on = false; let runCb: (id: string) => void = () => {}; w.nodebaseMenu = { set: (m: unknown) => { w.__menuModel = m; }, onRun: (cb: (id: string) => void) => { runCb = cb; } }; w.__menuRun = (id) => runCb(id);
+  registerCommand({ id: "demo.add", menu: "Demo", group: 0, ja: "足す", en: "Add", accelerator: "CmdOrCtrl+Shift+A", run: () => { w.__ran.push("add"); } });
+  registerCommand({ id: "demo.remove", menu: "Demo", group: 1, ja: "消す", en: "Remove", enabled: () => w.__on, run: () => { w.__ran.push("remove"); } });
+  registerCommand({ id: "demo.mode", menu: "Demo", group: 1, ja: "モード", en: "Mode", checked: () => w.__on, run: () => { w.__on = !w.__on; notifyCommands(); } });
+  document.getElementById("root")!.innerHTML = '<div class="nb-app" id="wrap" style="position:relative;width:420px;height:300px;background:var(--nb-bg);color:var(--nb-fg);font-family:system-ui,sans-serif;padding:20px"><div id="ib"></div><div id="rc" data-testid="cmd-area" style="margin-top:12px;width:300px;height:120px;border:1px solid var(--nb-line)">right-click here</div></div>';
+  const wrap = document.getElementById("wrap")!; Object.entries(tstyle).forEach(([k, v]) => wrap.style.setProperty(k, v));
+  createRoot(document.getElementById("ib")!).render(<IconButton icon="＋" label="Add" testId="cmd-icon" onClick={() => runCommand("demo.add")} />);
+  document.getElementById("rc")!.addEventListener("contextmenu", (e) => showContextMenu(e, commandItems(["demo.add", null, "demo.remove", "demo.mode"]), "Demo"));
+  notifyCommands();
+} else if (location.hash === "#choice-demo") {
+  // Demo for the CHOICETICK criterion: one choice list (pull-down) with three options.
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  document.getElementById("root")!.innerHTML = '<div class="nb-app" id="wrap" style="position:relative;width:400px;height:300px;background:var(--nb-bg);color:var(--nb-fg);font-family:system-ui,sans-serif;padding:20px"><div id="ch"></div></div>';
+  const wrap = document.getElementById("wrap")!; Object.entries(tstyle).forEach(([k, v]) => wrap.style.setProperty(k, v));
+  const ChoiceDemo = () => { const [v, setV] = useState("a"); return <ChoiceButton testId="choice-demo" value={v} onChange={(x) => setV(String(x))} options={[{ value: "a", label: "Show order" }, { value: "b", label: "Vortex" }, { value: "c", label: "Wave" }]} />; };
+  createRoot(document.getElementById("ch")!).render(<ChoiceDemo />);
+} else if (location.hash === "#section-demo") {
+  // Demo for the SECTION criterion: a closable section (React) and one built from plain DOM, each with two toggles inside, under a fixed row.
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  document.getElementById("root")!.innerHTML = '<div class="nb-app" id="wrap" style="position:relative;width:420px;height:420px;background:var(--nb-bg);color:var(--nb-fg);font-family:system-ui,sans-serif;padding:20px"><div id="sx"></div><div id="sd" style="margin-top:12px"></div></div>';
+  const wrap = document.getElementById("wrap")!; Object.entries(tstyle).forEach(([k, v]) => wrap.style.setProperty(k, v));
+  createRoot(document.getElementById("sx")!).render(<Section title="Reactions" testId="sec-react"><ToggleButton on={false} onToggle={() => {}} testId="sec-t1">Beat → pattern</ToggleButton><br /><ToggleButton on onToggle={() => {}} testId="sec-t2">Move → vortex</ToggleButton></Section>);
+  const ds = domSection({ title: "Reactions (DOM)", open: true, testId: "sec-dom" }); document.getElementById("sd")!.append(ds.el);
+  const bt = document.createElement("div"); bt.dataset.testid = "sec-dom-body-item"; bt.textContent = "Body item"; bt.style.cssText = "height:24px"; ds.body.append(bt);
+} else if (location.hash.startsWith("#view-aspect")) {
+  // Demo for the VIEWASPECT criterion: the shared 3D views (Swarm, Stage) in a box whose width and height the test changes independently; the bitmap must keep the box's aspect.
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  document.getElementById("root")!.innerHTML = '<div class="nb-app" id="wrap" style="position:relative;width:900px;height:700px;background:var(--nb-bg)"><div id="va-swarm" data-testid="va-swarm" style="position:absolute;left:0;top:0;width:420px;height:300px;overflow:hidden"></div><div id="va-stage" data-testid="va-stage" style="position:absolute;left:440px;top:0;width:420px;height:300px;overflow:hidden"></div></div>';
+  const wrap = document.getElementById("wrap")!; Object.entries(tstyle).forEach(([k, v]) => wrap.style.setProperty(k, v));
+  const stubApi = { getGraph: () => ({ nodes: [], edges: [] }), getOutput: () => undefined, send: () => {}, on: () => () => {}, setParam: () => {}, select: () => {}, getSelection: () => [] } as never;
+  const vaPanels = (app as unknown as { viewAspectPanels?: () => { mount(el: unknown, api: unknown): void }[] }).viewAspectPanels?.() ?? [];
+  vaPanels.forEach((pd, i) => pd.mount(document.getElementById(i === 0 ? "va-swarm" : "va-stage"), stubApi));
 } else if (location.hash === "#body-demo") {
   // Demo for the BODY criterion: the Body input panel in a fixed box; window.__bodyNodes() reads what the nodes would output.
   const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
@@ -128,11 +168,12 @@ if (location.hash.startsWith("#hdr-keep=")) {
   // Demo for the TLPLAYER criterion: timelinePanel({ player }) with a timeline-core Player, a player clock and the timeline.value node.
   document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
   const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
-  const comp: Composition = { id: "show", name: "show", duration: 10, fps: 30, cues: [{ id: "c1", t: 4, name: "verse", type: "marker", repeat: { mode: "once" } }, { id: "c2", t: 8, name: "end", type: "marker", repeat: { mode: "once" } }], tracks: [{ id: "scene", kind: "value", name: "scene", enabled: true, target: "scene", keys: [{ t: 0, v: 0 }, { t: 10, v: 10 }] }] };
+  const qs = new URLSearchParams(location.search); const crowd = qs.get("crowd") ? [{ id: "c3", t: 4.15, name: "verse b", type: "marker" as const, repeat: { mode: "once" as const } }, { id: "c4", t: 4.3, name: "verse c", type: "marker" as const, repeat: { mode: "once" as const } }, { id: "c5", t: 8.2, name: "end b", type: "stop" as const, repeat: { mode: "once" as const } }] : [];
+  const comp: Composition = { id: "show", name: "show", duration: 10, fps: 30, cues: [{ id: "c1", t: 4, name: "verse", type: "marker", repeat: { mode: "once" } }, { id: "c2", t: 8, name: "end", type: "marker", repeat: { mode: "once" } }, ...crowd], tracks: [{ id: "scene", kind: "value", name: "scene", enabled: true, target: "scene", keys: [{ t: 0, v: 0 }, { t: 10, v: 10 }] }] };
   const player = new Player({ schemaVersion: 1, compositions: [comp], queue: { enabled: false, loop: false } });
   const valueNode = timelineValuePlugin(() => player); const nodes: Record<string, any> = {}; valueNode.register({ registerNodeType: (d: any) => { nodes[d.type] = d; }, registerPortType() {}, registerIO() {}, registerPanel() {}, registerFamily() {}, setTypeRule() {} } as never);
   (window as unknown as { __tlp: unknown }).__tlp = { player, nodeValue: () => { const c: any = { inputs: {}, outputs: {}, state: {}, params: { track: "scene" }, time: 0, dt: 0, rng: Math.random }; nodes["timeline.value"].evaluate(c); return (c.outputs.out as Float32Array)[0]; }, clock: createPlayerClock(player) };
-  const def = timelinePanel({ player }); const box = document.createElement("div"); box.style.cssText = "width:900px;height:320px;position:relative"; const host = document.createElement("div"); host.className = "nb-app"; Object.assign(host.style, tstyle, { colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)" }); host.appendChild(box); document.getElementById("root")!.appendChild(host);
+  const def = timelinePanel({ player }); const box = document.createElement("div"); box.style.cssText = `width:${Number(qs.get("w")) || 900}px;height:320px;position:relative`; const host = document.createElement("div"); host.className = "nb-app"; Object.assign(host.style, tstyle, { colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)" }); host.appendChild(box); document.getElementById("root")!.appendChild(host);
   def.mount(box as never, { on: () => () => {} } as never);
 } else if (location.hash === "#timeline-edit-demo") {
   // Demo for the TLEDIT criterion: scenes in a sequence and markers, edited from the panel's edit strip.
@@ -141,7 +182,7 @@ if (location.hash.startsWith("#hdr-keep=")) {
   const comp: Composition = { id: "show", name: "show", duration: 0, fps: 30, cues: [], tracks: [{ id: "lv", kind: "value", name: "Level", enabled: true, target: "level", keys: [{ t: 0, v: 0 }, { t: 10, v: 10 }] }, { id: "pn", kind: "value", name: "Pan", enabled: true, target: "pan", keys: [{ t: 0, v: 5 }] }], sequence: [{ id: "a", ref: "intro", duration: 4, label: "Intro" }, { id: "b", ref: "verse", duration: 6 }, { id: "c", ref: "end", duration: 3, hold: true }] };
   const player = new Player({ schemaVersion: 1, compositions: [comp], queue: { enabled: false, loop: false } });
   (window as unknown as { __tle: unknown }).__tle = { player, edits: [] as unknown[] };
-  const def = timelinePanel({ player, scenes: () => [{ id: "intro", name: "Intro" }, { id: "verse", name: "Verse" }, { id: "end", name: "End" }], onEdit: (_c, e) => { ((window as unknown as { __tle: { edits: unknown[] } }).__tle).edits.push(e); } });
+  const def = timelinePanel({ player, timeFormatToggle: !location.search.includes("noframes"), scenes: () => [{ id: "intro", name: "Intro" }, { id: "verse", name: "Verse" }, { id: "end", name: "End" }], onEdit: (_c, e) => { ((window as unknown as { __tle: { edits: unknown[] } }).__tle).edits.push(e); } });
   const box = document.createElement("div"); box.style.cssText = "width:1000px;height:420px;position:relative"; const host = document.createElement("div"); host.className = "nb-app"; Object.assign(host.style, tstyle, { colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)" }); host.appendChild(box); document.getElementById("root")!.appendChild(host);
   def.mount(box as never, { on: () => () => {} } as never);
 } else if (location.hash.startsWith("#timeline-demo")) {
@@ -198,7 +239,7 @@ app.extend?.(graph);
 const runJobInWorker = createWorkerRunner(() => app.spawnWorker() as never);
 const jobs = Object.fromEntries(app.jobIds.map((id) => [id, runJobInWorker(id)]));
 const host = await app.makeHost(graph);
-createRoot(document.getElementById("root")!).render(<App graph={graph} registry={registry} jobs={jobs as never} layout={host.layout} toolbarExtra={host.toolbarExtra} historyFor={host.historyFor} undoRedo={host.undoRedo} undoState={(host as { undoState?: () => { canUndo: boolean; canRedo: boolean } }).undoState} unsavedState={(host as { unsavedState?: () => unknown }).unsavedState} readOnly={(host as { readOnly?: () => boolean }).readOnly} headerOptions={(host as { headerOptions?: () => never }).headerOptions} />);
+createRoot(document.getElementById("root")!).render(<App graph={graph} registry={registry} jobs={jobs as never} layout={host.layout} toolbarExtra={host.toolbarExtra} historyFor={host.historyFor} undoRedo={host.undoRedo} undoState={(host as { undoState?: () => { canUndo: boolean; canRedo: boolean } }).undoState} unsavedState={(host as { unsavedState?: () => unknown }).unsavedState} readOnly={(host as { readOnly?: () => boolean }).readOnly} readOnlyAllow={(host as { readOnlyAllow?: never }).readOnlyAllow} headerOptions={(host as { headerOptions?: () => never }).headerOptions} />);
 // The app's config may export `demo` (an AppDemoConfig): scenarios, tools, sample snapshot. The shell then carries the auto demo: #demo or #demo=<id> opens it, window.__demoCheck serves CI.
 // An app that needs the running graph / registry / host to build its demo (callTool, snapshot, restore) exports `makeDemo(ctx)` instead: ctx = { registry, graph, host } (the live objects; `host` is what the app's own makeHost returned).
 const appDemo = (app as unknown as { demo?: AppDemoConfig; makeDemo?: (ctx: { registry: Registry; graph: Graph; host: unknown }) => AppDemoConfig }); const demoCfg = appDemo.makeDemo ? appDemo.makeDemo({ registry, graph, host }) : appDemo.demo;
