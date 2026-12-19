@@ -2,16 +2,20 @@ import type { PanelApi, PanelDef } from "../../core/src";
 import { domWidgets } from "./widgets";
 
 /** Node ids (std.const nodes) that the bench panel drives, and the sma node it reads back. */
-export interface BenchIds { a: string; b: string; c: string; led: string; sma: string }
-export const defaultBenchIds: BenchIds = { a: "bench.a", b: "bench.b", c: "bench.c", led: "bench.led", sma: "bench.sma" };
+export interface BenchIds { a: string; b: string; c: string; d: string; led: string; sma: string }
+export const defaultBenchIds: BenchIds = { a: "bench.a", b: "bench.b", c: "bench.c", d: "bench.d", led: "bench.led", sma: "bench.sma" };
 
 export interface BenchView {
-  setValue(key: "a" | "b" | "c" | "led", v: number): void;
+  setValue(key: Key, v: number): void;
   setStatus(text: string): void;
-  onChange(cb: (key: "a" | "b" | "c" | "led", v: number) => void): void;
+  onChange(cb: (key: Key, v: number) => void): void;
   onPulse(cb: () => void): void;
   onStop(cb: () => void): void;
 }
+/** a..d = the 4 bearings E, N, W, S (one SMA wire each). The firmware drives ONE wire at a time, so the bench does too. */
+export type Key = "a" | "b" | "c" | "d" | "led";
+export const WIRE_KEYS = ["a", "b", "c", "d"] as const;
+export const WIRE_LABEL: Record<Key, string> = { a: "E", b: "N", c: "W", d: "S", led: "LED" };
 export type Scheduler = (ms: number, fn: () => void) => unknown;
 
 /** DOM-free logic of the Bench panel: sliders -> setParam on the bench const nodes; "bend and release" pulse. */
@@ -21,8 +25,9 @@ export class BenchController {
     view.onPulse(() => this.pulse());
     view.onStop(() => this.stop());
   }
-  set(key: "a" | "b" | "c" | "led", v: number) {
+  set(key: Key, v: number) {
     const value = Math.max(0, Math.min(1, v));
+    if (key !== "led" && value > 0) WIRE_KEYS.forEach((o) => { if (o !== key) this.set(o, 0); }); // one wire at a time
     this.api.send({ type: "setParam", node: this.ids[key], key: "value", value });
     this.view.setValue(key, value);
   }
@@ -31,7 +36,7 @@ export class BenchController {
     this.set("a", 1);
     this.after(bendSeconds * 1000, () => this.set("a", 0));
   }
-  stop() { (["a", "b", "c"] as const).forEach((k) => this.set(k, 0)); this.api.send({ type: "stopAll" }); }
+  stop() { WIRE_KEYS.forEach((k) => this.set(k, 0)); this.api.send({ type: "stopAll" }); }
   /** Call on each frame/tick: shows displacement, drive and the protection lock of the sma node. */
   refresh() {
     const get = (p: string) => (this.api.getOutput(this.ids.sma, p) as Float32Array | undefined)?.[0];
@@ -51,12 +56,12 @@ export const benchPanel: PanelDef = {
   mount(container, api) {
     const host = container as DomHost, doc = host.ownerDocument;
     const add = <T extends DomEl>(e: T, text?: string) => { if (text !== undefined) e.textContent = text; host.appendChild(e); return e; };
-    const sliders = {} as Record<"a" | "b" | "c" | "led", DomEl & { value: string }>;
-    let changeCb: (k: "a" | "b" | "c" | "led", v: number) => void = () => {};
-    (["a", "b", "c", "led"] as const).forEach((k) => {
+    const sliders = {} as Record<Key, DomEl & { value: string }>;
+    let changeCb: (k: Key, v: number) => void = () => {};
+    ([...WIRE_KEYS, "led"] as const).forEach((k) => {
       // one line: short label on the left, the slider on the right (UI rule: label left, control right, same row)
       const row = add(doc.createElement("div")); row.className = "nb-row";
-      const lab = doc.createElement("span"); lab.className = "nb-label"; lab.textContent = k === "led" ? "LED" : k.toUpperCase(); row.appendChild(lab);
+      const lab = doc.createElement("span"); lab.className = "nb-label"; lab.textContent = WIRE_LABEL[k]; row.appendChild(lab);
       const r = doc.createElement("input"); r.type = "range"; r.min = "0"; r.max = "1"; r.step = "0.01"; r.value = "0";
       r.addEventListener("input", () => changeCb(k, Number(r.value))); sliders[k] = r; row.appendChild(r);
     });

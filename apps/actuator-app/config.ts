@@ -31,8 +31,8 @@ export const spawnWorker = (): Worker => new Worker(new URL("./worker.ts", impor
 export function extend(graph: Graph): void {
   // Bench panel: its sliders write the value of bench.a / .b / .c / .led (std.const); it reads x, ue and locked of bench.sma. b and c each drive their own sma.
   const n = (id: string, type: string, pos: [number, number], params: Record<string, unknown> = {}) => graph.nodes.push({ id, type, pos, params });
-  n("bench.a", "std.const", [20, 540], { value: 0 }); n("bench.b", "std.const", [20, 640], { value: 0 }); n("bench.c", "std.const", [20, 740], { value: 0 }); n("bench.led", "std.const", [20, 840], { value: 0 });
-  n("bench.sma", "actuator.sma", [260, 540]); n("bench.sma_b", "actuator.sma", [260, 660]); n("bench.sma_c", "actuator.sma", [260, 780]);
+  n("bench.a", "std.const", [20, 540], { value: 0 }); n("bench.b", "std.const", [20, 640], { value: 0 }); n("bench.c", "std.const", [20, 740], { value: 0 }); n("bench.led", "std.const", [20, 840], { value: 0 }); n("bench.d", "std.const", [20, 440], { value: 0 });
+  n("bench.sma", "actuator.sma", [260, 540]); n("bench.sma_b", "actuator.sma", [260, 660]); n("bench.sma_c", "actuator.sma", [260, 780]); n("bench.sma_d", "actuator.sma", [260, 420]);
   // Install / Show: a bunny of 1500 tentacles, one shared unit definition, a travelling wave (the Swarm panel reads node "swarm").
   const sw = { count: 1500, cols: 40, surface: 2 };
   n("swarm", "actuator.swarm", [520, 540], { ...sw, variation: 0.15, seed: 3 }); n("swarm.wave", "actuator.wave4", [260, 900], { ...sw, periodS: 4, wavelength: 0.6, angleDeg: 30 });
@@ -48,7 +48,7 @@ export function extend(graph: Graph): void {
   n("unit.motion", "actuator.motion", [260, 1020], { kind: 2, segments: 3, periodS: 4, lagS: 0.5, angleDeg: 0 }); n("unit", "actuator.swarm", [520, 1020], { count: 1, cols: 1, segments: 3, surface: 0 });
   graph.edges.push({ from: ["unit.motion", "drive"], to: ["unit", "drive"] });
   graph.nodes.push({ id: "policy", type: "actuator.policy", pos: [740, 520], params: {} }); // kept last: a free node at the end of the list (the checks drop it onto a line)
-  graph.edges.push({ from: ["bench.a", "out"], to: ["bench.sma", "drive"] }, { from: ["bench.b", "out"], to: ["bench.sma_b", "drive"] }, { from: ["bench.c", "out"], to: ["bench.sma_c", "drive"] });
+  graph.edges.push({ from: ["bench.a", "out"], to: ["bench.sma", "drive"] }, { from: ["bench.b", "out"], to: ["bench.sma_b", "drive"] }, { from: ["bench.c", "out"], to: ["bench.sma_c", "drive"] }, { from: ["bench.d", "out"], to: ["bench.sma_d", "drive"] });
 }
 
 import { createHistory } from "../../packages/core/src";
