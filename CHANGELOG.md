@@ -1,5 +1,9 @@
 # Changelog
 
+## shell (2026-12-19) — `makeDemo(ctx)`: an app builds its auto demo from the live graph, registry and host
+- 日本語: これまでアプリの config は固定の `demo`（AppDemoConfig）しか渡せず、動いているグラフ・ノード登録・自分の host に届かなかった。アプリの config が `makeDemo(ctx)` を export すると、シェルはアプリの準備ができたあと `ctx = { registry, graph, host }`（動いている実物。`host` はアプリ自身の `makeHost` が返したもの）を渡して呼び、返った AppDemoConfig（`callTool`・`snapshot`・`restore`・シナリオ）でデモを入れる。`demo` を直接 export する従来の形もそのまま使える。グラフの保存・読み込みは `@nodebase/core` の `saveGraph` / `loadGraph`。デモは従来どおり必ずドライランで、`deviceTools` は呼ばれない。
+- English: until now an app config could only hand over a fixed `demo` (AppDemoConfig) with no way to reach the running graph, the node registry or its own host. If the app's config exports `makeDemo(ctx)`, the shell calls it once the app is up with `ctx = { registry, graph, host }` (the live objects; `host` is what the app's own `makeHost` returned) and installs the returned AppDemoConfig (`callTool`, `snapshot`, `restore`, scenarios). Exporting `demo` directly still works. For saving / loading the graph use `saveGraph` / `loadGraph` of `@nodebase/core`. The demo is still always a dry run and `deviceTools` are never called.
+
 ## shell (2026-12-19) — the shell hands the app's `readOnly` and `headerOptions` to the base App
 - 日本語: シェルは、アプリの `makeHost()` が返す `readOnly()`（接続中などで編集を拒否）と `headerOptions()`（ヘッダーの項目の hide、Stop all の名前・見た目 `stop:{ja,en,title,variant}`）を基盤の `App` にそのまま渡す。これでアプリ側から使える（#162 の口を実際に通す）。どちらも返さなければ従来どおり。ノード id 単位の許可はまだ無い（全体 2 択）。
 - English: the shell passes the `readOnly()` (refuse edits, e.g. while connected) and `headerOptions()` (hide header items, Stop all's name and look `stop:{ja,en,title,variant}`) returned by the app's `makeHost()` straight to the base `App`, so apps can use the #162 hooks. Apps that return neither behave as before. A per-node-id allow-list does not exist yet (all or nothing).
