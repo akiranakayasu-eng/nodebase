@@ -27,9 +27,9 @@ if (location.hash === "#subtabs-demo") {
   // Demo for the DEMOOVERLAY criterion: a small page, a scenario, the runner and the overlay.
   document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
   const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
-  const state = { n: 0 }; const bi = (t: string) => ({ en: t, ja: `日本語 ${t}` });
+  const state = { n: 0 }; const bi = (t: string) => ({ en: t, ja: `日本語 ${t}` }); let deviceCalls = 0;
   const host = createDomDemoHost({ frameMs: 0,
-    async callTool(id, args) { if (id === "inc") { state.n += Number(args.by ?? 1); return { ok: true }; } if (id === "get") return { ok: true, result: { n: state.n } }; return { ok: false, reason: "unknown tool " + id }; },
+    async callTool(id, args) { if (id.startsWith("dev")) deviceCalls++; if (id === "inc") { state.n += Number(args.by ?? 1); return { ok: true }; } if (id === "get") return { ok: true, result: { n: state.n } }; return { ok: false, reason: "unknown tool " + id }; },
     async snapshot() { return state.n; }, async restore(t) { state.n = t as number; render(); } });
   const scenario = { schema: DEMO_SCHEMA, id: "page", title: bi("page"), chapters: [
     { id: "one", title: bi("one"), steps: [
@@ -38,6 +38,8 @@ if (location.hash === "#subtabs-demo") {
       { id: "s3", depth: 3, say: bi("Add five by the tool."), note: bi("Provisional values"), do: { tool: "inc", args: { by: 5 } }, wait: { frames: 2 }, expect: { tool: "get", path: "n", equals: 6 }, hold: 50 } ] },
     { id: "two", title: bi("two"), steps: [{ id: "s4", depth: 1, say: bi("Never pressed."), mode: "point" as const, target: { testid: "demo-guard" }, hold: 50 }] } ] };
   const runner = createDemoRunner(scenario as never, host, { depth: 2 }); (window as unknown as { __demo: unknown }).__demo = { runner, state };
+  // Contract of tools/demo-check (apps/shell/scripts/demo-check.mjs): every app route that has a scenario lists it here.
+  (window as unknown as { __demoCheck: unknown }).__demoCheck = { scenarios: [{ id: "page", scenario, make: (depth: 1 | 2 | 3, lang: "en" | "ja") => createDemoRunner(scenario as never, host, { depth, lang }), reset: () => { state.n = 0; render(); } }], deviceCalls: () => deviceCalls, catalog: { tools: ["inc", "get"], testids: ["demo-plus", "demo-count", "demo-guard", "demo-after"] } };
   const root = createRoot(document.getElementById("root")!);
   const render = () => root.render(<div className="nb-app" style={{ ...tstyle, colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)", minHeight: "100vh", padding: 16 }}><div data-testid="demo-page" style={{ display: "flex", gap: 12, alignItems: "center" }}>
     <span data-testid="demo-count" style={{ display: "inline-block", width: "4rem", fontVariantNumeric: "tabular-nums" }}>{state.n}</span><button data-testid="demo-plus" onClick={() => { state.n++; render(); }}>+</button><button data-testid="demo-guard" onClick={() => { (window as unknown as { __guard: number }).__guard = ((window as unknown as { __guard?: number }).__guard ?? 0) + 1; }}>Connect</button><span data-testid="demo-after">after</span></div><DemoOverlay runner={runner} /></div>);
