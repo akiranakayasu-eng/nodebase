@@ -1,6 +1,9 @@
 // @nodebase/analysis — pure functions over sampled signals. No UI, no DOM, no app names.
 // Everything takes plain number arrays (NaN = missing) and sample rates in Hz.
 
+import { fft } from "./fft";
+export { fft };
+
 export interface Stats { min: number; max: number; mean: number; rms: number }
 
 /** min / max / mean / RMS over vals[a..b] (inclusive, either order). NaN samples are skipped. */
@@ -117,14 +120,6 @@ export function robustRange(vals: ArrayLike<number>, i0 = 0, i1 = vals.length - 
   const a = at(lo), b = at(hi), d = (b - a) * pad; return [a - d, b + d];
 }
 
-/** In-place radix-2 FFT (length must be a power of two). */
-export function fft(re: Float64Array, im: Float64Array): void {
-  const n = re.length; if (n & (n - 1)) throw new Error("fft: length must be a power of two");
-  for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
-  for (let len = 2; len <= n; len <<= 1) { const ang = (-2 * Math.PI) / len, wr = Math.cos(ang), wi = Math.sin(ang);
-    for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let k = 0; k < len / 2; k++) { const a = i + k, b = a + len / 2, tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr; re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti; const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr; } } }
-}
-
 export interface Spectrum { /** Hz, 0 … rate/2 */ freqs: number[]; /** amplitude (a sine of amplitude 1 shows 1) */ mag: number[]; /** samples used */ n: number }
 
 /** Amplitude spectrum of the most recent `maxSamples` (rounded down to a power of two) samples: mean removed, Hann window. Null with fewer than 8 finite samples. */
@@ -165,3 +160,5 @@ export * from "./sense";
 export * from "./body";
 export * from "./features";
 export * from "./hand";
+
+export * from "./music";
