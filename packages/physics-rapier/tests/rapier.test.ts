@@ -37,4 +37,10 @@ describe("physics-rapier", () => {
     const run = async () => { const w = await (await rapierEngine()).create(body()); for (let i = 0; i < 240; i++) w.step(1 / 120, { hip: Math.sin(i / 20) * 0.4 }); const f = w.frame(2); w.dispose(); return JSON.stringify(f); };
     expect(await run()).toBe(await run());
   });
+  it("a very stiff joint on a light part stays stable (sub-steps and a semi-implicit drive) and reaches its target", async () => {
+    const d = body(); d.parts[0].mass = 100; d.parts[1].mass = 0.01; d.joints[0].drive = { ...drive, stiffness: 50, damping: 0.05, maxTorque: 100 };
+    const w = await (await rapierEngine()).create(d, { gravity: [0, 0, 0] }); let worst = 0;
+    for (let i = 0; i < 600; i++) { w.step(1 / 120, { hip: 0.5 }); const a = w.frame(i / 120).jointValues.hip; worst = Math.max(worst, Math.abs(a)); expect(Number.isFinite(a)).toBe(true); }
+    expect(worst).toBeLessThan(1.05); expect(Math.abs(w.frame(5).jointValues.hip - 0.5)).toBeLessThan(0.1); w.dispose();
+  });
 });
