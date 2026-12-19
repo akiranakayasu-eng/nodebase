@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 0.41.0 (2026-12-19) — additive (DOM widgets for hand-drawn panels, resize helper, output snapshot)
+- 日本語: nagi の依頼。(1) `domActionButton` / `domToggleButton`: React を使わない（DOM で描く）パネルに基盤の ActionButton / ToggleButton を置く。返る `{el, update, dispose}` の `el` を追加し、`update` で文言・状態を変える。(2) `onPanelResize(el, cb)`: 大きさが変わったとき 1 フレームに 1 回だけ `cb(w,h)`（開始時にも 1 回）。(3) `outputSnapshot(target)` / `watchOutputs(targets, fn)`: 出力パネルの状態（ON・dry-run・ゼロ保持・送信数・fps・失敗・設定値）を読み取り専用で他のパネルへ。
+- English: Requested by nagi. (1) `domActionButton` / `domToggleButton` put the base ActionButton / ToggleButton into plain-DOM panels (append `el`, change with `update`, `dispose`). (2) `onPanelResize(el, cb)`: `cb(w,h)` at most once per frame when the size changes (and once at start). (3) `outputSnapshot(target)` / `watchOutputs(targets, fn)`: read-only status of the output panel (ON, dry-run, zero hold, sent, fps, failed, values) for other panels.
+- 移行 / Migration: 不要（加算）/ none.
+
 ## ui 0.39.0 (2026-12-19) — additive (LiveBar, live shortcuts)
 - 日本語: 本番の操作帯の共通部品（miseru Desktop の依頼 1・2）。`LiveBar`: 出力の状態灯（LIVE / DRY-RUN / OFF。最長の文字で幅を確保）、停止（Stop all。押すと `onStop` のあと登録済みの停止フックを実行）、Master スライダー（SliderNumber、既定 1）、暗転トグル、戻る・進む。アプリは値とコールバックだけ渡し、渡さなかった部品は出ない。`registerLiveShortcuts({ enabled, go, back, blackout })`: Space=進む、Backspace=戻る、B=暗転。長押し（auto-repeat）・修飾キー・入力欄の編集中・`enabled()` が偽（編集モードなど）では動かない。試験 2 件。
 - English: Shared show-time control strip (miseru Desktop requests 1 and 2). `LiveBar`: output lamp (LIVE / DRY-RUN / OFF, width reserved by the longest label), Stop all (runs `onStop`, then the registered stop hooks), Master slider (SliderNumber, default 1), Blackout toggle, Back / Go. The app passes values and callbacks only; parts it omits are not drawn. `registerLiveShortcuts({ enabled, go, back, blackout })`: Space = Go, Backspace = Back, B = Blackout; ignored on key repeat, with modifier keys, while a text field is edited, and when `enabled()` is false (edit modes). 2 tests.

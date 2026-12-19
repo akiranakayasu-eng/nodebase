@@ -20,6 +20,7 @@ export * from "./panelPrefs";
 export { ActionButton, ToggleButton, ChoiceButton, StatusButton, FieldRow, TextField, MonoValue, Fixed, type ChoiceOption, type StatusVariant } from "./Controls";
 export { assistantPanel, type AssistantPanelOptions } from "./AssistantPanel";
 export { reactPanel } from "./reactPanel";
+export { domActionButton, domToggleButton, onPanelResize, type DomButtonOptions, type DomToggleOptions, type DomWidget } from "./domWidgets";
 export { SubTabs, readSubTab, type SubTab, type SubTabsProps } from "./SubTabs";
 export * from "./pluginPrefs";
 export { HostInfoContext } from "./hostInfo";
