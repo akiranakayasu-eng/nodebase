@@ -1,5 +1,9 @@
 # Changelog
 
+## shell / lighting 0.x (2026-12-19) — quit by signal, stage labels, Retina
+- 日本語: (1) シェル: SIGTERM / SIGINT は確認ダイアログなしで終了する（窓は普通に閉じるので `pagehide` の停止＝各出力の `onStop`・暗転は走る。3 秒で応答がなければ強制終了）。外から古い版を止められる。(2) Stage 3D: 近い灯体のラベルが重ならないよう、あとのラベルを下へずらす（番号だけにしたいときは従来どおり `labels:"number"`）。(3) Stage 3D の canvas が devicePixelRatio（最大 3）に合わせた画素数になり、Retina でぼやけない（描画は CSS ピクセルのまま、クリック判定も同じ）。
+- English: (1) Shell: SIGTERM / SIGINT quit with no confirmation dialog (windows close normally, so the page's `pagehide` stop, every output's `onStop` and blackout, still runs; forced exit after 3 s), so a stale instance can be stopped from outside. (2) Stage 3D: labels of nearby fixtures no longer cover each other (a later label moves down; `labels:"number"` still works). (3) The Stage 3D canvas has devicePixelRatio (max 3) times the pixels, sharp on Retina (drawing stays in CSS pixels, click picking too).
+
 ## ui 0.44.0 (2026-12-19) — additive (LiveBar wrap, recordCueEdit)
 - 日本語: miseru の実機確認から。(1) `LiveBar` に `wrap`（既定 false）。狭いパネルで部品を 2〜3 段に折り返し、パネルの外へはみ出さない。置き場所は幅だけで決まり、操作では動かない。(2) `recordCueEdit(player, f)`: アプリがキュー配列を直接変える操作（「キューに記録」など）を、キューリストの Undo の 1 手として積む。変わったとき true。番号は先に固定される。
 - English: From miseru's real-app check. (1) `LiveBar` gets `wrap` (default false): in a narrow panel the parts wrap onto 2–3 rows instead of running out of the panel; where a part lands depends only on the width, never on an operation. (2) `recordCueEdit(player, f)`: records a change an app makes straight to the cue array (e.g. "record to cue") as ONE step of the cue list's Undo. Returns true when something changed; cue numbers are frozen first.
