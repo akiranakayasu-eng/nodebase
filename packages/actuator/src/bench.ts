@@ -1,4 +1,5 @@
 import type { PanelApi, PanelDef } from "../../core/src";
+import { domActionButton } from "../../ui/src";
 
 /** Node ids (std.const nodes) that the bench panel drives, and the sma node it reads back. */
 export interface BenchIds { a: string; b: string; c: string; led: string; sma: string }
@@ -59,18 +60,20 @@ export const benchPanel: PanelDef = {
       const r = doc.createElement("input"); r.type = "range"; r.min = "0"; r.max = "1"; r.step = "0.01"; r.value = "0";
       r.addEventListener("input", () => changeCb(k, Number(r.value))); sliders[k] = r; row.appendChild(r);
     });
-    const pulse = add(doc.createElement("button"), "曲げて戻す 3s / Bend & release"); pulse.className = "nb-primary"; const stop = add(doc.createElement("button"), "■ 全停止 / Stop");
+    let pulseCb: () => void = () => {}, stopCb: () => void = () => {};
+    const pulse = domActionButton({ label: "曲げて戻す 3s / Bend & release", testId: "bench-pulse", onClick: () => pulseCb() }), stop = domActionButton({ label: "■ 全停止 / Stop", testId: "bench-stop", onClick: () => stopCb() });
+    host.appendChild(pulse.el as unknown as DomEl); host.appendChild(stop.el as unknown as DomEl);
     const srow = add(doc.createElement("div")); srow.className = "nb-row"; const slab = doc.createElement("span"); slab.className = "nb-label"; slab.textContent = "Out"; srow.appendChild(slab);
     const status = doc.createElement("span"); status.textContent = "—"; srow.appendChild(status);
     const view: BenchView = {
       setValue: (k, v) => { sliders[k].value = String(v); },
       setStatus: (t) => { status.textContent = t; },
       onChange: (cb) => { changeCb = cb; },
-      onPulse: (cb) => pulse.addEventListener("click", cb),
-      onStop: (cb) => stop.addEventListener("click", cb),
+      onPulse: (cb) => { pulseCb = cb; },
+      onStop: (cb) => { stopCb = cb; },
     };
     const ctl = new BenchController(api, view);
     const off = api.on((e) => { if (e.type === "graphChanged" || e.type === "tick") ctl.refresh(); }, { tick: true });
-    return () => off();
+    return () => { off(); pulse.dispose(); stop.dispose(); };
   },
 };
