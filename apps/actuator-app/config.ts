@@ -3,6 +3,8 @@
 import type { Graph, Plugin } from "../../packages/core/src";
 import { stdPlugin } from "../../packages/std/src";
 import { actuatorPlugin, actuatorJobs, setDomWidgets } from "../../packages/actuator/src";
+import { swarmViewPanel } from "../../packages/actuator/src/swarmview";
+import { createStagePanel } from "../../packages/lighting/src/stagePanel";
 import { portColor } from "../../packages/ui/src/theme";
 import { testlabPlugin } from "../../packages/testlab/src";
 import { domActionButton, domToggleButton, onPanelResize, sensePlugin, sensePanel, bodyPanel, bodyPlugin, bodyFeaturesPlugin, linkPlugin } from "../../packages/ui/src";
@@ -85,3 +87,6 @@ export function makeDemo(ctx: { graph: Graph }) {
     catalog: { tools: ["get"], testids: ["arm", "estop", "bench-pulse", "bench-stop"] },
   };
 }
+
+/** Test hook for the shell criterion VIEWASPECT: the two shared 3D views (Swarm, Stage) mounted in resizable boxes. */
+export const viewAspectPanels = () => [swarmViewPanel, createStagePanel()];
