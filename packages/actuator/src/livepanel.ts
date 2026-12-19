@@ -1,4 +1,5 @@
 import type { PanelDef } from "../../core/src";
+import { everyFrame } from "./frameloop";
 import { actuatorFrames, requestZeroFrames } from "./dmx";
 import { VirtualRig } from "./virtualrig";
 // Live: 実機なしで見られる「出力の状態」と E-STOP。出力は actuator.dmx の frames を偽の実機（VirtualRig）に通す。実機には何も送らない。
@@ -38,6 +39,7 @@ export const liveOutputPanel: PanelDef = {
     }
     show(); refresh();
     const off = api.on((e) => { if (e.type === "graphChanged" && !pending) { pending = true; (globalThis as unknown as { requestAnimationFrame(f: () => void): void }).requestAnimationFrame(() => { pending = false; refresh(); }); } });
-    return () => off();
+    const stopLoop = everyFrame(refresh);
+    return () => { stopLoop(); off(); };
   },
 };
