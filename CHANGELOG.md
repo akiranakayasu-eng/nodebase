@@ -1,5 +1,10 @@
 # Changelog
 
+## physics 0.1.0 (2026-12-19) — new package (physics engine slot)
+- 日本語: 新パッケージ `@nodebase/physics`: 物理エンジンの差し替え口（Akira さん決定: Rapier で進め、Jolt に切り替え可能）。`PhysicsEngine` / `PhysicsWorld` の口、エンジンの登録・切り替え（`registerEngine` / `useEngine`）、関節の駆動モデル（位置を追う・加熱は速く冷却は遅い 1 次遅れ・力の上限。SMA 用。**係数は実測前の仮**）、`physicsMotion`（物理の結果をそのまま `runPreflight` に渡す）、エンジンなしの最小実装 `kinematicEngine`（試験・CI 用）。アプリや他のパッケージはエンジン固有の API を直接呼ばない。Rapier／Jolt のアダプターは別パッケージで続けて出す。試験 3 件。
+- English: New package `@nodebase/physics`: the swappable physics-engine slot (Akira: go with Rapier, keep Jolt possible). `PhysicsEngine` / `PhysicsWorld` interfaces, engine registry (`registerEngine` / `useEngine`), a joint drive model (position-following, fast heating / slow cooling first-order lag, torque limit; for SMA; **coefficients are assumptions until measured**), `physicsMotion` (feeds a physics run straight into `runPreflight`), and a minimal engine-free `kinematicEngine` for tests and CI. Apps and other packages never call an engine's own API. The Rapier and Jolt adapters follow as separate packages. 3 tests.
+- 移行 / Migration: 不要（加算）/ none.
+
 ## preflight 0.1.0 (2026-12-19) — new package (dry-run pre-flight check)
 - 日本語: 新パッケージ `@nodebase/preflight`。動きを実機へ送る前にドライランで通し再生し、関節の限界・速度、部品どうしのぶつかり（粗い形）、接地、傾きを検査して通過／不通過を返す（Akira さん決定 12/19: 粗い形から）。アプリ名なし、検査はプラグイン。試験 6 件。
 - English: New package `@nodebase/preflight`. Replays a motion as a dry run before it is sent to a device and checks joint limit/speed, part-to-part collision (coarse shapes), ground contact and tilt, returning pass/fail. App-neutral; checks are plugins. 6 tests.
