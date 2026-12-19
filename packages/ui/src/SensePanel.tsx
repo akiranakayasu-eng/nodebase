@@ -3,6 +3,7 @@ import { BANDS, cameraVideo, listDevices, loadSong, playSong, senseState, senseV
 import { reactPanel } from "./reactPanel";
 import { ActionButton, ChoiceButton, MonoValue, StatusButton, TextField } from "./Controls";
 import { tr } from "./i18n";
+import { ResizableFrame } from "./ResizableFrame";
 import { SubTabs, type SubTab } from "./SubTabs";
 
 const useSense = () => { useSyncExternalStore(subscribeSense, senseVersion, senseVersion); return senseState(); };
@@ -70,11 +71,10 @@ function CameraView() {
   const c = useSense().camera; const cv = useRef<HTMLCanvasElement>(null);
   useEffect(() => { const t = setInterval(() => { const v = cameraVideo(), g = cv.current?.getContext("2d"); if (!cv.current || !g) return; if (v && v.videoWidth) g.drawImage(v, 0, 0, cv.current.width, cv.current.height); else g.clearRect(0, 0, cv.current.width, cv.current.height); }, 100); return () => clearInterval(t); }, []);
   return <>
-    <div style={{ display: "flex", justifyContent: "center" }}>
-      <div data-testid="sense-preview" style={{ position: "relative", width: "13.333rem", height: "10rem", background: "var(--nb-bg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", overflow: "hidden" }}>
-        <canvas ref={cv} width={160} height={120} style={{ width: "100%", height: "100%", display: "block", transform: "scaleX(-1)" }} />
-        <span aria-hidden data-testid="sense-motion-marker" style={{ position: "absolute", left: `${(1 - c.x) * 100}%`, top: `${c.y * 100}%`, width: "0.75rem", height: "0.75rem", marginLeft: "-0.375rem", marginTop: "-0.375rem", borderRadius: "50%", border: "var(--nb-border-w) solid var(--nb-accent)", opacity: c.amount > 0.01 ? 1 : 0 }} />
-      </div></div>
+    <ResizableFrame id="camera" testId="sense-preview">
+      <canvas ref={cv} width={160} height={120} style={{ width: "100%", height: "100%", display: "block", transform: "scaleX(-1)" }} />
+      <span aria-hidden data-testid="sense-motion-marker" style={{ position: "absolute", left: `${(1 - c.x) * 100}%`, top: `${c.y * 100}%`, width: "0.75rem", height: "0.75rem", marginLeft: "-0.375rem", marginTop: "-0.375rem", borderRadius: "50%", border: "var(--nb-border-w) solid var(--nb-accent)", opacity: c.amount > 0.01 ? 1 : 0 }} />
+    </ResizableFrame>
     <div style={row}><span style={{ color: "var(--nb-muted)" }}>{tr("動き", "Motion")}</span><div style={track} data-testid="sense-motion"><div style={bar(c.amount)} /></div><MonoValue chars={5}>{c.amount.toFixed(2)}</MonoValue></div>
   </>;
 }

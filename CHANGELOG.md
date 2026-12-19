@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.52.0 — camera pictures in the Inputs panel can be resized
+- 日本語: Akira さんの依頼（「このカメラ画像もリサイズできるように」）。Inputs の「Camera」と「手のカメラ」の画像を、右下の角をドラッグして大きさを変えられる（4:3 固定、行の幅まで。矢印キーでも変更、ダブルクリックか Home で元に戻す）。大きさは枠ごとに localStorage に残る。動くのはこの枠と、その下の行だけで、上の UI は動かない。部品 `ResizableFrame`（アプリも使える）。実ブラウザで確認: 215→316 px、行の幅で止まる、再読み込み後も保持、リセット。
+- English: Akira's request ("make this camera picture resizable too"). The pictures of the Inputs panel's "Camera" and "Hand camera" can be resized by dragging the bottom-right corner (4:3, up to the row width; arrow keys too, double-click or Home resets). The size is kept per frame in localStorage. Only the frame and the rows below it move; the UI above does not. New component `ResizableFrame` (apps can use it). Checked in a real browser: 215→316 px, stops at the row width, kept after reload, resets.
+
 ## app-kit 0.x — vendored ui-core 0.24.0
 - 日本語: 取り込み済みの ui-core を 0.24.0 に入れ替え（controls.js と ui-web.css だけが差。選択肢の一覧は ✓ を選んだ行だけに出す、左の空き無し）。改変なし・丸ごと入れ替え。
 - English: Replaced the vendored ui-core with 0.24.0 (only controls.js and ui-web.css differ: the choice list shows ✓ only on the chosen row, no empty tick column). Not edited; replaced as a whole.

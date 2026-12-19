@@ -7,6 +7,7 @@ import { registerInputSection } from "./SensePanel";
 import { listDevices } from "./senseInputs";
 import { createHandNode, handAssets, handCameraState, handCameraVersion, handCameraVideo, handSource, setHandDevice, startHandCamera, stopHandCamera, subscribeHandCamera, type HandAssets, type HandStatus } from "./senseHand";
 import { tr } from "./i18n";
+import { ResizableFrame } from "./ResizableFrame";
 
 const MSG: Record<HandStatus, [string, string]> = {
   idle: ["カメラは切れています。", "Camera off."], starting: ["起動中…", "Starting…"], running: ["手を 1 つ追っています。映像はこの端末の外に出ません。", "Tracking one hand. The picture stays on this device."],
@@ -28,7 +29,9 @@ function HandCamera({ assets }: { assets: () => HandAssets }) {
       <div style={{ minWidth: 0, flex: 1, overflow: "hidden" }}><ChoiceButton value={s.deviceId} options={opts} onChange={(v) => setHandDevice(v)} testId="hand-device" /></div>
     </div>
     <div style={{ minHeight: "var(--nb-ctl-h)", color: "var(--nb-muted)" }} data-testid="hand-status">{tr(ja, en)}</div>
-    <video ref={video} muted playsInline style={{ width: "100%", height: "7.5rem", transform: "scaleX(-1)", background: "var(--nb-bg)", objectFit: "contain", visibility: on ? "visible" : "hidden" }} />
+    <ResizableFrame id="hand" testId="hand-preview" defaultRem={16}>
+      <video ref={video} muted playsInline style={{ width: "100%", height: "100%", transform: "scaleX(-1)", objectFit: "contain", display: "block", visibility: on ? "visible" : "hidden" }} />
+    </ResizableFrame>
   </div>;
 }
 /** The plugin: adds the node `sense.hand` and the Inputs-panel section "Hand camera" (start / stop and the camera choice). `assets` gives the MediaPipe file URLs (default: next to the page). */
