@@ -34,6 +34,8 @@ export interface TimelinePanelProps {
   loop?: { on: boolean; onToggle(): void; disabled?: boolean };
   /** Live use: play / pause / rewind and clicks on the ruler are locked (dimmed, they stay in place); only Go works. */
   locked?: boolean;
+  /** Scene order by dragging: grab a clip of lane 0 (the scenes) and drop it between others. `toIndex` is the new position in the sequence. Omit to turn dragging off. Lengths, Wait and names stay with the scene; the start times are laid out again with no gaps; markers keep their times. */
+  onReorder?(clipId: string, toIndex: number): void;
   testId?: string;
 }
 const { row: ROW, ruler: RULER, cueRow: CUE_ROW, labelW: LABEL_W, trackH: TRACK_H, overview: OV_H } = timelineLayout;
@@ -42,7 +44,7 @@ const line = "var(--nb-border-w) solid var(--nb-line)", softLine = "var(--nb-bor
 const num: React.CSSProperties = { fontVariantNumeric: "tabular-nums" };
 const cell: React.CSSProperties = { position: "absolute", left: 0, top: 0, width: LABEL_W, boxSizing: "border-box", zIndex: 1, background: "var(--nb-panel)", borderRight: line, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 var(--nb-space-2) 0 var(--nb-space-3)", overflow: "hidden", color: "var(--nb-muted)" };
 
-export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue, onTogglePlay, onSelectClip, selectedClip, clipText, timeFormat = "sec", onTimeFormat, go, loop, locked = false, testId = "timeline-panel" }: TimelinePanelProps) {
+export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue, onTogglePlay, onSelectClip, selectedClip, clipText, timeFormat = "sec", onTimeFormat, go, loop, locked = false, onReorder, testId = "timeline-panel" }: TimelinePanelProps) {
   const r = useMemo(() => resolve(composition), [composition]);
   const body = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
@@ -56,6 +58,16 @@ export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue,
   const rowsH = lanes * ROW + tracks.reduce((a, t) => a + trackH(t), 0);
   const height = RULER + CUE_ROW + rowsH;
   const xT = (t: number) => LABEL_W + timeToX(view, t);
+  // Scene drag (lane 0): the dragged clip follows the pointer (translateX only, nothing else moves); a drop line shows where it will land. Under 4 px it is still a click.
+  const [sceneDrag, setSceneDrag] = useState<{ id: string; dx: number; to: number } | null>(null); const suppressClick = useRef(false);
+  const lane0 = r.clips.filter((c) => c.lane === 0);
+  const dropIndex = (id: string, dx: number): number => { const me = lane0.find((c) => c.id === id); if (!me) return 0; const centre = me.start + me.duration / 2 + dx / view.pxPerSec; return lane0.filter((c) => c.id !== id && c.start + c.duration / 2 < centre).length; };
+  const startDrag = (e: React.PointerEvent, id: string) => {
+    if (!onReorder || locked || e.button !== 0) return; const x0 = e.clientX; let moved = false;
+    const move = (ev: PointerEvent) => { const dx = ev.clientX - x0; if (!moved && Math.abs(dx) < 4) return; moved = true; setSceneDrag({ id, dx, to: dropIndex(id, dx) }); };
+    const up = (ev: PointerEvent) => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); if (moved) { suppressClick.current = true; setTimeout(() => { suppressClick.current = false; }, 0); const to = dropIndex(id, ev.clientX - x0); const from = lane0.findIndex((c) => c.id === id); setSceneDrag(null); if (to !== from) onReorder(id, to); } };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+  };
   // wheel: zoom around the pointer; shift + wheel scrolls sideways. Registered by hand so the page never scrolls or swipes back (vertical scroll of a tall track list uses the scroll bar).
   useEffect(() => {
     const el = body.current; if (!el) return;
@@ -126,12 +138,13 @@ export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue,
                 const sel = selectedClip === c.id, col = laneColors[lane % laneColors.length], x0 = xT(c.start), w = Math.max(2, c.duration * view.pxPerSec - 1);
                 return (
                   <button key={c.id} data-hit data-testid={`${testId}-clip-${c.id}`} data-selected={sel ? "1" : undefined} title={`${text(c)} · ${clock(c.start, 2)}–${clock(c.start + c.duration, 2)}`}
-                    onClick={() => onSelectClip?.(c.id)} onDoubleClick={() => onSeek(c.start)}
-                    style={{ position: "absolute", left: x0, width: w, top: 2, height: ROW - 4, padding: "0 var(--nb-space-2)", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", textAlign: "left", font: "inherit", fontSize: "var(--nb-font-small)", cursor: "pointer", boxSizing: "border-box",
+                    onClick={() => { if (suppressClick.current) return; onSelectClip?.(c.id); }} onDoubleClick={() => onSeek(c.start)} onPointerDown={lane === 0 ? (e) => startDrag(e, c.id) : undefined}
+                    style={{ position: "absolute", left: x0, width: w, top: 2, height: ROW - 4, ...(sceneDrag?.id === c.id ? { transform: `translateX(${sceneDrag.dx}px)`, zIndex: 6, opacity: 0.85, cursor: "grabbing" } : {}), padding: "0 var(--nb-space-2)", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", textAlign: "left", font: "inherit", fontSize: "var(--nb-font-small)", cursor: "pointer", boxSizing: "border-box",
                       color: "var(--nb-fg)", background: `linear-gradient(to bottom, color-mix(in srgb, ${col} ${sel ? 60 : 40}%, var(--nb-panel)), color-mix(in srgb, ${col} ${sel ? 46 : 26}%, var(--nb-panel)))`, border: `var(--nb-border-w) solid color-mix(in srgb, ${col} 70%, var(--nb-line))`, borderLeft: `calc(var(--nb-border-w) * 3) solid ${col}`, borderRadius: "var(--nb-radius-sm)",
                       outline: sel ? "calc(var(--nb-border-w) * 2) solid var(--nb-accent)" : "none", outlineOffset: 0, zIndex: x0 < LABEL_W ? 0 : undefined }}>{text(c)}</button>
                 );
               })}
+              {sceneDrag && lane === 0 && (() => { const others = lane0.filter((c) => c.id !== sceneDrag.id); const x = sceneDrag.to <= 0 ? (others[0] ? xT(others[0].start) : xT(0)) : xT(others[sceneDrag.to - 1].start + others[sceneDrag.to - 1].duration); return <div aria-hidden data-testid={`${testId}-droplane`} style={{ position: "absolute", left: x - 1, top: 0, width: 0, height: ROW, borderLeft: "calc(var(--nb-border-w) * 2) solid var(--nb-accent)", pointerEvents: "none", zIndex: 7 }} />; })()}
             </div>
           ))}
           {/* track rows: value tracks as a filled curve with keyframes, flag tracks as flags */}
