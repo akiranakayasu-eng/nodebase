@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.57.0 (2026-12-19) — Cues band reorganised (rule CMD): icons, one "+" menu, right-click, OS menu "Timeline"
+- 日本語: Cues 帯の整理（Akira さん「ボタン等が多すぎる」）。再生（先頭へ・再生）とズームはアイコンだけ、Fit は無くし、Frames などまれな設定は「⋯」メニューへ。編集帯は 1 行にして、場面・マーカーの追加は 1 つの「＋足す…」メニュー（いまの位置のマーカー／場面）、選んだ場面・マーカーの欄（名前・長さ・待ち・前後・削除／名前・時刻・Stop・削除）は同じ行に出す。トラック・キー・ループは閉じた「Tracks & loop」に。場面・マーカー・空きを右クリックするとメニュー（前へ・後ろへ・Go を待つ・Stop・削除・ここにマーカーを足す）、OS メニュー「Timeline」にも同じコマンドが出る（registerCommand 1 回）。`TimelinePanel` に `onContext` / `moreItems`。基準 TLCOMPACT。
+- English: The Cues band is reorganised for Akira's "too many buttons". Rewind/play and zoom are icon-only, Fit is gone, rare settings (Frames…) live in a "⋯" menu. The edit band is one row: a single "+ Add…" menu (marker at the playhead / scene) and the fields of the selected scene or marker beside it; tracks, keys and loop are in a closed "Tracks & loop" section. Right-click a scene, a marker or empty space for the menu (earlier / later / Wait for Go / Stop / remove / add marker here); the same commands are in the OS menu "Timeline" (one `registerCommand` each). `TimelinePanel` gets `onContext` / `moreItems`. Criterion TLCOMPACT.
+
 ## ui 0.56.0 (2026-12-19) — mode `hint` tooltips; `timelinePanel({ timeFormatToggle: false })`
 - 日本語: (1) モード切替ボタンにモードごとの短い説明（ツールチップ）を渡せる: `WorkspaceDef.hint = { ja, en }`（SubTabs の各タブにも `hint`）。例: Show＝編集して試す、Setup＝配置と配線。(2) `timelinePanel` の Frames 切替（秒 ↔ 分:秒:コマ）を `timeFormatToggle: false` で隠せる（`timeFormat` の指定は有効のまま。秒表示だけで使うアプリ向け）。画面試験 MODEHINT。
 - English: (1) A mode's switch button can carry a short explanation as its tooltip: `WorkspaceDef.hint = { ja, en }` (every SubTabs tab also takes `hint`). E.g. Show = "edit and try", Setup = "place and wire". (2) `timelinePanel`'s Frames switch (seconds ↔ min:sec:frame) can be hidden with `timeFormatToggle: false` (`timeFormat` still applies; for apps that only use seconds). Screen test MODEHINT.
