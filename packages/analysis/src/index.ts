@@ -165,3 +165,4 @@ export * from "./sense";
 export * from "./body";
 export * from "./features";
 export * from "./hand";
+export * from "./handJoints";
