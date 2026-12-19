@@ -12,7 +12,7 @@ export interface TimelinePlayerPanelOptions {
   onTransport?(what: "seek" | "play" | "pause" | "cue", compId: string): void;
   clipText?(c: Clip): string;
   onSelectClip?(clipId: string | null): void;
-  /** data-testid of the panel's root box (for an app's demo scenario to point at). Default "timeline-panel". */
+  /** data-testid of the panel's root box (for an app's demo scenario to point at). Default "timeline-player". */
   testId?: string;
   id?: string; title?: string;
 }
@@ -29,7 +29,7 @@ function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
   const [, bump] = useReducer((x: number) => x + 1, 0); const p = o.player;
   useEffect(() => { const t = setInterval(bump, 50); return () => clearInterval(t); }, []);
   const id = o.comp?.() ?? p.state.current; const comp = p.comp(id); const st = p.state.comps[id];
-  return <div data-testid={o.testId ?? "timeline-panel"} style={{ position: "relative", height: "100%", minHeight: 0 }}><TimelinePanel composition={comp} time={st?.time ?? 0} playing={!!st?.playing} selectedClip={undefined} clipText={o.clipText} onSelectClip={o.onSelectClip}
+  return <div data-testid={o.testId ?? "timeline-player"} style={{ position: "relative", height: "100%", minHeight: 0 }}><TimelinePanel composition={comp} time={st?.time ?? 0} playing={!!st?.playing} selectedClip={undefined} clipText={o.clipText} onSelectClip={o.onSelectClip}
     onSeek={(t) => { p.goto(t, id); o.onTransport?.("seek", id); bump(); }}
     onTogglePlay={() => { if (st?.playing) { p.pause(id); o.onTransport?.("pause", id); } else { p.play(id); o.onTransport?.("play", id); } bump(); }}
     onJumpToCue={(cueId) => { const cues = [...comp.cues].sort((a, b) => a.t - b.t); const i = cues.findIndex((c) => c.id === cueId); if (i >= 0) { p.jumpToCue({ index: i + 1 }, id); o.onTransport?.("cue", id); } bump(); }} /></div>;
