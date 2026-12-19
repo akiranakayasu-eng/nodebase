@@ -3,6 +3,9 @@
 ## shell (2026-12-19) — the shell hands the app's `readOnly` and `headerOptions` to the base App
 - 日本語: シェルは、アプリの `makeHost()` が返す `readOnly()`（接続中などで編集を拒否）と `headerOptions()`（ヘッダーの項目の hide、Stop all の名前・見た目 `stop:{ja,en,title,variant}`）を基盤の `App` にそのまま渡す。これでアプリ側から使える（#162 の口を実際に通す）。どちらも返さなければ従来どおり。ノード id 単位の許可はまだ無い（全体 2 択）。
 - English: the shell passes the `readOnly()` (refuse edits, e.g. while connected) and `headerOptions()` (hide header items, Stop all's name and look `stop:{ja,en,title,variant}`) returned by the app's `makeHost()` straight to the base `App`, so apps can use the #162 hooks. Apps that return neither behave as before. A per-node-id allow-list does not exist yet (all or nothing).
+## physics-rapier 0.1.0 (2026-12-19) — new package (Rapier 3D adapter of the physics slot, default engine)
+- 日本語: `@nodebase/physics-rapier`。物理スロット（`@nodebase/physics`）の既定エンジン（Akira さん 12/19「Rapier で進める。Jolt に切り替え可能に」）。Rapier の API はこのパッケージだけが触る。部品=動く剛体、関節=回転関節（上下限つき）、駆動=アダプタが与えるばね・ダンパのトルク対（`driveTorque`、目標は `driveStep` の遅れ）、足の接触力・滑り・姿勢を返す。部品どうしは当たらず地面とだけ当たる（v0）。`registerRapier()` で既定に登録。Jolt は同じ口で別パッケージとして足せる。Rapier 0.21.0（Apache-2.0）。
+- English: `@nodebase/physics-rapier`, the default engine of the physics slot. Only this package touches Rapier's API. Parts are dynamic bodies, joints revolute with limits, drive is an adapter-applied spring-damper torque pair (`driveTorque`, goal lagged by `driveStep`); it reports foot contact force, slip and poses. Parts collide with the ground only (v0). `registerRapier()` makes it the default; a Jolt adapter can be added behind the same interface. Rapier 0.21.0 (Apache-2.0).
 
 ## ui 0.44.0 (2026-12-19) — additive (LiveBar wrap, recordCueEdit)
 - 日本語: miseru の実機確認から。(1) `LiveBar` に `wrap`（既定 false）。狭いパネルで部品を 2〜3 段に折り返し、パネルの外へはみ出さない。置き場所は幅だけで決まり、操作では動かない。(2) `recordCueEdit(player, f)`: アプリがキュー配列を直接変える操作（「キューに記録」など）を、キューリストの Undo の 1 手として積む。変わったとき true。番号は先に固定される。
