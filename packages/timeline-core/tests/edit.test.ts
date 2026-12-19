@@ -1,0 +1,34 @@
+import { describe, it, expect } from "vitest";
+import { Player, editComposition, resolve, type Composition, type Project } from "../src";
+const base = (): Composition => ({ id: "c", name: "C", duration: 0, fps: 30, cues: [], tracks: [], sequence: [{ id: "a", ref: "x", duration: 4 }, { id: "b", ref: "y", duration: 6, hold: true }] });
+describe("editComposition", () => {
+  it("changes a scene's length and the cues / duration follow", () => {
+    const c = editComposition(base(), { type: "segment", id: "a", duration: 10 }); const r = resolve(c);
+    expect(r.duration).toBe(16); expect(r.cues.find((q) => q.id === "seq:b")!.t).toBe(10);
+  });
+  it("hold, label, move, add and remove scenes", () => {
+    let c = editComposition(base(), { type: "segment", id: "a", hold: true, label: "Intro" }); expect(c.sequence![0]).toMatchObject({ hold: true, label: "Intro" });
+    c = editComposition(c, { type: "moveSegment", id: "b", to: 0 }); expect(c.sequence!.map((s) => s.id)).toEqual(["b", "a"]);
+    c = editComposition(c, { type: "addSegment", ref: "z", duration: 2, index: 1 }); expect(c.sequence!.map((s) => s.ref)).toEqual(["y", "z", "x"]);
+    c = editComposition(c, { type: "removeSegment", id: "b" }); expect(c.sequence!.length).toBe(2);
+  });
+  it("a scene length can never be 0 or negative", () => { expect(editComposition(base(), { type: "segment", id: "a", duration: -3 }).sequence![0].duration).toBeGreaterThan(0); });
+  it("markers: add, rename, move (sorted), kind, remove; scene cues cannot be edited", () => {
+    let c = editComposition(base(), { type: "addCue", t: 5, name: "Hit" }); c = editComposition(c, { type: "addCue", t: 1 });
+    expect(c.cues.map((q) => q.t)).toEqual([1, 5]); const id = c.cues[1].id;
+    c = editComposition(c, { type: "cue", id, t: 0.5, name: "Hit!", kind: "stop" }); expect(c.cues[0]).toMatchObject({ id, t: 0.5, name: "Hit!", type: "stop" });
+    expect(editComposition(c, { type: "cue", id: "seq:a", t: 3 })).toBe(c); expect(editComposition(c, { type: "removeCue", id: "seq:a" })).toBe(c);
+    expect(editComposition(c, { type: "removeCue", id }).cues.length).toBe(1);
+  });
+  it("overlay clips: move / resize; an edit of a scene-lane clip is refused", () => {
+    const c0: Composition = { ...base(), clips: [{ id: "k", ref: "r", lane: 1, start: 1, duration: 2, anchor: { segment: "a", offset: 1 } }] };
+    const c = editComposition(c0, { type: "clip", id: "k", start: 7, duration: 3 }); expect(c.clips![0]).toMatchObject({ start: 7, duration: 3 }); expect(c.clips![0].anchor).toBeUndefined();
+    expect(editComposition(c0, { type: "clip", id: "a", start: 1 })).toBe(c0);
+  });
+});
+describe("Player.edit", () => {
+  it("edits in place (the app's Project object stays the same), keeps the playhead inside the new length", () => {
+    const project: Project = { schemaVersion: 1, compositions: [base()], queue: { enabled: false, loop: false } }; const p = new Player(project);
+    p.goto(9); p.edit("c", { type: "segment", id: "b", duration: 1 }); expect(p.project).toBe(project); expect(project.compositions[0].sequence![1].duration).toBe(1); expect(p.state.comps.c.time).toBe(5);
+  });
+});

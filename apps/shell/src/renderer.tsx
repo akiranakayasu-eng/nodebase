@@ -126,6 +126,16 @@ if (location.hash === "#subtabs-demo") {
   (window as unknown as { __tlp: unknown }).__tlp = { player, nodeValue: () => { const c: any = { inputs: {}, outputs: {}, state: {}, params: { track: "scene" }, time: 0, dt: 0, rng: Math.random }; nodes["timeline.value"].evaluate(c); return (c.outputs.out as Float32Array)[0]; }, clock: createPlayerClock(player) };
   const def = timelinePanel({ player }); const box = document.createElement("div"); box.style.cssText = "width:900px;height:320px;position:relative"; const host = document.createElement("div"); host.className = "nb-app"; Object.assign(host.style, tstyle, { colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)" }); host.appendChild(box); document.getElementById("root")!.appendChild(host);
   def.mount(box as never, { on: () => () => {} } as never);
+} else if (location.hash === "#timeline-edit-demo") {
+  // Demo for the TLEDIT criterion: scenes in a sequence and markers, edited from the panel's edit strip.
+  document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  const comp: Composition = { id: "show", name: "show", duration: 0, fps: 30, cues: [], tracks: [], sequence: [{ id: "a", ref: "intro", duration: 4, label: "Intro" }, { id: "b", ref: "verse", duration: 6 }, { id: "c", ref: "end", duration: 3, hold: true }] };
+  const player = new Player({ schemaVersion: 1, compositions: [comp], queue: { enabled: false, loop: false } });
+  (window as unknown as { __tle: unknown }).__tle = { player, edits: [] as unknown[] };
+  const def = timelinePanel({ player, scenes: () => [{ id: "intro", name: "Intro" }, { id: "verse", name: "Verse" }, { id: "end", name: "End" }], onEdit: (_c, e) => { ((window as unknown as { __tle: { edits: unknown[] } }).__tle).edits.push(e); } });
+  const box = document.createElement("div"); box.style.cssText = "width:1000px;height:420px;position:relative"; const host = document.createElement("div"); host.className = "nb-app"; Object.assign(host.style, tstyle, { colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)" }); host.appendChild(box); document.getElementById("root")!.appendChild(host);
+  def.mount(box as never, { on: () => () => {} } as never);
 } else if (location.hash.startsWith("#timeline-demo")) {
   // Demo for the TLP criteria: the Timeline panel (scenes, overlays, cues, value and flag tracks) with a clock the test can set.
   const th = location.hash.endsWith("light") ? "light" : "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
