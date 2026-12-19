@@ -25,17 +25,17 @@ export interface HandDeps { getStream(): Promise<{ getTracks(): { stop(): void }
 export interface HandAssets { moduleUrl: string; wasmBase: string; modelUrl: string }
 /** The MediaPipe files sit next to the page: `mediapipe/vision_bundle.mjs`, `mediapipe/wasm/`, `models/hand_landmarker.task`. Full URLs (a relative import() would resolve against the script's folder). */
 export const handAssets = (base: string): HandAssets => ({ moduleUrl: new URL("mediapipe/vision_bundle.mjs", base).href, wasmBase: new URL("mediapipe/wasm", base).href, modelUrl: new URL("models/hand_landmarker.task", base).href });
-export const browserHandDeps = (): HandDeps => ({
-  getStream: async () => { if (!navigator.mediaDevices?.getUserMedia) throw new Error("camera API not available"); return navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false }); },
+export const browserHandDeps = (deviceId = ""): HandDeps => ({
+  getStream: async () => { if (!navigator.mediaDevices?.getUserMedia) throw new Error("camera API not available"); return navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, ...(deviceId ? { deviceId: { exact: deviceId } } : {}) }, audio: false }); },
   loadModule: (url) => import(/* @vite-ignore */ url) as Promise<VisionModule>,
   schedule: (cb) => { const id = requestAnimationFrame(cb); return () => cancelAnimationFrame(id); },
   now: () => performance.now(),
 });
-export interface HandTrackerOpts extends HandAssets { video: VideoLike; source?: HandSource; mirror?: boolean; onStatus?(s: HandStatus, detail?: string): void; deps?: Partial<HandDeps> }
+export interface HandTrackerOpts extends HandAssets { video: VideoLike; /** camera to use ("" = the browser's default) */ deviceId?: string; source?: HandSource; mirror?: boolean; onStatus?(s: HandStatus, detail?: string): void; deps?: Partial<HandDeps> }
 
 /** Start the webcam and the hand tracker. Never throws; the result's `stop()` releases the camera. */
 export async function startHandTracker(o: HandTrackerOpts): Promise<{ stop(): void; status(): HandStatus }> {
-  const d: HandDeps = { ...browserHandDeps(), ...o.deps }, src = o.source ?? handSource;
+  const d: HandDeps = { ...browserHandDeps(o.deviceId ?? ""), ...o.deps }, src = o.source ?? handSource;
   let status: HandStatus = "idle", stopped = false, cancel = () => {}, tracks: { stop(): void }[] = [], lm: LandmarkerLike | null = null;
   const set = (s: HandStatus, detail?: string) => { status = s; o.onStatus?.(s, detail); };
   const release = () => { tracks.forEach((t) => t.stop()); tracks = []; };
@@ -76,4 +76,33 @@ export function createHandNode(src: HandSource = handSource): NodeTypeDef {
       c.outputs.x = one(st.x ?? 0.5); c.outputs.y = one(st.y ?? 0.5); c.outputs.openness = one(st.o ?? 0); c.outputs.pinch = one(st.p ?? 0); c.outputs.present = one(h.present); c.outputs.joints = src.joints();
     },
   };
+}
+
+// ---- the shared hand camera: one state for the panel, the app's status display and the device choice ----
+export interface HandCameraState { status: HandStatus; detail: string; /** chosen camera ("" = default); kept across restarts of the app */ deviceId: string }
+const hkey = "nodebase.sense.hand";
+const savedHand = (): string => { try { return typeof window === "undefined" ? "" : String(JSON.parse(window.localStorage.getItem(hkey) ?? "{}").deviceId ?? ""); } catch { return ""; } };
+const hs: HandCameraState = { status: "idle", detail: "", deviceId: savedHand() };
+let hver = 0; const hsubs = new Set<() => void>(); const hemit = () => { hver++; hsubs.forEach((f) => f()); };
+let live: { stop(): void } | null = null, liveArgs: { video: VideoLike; assets: HandAssets; deps?: Partial<HandDeps> } | null = null;
+/** The video element the running hand camera reads (null while off). */
+export const handCameraVideo = (): VideoLike | null => (live && liveArgs ? liveArgs.video : null);
+export const handCameraState = (): HandCameraState => hs;
+/** The hand camera's state: "idle" / "starting" / "running" / "stopped" or the reason it failed ("no-camera", "unavailable", "no-model"). */
+export const handStatus = (): HandStatus => hs.status;
+export const handCameraVersion = (): number => hver;
+export const subscribeHandCamera = (f: () => void): (() => void) => { hsubs.add(f); return () => { hsubs.delete(f); }; };
+/** Start the hand camera on `video` (a person pressed Start). Calling it while running restarts it. */
+export async function startHandCamera(video: VideoLike, assets: HandAssets, deps?: Partial<HandDeps>): Promise<void> {
+  stopHandCamera(); liveArgs = { video, assets, deps };
+  const mine = { stop() { /* set below */ } }; live = mine;
+  const t = await startHandTracker({ video, ...assets, deviceId: hs.deviceId, deps, onStatus: (st, detail) => { if (live === mine) { hs.status = st; hs.detail = detail ?? ""; hemit(); } } });
+  if (live === mine) live = t; else t.stop();
+}
+export function stopHandCamera(): void { const l = live; live = null; l?.stop(); if (hs.status === "running" || hs.status === "starting") { hs.status = "stopped"; hemit(); } }
+/** Choose the camera ("" = default). The choice is kept; a running hand camera restarts on the new one without leaving the page. */
+export function setHandDevice(id: string): void {
+  hs.deviceId = id; try { window.localStorage.setItem(hkey, JSON.stringify({ deviceId: id })); } catch { /* ignore */ }
+  const a = liveArgs, running = hs.status === "running" || hs.status === "starting"; hemit();
+  if (a && running) void startHandCamera(a.video, a.assets, a.deps);
 }

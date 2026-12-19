@@ -9,6 +9,10 @@ import { createDemoRunner, DEMO_SCHEMA } from "../../../packages/demo/src";
 import { CueListPlayer, Player, createPlayerClock, timelineValuePlugin, type Composition } from "../../../packages/timeline-core/src";
 import { TimelinePanel } from "../../../packages/ui/src";
 import { HeatChart } from "../../../packages/ui/src/HeatChart";
+import { registerCommand, runCommand, notifyCommands, commandItems, showContextMenu } from "../../../packages/ui/src/commands";
+import { IconButton } from "../../../packages/ui/src/Controls";
+import { ChoiceButton, Section, ToggleButton } from "../../../packages/ui/src/Controls";
+import { domSection } from "../../../packages/ui/src/domWidgets";
 import { NumberBox } from "../../../packages/ui/src/NumberBox";
 import { themes, tokens, colourAliases } from "../../../packages/ui/src/theme";
 import { registerInputSection, notifyInputSections, sensePanel, senseNodeTypes, senseState, bodyPanel, bodyNodeTypes, bodyState } from "../../../packages/ui/src";
@@ -91,6 +95,34 @@ if (location.hash.startsWith("#hdr-keep=")) {
   def.mount(document.getElementById("box"), { getGraph: () => ({}), getOutput: () => undefined, send: () => {}, on: () => () => {} } as never);
   (window as unknown as Record<string, unknown>).__senseNodes = () => Object.fromEntries(senseNodeTypes.map((n) => { const o: Record<string, Float32Array> = {}; n.evaluate({ outputs: o, inputs: {}, params: {} } as never); return [n.type, Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.from(v)]))]; }));
   (window as unknown as Record<string, unknown>).__sense = () => senseState();
+} else if (location.hash === "#cmd-demo") {
+  // Demo for the CMD criterion: two commands in a "Demo" menu, a right-click area and an icon button; window.nodebaseMenu is a stub that records the menu model the OS would get.
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  const w = window as unknown as { __menuModel: unknown; __menuRun: (id: string) => void; __ran: string[]; __on: boolean; nodebaseMenu: unknown };
+  w.__ran = []; w.__on = false; let runCb: (id: string) => void = () => {}; w.nodebaseMenu = { set: (m: unknown) => { w.__menuModel = m; }, onRun: (cb: (id: string) => void) => { runCb = cb; } }; w.__menuRun = (id) => runCb(id);
+  registerCommand({ id: "demo.add", menu: "Demo", group: 0, ja: "足す", en: "Add", accelerator: "CmdOrCtrl+Shift+A", run: () => { w.__ran.push("add"); } });
+  registerCommand({ id: "demo.remove", menu: "Demo", group: 1, ja: "消す", en: "Remove", enabled: () => w.__on, run: () => { w.__ran.push("remove"); } });
+  registerCommand({ id: "demo.mode", menu: "Demo", group: 1, ja: "モード", en: "Mode", checked: () => w.__on, run: () => { w.__on = !w.__on; notifyCommands(); } });
+  document.getElementById("root")!.innerHTML = '<div class="nb-app" id="wrap" style="position:relative;width:420px;height:300px;background:var(--nb-bg);color:var(--nb-fg);font-family:system-ui,sans-serif;padding:20px"><div id="ib"></div><div id="rc" data-testid="cmd-area" style="margin-top:12px;width:300px;height:120px;border:1px solid var(--nb-line)">right-click here</div></div>';
+  const wrap = document.getElementById("wrap")!; Object.entries(tstyle).forEach(([k, v]) => wrap.style.setProperty(k, v));
+  createRoot(document.getElementById("ib")!).render(<IconButton icon="＋" label="Add" testId="cmd-icon" onClick={() => runCommand("demo.add")} />);
+  document.getElementById("rc")!.addEventListener("contextmenu", (e) => showContextMenu(e, commandItems(["demo.add", null, "demo.remove", "demo.mode"]), "Demo"));
+  notifyCommands();
+} else if (location.hash === "#choice-demo") {
+  // Demo for the CHOICETICK criterion: one choice list (pull-down) with three options.
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  document.getElementById("root")!.innerHTML = '<div class="nb-app" id="wrap" style="position:relative;width:400px;height:300px;background:var(--nb-bg);color:var(--nb-fg);font-family:system-ui,sans-serif;padding:20px"><div id="ch"></div></div>';
+  const wrap = document.getElementById("wrap")!; Object.entries(tstyle).forEach(([k, v]) => wrap.style.setProperty(k, v));
+  const ChoiceDemo = () => { const [v, setV] = useState("a"); return <ChoiceButton testId="choice-demo" value={v} onChange={(x) => setV(String(x))} options={[{ value: "a", label: "Show order" }, { value: "b", label: "Vortex" }, { value: "c", label: "Wave" }]} />; };
+  createRoot(document.getElementById("ch")!).render(<ChoiceDemo />);
+} else if (location.hash === "#section-demo") {
+  // Demo for the SECTION criterion: a closable section (React) and one built from plain DOM, each with two toggles inside, under a fixed row.
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  document.getElementById("root")!.innerHTML = '<div class="nb-app" id="wrap" style="position:relative;width:420px;height:420px;background:var(--nb-bg);color:var(--nb-fg);font-family:system-ui,sans-serif;padding:20px"><div id="sx"></div><div id="sd" style="margin-top:12px"></div></div>';
+  const wrap = document.getElementById("wrap")!; Object.entries(tstyle).forEach(([k, v]) => wrap.style.setProperty(k, v));
+  createRoot(document.getElementById("sx")!).render(<Section title="Reactions" testId="sec-react"><ToggleButton on={false} onToggle={() => {}} testId="sec-t1">Beat → pattern</ToggleButton><br /><ToggleButton on onToggle={() => {}} testId="sec-t2">Move → vortex</ToggleButton></Section>);
+  const ds = domSection({ title: "Reactions (DOM)", open: true, testId: "sec-dom" }); document.getElementById("sd")!.append(ds.el);
+  const bt = document.createElement("div"); bt.dataset.testid = "sec-dom-body-item"; bt.textContent = "Body item"; bt.style.cssText = "height:24px"; ds.body.append(bt);
 } else if (location.hash.startsWith("#view-aspect")) {
   // Demo for the VIEWASPECT criterion: the shared 3D views (Swarm, Stage) in a box whose width and height the test changes independently; the bitmap must keep the box's aspect.
   const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);

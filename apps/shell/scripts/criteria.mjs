@@ -499,6 +499,28 @@ await check("WSACCENT", "モードごとのアクセント色: 指定したモ�
   if (JSON.stringify(h0) !== JSON.stringify(h1)) bad.push("モード切替で Header の部品が動いた");
   await p.locator("[data-testid=workspace-bar] [role=tab]", { hasText: /Plain|標準/ }).first().click(); await p.waitForTimeout(500); const a2 = await acc(); if (a2.line !== 0 || a2.v !== a0.v) bad.push(`元に戻らない ${JSON.stringify(a2)}`);
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || `標準 ${a0.v}・紫 ${a1.v}・線 1 本・選択中の塗りも紫・位置不変・戻る OK` }; });
+await check("SECTION", "閉じられる節（Section / domSection）: 見出しは枠なしで左端、中身は見出しの文字より右に字下げされる（見出しが中身の内側に見えない）。閉じても見出しの位置・大きさは動かず、中身だけ隠れる", async () => { const p = await b.newPage({ viewport: { width: 600, height: 520 } }); p.setDefaultTimeout(6000); const bad = [];
+  await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#section-demo"); await p.waitForSelector("[data-testid=sec-react]"); await p.waitForSelector("[data-testid=sec-dom]");
+  const geo = (head, item) => p.evaluate(([h, i]) => { const hd = document.querySelector(`[data-testid=${h}]`), it = document.querySelector(`[data-testid=${i}]`); const hr = hd.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(hd.children[1]); const tr = t.getBoundingClientRect(); const ir = it ? it.getBoundingClientRect() : null; return { hl: Math.round(hr.left), hw: Math.round(hr.width), hh: Math.round(hr.height), ht: Math.round(hr.top), titleLeft: Math.round(tr.left), itemLeft: ir ? Math.round(ir.left) : null, border: getComputedStyle(hd).borderTopWidth }; }, [head, item]);
+  for (const [head, item] of [["sec-react", "sec-t1"], ["sec-dom", "sec-dom-body-item"]]) {
+    const o = await geo(head, item); if (o.border !== "0px") bad.push(`${head}: 見出しに枠がある`); if (o.itemLeft === null || o.itemLeft < o.titleLeft) bad.push(`${head}: 中身(${o.itemLeft})が見出しの文字(${o.titleLeft})より右に字下げされていない`);
+    await p.getByTestId(head).click(); await p.waitForTimeout(80); const c = await geo(head, null);
+    if (o.hl !== c.hl || o.hw !== c.hw || o.hh !== c.hh || o.ht !== c.ht) bad.push(`${head}: 閉じると見出しが動いた ${JSON.stringify([o, c])}`);
+    if ((await p.getByTestId(head).getAttribute("aria-expanded")) !== "false") bad.push(`${head}: aria-expanded が false にならない`);
+    if (item !== "sec-dom-body-item" && (await p.getByTestId(item).count())) bad.push(`${head}: 閉じても中身が残る`);
+    if (item === "sec-dom-body-item" && (await p.getByTestId(item).isVisible())) bad.push(`${head}: 閉じても中身が見える`);
+    await p.getByTestId(head).click(); await p.waitForTimeout(80);
+  }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "見出しは枠なし・左端、中身は字下げ、閉じても見出し不動（React と DOM の 2 つ）" }; });
+await check("CHOICETICK", "選択肢の一覧（pull-down）は全行の左に空き列を作らない: 各行の文字は同じ左位置から始まり、✓ は選ばれた行の右にだけ出る。開閉で他の部品が動かない", async () => { const p = await b.newPage({ viewport: { width: 600, height: 500 } }); p.setDefaultTimeout(6000); const bad = [];
+  await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#choice-demo"); await p.waitForSelector("[data-testid=choice-demo]");
+  const before = await p.evaluate(() => JSON.stringify(document.querySelector("[data-testid=choice-demo]").getBoundingClientRect()));
+  await p.getByTestId("choice-demo").click(); await p.waitForSelector("[data-testid=choice-demo-list]");
+  const r = await p.evaluate(() => [...document.querySelectorAll("[data-testid=choice-demo-list] [role=option]")].map((o) => { const rr = o.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(o.firstChild); return { sel: o.getAttribute("aria-selected") === "true", lead: Math.round(t.getBoundingClientRect().left - rr.left), text: o.textContent }; }));
+  if (r.length !== 3) bad.push(`行数 ${r.length}`); const pad = Math.min(...r.map((x) => x.lead));
+  for (const x of r) { if (x.lead > pad + 1) bad.push(`「${x.text}」の文字が ${x.lead}px 内側から始まる（空き列がある）`); if (x.sel !== x.text.includes("✓")) bad.push(`✓ が選ばれた行だけに無い: ${x.text}`); }
+  const after = await p.evaluate(() => JSON.stringify(document.querySelector("[data-testid=choice-demo]").getBoundingClientRect())); if (before !== after) bad.push("開くとボタンが動いた");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || `左の空き列なし（先頭 ${pad}px）、✓ は選択行の右だけ、ボタン位置不変` }; });
 await check("VIEWASPECT", "共通 3D ビュー（Swarm・Stage）はパネルの高さ・幅を別々に変えても、描画（ビットマップ）の縦横比が箱の縦横比と一致し、円が円のまま（縦に伸びない）", async () => { const p = await b.newPage({ viewport: { width: 1000, height: 760 }, deviceScaleFactor: 2 }); p.setDefaultTimeout(6000); const bad = [];
   await p.addInitScript(() => { if (!sessionStorage.getItem("c")) { sessionStorage.setItem("c", "1"); localStorage.clear(); } localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#view-aspect"); await p.waitForSelector("[data-testid=va-swarm] canvas"); await p.waitForSelector("[data-testid=va-stage] canvas");
   const read = (id) => p.evaluate((id) => { const box = document.querySelector(`[data-testid=${id}]`), c = box.querySelector("canvas"), r = c.getBoundingClientRect(); return { bw: box.clientWidth, bh: box.clientHeight, cw: c.width, ch: c.height, rw: r.width, rh: r.height }; }, id);
@@ -559,6 +581,18 @@ await check("INPUTSEC", "入力パネルの節（プラグイン）: registerInp
     const a0 = await rect("sense-audio"), c0 = await rect("sense-camera"), e0 = await rect("sense-section-extra"); await p.waitForTimeout(700); const v = await p.getByTestId("sec-value").textContent(); if (!/\d/.test(v || "") || (await rect("sense-audio")) !== a0 || (await rect("sense-camera")) !== c0 || (await rect("sense-section-extra")) !== e0) bad.push("値が変わると節の位置・大きさが動く");
     await p.evaluate(() => { window.__sechide = true; window.__secnotify(); }); await p.waitForTimeout(300); if (await p.getByTestId("sense-section-extra").count()) bad.push("visible が false でも節が出る"); if ((await rect("sense-audio")) !== a0) bad.push("節を隠すと上の節が動く"); }
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "registerInputSection: 節が下に出る・値で動かない・visible で隠せる OK" }; });
+await check("CMD", "コマンド（registerCommand）: 1 つの定義が OS メニューのモデル（名前・ショートカット・有効・✓・グループ）・右クリックメニュー・アイコンボタンに出て、どれから押しても同じ run が動く。無効は灰色のまま残り、右クリックメニューは重ねて表示し他の部品を動かさない", async () => { const p = await b.newPage({ viewport: { width: 700, height: 500 } }); p.setDefaultTimeout(6000); const bad = [];
+  await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#cmd-demo"); await p.waitForSelector("[data-testid=cmd-icon]"); await p.waitForTimeout(300);
+  const model = () => p.evaluate(() => window.__menuModel); let m = await model(); if (!Array.isArray(m) || m.length !== 3) bad.push(`OS メニューのモデル ${JSON.stringify(m)}`); else { const a = m.find((x) => x.id === "demo.add"), r = m.find((x) => x.id === "demo.remove"); if (a.menu !== "Demo" || a.label !== "Add" || a.accelerator !== "CmdOrCtrl+Shift+A" || !a.enabled) bad.push("add の項目が違う"); if (r.enabled || r.group !== 1) bad.push("remove は無効・グループ 1 のはず"); }
+  const area = () => p.getByTestId("cmd-area").evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(","); }); const a0 = await area();
+  await p.getByTestId("cmd-area").click({ button: "right", position: { x: 40, y: 30 } }); await p.waitForSelector("[data-testid=context-menu]");
+  if ((await area()) !== a0) bad.push("右クリックメニューで他の部品が動いた"); if (!(await p.getByTestId("ctx-demo.remove").isDisabled())) bad.push("無効のはずの remove が押せる"); if ((await p.getByTestId("ctx-title").textContent()) !== "Demo") bad.push("題が出ない");
+  await p.getByTestId("ctx-demo.add").click(); await p.getByTestId("cmd-icon").click(); await p.evaluate(() => window.__menuRun("demo.add")); await p.waitForTimeout(100);
+  const ran = await p.evaluate(() => window.__ran); if (ran.join() !== "add,add,add") bad.push(`3 つの口から同じ run が動かない ${ran}`);
+  await p.evaluate(() => window.__menuRun("demo.mode")); await p.waitForTimeout(350); m = await model(); const r2 = m.find((x) => x.id === "demo.remove"), md = m.find((x) => x.id === "demo.mode"); if (!r2.enabled || !md.checked) bad.push("状態が OS メニューに反映されない（有効・✓）");
+  await p.evaluate(() => window.__menuRun("demo.remove")); if (!(await p.evaluate(() => window.__ran)).includes("remove")) bad.push("有効になった remove が OS メニューから動かない");
+  if ((await p.getByTestId("cmd-icon").getAttribute("aria-label")) !== "Add" || (await p.getByTestId("cmd-icon").getAttribute("title")) !== "Add") bad.push("アイコンボタンに名前（ツールチップ）がない"); const bb = await p.getByTestId("cmd-icon").boundingBox(); if (bb.width < 23.5 || bb.height < 23.5) bad.push(`アイコンボタンが小さい ${bb.width}x${bb.height}`);
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "OS メニューのモデル・右クリック・アイコンの 3 つの口が同じ定義で動く／状態が反映／位置不変" }; });
 await check("INPUTTABS", "Inputs パネルの sensePanel({tabs}): Audio / Camera / 追加した節がサブタブになり、切り替えても他の部品が動かない（タブ列の位置・幅が不変）。各タブに状態点があり、入力を入れると変わる。Live（読み取り専用）でもタブは切り替わる", async () => { const p = await b.newPage({ viewport: { width: 700, height: 760 } }); p.setDefaultTimeout(6000); const bad = [];
   await p.addInitScript(() => { localStorage.clear(); localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "index.html?sec#sense-demo-tabs"); await p.waitForSelector("[data-testid=inputs-tabs]"); await p.waitForSelector("[data-testid=sense-audio]");
   const ids = await p.evaluate(() => [...document.querySelectorAll("[data-testid=inputs-tabs] [role=tab]")].map((e) => e.getAttribute("data-tab-id"))); if (JSON.stringify(ids) !== JSON.stringify(["audio", "camera", "extra"])) bad.push(`タブ ${JSON.stringify(ids)}`);

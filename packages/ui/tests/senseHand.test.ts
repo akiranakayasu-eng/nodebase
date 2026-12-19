@@ -22,3 +22,18 @@ describe("sense.hand tracker never throws", () => {
     t.stop(); expect(s.stopped).toBe(1); expect(b.seen).toEqual(["starting", "running", "stopped"]);
   });
 });
+
+import { handStatus, handCameraState, setHandDevice, startHandCamera, stopHandCamera, subscribeHandCamera } from "../src/senseHand";
+describe("shared hand camera: status and device choice", () => {
+  it("publishes the status, keeps the chosen device, restarts on the new camera without reloading", async () => {
+    const asked: (string | undefined)[] = [], mod: VisionModule = { FilesetResolver: { forVisionTasks: async () => ({}) }, HandLandmarker: { createFromOptions: async () => ({ detectForVideo: () => ({ landmarks: [] }) }) } };
+    const deps = { getStream: async () => { asked.push(handCameraState().deviceId); return stream(); }, loadModule: async () => mod, schedule: () => () => {}, now: () => 0 };
+    let n = 0; const off = subscribeHandCamera(() => { n++; });
+    expect(handStatus()).toBe("idle");
+    await startHandCamera(video(), { moduleUrl: "m", wasmBase: "w", modelUrl: "x" }, deps);
+    expect(handStatus()).toBe("running"); setHandDevice("cam-2");
+    await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0));
+    expect(handCameraState().deviceId).toBe("cam-2"); expect(asked).toEqual(["", "cam-2"]); expect(handStatus()).toBe("running"); expect(n).toBeGreaterThan(2);
+    stopHandCamera(); expect(handStatus()).toBe("stopped"); setHandDevice(""); off();
+  });
+});
