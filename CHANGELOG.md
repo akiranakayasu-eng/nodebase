@@ -1,5 +1,10 @@
 # Changelog
 
+## core / ui (2026-12-19) — additive (panel tick event, stop notification, IODef.onStop)
+- 日本語: (1) パネルは `api.on(listener, { tick: true })` で毎 tick の `{type:"tick", time}` を受けられる（既定の購読者には届かない）。(2) 停止の通知 `{type:"stop", reason}`（Stop all・モード変更・出力 OFF・閉じる）をパネルが受けられる。(3) 出力アダプタ `IODef.onStop(ctx)` を追加。停止時に基盤が全アダプタへ呼び、各アプリは送出先へ「ゼロ・消灯」を送れる（`runIOStop`）。失敗は他を止めない。nagi の依頼。
+- English: (1) Panels can receive per-tick `{type:"tick", time}` with `api.on(listener, { tick: true })` (default listeners do not get it). (2) Panels receive `{type:"stop", reason}` on Stop all, mode change, output OFF and close. (3) New output-adapter hook `IODef.onStop(ctx)`: on stop the base calls every adapter so an app can send zero/blackout to its destination (`runIOStop`); one failure does not stop the others. Requested by the nagi thread.
+- 移行 / Migration: 不要（加算）/ none.
+
 ## preflight 0.1.0 (2026-12-19) — new package (dry-run pre-flight check)
 - 日本語: 新パッケージ `@nodebase/preflight`。動きを実機へ送る前にドライランで通し再生し、関節の限界・速度、部品どうしのぶつかり（粗い形）、接地、傾きを検査して通過／不通過を返す（Akira さん決定 12/19: 粗い形から）。アプリ名なし、検査はプラグイン。試験 6 件。
 - English: New package `@nodebase/preflight`. Replays a motion as a dry run before it is sent to a device and checks joint limit/speed, part-to-part collision (coarse shapes), ground contact and tilt, returning pass/fail. App-neutral; checks are plugins. 6 tests.

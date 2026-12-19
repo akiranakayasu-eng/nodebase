@@ -4,7 +4,7 @@ import { PanelSettings } from "./PanelSettings";
 import { setViewPrefs, getViewPrefs } from "./viewPrefs";
 import { tr, useLang, startDomTranslation } from "./i18n";
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { GROUP_PREFIX, runIOTick, createEngine, createHistory, createHost, saveGraph, expandGroups, expandGroupsEx, groupPorts, type Graph, type GroupDef, type HelpExample, type Registry, type HostEvent, type JobFn } from "../../core/src";
+import { GROUP_PREFIX, runIOTick, runIOStop, createEngine, createHistory, createHost, saveGraph, expandGroups, expandGroupsEx, groupPorts, type Graph, type GroupDef, type HelpExample, type Registry, type HostEvent, type JobFn } from "../../core/src";
 import { DebugPanel, type DebugInfo } from "./DebugPanel";
 import { clear, type Selection } from "../../ui-model/src";
 import { HelpSection, insertExample } from "./HelpSection";
@@ -98,7 +98,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   const togglePlot = (id: string, name: string) => { const k = `${id}\t${name}`; plotRef.current.delete(k); setPlotted((l) => (l.includes(k) ? l.filter((x) => x !== k) : [...l, k])); };
   const extraFor = (id: string): ScopeExtra[] => plotted.filter((k) => k.startsWith(`${id}\t`)).map((k) => ({ key: `p:${k}`, label: k.split("\t")[1], values: plotRef.current.get(k) ?? [], unit: registry.nodeTypes.get(graph.nodes.find((n) => n.id === id)?.type ?? "")?.params.find((d) => d.name === k.split("\t")[1])?.unit }));
   const ioErr = useRef(new Set<string>()); // report each failing adapter once, not 44 times a second
-  const tickOnce = () => { const e = engRef.current; if (!e) return; const t0 = performance.now(); e.tick(); const ms = performance.now() - t0; runIOTick(registry.ios.values(), e, (globalThis as { nodebaseIO?: { send(id: string, p: unknown): void } }).nodebaseIO?.send, (id, err) => { if (!ioErr.current.has(id)) { ioErr.current.add(id); say(`IO ${id}: ${String(err)}`); } }); const s = stat.current; s.ticks++; s.last = ms; s.sum += ms;
+  const tickOnce = () => { const e = engRef.current; if (!e) return; const t0 = performance.now(); e.tick(); const ms = performance.now() - t0; host.emit({ type: "tick", time: e.time }); runIOTick(registry.ios.values(), e, (globalThis as { nodebaseIO?: { send(id: string, p: unknown): void } }).nodebaseIO?.send, (id, err) => { if (!ioErr.current.has(id)) { ioErr.current.add(id); say(`IO ${id}: ${String(err)}`); } }); const s = stat.current; s.ticks++; s.last = ms; s.sum += ms;
     for (const k of plotted) { const [pid, pn] = k.split("\t"); const pv = graph.nodes.find((n) => n.id === pid)?.params[pn]; const b = plotRef.current.get(k) ?? []; b.push(typeof pv === "number" ? pv : typeof pv === "boolean" ? (pv ? 1 : 0) : 0); if (b.length > SCOPE_LEN) b.shift(); plotRef.current.set(k, b); }
     { const sc = scopeRef.current; const w = wideRef.current; const wk = `${sc.id}\t${sc.port}`; if (w.key !== wk) { w.key = wk; w.rows = []; } if (sc.id && sc.port) { const v = outOf(sc.id, sc.port); if (v instanceof Float32Array && v.length > SCOPE_MAX_CH) { w.rows.push(v.slice(0, 4096)); if (w.rows.length > 660) w.rows.shift(); } else if (w.rows.length) w.rows = []; } }
     for (const e2 of keepRef.current.values()) { const v = outOf(e2.id, e2.port); e2.buf.push(v instanceof Float32Array ? Array.from(v.slice(0, SCOPE_MAX_CH)) : typeof v === "number" ? [v] : [0]); if (e2.buf.length > SCOPE_LEN) e2.buf.shift(); }
@@ -121,6 +121,11 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   const host = useMemo(() => createHost(rootGraph, engine ?? { setParam: (id, k, v) => { const n = rootGraph.nodes.find((x) => x.id === id); if (n) n.params[k] = v; force(); }, output: (id, port) => engRef.current?.output(id, port) }, jobs), [rootGraph, engine, jobs]);
   useEffect(() => host.api.on((e) => setLog((l) => [...l.slice(-99), e])), [host]);
   useEffect(() => host.api.on((e: HostEvent) => { if (e.type === "mode") setMode(e.mode); }), [host]);
+  // Outputs go quiet on Stop all, a mode change, "output OFF" (stopOutputs), and when the window closes: every adapter's onStop runs (a device keeps its last value otherwise).
+  const ioSend = () => (globalThis as { nodebaseIO?: { send(id: string, p: unknown): void } }).nodebaseIO?.send;
+  const ioStopErr = (id: string, err: unknown) => say(`IO ${id} (stop): ${String(err)}`);
+  useEffect(() => host.api.on((e: HostEvent) => { if (e.type === "stop") runIOStop(registry.ios.values(), e.reason, ioSend(), ioStopErr); }), [host, registry]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const f = () => { runIOStop(registry.ios.values(), "close", ioSend(), ioStopErr); }; window.addEventListener("pagehide", f); return () => window.removeEventListener("pagehide", f); }, [registry]); // eslint-disable-line react-hooks/exhaustive-deps
   const resetRecordings = () => { keepRef.current.clear(); scopesRef.current.clear(); scopeRef.current = { buf: [] }; wideRef.current = { key: "", rows: [] }; plotRef.current.clear(); };
   const enterGroup = (id: string) => { resetRecordings(); setScope([...scope, id]); setSelection(clear()); window.dispatchEvent(new Event("nodebase:fit-view")); };
   const goScope = (n: number) => { resetRecordings(); setScope(scope.slice(0, n)); setSelection(clear()); window.dispatchEvent(new Event("nodebase:fit-view")); };

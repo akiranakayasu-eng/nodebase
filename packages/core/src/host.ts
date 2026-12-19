@@ -14,17 +14,18 @@ export interface HostEngine { setParam(id: string, key: string, v: unknown): voi
  * Real-time cancel/progress for heavy jobs needs a Worker-based runner (follow-up).
  */
 export function createHost(graph: Graph, engine: HostEngine, jobs: Record<string, JobFn>) {
-  const listeners = new Set<(e: HostEvent) => void>();
+  const listeners = new Set<(e: HostEvent) => void>(); const tickListeners = new Set<(e: HostEvent) => void>();
   const cancelFlags = new Map<string, boolean>();
   let mode: "sim" | "device" | "both" = "sim";
   let stopped = false;
-  const emit = (e: HostEvent) => listeners.forEach((l) => l(e));
+  const emit = (e: HostEvent) => { if (e.type !== "tick") listeners.forEach((l) => l(e)); tickListeners.forEach((l) => l(e)); }; // tick listeners get every event; the rest get everything but ticks
 
   function send(msg: EngineMessage) {
     switch (msg.type) {
       case "setParam": engine.setParam(msg.node, msg.key, msg.value); emit({ type: "graphChanged" }); break;
-      case "setMode": mode = msg.mode; emit({ type: "mode", mode }); break;
-      case "stopAll": stopped = true; for (const k of cancelFlags.keys()) cancelFlags.set(k, true); break;
+      case "setMode": { const changed = mode !== msg.mode; mode = msg.mode; emit({ type: "mode", mode }); if (changed) emit({ type: "stop", reason: "mode" }); break; }
+      case "stopAll": stopped = true; for (const k of cancelFlags.keys()) cancelFlags.set(k, true); emit({ type: "stop", reason: "stopAll" }); break;
+      case "stopOutputs": emit({ type: "stop", reason: msg.reason ?? "output-off" }); break;
       case "cancelJob": if (cancelFlags.has(msg.job)) cancelFlags.set(msg.job, true); break;
       case "runJob": {
         const fn = jobs[msg.job];
@@ -46,7 +47,7 @@ export function createHost(graph: Graph, engine: HostEngine, jobs: Record<string
     getGraph: () => graph,
     getOutput: (n, p) => engine.output(n, p),
     send,
-    on(l) { listeners.add(l); return () => listeners.delete(l); },
+    on(l, o) { if (o?.tick) { tickListeners.add(l); return () => tickListeners.delete(l); } listeners.add(l); return () => listeners.delete(l); },
   };
-  return { api, send, get mode() { return mode; }, get stopped() { return stopped; } };
+  return { api, send, emit, get mode() { return mode; }, get stopped() { return stopped; } };
 }

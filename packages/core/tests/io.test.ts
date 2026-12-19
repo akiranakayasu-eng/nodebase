@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { runIOTick, type IODef } from "../src";
+import { runIOTick, runIOStop, type IODef } from "../src";
 
 const engine = { time: 1.5, output: (id: string, port: string) => (id === "n" && port === "out" ? 42 : undefined) };
 describe("io adapters", () => {
@@ -16,5 +16,15 @@ describe("io adapters", () => {
   });
   it("send is a no-op without a desktop shell", () => {
     expect(() => runIOTick([{ id: "a", onTick: (c) => c.send(1) }], engine, undefined)).not.toThrow();
+  });
+  it("runIOStop calls onStop with the reason, isolates failures, and counts", () => {
+    const sent: [string, unknown][] = []; const errs: string[] = []; const got: string[] = [];
+    const ios: IODef[] = [
+      { id: "bad", onStop: () => { throw new Error("x"); } },
+      { id: "a", onStop: (c) => { got.push(c.reason); c.send({ zero: true }); } },
+      { id: "none" },
+    ];
+    const n = runIOStop(ios, "stopAll", (id, p) => sent.push([id, p]), (id) => errs.push(id));
+    expect(n).toBe(1); expect(errs).toEqual(["bad"]); expect(got).toEqual(["stopAll"]); expect(sent).toEqual([["a", { zero: true }]]);
   });
 });
