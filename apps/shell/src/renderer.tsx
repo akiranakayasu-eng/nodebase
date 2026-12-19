@@ -192,7 +192,7 @@ app.extend?.(graph);
 const runJobInWorker = createWorkerRunner(() => app.spawnWorker() as never);
 const jobs = Object.fromEntries(app.jobIds.map((id) => [id, runJobInWorker(id)]));
 const host = await app.makeHost(graph);
-createRoot(document.getElementById("root")!).render(<App graph={graph} registry={registry} jobs={jobs as never} layout={host.layout} toolbarExtra={host.toolbarExtra} historyFor={host.historyFor} undoRedo={host.undoRedo} unsavedState={(host as { unsavedState?: () => unknown }).unsavedState} />);
+createRoot(document.getElementById("root")!).render(<App graph={graph} registry={registry} jobs={jobs as never} layout={host.layout} toolbarExtra={host.toolbarExtra} historyFor={host.historyFor} undoRedo={host.undoRedo} unsavedState={(host as { unsavedState?: () => unknown }).unsavedState} readOnly={(host as { readOnly?: () => boolean }).readOnly} headerOptions={(host as { headerOptions?: () => never }).headerOptions} />);
 // The app's config may export `demo` (an AppDemoConfig): scenarios, tools, sample snapshot. The shell then carries the auto demo: #demo or #demo=<id> opens it, window.__demoCheck serves CI.
 if ((app as unknown as { demo?: AppDemoConfig }).demo) setTimeout(() => installAppDemo((app as unknown as { demo: AppDemoConfig }).demo), 300);
 }

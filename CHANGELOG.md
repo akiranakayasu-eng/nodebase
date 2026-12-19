@@ -1,5 +1,9 @@
 # Changelog
 
+## shell (2026-12-19) — the shell hands the app's `readOnly` and `headerOptions` to the base App
+- 日本語: シェルは、アプリの `makeHost()` が返す `readOnly()`（接続中などで編集を拒否）と `headerOptions()`（ヘッダーの項目の hide、Stop all の名前・見た目 `stop:{ja,en,title,variant}`）を基盤の `App` にそのまま渡す。これでアプリ側から使える（#162 の口を実際に通す）。どちらも返さなければ従来どおり。ノード id 単位の許可はまだ無い（全体 2 択）。
+- English: the shell passes the `readOnly()` (refuse edits, e.g. while connected) and `headerOptions()` (hide header items, Stop all's name and look `stop:{ja,en,title,variant}`) returned by the app's `makeHost()` straight to the base `App`, so apps can use the #162 hooks. Apps that return neither behave as before. A per-node-id allow-list does not exist yet (all or nothing).
+
 ## ui 0.44.0 (2026-12-19) — additive (LiveBar wrap, recordCueEdit)
 - 日本語: miseru の実機確認から。(1) `LiveBar` に `wrap`（既定 false）。狭いパネルで部品を 2〜3 段に折り返し、パネルの外へはみ出さない。置き場所は幅だけで決まり、操作では動かない。(2) `recordCueEdit(player, f)`: アプリがキュー配列を直接変える操作（「キューに記録」など）を、キューリストの Undo の 1 手として積む。変わったとき true。番号は先に固定される。
 - English: From miseru's real-app check. (1) `LiveBar` gets `wrap` (default false): in a narrow panel the parts wrap onto 2–3 rows instead of running out of the panel; where a part lands depends only on the width, never on an operation. (2) `recordCueEdit(player, f)`: records a change an app makes straight to the cue array (e.g. "record to cue") as ONE step of the cue list's Undo. Returns true when something changed; cue numbers are frozen first.
