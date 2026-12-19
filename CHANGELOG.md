@@ -5,6 +5,10 @@
 - English: (1) Panels can receive per-tick `{type:"tick", time}` with `api.on(listener, { tick: true })` (default listeners do not get it). (2) Panels receive `{type:"stop", reason}` on Stop all, mode change, output OFF and close. (3) New output-adapter hook `IODef.onStop(ctx)`: on stop the base calls every adapter so an app can send zero/blackout to its destination (`runIOStop`); one failure does not stop the others. Requested by the nagi thread.
 - 移行 / Migration: 不要（加算）/ none.
 
+## ui-model 0.2.0 / lighting (2026-12-19) — additive (standard 3D / plan view operation)
+- 日本語: 3D View の標準操作を基盤の共通部品に（Akira さん決定: アプリごとに別々にせず、共通仕様）。`@nodebase/ui-model` に `attachView3D`（ドラッグで回転・ホイール／ピンチでズーム・Shift／中／右ドラッグか 2 本指でパン・ダブルクリックで Home）、`attachView2D`（平面図・側面図: ホイールでカーソル中心のズーム・ドラッグでパン・ダブルクリックで Home）、`orbitBy`/`zoomBy`/`panBy`。lighting の Stage はそれに載せ替え（独自実装を削除、操作は同じ）。docs/view3d-standard.md。アプリは自前の視点操作を削除して `attachView3D` に載せ替える。試験 4 件（ui-model）＋既存の STAGE3D。
+- English: The standard 3D view operation is now a shared base part (Akira: common spec, not per app). `@nodebase/ui-model` gains `attachView3D` (drag orbit, wheel/pinch zoom, Shift/middle/right-drag or two-finger pan, double-click Home), `attachView2D` (plan/side views: wheel zoom about the cursor, drag pan, double-click Home) and `orbitBy`/`zoomBy`/`panBy`. The lighting Stage now uses it (own code removed, same behaviour). See docs/view3d-standard.md. Apps delete their own camera code and use `attachView3D`. 4 new tests (ui-model) plus the existing STAGE3D.
+- 移行 / Migration: lighting の `orbitBy` などの export は残す（再 export）/ lighting keeps re-exporting `orbitBy` etc.
 ## preflight 0.1.0 (2026-12-19) — new package (dry-run pre-flight check)
 - 日本語: 新パッケージ `@nodebase/preflight`。動きを実機へ送る前にドライランで通し再生し、関節の限界・速度、部品どうしのぶつかり（粗い形）、接地、傾きを検査して通過／不通過を返す（Akira さん決定 12/19: 粗い形から）。アプリ名なし、検査はプラグイン。試験 6 件。
 - English: New package `@nodebase/preflight`. Replays a motion as a dry run before it is sent to a device and checks joint limit/speed, part-to-part collision (coarse shapes), ground contact and tilt, returning pass/fail. App-neutral; checks are plugins. 6 tests.
