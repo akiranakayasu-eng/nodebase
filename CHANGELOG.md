@@ -4,6 +4,10 @@
 - 日本語: シェルの OS メニュー「表示」は拡大縮小と全画面だけにした。再読み込み（Cmd+R）・強制再読み込み・開発者ツールは、パッケージ化していない開発実行だけ。パッケージ版では、メニューが設定される前でも Cmd/Ctrl+R、F5、F12、開発者ツールのキーを無効にする。本番中に Cmd+R で状態が消え送信が止まる事故の防止（miseru Desktop の Opus 点検 N2、全アプリ共通）。
 - English: The shell's OS View menu now has zoom and full screen only. Reload (Cmd+R), force reload and developer tools exist in unpackaged development runs only. In a packaged app the reload / developer-tools keys (Cmd/Ctrl+R, F5, F12, devtools chords) are blocked even before the menu is set. Prevents Cmd+R wiping live state and stopping output during a show (miseru Desktop Opus check N2; applies to every app).
 - 移行 / Migration: 不要 / none.
+## preflight 0.1.0 (2026-12-19) — new package (dry-run pre-flight check)
+- 日本語: 新パッケージ `@nodebase/preflight`。動きを実機へ送る前にドライランで通し再生し、関節の限界・速度、部品どうしのぶつかり（粗い形）、接地、傾きを検査して通過／不通過を返す（Akira さん決定 12/19: 粗い形から）。アプリ名なし、検査はプラグイン。試験 6 件。
+- English: New package `@nodebase/preflight`. Replays a motion as a dry run before it is sent to a device and checks joint limit/speed, part-to-part collision (coarse shapes), ground contact and tilt, returning pass/fail. App-neutral; checks are plugins. 6 tests.
+- 移行 / Migration: 不要（加算）/ none.
 
 ## tools (2026-12-19) — demo-record
 - 日本語: 自動デモの動画化 `apps/shell/scripts/demo-record.mjs` を追加。シナリオ × 深さ × 言語ごとに、画面なし・無音・固定の画面サイズで再生を録画し、`full.webm`・`full.vtt`（英または日本語の字幕）・`chapters.json` と、ffmpeg があれば章ごとの `chapter-NN-<id>.webm / .vtt` を `demo-out/<scenario>/depth<d>-<lang>/` に出す。ページの規約は demo-check と同じで、各シナリオに `show(runner)`（重ね表示をそのランナーに向ける）が要る。環境変数: OUT, DEMO_ROUTES, DEMO_DEPTHS, DEMO_LANGS, DEMO_SPEED, DEMO_W, DEMO_H。リリース時だけ動く `.github/workflows/demo-videos.yml`（release published と手動）が成果物 `demo-videos` に出す。手作りの動画は作らない。
