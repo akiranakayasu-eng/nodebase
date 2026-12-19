@@ -112,8 +112,10 @@ export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue,
             </div>
             <div style={{ position: "absolute", left: 0, right: 0, top: RULER, height: CUE_ROW, borderBottom: line }}>
               <span style={{ ...cell, height: CUE_ROW, fontSize: "var(--nb-font-small)" }}>{tr("キュー", "Cues")}</span>
-              {sorted.map((q, i) => { const next = sorted[i + 1]; const room = (next ? xT(next.t) : xT(r.duration) + 120) - xT(q.t) - 8;
-                return <CueMark key={q.id} cue={q} x={xT(q.t)} x1={xT(loopEnd(q, r.cues, r.duration))} maxW={Math.max(14, room)} min={LABEL_W} onJump={() => onJumpToCue(q.id)} testId={`${testId}-cue-${q.id}`} />; })}
+              {/* Marks closer than a mark is wide (a narrow panel, or zoomed out) are merged into one with a count, so no two overlap and nothing is cut in the middle; the tooltip lists the names. */}
+              {(() => { const groups: Cue[][] = []; for (const q of sorted) { const g = groups[groups.length - 1]; if (g && xT(q.t) - xT(g[0].t) < CLUSTER_PX) g.push(q); else groups.push([q]); }
+                return groups.map((g, i) => { const q = g[0], next = groups[i + 1]?.[0]; const room = (next ? xT(next.t) : Math.max(xT(r.duration), xT(q.t) + 14)) - xT(q.t) - 8;
+                  return <CueMark key={q.id} cue={q} extra={g.slice(1)} x={xT(q.t)} x1={xT(loopEnd(q, r.cues, r.duration))} maxW={Math.max(14, room)} min={LABEL_W} onJump={() => onJumpToCue(q.id)} testId={`${testId}-cue-${q.id}`} />; }); })()}
             </div>
           </div>
           {/* scene + overlay lanes */}
@@ -181,13 +183,14 @@ function Overview({ r, view, width, time, setView, testId }: { r: ReturnType<typ
   );
 }
 
-function CueMark({ cue, x, x1, maxW, min, onJump, testId }: { cue: Cue; x: number; x1: number; maxW: number; min: number; onJump(): void; testId: string }) {
+const CLUSTER_PX = 18;
+function CueMark({ cue, extra = [], x, x1, maxW, min, onJump, testId }: { cue: Cue; extra?: Cue[]; x: number; x1: number; maxW: number; min: number; onJump(): void; testId: string }) {
   const looping = cue.repeat.mode !== "once", stop = cue.type === "stop";
-  const label = `${cue.name}${looping ? (cue.repeat.mode === "loop" ? ` ×${cue.repeat.count}` : " ∞") : ""}`;
+  const one = `${cue.name}${looping ? (cue.repeat.mode === "loop" ? ` ×${cue.repeat.count}` : " ∞") : ""}`; const label = extra.length ? `${one} +${extra.length}` : one; const tip = extra.length ? [cue, ...extra].map((c) => c.name).join(", ") : label;
   const left = Math.max(min + 2, x - 5);
   return <>
     {looping && <span aria-hidden="true" style={{ position: "absolute", left: Math.max(min, x), width: Math.max(0, x1 - Math.max(min, x)), top: CUE_ROW - 4, height: 3, borderRadius: 2, background: "var(--nb-accent)", opacity: 0.6 }} />}
-    <button data-hit data-testid={testId} data-cue-type={cue.type} title={`${label} — ${stop ? tr("停止キュー", "Stop cue") : tr("マーカー", "Marker")}`} onClick={onJump}
+    <button data-hit data-testid={testId} data-cue-type={cue.type} title={`${tip} — ${stop ? tr("停止キュー", "Stop cue") : tr("マーカー", "Marker")}`} onClick={onJump}
       style={{ position: "absolute", left, top: 2, height: CUE_ROW - 6, maxWidth: maxW, padding: "0 var(--nb-space-2)", font: "inherit", fontSize: "var(--nb-font-small)", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)", boxSizing: "border-box",
         border: `var(--nb-border-w) solid ${stop ? "var(--nb-accent)" : "var(--nb-line)"}`, borderRadius: "var(--nb-radius-sm)", background: stop ? "color-mix(in srgb, var(--nb-accent) 22%, var(--nb-panel))" : "var(--nb-panel)", color: stop ? "var(--nb-accent)" : "var(--nb-muted)", whiteSpace: "nowrap" }}>
       <span aria-hidden="true">{stop ? "■" : "◆"}</span><span style={{ color: "var(--nb-fg)", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
