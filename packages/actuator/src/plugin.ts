@@ -6,7 +6,7 @@ import { surfacePoints, surfaceKinds, type SurfaceKind } from "./surfaces";
 import { motionDrive, motionKinds, parseKeys, sampleTrack, type MotionKind } from "./motion";
 import { createSwarm, defaultUnitDef, type Swarm, type UnitDef } from "./unit";
 import { packChannels4 } from "./channels";
-import { packFrames, publishFrames, realizeDrive, requestZeroFrames, LIMITS } from "./dmx";
+import { packFrames, publishFrames, realizeDrive, requestZeroFrames, sessionArm, LIMITS } from "./dmx";
 import { legTip } from "./leg";
 import { gridPositions, rippleValue } from "./layout";
 import { trainPanel } from "./panels";
@@ -64,14 +64,14 @@ const swarmNode: NodeTypeDef = {
   // maxMm is an unconfirmed rough estimate / 曲げ量は未確認の概算
   params: [
     { name: "count", default: 1000, min: 1, unit: "本" }, { name: "cols", default: 40, min: 1 }, { name: "segments", default: 1, min: 1 }, { name: "segLenMm", default: 110, min: 1, unit: "mm" }, { name: "diaMm", default: 5, min: 0.5, unit: "mm" }, { name: "wireCount", default: 4, min: 2, max: 8 },
-    { name: "maxMm", default: 13, min: 0, unit: "mm" }, { name: "tauOn", default: 1, min: 0.05, unit: "s" }, { name: "tauOff", default: 1, min: 0.05, unit: "s" },
+    { name: "maxMm", default: 13, min: 0, unit: "mm" }, { name: "tauOn", default: 1, min: 0.05, unit: "s" }, { name: "tauOff", default: 1, min: 0.05, unit: "s" }, { name: "tauMech", default: 0.25, min: 0, unit: "s" },
     { name: "variation", default: 0, min: 0 }, { name: "seed", default: 1, min: 0 }, { name: "surface", default: 0, min: 0, max: 2 }, // 0 plane / 1 wave / 2 bunny
   ],
   timeDependent: true,
   evaluate(c) {
     const P = c.params as Record<string, number>, count = Math.max(1, Math.round(P.count)), cols = Math.max(1, Math.round(P.cols));
     const wc = Math.max(2, Math.min(8, Math.round(P.wireCount ?? 4)));
-    const def: UnitDef = { ...defaultUnitDef, segments: Math.max(1, Math.round(P.segments)), maxMm: P.maxMm, tauOn: P.tauOn, tauOff: P.tauOff, segLenMm: P.segLenMm ?? 110, diaMm: P.diaMm ?? 5, ...(wc === 4 ? {} : { wires: Array.from({ length: wc }, (_, k) => (360 * k) / wc) }) };
+    const def: UnitDef = { ...defaultUnitDef, segments: Math.max(1, Math.round(P.segments)), maxMm: P.maxMm, tauOn: P.tauOn, tauOff: P.tauOff, tauMech: P.tauMech ?? 0.25, segLenMm: P.segLenMm ?? 110, diaMm: P.diaMm ?? 5, ...(wc === 4 ? {} : { wires: Array.from({ length: wc }, (_, k) => (360 * k) / wc) }) };
     const kind: SurfaceKind = surfaceKinds[Math.max(0, Math.min(2, Math.round(P.surface)))];
     const key = `${count}|${cols}|${P.variation}|${P.seed}|${kind}`;
     const st = c.state as { swarm?: Swarm; key?: string; pts?: ReturnType<typeof surfacePoints> };
@@ -295,7 +295,7 @@ const dmxNode: NodeTypeDef = {
     const st = c.state as { guard?: SendGuard; estop?: boolean }, guard = (st.guard ??= new SendGuard()); // one guard per node (not shared)
     const stop = (c.params.estop as number) >= 0.5; if (stop && !st.estop) requestZeroFrames(); st.estop = stop;
     guard.estop = stop; guard.setMaxOn(c.params.maxOnS as number);
-    const d = guard.apply(asBundle(c.inputs.drive), c.dt > 0 ? c.dt : 1 / 44), armed = (c.params.armed as number) >= 0.5;
+    const d = guard.apply(asBundle(c.inputs.drive), c.dt > 0 ? c.dt : 1 / 44), armed = (c.params.armed as number) >= 0.5 && sessionArm.on;
     const frames = packFrames(d, { armed, unitsPerUniverse: c.params.perUni as number, firstUniverse: c.params.firstUniverse as number, led: c.params.led as number, mainMax: c.params.mainMax as number });
     publishFrames(st, frames);
     let active = 0; if (armed) for (let i = 0; i + 3 < d.length; i += 4) if (Math.max(d[i], d[i + 1], d[i + 2], d[i + 3]) > 0.02) active++;

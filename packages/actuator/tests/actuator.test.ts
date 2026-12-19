@@ -1,20 +1,34 @@
 import { describe, it, expect } from "vitest";
 import { createEngine, Registry, type Graph, type NodeTypeDef } from "../../core/src";
-import { actuatorPlugin, defaultSmaParams, jointTip, newSmaState, packChannels10, stepSma } from "../src";
+import { actuatorPlugin, defaultSmaParams, DEFAULT_TAU_MECH, stepMech, jointTip, newSmaState, packChannels10, stepSma } from "../src";
 
 declare const performance: { now(): number };
 declare const console: { log(...a: unknown[]): void };
 const dt = 1 / 44;
-const run = (u: (t: number) => number, seconds: number) => {
+const run = (u: (t: number) => number, seconds: number, params = defaultSmaParams) => {
   const s = newSmaState(); const out: { t: number; x: number; ue: number; locked: boolean }[] = [];
-  for (let i = 0; i < Math.round(seconds * 44); i++) { const t = i * dt; out.push({ t, ...stepSma(s, u(t), dt, defaultSmaParams) }); }
+  for (let i = 0; i < Math.round(seconds * 44); i++) { const t = i * dt; out.push({ t, ...stepSma(s, u(t), dt, params) }); }
   return out;
 };
 
 describe("stepSma", () => {
-  it("first-order rise under 3 s", () => {
-    const r = run(() => 1, 2.9);
+  it("thermal stage alone (tauMech 0) is a first-order rise under 3 s", () => {
+    const r = run(() => 1, 2.9, { ...defaultSmaParams, tauMech: 0 });
     for (const p of r) { expect(p.ue).toBe(1); expect(Math.abs(p.x - (1 - Math.exp(-(p.t + dt)))) ).toBeLessThan(1e-3); }
+  });
+  it("the body never follows a request in a straight line: it starts from rest, speeds up, then slows down, with no overshoot", () => {
+    const r = run(() => 1, 4, { ...defaultSmaParams, tOnMax: 1e9 });
+    const v = r.map((p, i) => (i ? (p.x - r[i - 1].x) / dt : 0));
+    expect(v[1]).toBeLessThan(0.1 * Math.max(...v)); // starts almost at rest (a first-order lag would start at full speed)
+    const peak = v.indexOf(Math.max(...v)); expect(peak).toBeGreaterThan(3); expect(v[v.length - 1]).toBeLessThan(0.2 * v[peak]); // rises then falls
+    expect(Math.max(...r.map((p) => p.x))).toBeLessThanOrEqual(1 + 1e-9); // arrives without overshoot
+    for (let i = 1; i < r.length; i++) expect(r[i].x).toBeGreaterThanOrEqual(r[i - 1].x - 1e-12);
+  });
+  it("stepMech is exact: critically damped, and tau 0 means follow at once", () => {
+    const a = newSmaState(), b = newSmaState(); a.y = 0; b.y = 0;
+    for (let i = 0; i < 100; i++) stepMech(a, 1, 0.01, DEFAULT_TAU_MECH); stepMech(b, 1, 1, DEFAULT_TAU_MECH); // 100 small steps = one big step
+    expect(Math.abs(a.y! - b.y!)).toBeLessThan(1e-9);
+    expect(stepMech(newSmaState(), 0.7, 0.02, 0)).toBe(0.7);
   });
   it("forces off for 3 s after 3 s of continuous drive, then resumes", () => {
     const r = run(() => 1, 6.5);
