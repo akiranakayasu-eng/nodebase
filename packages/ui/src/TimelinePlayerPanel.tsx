@@ -20,6 +20,12 @@ export interface TimelinePlayerPanelOptions {
   scenes?(): { id: string; name: string }[];
   /** Called after the panel edited the composition (the Player already holds the change), so the app can save. */
   onEdit?(compId: string, e: TimelineEdit): void;
+  /** How times are written: "sec" (0:01.71, default) or "frames" (min:sec:frame). A small toggle in the transport lets the user switch. */
+  timeFormat?: "sec" | "frames";
+  /** Show Go (next scene / continue after a Go-wait) and Loop (the loop range on / off) in the transport. Default true. */
+  transport?: boolean;
+  /** Live use: no editing, play / pause / rewind / seeking are locked (dimmed, in place); the playhead, the next scene and the time left are shown, and only Go works. */
+  live?: boolean;
   /** data-testid of the panel's root box (for an app's demo scenario to point at). Default "timeline-player". */
   testId?: string;
   id?: string; title?: string;
@@ -35,10 +41,10 @@ export function timelinePanel(o: TimelinePlayerPanelOptions) {
 }
 const fmt = (v: number) => String(Number(v.toFixed(3)));
 function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
-  const [, bump] = useReducer((x: number) => x + 1, 0); const p = o.player; const [selClip, setSelClip] = useState<string | null>(null); const [selCue, setSelCue] = useState<string>(""); const [selTrack, setSelTrack] = useState<string>(""); const [selKey, setSelKey] = useState(0);
+  const [, bump] = useReducer((x: number) => x + 1, 0); const [tf, setTf] = useState<"sec" | "frames">(o.timeFormat ?? "sec"); const p = o.player; const [selClip, setSelClip] = useState<string | null>(null); const [selCue, setSelCue] = useState<string>(""); const [selTrack, setSelTrack] = useState<string>(""); const [selKey, setSelKey] = useState(0);
   useEffect(() => { const t = setInterval(bump, 50); return () => clearInterval(t); }, []);
   const id = o.comp?.() ?? p.state.current; const comp = p.comp(id); const st = p.state.comps[id];
-  const editable = o.edit !== false; const parts = typeof o.edit === "object" ? o.edit : {}; const showScenes = parts.scenes !== false, showMarkers = parts.markers !== false, showTracks = parts.tracks !== false; const t = testIdBase(o);
+  const live = !!o.live; const editable = o.edit !== false && !live; const parts = typeof o.edit === "object" ? o.edit : {}; const showScenes = parts.scenes !== false, showMarkers = parts.markers !== false, showTracks = parts.tracks !== false; const t = testIdBase(o);
   const doEdit = (e: TimelineEdit) => { p.edit(id, e); o.onEdit?.(id, e); bump(); };
   const r = resolve(p.project.compositions.find((c) => c.id === id)!);
   const clip = r.clips.find((c) => c.id === selClip); const seg = clip && clip.lane === 0 ? p.project.compositions.find((c) => c.id === id)!.sequence?.find((s) => s.id === clip.id) : undefined;
@@ -54,7 +60,7 @@ function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
         <TextField key={clip?.id} value={clip?.label ?? (seg ? "" : "")} placeholder={tr("名前", "Name")} width={10} disabled={!clip} testId={`${t}-label`} ariaLabel="scene name" onCommit={(v) => clip && doEdit(clip.lane === 0 ? { type: "segment", id: clip.id, label: v } : { type: "clip", id: clip.id, label: v })} />
         <TextField mono key={`d${clip?.id}${clip?.duration}`} value={clip ? fmt(clip.duration) : ""} placeholder="s" width={6} disabled={!clip} testId={`${t}-duration`} ariaLabel="duration s" title={tr("長さ（秒）", "Length (s)")}
           onCommit={(v) => { const x = Number(v.trim()); if (clip && v.trim() !== "" && Number.isFinite(x) && x > 0) doEdit(clip.lane === 0 ? { type: "segment", id: clip.id, duration: x } : { type: "clip", id: clip.id, duration: x }); }} />
-        <StatusButton variant="toggle" on={!!seg?.hold} testId={`${t}-hold`} disabled={!seg} title={tr("Go を待つ（この場面の前で止まる）", "Wait for Go (stops before this scene)")} onClick={() => seg && doEdit({ type: "segment", id: seg.id, hold: !seg.hold })}>Go</StatusButton>
+        <StatusButton variant="toggle" on={!!seg?.hold} testId={`${t}-hold`} disabled={!seg} title={tr("Go を待つ（この場面の前で止まる）", "Wait for Go (stops before this scene)")} onClick={() => seg && doEdit({ type: "segment", id: seg.id, hold: !seg.hold })}>{tr("待ち", "Wait")}</StatusButton>
         <ActionButton testId={`${t}-left`} disabled={!seg || segIdx <= 0} title={tr("前へ", "Move earlier")} onClick={() => seg && doEdit({ type: "moveSegment", id: seg.id, to: segIdx - 1 })}>◀</ActionButton>
         <ActionButton testId={`${t}-right`} disabled={!seg || segIdx >= nSeg - 1} title={tr("後ろへ", "Move later")} onClick={() => seg && doEdit({ type: "moveSegment", id: seg.id, to: segIdx + 1 })}>▶</ActionButton>
         <ActionButton testId={`${t}-remove`} disabled={!seg} title={tr("この場面を消す", "Remove this scene")} onClick={() => { if (seg) { doEdit({ type: "removeSegment", id: seg.id }); setSelClip(null); } }}>−</ActionButton>
@@ -97,7 +103,14 @@ function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
         </div>
       </>}
     </div>}
-    <div style={{ flex: 1, minHeight: 0 }}><TimelinePanel composition={comp} time={st?.time ?? 0} playing={!!st?.playing} selectedClip={selClip} clipText={o.clipText} onSelectClip={(c) => { setSelClip(c); o.onSelectClip?.(c); }}
+    {live && (() => { const time = st?.time ?? 0; const nx = [...comp.cues].sort((a, b) => a.t - b.t).find((q) => q.t > time + 1e-6); const left = Math.max(0, (nx ? nx.t : comp.duration) - time);
+      return <div data-testid={`${t}-live`} style={{ flex: "0 0 auto", display: "grid", gridTemplateColumns: "minmax(0,1fr) 9em", gap: "var(--nb-space-2)", alignItems: "center", minHeight: "var(--nb-ctl-h)" }}>
+        <div style={{ display: "flex", gap: "var(--nb-space-1)", minWidth: 0, overflow: "hidden", whiteSpace: "nowrap" }}><span style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-1)" }}>{tr("次の場面", "Next")}</span><span data-testid={`${t}-live-next`} style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{nx ? nx.name : "–"}</span></div>
+        <div style={{ display: "flex", gap: "var(--nb-space-1)", alignItems: "center" }}><span style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-1)" }}>{tr("残り", "Left")}</span><MonoValue chars={7} testId={`${t}-live-left`} align="right">{left.toFixed(1)} s</MonoValue></div>
+      </div>; })()}
+    <div style={{ flex: 1, minHeight: 0 }}><TimelinePanel composition={comp} time={st?.time ?? 0} playing={!!st?.playing} selectedClip={selClip} clipText={o.clipText} timeFormat={tf} onTimeFormat={setTf} locked={live}
+      go={o.transport === false ? undefined : { onGo: () => { if (st?.at) { p.play(id); o.onTransport?.("play", id); } else { p.nextCue(id); o.onTransport?.("cue", id); } bump(); } }}
+      loop={o.transport === false || live ? undefined : { on: !!srcComp.loopRange, onToggle: () => doEdit({ type: "loop", range: srcComp.loopRange ? null : [0, comp.duration] }) }} onSelectClip={(c) => { setSelClip(c); o.onSelectClip?.(c); }}
       onSeek={(tt) => { p.goto(tt, id); o.onTransport?.("seek", id); bump(); }}
       onTogglePlay={() => { if (st?.playing) { p.pause(id); o.onTransport?.("pause", id); } else { p.play(id); o.onTransport?.("play", id); } bump(); }}
       onJumpToCue={(cueId) => { const cues = [...comp.cues].sort((a, b) => a.t - b.t); const i = cues.findIndex((c) => c.id === cueId); if (i >= 0) { p.jumpToCue({ index: i + 1 }, id); o.onTransport?.("cue", id); } if (!isSeqCue({ id: cueId } as never)) setSelCue(cueId); bump(); }} /></div>
