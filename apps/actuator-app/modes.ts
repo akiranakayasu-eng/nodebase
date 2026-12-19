@@ -9,7 +9,6 @@ import { standardFourPanel, kindOf } from "../../packages/app-kit/src";
 export const unitLayout = (() => {
   const l = JSON.parse(JSON.stringify(standardFourPanel)) as { root: { b: { tabs: { id: string; kind: string }[] } } };
   for (const id of ["actuator.view", "actuator.design"]) { const k = kindOf(id); l.root.b.tabs.push({ id: `t-${k}`, kind: k }); }
-  (l.root.b as unknown as { active: number }).active = 1; // Unit opens on the view (single unit, large), not on the scope
   return l;
 })();
 
