@@ -2,7 +2,7 @@
 // (go on by itself some seconds after the fade is done). Pure and time-driven: the host calls advance(dt). A cue's content is an opaque `ref`
 // (a Look of the app); the app gives `resolve(ref)` -> values. Keys a cue does not mention keep their value (tracking). No app names.
 export type Values = Record<string, number>;
-export interface CueItem { id: string; name: string; /** cue number shown to the operator (12, 12.5 …). Unnumbered cues count as position + 1. */ num?: number; ref: string; /** seconds to fade to this cue (0 = at once) */ fade: number; /** seconds to wait before the fade starts */ delay?: number; /** null/undefined = wait for Go; number = go on this many seconds after the fade is done */ follow?: number | null; /** what this cue calls when its fade starts: an app-defined target, for the timeline link a composition id (see linkCueListToTimeline) */ call?: string }
+export interface CueItem { id: string; name: string; /** cue number shown to the operator (12, 12.5 …). Unnumbered cues count as position + 1. */ num?: number; ref: string; /** seconds to fade to this cue (0 = at once). With `fadeDown` set this is the fade of values going UP (Fade Up). */ fade: number; /** seconds to wait before the fade starts (Delay Up when `delayDown` is set) */ delay?: number; /** Fade Down: seconds for values going DOWN. Unset = same as `fade`. */ fadeDown?: number; /** Delay Down: seconds to wait before values going down start to fade. Unset = same as `delay`. */ delayDown?: number; /** rehearsal note of the cue (free text, not used by the player) */ note?: string; /** null/undefined = wait for Go; number = go on this many seconds after the fade is done */ follow?: number | null; /** what this cue calls when its fade starts: an app-defined target, for the timeline link a composition id (see linkCueListToTimeline) */ call?: string }
 /** The number a cue is shown and addressed by (Go To Cue): its own `num`, or its position + 1. */
 export const cueNumber = (cues: CueItem[], i: number): number => cues[i]?.num ?? i + 1;
 /** Text of a cue number without trailing zeros (12, 12.5). */
@@ -25,6 +25,8 @@ export class CueListPlayer {
   private from: Values = {}; private to: Values = {}; private out: Values = {};
   private called = true; /** Called once when a cue's fade starts (after its delay) and the cue has a `call`. */ onCall?: (call: string, cue: CueItem, index: number) => void;
   private t = 0; private fadeStart = 0; private fadeEnd = 0; private doneAt = 0; private followed = false;
+  /** Up / Down timing of the running cue: start time and length of the fade for values going up and down. */
+  private up = { s: 0, d: 0 }; private dn = { s: 0, d: 0 };
   constructor(public cues: CueItem[], private resolve: (ref: string) => Values) {}
   /** Index of the current cue now (-1 = none, or the current cue was removed). */
   get index(): number { if (this.curId == null) return -1; const i = this.cues.findIndex((c) => c.id === this.curId); if (i >= 0) this.lastIdx = i; return i; }
@@ -42,13 +44,15 @@ export class CueListPlayer {
   goto(i: number, o: { follow?: boolean } = {}): number {
     if (i < 0 || i >= this.cues.length) return this.index;
     const c = this.cues[i]; this.curId = c.id; this.lastIdx = i; this.from = { ...this.out }; this.to = this.resolve(c.ref);
-    this.fadeStart = this.t + Math.max(0, c.delay ?? 0); this.fadeEnd = this.fadeStart + Math.max(0, c.fade); this.doneAt = this.fadeEnd; this.followed = o.follow === false; this.called = !c.call;
+    const dUp = Math.max(0, c.delay ?? 0), fUp = Math.max(0, c.fade), dDn = Math.max(0, c.delayDown ?? c.delay ?? 0), fDn = Math.max(0, c.fadeDown ?? c.fade);
+    this.up = { s: this.t + dUp, d: fUp }; this.dn = { s: this.t + dDn, d: fDn };
+    this.fadeStart = this.t + Math.min(dUp, dDn); this.fadeEnd = this.t + Math.max(dUp + fUp, dDn + fDn); this.doneAt = this.fadeEnd; this.followed = o.follow === false; this.called = !c.call;
     this.apply(); this.fire(); return i;
   }
   /** Go To Cue: jump to the cue with this number (12, 12.5 …). Returns its index, or -1 (and nothing happens) when there is no such cue. */
   gotoNumber(n: number): number { const i = findCueByNumber(this.cues, n); return i < 0 ? -1 : this.goto(i); }
   /** Stop the running fade where it is and cancel any Follow (what a "Stop all" does to the list). Output keeps its values. */
-  stop(): void { const c = this.currentCue; this.followed = true; if (c) { this.from = { ...this.out }; this.to = { ...this.out }; this.fadeStart = this.fadeEnd = this.doneAt = this.t; this.called = true; } }
+  stop(): void { const c = this.currentCue; this.followed = true; if (c) { this.from = { ...this.out }; this.to = { ...this.out }; this.fadeStart = this.fadeEnd = this.doneAt = this.t; this.up = this.dn = { s: this.t, d: 0 }; this.called = true; } }
   /** Go back to nothing selected (output keeps its values). */
   reset(): void { this.curId = null; this.lastIdx = -1; this.followed = true; }
   /** Move time on by dt seconds: runs the fade and the Follow. Several cues may pass in one call when fades are 0. */
@@ -61,9 +65,10 @@ export class CueListPlayer {
   }
   private fire(): void { const cur = this.index, c = this.cues[cur]; if (!c || this.called || this.t < this.fadeStart) return; this.called = true; if (c.call) this.onCall?.(c.call, c, cur); }
   private apply(): void {
-    const c = this.currentCue; if (!c) return; const d = this.fadeEnd - this.fadeStart;
-    const k = this.t < this.fadeStart ? 0 : d <= 0 || this.t >= this.fadeEnd ? 1 : (this.t - this.fadeStart) / d;
-    const o: Values = { ...this.from }; for (const key of Object.keys(this.to)) { const a = this.from[key] ?? 0, b = this.to[key]; o[key] = a + (b - a) * k; } this.out = o;
+    const c = this.currentCue; if (!c) return;
+    const k = (f: { s: number; d: number }) => this.t < f.s ? 0 : f.d <= 0 || this.t >= f.s + f.d ? 1 : (this.t - f.s) / f.d;
+    const ku = k(this.up), kd = k(this.dn);
+    const o: Values = { ...this.from }; for (const key of Object.keys(this.to)) { const a = this.from[key] ?? 0, b = this.to[key], kk = b >= a ? ku : kd; o[key] = a + (b - a) * kk; } this.out = o;
   }
 }
 
