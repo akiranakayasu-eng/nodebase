@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.47.0 (2026-12-19) — header Undo/Redo dim when the app's own undo sequence is empty
+- 日本語: アプリが共通の Undo 列を自分で持つ（`undoRedo`）と、Header の Undo/Redo が空でも押せた。`App` の `undoState?: () => {canUndo, canRedo}`（シェルは `makeHost()` の `undoState` を渡す）を足した。返せば空のとき薄く押せない。返さなければ従来どおり常に押せる。アプリが直接変えた操作（キューの記録など）をその列に積むのはアプリの列の側の仕事（`recordCueEdit` は 1 回分の Undo を作る）で、積んだら `undoState` に反映されれば Header で戻せる。
+- English: when an app keeps its own shared undo sequence (`undoRedo`), the header's Undo/Redo stayed pressable even when empty. `App` gets `undoState?: () => {canUndo, canRedo}` (the shell passes the host's `undoState`); if given the buttons dim when empty, otherwise they stay always enabled as before. Pushing operations the app changed directly (cue recording etc.) onto that sequence is the app's own sequence's job (`recordCueEdit` makes one Undo step); once pushed and reflected in `undoState`, the header undoes them too.
+
 ## ui 0.46.0 (2026-12-19) — Header `keepSpace` (hide a button but keep its place)
 - 日本語: `headerOptions().keepSpace`（`hide` の項目 id のうち場所を残すもの）。見えなくして、押せず、Tab でも止まらない（`aria-hidden`、`tabIndex -1`、`visibility:hidden`）。モードによって出し分けても、ほかのボタンが横へ動かない（位置不変ルール）。対象: undo / redo / step / open / save / group / ungroup。付けなければ従来どおり詰める。試験 HDRKEEP（shell の #hdr-keep=0/1/2）。
 - English: `headerOptions().keepSpace` (ids from `hide` that keep their place): the button is invisible, not clickable and not focusable (`aria-hidden`, `tabIndex -1`, `visibility:hidden`), so showing or hiding it per mode never moves the other buttons (UI position rule). Works for undo / redo / step / open / save / group / ungroup. Without it the bar closes up as before. Criterion HDRKEEP (shell route #hdr-keep=0/1/2).
