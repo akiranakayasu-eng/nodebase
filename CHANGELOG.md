@@ -3,6 +3,9 @@
 ## ui 0.59.0 (2026-12-19) — canvas: show only the nodes near the selection
 - 日本語: Canvas のボタン「◎」で、選んだノードから N 本先（既定 2、押すたびに 2 → 1 → 3 → 切）までのノードだけを出す。選択に追従し、何も選ばなければ全部出る。選んだノード自身は必ず出る。右クリック（キャンバス内ボタン）と OS メニュー View にも同じ命令（canvas.focus / focus1〜3）。設定は ViewPrefs.focus。Bubble Display の依頼 (5) の後半。基準 FOCUS。
 - English: The Canvas button "◎" shows only the nodes within N wires of the selection (default 2; each press cycles 2 → 1 → 3 → off). It follows the selection; with nothing selected everything is shown, and the selected nodes always stay. The same commands are in the OS menu View (canvas.focus / focus1–3). Setting: ViewPrefs.focus. Second half of Bubble Display's request (5). Criterion FOCUS.
+## core/ui 0.58.0 (2026-12-19) — node display names: `NodeTypeDef.label {ja,en}`
+- 日本語: ノードの型に表示名 `label {ja, en}` を付けられる（型 id は同一性のまま）。ライブラリの一覧・ノードの見出し・検索（型 id でも見つかる）が表示名になり、日英切り替えに従う。label が無い型は今までどおり型 id。Bubble Display の依頼 (5) の前半。
+- English: A node type can carry a display name `label {ja, en}` (the type id stays the identity). The Library list, the node heading and search (the type id still finds it) use it and follow the ja/en switch; types without a label look as before. First half of Bubble Display's request (5).
 
 ## ui 0.57.0 (2026-12-19) — Cues band reorganised (rule CMD): icons, one "+" menu, right-click, OS menu "Timeline"
 - 日本語: Cues 帯の整理（Akira さん「ボタン等が多すぎる」）。再生（先頭へ・再生）とズームはアイコンだけ、Fit は無くし、Frames などまれな設定は「⋯」メニューへ。編集帯は 1 行にして、場面・マーカーの追加は 1 つの「＋足す…」メニュー（いまの位置のマーカー／場面）、選んだ場面・マーカーの欄（名前・長さ・待ち・前後・削除／名前・時刻・Stop・削除）は同じ行に出す。トラック・キー・ループは閉じた「Tracks & loop」に。場面・マーカー・空きを右クリックするとメニュー（前へ・後ろへ・Go を待つ・Stop・削除・ここにマーカーを足す）、OS メニュー「Timeline」にも同じコマンドが出る（registerCommand 1 回）。`TimelinePanel` に `onContext` / `moreItems`。基準 TLCOMPACT。

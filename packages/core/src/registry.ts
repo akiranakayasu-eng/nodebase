@@ -20,6 +20,8 @@ export interface HelpExample { title: string; nodes: { id: string; type: string;
 export interface NodeHelp { summary: string; ports?: Record<string, string>; notes?: string; examples?: HelpExample[] }
 export interface NodeTypeDef {
   type: string;
+  /** The name people see (Library, node heading, search), in both languages; the type id stays the identity. Default: the type id. */
+  label?: { ja: string; en: string };
   inputs(params: Record<string, unknown>): PortDef[];
   outputs(params: Record<string, unknown>): PortDef[];
   params: ParamDef[];
