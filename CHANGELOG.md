@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.48.0 (2026-12-19) — Header "Demo" button
+- 日本語: アプリが `installAppDemo` でデモを入れると、Header に「Demo」ボタンが出る（Opus 点検 M12。これまで `#demo` を打たないと始められなかった）。押すと、深さ（1 俯瞰 / 2 触れる / 3 細かい調整）と、そのアプリの台本の一覧が**重ねて**開く（ほかのボタンは動かない）。台本を選ぶと操作バーつきで始まる。デモの無いアプリには出ない。Header の項目 id は `demo`（`headerOptions().hide` で隠せる）。`InstalledDemo` に `list`（台本の id と日英の題名）を追加。デモは従来どおり必ずドライランで、実機の道具は呼ばれない。試験 HDRDEMO。
+- English: when an app installs a demo with `installAppDemo`, the Header shows a "Demo" button (Opus check M12; until now a demo could only be started by typing `#demo`). It opens a list **on top of** the page (no other button moves): the depth (1 Overview / 2 Hands-on / 3 Deep dive) and the app's scenarios; choosing a scenario starts it with the control bar. Apps without a demo have no button. The Header item id is `demo` (hide it with `headerOptions().hide`). `InstalledDemo` gains `list` (scenario id and bilingual title). The demo is still always a dry run and never calls equipment tools. Criterion HDRDEMO.
+
 ## ui 0.46.0 (2026-12-19) — Header `keepSpace` (hide a button but keep its place)
 - 日本語: `headerOptions().keepSpace`（`hide` の項目 id のうち場所を残すもの）。見えなくして、押せず、Tab でも止まらない（`aria-hidden`、`tabIndex -1`、`visibility:hidden`）。モードによって出し分けても、ほかのボタンが横へ動かない（位置不変ルール）。対象: undo / redo / step / open / save / group / ungroup。付けなければ従来どおり詰める。試験 HDRKEEP（shell の #hdr-keep=0/1/2）。
 - English: `headerOptions().keepSpace` (ids from `hide` that keep their place): the button is invisible, not clickable and not focusable (`aria-hidden`, `tabIndex -1`, `visibility:hidden`), so showing or hiding it per mode never moves the other buttons (UI position rule). Works for undo / redo / step / open / save / group / ungroup. Without it the bar closes up as before. Criterion HDRKEEP (shell route #hdr-keep=0/1/2).
