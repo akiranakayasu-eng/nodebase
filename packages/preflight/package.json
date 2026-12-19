@@ -1,0 +1,1 @@
+{"name": "@nodebase/preflight", "version": "0.1.0", "private": true, "type": "module", "main": "src/index.ts", "license": "MIT OR Apache-2.0", "description": "App-neutral pre-flight check: replays a motion as a dry run and reports pass/fail findings. No UI, no I/O."}
