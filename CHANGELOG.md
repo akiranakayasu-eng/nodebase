@@ -1,5 +1,8 @@
 # Changelog
 
+## ui 0.59.0 (2026-12-19) — canvas: show only the nodes near the selection
+- 日本語: Canvas のボタン「◎」で、選んだノードから N 本先（既定 2、押すたびに 2 → 1 → 3 → 切）までのノードだけを出す。選択に追従し、何も選ばなければ全部出る。選んだノード自身は必ず出る。右クリック（キャンバス内ボタン）と OS メニュー View にも同じ命令（canvas.focus / focus1〜3）。設定は ViewPrefs.focus。Bubble Display の依頼 (5) の後半。基準 FOCUS。
+- English: The Canvas button "◎" shows only the nodes within N wires of the selection (default 2; each press cycles 2 → 1 → 3 → off). It follows the selection; with nothing selected everything is shown, and the selected nodes always stay. The same commands are in the OS menu View (canvas.focus / focus1–3). Setting: ViewPrefs.focus. Second half of Bubble Display's request (5). Criterion FOCUS.
 ## core/ui 0.58.0 (2026-12-19) — node display names: `NodeTypeDef.label {ja,en}`
 - 日本語: ノードの型に表示名 `label {ja, en}` を付けられる（型 id は同一性のまま）。ライブラリの一覧・ノードの見出し・検索（型 id でも見つかる）が表示名になり、日英切り替えに従う。label が無い型は今までどおり型 id。Bubble Display の依頼 (5) の前半。
 - English: A node type can carry a display name `label {ja, en}` (the type id stays the identity). The Library list, the node heading and search (the type id still finds it) use it and follow the ja/en switch; types without a label look as before. First half of Bubble Display's request (5).
