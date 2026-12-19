@@ -1,5 +1,10 @@
 # Changelog
 
+## shell (2026-12-19) — packaged app: no reload / developer tools (Opus check N2)
+- 日本語: シェルの OS メニュー「表示」は拡大縮小と全画面だけにした。再読み込み（Cmd+R）・強制再読み込み・開発者ツールは、パッケージ化していない開発実行だけ。パッケージ版では、メニューが設定される前でも Cmd/Ctrl+R、F5、F12、開発者ツールのキーを無効にする。本番中に Cmd+R で状態が消え送信が止まる事故の防止（miseru Desktop の Opus 点検 N2、全アプリ共通）。
+- English: The shell's OS View menu now has zoom and full screen only. Reload (Cmd+R), force reload and developer tools exist in unpackaged development runs only. In a packaged app the reload / developer-tools keys (Cmd/Ctrl+R, F5, F12, devtools chords) are blocked even before the menu is set. Prevents Cmd+R wiping live state and stopping output during a show (miseru Desktop Opus check N2; applies to every app).
+- 移行 / Migration: 不要 / none.
+
 ## tools (2026-12-19) — demo-record
 - 日本語: 自動デモの動画化 `apps/shell/scripts/demo-record.mjs` を追加。シナリオ × 深さ × 言語ごとに、画面なし・無音・固定の画面サイズで再生を録画し、`full.webm`・`full.vtt`（英または日本語の字幕）・`chapters.json` と、ffmpeg があれば章ごとの `chapter-NN-<id>.webm / .vtt` を `demo-out/<scenario>/depth<d>-<lang>/` に出す。ページの規約は demo-check と同じで、各シナリオに `show(runner)`（重ね表示をそのランナーに向ける）が要る。環境変数: OUT, DEMO_ROUTES, DEMO_DEPTHS, DEMO_LANGS, DEMO_SPEED, DEMO_W, DEMO_H。リリース時だけ動く `.github/workflows/demo-videos.yml`（release published と手動）が成果物 `demo-videos` に出す。手作りの動画は作らない。
 - English: Added `apps/shell/scripts/demo-record.mjs`: per scenario x depth x language it records the run headless, muted, at a fixed size, and writes `full.webm`, `full.vtt` (English or Japanese captions), `chapters.json` and, with ffmpeg, per-chapter `chapter-NN-<id>.webm / .vtt` into `demo-out/<scenario>/depth<d>-<lang>/`. Same page contract as demo-check plus `show(runner)` on each scenario (the page points the overlay at that runner). Env: OUT, DEMO_ROUTES, DEMO_DEPTHS, DEMO_LANGS, DEMO_SPEED, DEMO_W, DEMO_H. `.github/workflows/demo-videos.yml` (release published, or manual) runs it at release time and uploads the `demo-videos` artifact. No hand-made videos.
