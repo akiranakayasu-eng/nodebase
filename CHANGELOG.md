@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 0.41.0 (2026-12-19) — additive (DOM widgets for hand-drawn panels, resize helper, output snapshot)
+- 日本語: nagi の依頼。(1) `domActionButton` / `domToggleButton`: React を使わない（DOM で描く）パネルに基盤の ActionButton / ToggleButton を置く。返る `{el, update, dispose}` の `el` を追加し、`update` で文言・状態を変える。(2) `onPanelResize(el, cb)`: 大きさが変わったとき 1 フレームに 1 回だけ `cb(w,h)`（開始時にも 1 回）。(3) `outputSnapshot(target)` / `watchOutputs(targets, fn)`: 出力パネルの状態（ON・dry-run・ゼロ保持・送信数・fps・失敗・設定値）を読み取り専用で他のパネルへ。
+- English: Requested by nagi. (1) `domActionButton` / `domToggleButton` put the base ActionButton / ToggleButton into plain-DOM panels (append `el`, change with `update`, `dispose`). (2) `onPanelResize(el, cb)`: `cb(w,h)` at most once per frame when the size changes (and once at start). (3) `outputSnapshot(target)` / `watchOutputs(targets, fn)`: read-only status of the output panel (ON, dry-run, zero hold, sent, fps, failed, values) for other panels.
+- 移行 / Migration: 不要（加算）/ none.
+
 ## core / ui (2026-12-19) — additive (panel tick event, stop notification, IODef.onStop)
 - 日本語: (1) パネルは `api.on(listener, { tick: true })` で毎 tick の `{type:"tick", time}` を受けられる（既定の購読者には届かない）。(2) 停止の通知 `{type:"stop", reason}`（Stop all・モード変更・出力 OFF・閉じる）をパネルが受けられる。(3) 出力アダプタ `IODef.onStop(ctx)` を追加。停止時に基盤が全アダプタへ呼び、各アプリは送出先へ「ゼロ・消灯」を送れる（`runIOStop`）。失敗は他を止めない。nagi の依頼。
 - English: (1) Panels can receive per-tick `{type:"tick", time}` with `api.on(listener, { tick: true })` (default listeners do not get it). (2) Panels receive `{type:"stop", reason}` on Stop all, mode change, output OFF and close. (3) New output-adapter hook `IODef.onStop(ctx)`: on stop the base calls every adapter so an app can send zero/blackout to its destination (`runIOStop`); one failure does not stop the others. Requested by the nagi thread.

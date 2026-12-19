@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createOutputController } from "../src/outputModel";
+import { createOutputController, outputSnapshot, watchOutputs } from "../src/outputModel";
 import { registerStopHook, runStopHooks } from "../src/stopHooks";
 
 const mk = () => { const sent: string[] = []; const c = createOutputController({ id: "o", ja: "o", en: "o", fields: [], zero: () => { sent.push("zero"); } }); c.target.setEnabled(true); c.target.setDryRun(false); return { c, sent }; };
@@ -20,5 +20,16 @@ describe("Stop all hooks", () => {
     const log: string[] = []; const off1 = registerStopHook(() => { log.push("a"); }); const off2 = registerStopHook(() => { throw new Error("x"); }); const off3 = registerStopHook(() => { log.push("c"); });
     const r = runStopHooks(); expect(log).toEqual(["a", "c"]); expect(r.ran).toBe(2); expect(r.errors.length).toBe(1);
     off1(); off2(); log.length = 0; runStopHooks(); expect(log).toEqual(["c"]); off3();
+  });
+});
+
+describe("output: read-only snapshot for other panels", () => {
+  it("reports state, ON/dry-run, zero hold and counts, and watchOutputs follows changes", () => {
+    const { c } = mk(); const seen: boolean[] = [];
+    const off = watchOutputs([c.target], (all) => seen.push(all[0].zeroLatched));
+    c.frame(() => {}); c.target.zero(); off(); c.target.releaseZero();
+    const s = outputSnapshot(c.target);
+    expect(s.id).toBe("o"); expect(s.enabled).toBe(true); expect(s.dryRun).toBe(false); expect(s.sent).toBe(1); expect(s.zeroLatched).toBe(false);
+    expect(seen[0]).toBe(false); expect(seen[seen.length - 1]).toBe(true);
   });
 });
