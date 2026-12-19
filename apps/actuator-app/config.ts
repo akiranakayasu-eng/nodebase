@@ -7,6 +7,8 @@ import { portColor } from "../../packages/ui/src/theme";
 import { testlabPlugin } from "../../packages/testlab/src";
 import { domActionButton, domToggleButton, onPanelResize, sensePlugin, sensePanel, bodyPanel, bodyPlugin, bodyFeaturesPlugin, linkPlugin } from "../../packages/ui/src";
 import { registerModes } from "./modes";
+import { nagiScenario } from "./demo-scenario";
+import { saveGraph, loadGraph } from "../../packages/core/src";
 import { showTimelinePlugins, startShowClock } from "./show";
 import { APP_ID } from "./ui-layout";
 
@@ -65,5 +67,21 @@ export async function makeHost(graph: Graph) {
     toolbarExtra: createElement(Fragment, null, createElement(VersionLabel)),
     historyFor: (g: Graph, owner: string) => { const h = createHistory(g, { max: Infinity, onStep: one.onStep(owner) }); one.detach(owner); one.attach(owner, h); return h; },
     undoRedo: (redo: boolean) => { if (redo) one.redo(); else one.undo(); },
+  };
+}
+
+/** The auto demo (nodebase.demo/1). The shell calls this with the live graph; the demo only points and reads (no tool reaches hardware), on a copy it can restore. */
+export function makeDemo(ctx: { graph: Graph }) {
+  const keep = () => saveGraph(ctx.graph);
+  return {
+    scenarios: [{ id: "nagi-tour", scenario: nagiScenario }],
+    deviceTools: ["actuator.dmx.send"],
+    async callTool(id: string, args: Record<string, unknown>) {
+      if (id === "get") { const n = ctx.graph.nodes.find((x) => x.id === args.node); return n ? { ok: true as const, result: (n.params as Record<string, unknown>)[String(args.key)] } : { ok: false as const, reason: "no node" }; }
+      return { ok: false as const, reason: `unknown tool ${id}` };
+    },
+    async snapshot() { return keep(); },
+    async restore(token: unknown) { const g = loadGraph(String(token)); ctx.graph.nodes.splice(0, ctx.graph.nodes.length, ...g.nodes); ctx.graph.edges.splice(0, ctx.graph.edges.length, ...g.edges); },
+    catalog: { tools: ["get"], testids: ["arm", "estop", "bench-pulse", "bench-stop"] },
   };
 }

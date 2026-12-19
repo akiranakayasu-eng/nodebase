@@ -44,3 +44,11 @@ describe("singleCurve", () => {
     const o = projectSwarm(d, orbitBy(HOME_CAM, 50, 0), 800, 600); expect(Math.abs(o.lines[0] - a.lines[0]) > 1).toBe(true);
   });
 });
+import { driverMismatch } from "../src/swarmview";
+describe("driver / swarm mismatch warning", () => {
+  const api = (d: number, n: number) => ({ getOutput: (id: string) => (id === "swarm.wave" ? new Float32Array(d) : new Float32Array(n)) });
+  it("is quiet when the drive is 4 wires per tentacle and warns otherwise", () => {
+    expect(driverMismatch(api(4000, 1000))).toBe(false);
+    expect(driverMismatch(api(2000, 1000))).toBe(true);
+  });
+});

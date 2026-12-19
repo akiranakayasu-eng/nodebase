@@ -1,0 +1,20 @@
+// nagi の自動デモ（nodebase.demo/1）。実機・本番出力には触れない（ドライラン、操作は指し示すだけ。出力に関わる ARM / E-STOP は point のみ）。
+// Auto demo of this app. It never reaches hardware: output-related controls (ARM, E-STOP) are only pointed at, never pressed.
+import { DEMO_SCHEMA, type DemoScenario } from "../../packages/demo/src";
+const bi = (en: string, ja: string) => ({ en, ja });
+export const nagiScenario: DemoScenario = {
+  schema: DEMO_SCHEMA, id: "nagi-tour", title: bi("nagi: from one tentacle to the whole show", "nagi: 1 本から全体の演出まで"),
+  chapters: [
+    { id: "unit", title: bi("Unit: one tentacle", "単体: 1 本の触手"), steps: [
+      { id: "unit-view", depth: 1, say: bi("One tentacle with four SMA wires (E, N, W, S), drawn at true scale.", "SMA 線 4 本（東西南北）の触手 1 本を実寸で描きます。"), target: { panel: "actuator.view" }, hold: 1500 },
+      { id: "unit-design", depth: 2, say: bi("The Structure panel sets length, diameter and bend. Every tentacle of the show follows.", "構造パネルで長さ・直径・曲げ量を決めます。演出の全部の触手に反映されます。"), target: { panel: "actuator.design" }, hold: 1500 },
+      { id: "unit-bench", depth: 2, say: bi("The Bench drives one wire at a time, like the real board.", "Bench は実機と同じく 1 度に 1 本だけ動かします。"), target: { panel: "actuator.bench" }, hold: 1500 },
+      { id: "unit-prov", depth: 3, say: bi("Bend per segment and response times are provisional until measured on the real unit.", "1 節の曲げ量と応答時間は、実機で測るまで仮の値です。"), target: { panel: "actuator.design" }, note: bi("Provisional values", "仮の値"), hold: 1800 },
+    ] },
+    { id: "output", title: bi("Output is off by default", "出力は既定で止まっています"), steps: [
+      { id: "out-dry", depth: 1, say: bi("Nothing is sent to hardware. The Output panel shows a virtual rig instead.", "実機には何も送りません。Output パネルは偽の実機で状態を見せます。"), target: { panel: "actuator.live" }, hold: 1500 },
+      { id: "out-arm", depth: 2, say: bi("ARM is pressed by you, never saved, and off at every start.", "ARM は人が押すもので、保存されず、起動のたびに切れています。"), target: { testid: "arm" }, mode: "point", hold: 1500 },
+      { id: "out-estop", depth: 2, say: bi("E-STOP zeroes every unit at once.", "E-STOP は全ユニットを一度に 0 にします。"), target: { testid: "estop" }, mode: "point", hold: 1500 },
+    ] },
+  ],
+};
