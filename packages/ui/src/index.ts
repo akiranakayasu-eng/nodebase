@@ -38,6 +38,7 @@ export * from "./senseBody";
 export * from "./BodyPanel";
 export * from "./NumberBox";
 export * from "./SliderNumber";
+export * from "./TimelinePlayerPanel";
 export { registerStopHook, runStopHooks } from "./stopHooks";
 export * from "./bodyFeatures";
 export * from "./linkNodes";
