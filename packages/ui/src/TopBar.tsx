@@ -30,7 +30,7 @@ export function TopBar({ options, onUndo, onRedo, extra, host, mode, onSave, onO
   const btn = { boxSizing: "border-box", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-2)", color: "var(--nb-fg)", background: "transparent", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer", whiteSpace: "nowrap" } as const;
   return (
     <div className="nb-topbar" data-nb-bar="header" style={{ display: "flex", flexWrap: "wrap", gap: "var(--nb-space-1)", alignItems: "center", padding: "var(--nb-space-1) var(--nb-space-2)", background: "var(--nb-panel)", borderBottom: "var(--nb-border-w) solid var(--nb-line)" }}>
-      <style>{`.nb-topbar [data-placeholder]{visibility:hidden}@media (max-width:${layoutPx.narrow}px){.nb-topbar .nb-en{display:none}}${orderCss("header")}`}</style>
+      <style>{`.nb-topbar [data-placeholder]{visibility:hidden}@media (max-width:${layoutPx.narrow}px){.nb-topbar .nb-demo-label{display:none}}@media (max-width:${layoutPx.narrow}px){.nb-topbar .nb-en{display:none}}${orderCss("header")}`}</style>
       {sh("mode") && modes.map((m) => <StatusButton key={m.id} variant="toggle" on={mode === m.id} testId={`header-mode-${m.id}`} title={m.tip} onClick={() => host.send({ type: "setMode", mode: m.id })}>{m.label}</StatusButton>)}
       {sh("workspace") && <WorkspaceBar />}
       {(sh("undo") || ph("undo")) && onUndo && <button {...hp("undo")} data-testid="header-undo" aria-label="元に戻す / Undo" title="元に戻す / Undo (Ctrl+Z)" onClick={onUndo} disabled={canUndo === false} style={canUndo === false ? { ...btn, opacity: 0.4 } : btn}>↶</button>}
