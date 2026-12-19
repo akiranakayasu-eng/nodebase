@@ -63,3 +63,5 @@ export const kinematicEngine: PhysicsEngine = {
     };
   },
 };
+
+export * from "./tendon";
