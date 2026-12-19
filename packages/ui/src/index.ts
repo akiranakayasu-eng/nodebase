@@ -50,3 +50,5 @@ export { LiveBar, type LiveBarProps, type LiveState } from "./LiveBar";
 export { registerLiveShortcuts, type LiveShortcutOptions, type KeyEvent } from "./liveShortcuts";
 
 export { registerLiveCheck, isLive, type CloseState } from "./closeGuard";
+export * from "./senseHand";
+export * from "./senseHandPanel";

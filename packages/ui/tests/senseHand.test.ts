@@ -1,0 +1,24 @@
+import { describe, it, expect } from "vitest";
+import { startHandTracker, createHandSource, createHandNode, type VisionModule, type HandStatus } from "../src/senseHand";
+const video = () => ({ srcObject: null as unknown, readyState: 4, play: async () => {} });
+const handLm = () => { const lm = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.6 })); lm[0] = { x: 0.5, y: 0.8 }; lm[9] = { x: 0.5, y: 0.6 }; [4, 8, 12, 16, 20].forEach((i, k) => { lm[i] = { x: 0.3 + k * 0.1, y: 0.2 }; }); return lm; };
+const runner = () => { const q: (() => void)[] = []; return { schedule: (cb: () => void) => { q.push(cb); return () => { q.length = 0; }; }, step: () => q.shift()?.() }; };
+const stream = () => { const s = { stopped: 0, getTracks: () => [{ stop: () => { s.stopped++; } }] }; return s; };
+const base = (over: object) => { const seen: HandStatus[] = [], src = createHandSource(() => 0); return { seen, src, opts: { video: video(), source: src, moduleUrl: "m", wasmBase: "w", modelUrl: "x", onStatus: (s: HandStatus) => seen.push(s), ...over } }; };
+describe("sense.hand tracker never throws", () => {
+  it("camera refused -> no-camera", async () => { const b = base({ deps: { getStream: async () => { throw new Error("NotAllowedError"); } } }); const t = await startHandTracker(b.opts); expect(t.status()).toBe("no-camera"); expect(b.src.get().present).toBe(0); });
+  it("module missing -> unavailable, camera released", async () => { const s = stream(), b = base({ deps: { getStream: async () => s, loadModule: async () => { throw new Error("404"); } } }); const t = await startHandTracker(b.opts); expect(t.status()).toBe("unavailable"); expect(s.stopped).toBe(1); });
+  it("model missing -> no-model, camera released", async () => {
+    const s = stream(), mod: VisionModule = { FilesetResolver: { forVisionTasks: async () => ({}) }, HandLandmarker: { createFromOptions: async () => { throw new Error("404"); } } };
+    const b = base({ deps: { getStream: async () => s, loadModule: async () => mod } }); const t = await startHandTracker(b.opts); expect(t.status()).toBe("no-model"); expect(s.stopped).toBe(1);
+  });
+  it("runs: landmarks -> node outputs; no hand -> present 0 and values held; stop releases the camera", async () => {
+    const s = stream(), r = runner(); let hand = true;
+    const mod: VisionModule = { FilesetResolver: { forVisionTasks: async () => ({}) }, HandLandmarker: { createFromOptions: async () => ({ detectForVideo: () => ({ landmarks: hand ? [handLm()] : [], worldLandmarks: hand ? [handLm()] : [] }) }) } };
+    const b = base({ deps: { getStream: async () => s, loadModule: async () => mod, schedule: r.schedule, now: () => 0 } }); const t = await startHandTracker(b.opts);
+    const node = createHandNode(b.src), st = {}, run = () => { const outputs: Record<string, Float32Array> = {}; node.evaluate({ params: { smooth: 0 }, state: st, outputs } as never); return outputs; };
+    expect(t.status()).toBe("running"); r.step(); const a = run(); expect(a.present[0]).toBe(1); expect(a.x[0]).toBeCloseTo(0.5, 5); expect(a.openness[0]).toBeGreaterThan(0.3); expect(a.joints.length).toBe(63); expect(a.joints[1]).toBeCloseTo(0.8, 5);
+    hand = false; r.step(); const z = run(); expect(z.present[0]).toBe(0); expect(z.x[0]).toBeCloseTo(0.5, 5); expect(z.joints.length).toBe(0);
+    t.stop(); expect(s.stopped).toBe(1); expect(b.seen).toEqual(["starting", "running", "stopped"]);
+  });
+});
