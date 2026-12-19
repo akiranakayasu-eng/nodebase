@@ -1,5 +1,5 @@
 import type { PanelApi, PanelDef } from "../../core/src";
-import { onPanelResize } from "../../ui/src";
+import { domWidgets } from "./widgets";
 import { attachView2D, attachView3D, type OrbitState, type View2D, type ViewElement } from "@nodebase/ui-model";
 
 // 数千本の見える化（Install／Show）。根元から先端まで 1 本の線で描く。ドラッグで回し、ホイールで拡大。
@@ -89,7 +89,7 @@ export const swarmViewPanel: PanelDef = {
     const ctl = attachView3D(gate(false), { base: () => ({ ...HOME_CAM, target: [...HOME_CAM.target] }), size, onHome: () => draw() });
     attachView2D(gate(true) as never, { get: () => v2, set: (v) => { v2 = v; draw(); }, home: () => ({ ...HOME_2D }), minZoom: 0.3, maxZoom: 8 });
     for (const t of ["pointermove", "pointerup", "wheel"]) cv.addEventListener(t, (() => draw()) as never, { passive: true });
-    const stopResize = onPanelResize(host as unknown as Element, () => draw());
+    const stopResize = domWidgets().onPanelResize(host, () => draw());
     function draw() {
       const r = host.getBoundingClientRect(), w = Math.max(100, Math.floor(r.width)), h = Math.max(100, Math.floor(r.height));
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = `${w}px`; cv.style.height = `${h}px`; }

@@ -2,10 +2,10 @@
 // App-side config: which plugins to embed and which jobs to run. The base and the shell do not know this file.
 import type { Graph, Plugin } from "../../packages/core/src";
 import { stdPlugin } from "../../packages/std/src";
-import { actuatorPlugin, actuatorJobs } from "../../packages/actuator/src";
+import { actuatorPlugin, actuatorJobs, setDomWidgets } from "../../packages/actuator/src";
 import { portColor } from "../../packages/ui/src/theme";
 import { testlabPlugin } from "../../packages/testlab/src";
-import { sensePlugin, sensePanel, bodyPanel, bodyPlugin, bodyFeaturesPlugin, linkPlugin } from "../../packages/ui/src";
+import { domActionButton, domToggleButton, onPanelResize, sensePlugin, sensePanel, bodyPanel, bodyPlugin, bodyFeaturesPlugin, linkPlugin } from "../../packages/ui/src";
 import { registerModes } from "./modes";
 import { showTimelinePlugins, startShowClock } from "./show";
 import { APP_ID } from "./ui-layout";
@@ -20,6 +20,8 @@ const sameColourPlugin: Plugin = {
 };
 // Show inputs: microphone / camera and depth / skeleton nodes, the link nodes that turn them into gains (wired in extend()), and the Inputs / Body panels, which only the Show mode offers (modes.ts `panels`).
 const showInputsPlugin: Plugin = { id: "app.show-inputs", version: "1.0.0", name: "Show inputs", description: "Inputs and Body input panels for the Show mode.", requires: ["sense", "sense-body"], register(host) { host.registerPanel(sensePanel()); host.registerPanel(bodyPanel()); } };
+// The base's DOM buttons and resize helper for the hand-drawn panels (the actuator package does not import the React ui itself).
+setDomWidgets({ domActionButton, domToggleButton, onPanelResize: (el, cb) => onPanelResize(el as Element, cb) } as never);
 export const plugins: Plugin[] = [stdPlugin, actuatorPlugin, testlabPlugin, sensePlugin, bodyPlugin, bodyFeaturesPlugin, linkPlugin, showInputsPlugin, ...showTimelinePlugins, sameColourPlugin];
 startShowClock();
 export const jobIds: string[] = Object.keys(actuatorJobs);

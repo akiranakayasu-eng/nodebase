@@ -1,5 +1,5 @@
 import type { PanelDef } from "../../core/src";
-import { domToggleButton } from "../../ui/src";
+import { domWidgets } from "./widgets";
 import { actuatorFrames, requestZeroFrames } from "./dmx";
 import { VirtualRig } from "./virtualrig";
 // Live: 実機なしで見られる「出力の状態」と E-STOP。出力は actuator.dmx の frames を偽の実機（VirtualRig）に通す。実機には何も送らない。
@@ -20,8 +20,8 @@ export const liveOutputPanel: PanelDef = {
     let estop = ((api.getGraph().nodes.find((n) => n.id === LIVE_DMX_NODE)?.params as Record<string, number> | undefined)?.estop ?? 0) >= 0.5, rig: VirtualRig | null = null, last = 0, pending = false;
     const node = () => api.getGraph().nodes.find((n) => n.id === LIVE_DMX_NODE);
     // The base's toggle button (same look and fixed size as every other toggle); ON = pressed.
-    const btn = domToggleButton({ label: "E-STOP", on: estop, title: "全ユニットを 0 に / zero every unit", testId: "estop", onToggle: () => { estop = !estop; if (estop) requestZeroFrames(); api.send({ type: "setParam", node: LIVE_DMX_NODE, key: "estop", value: estop ? 1 : 0 }); show(); refresh(); } });
-    host.appendChild(btn.el as unknown as El);
+    const btn = domWidgets().domToggleButton({ label: "E-STOP", on: estop, title: "全ユニットを 0 に / zero every unit", testId: "estop", onToggle: () => { estop = !estop; if (estop) requestZeroFrames(); api.send({ type: "setParam", node: LIVE_DMX_NODE, key: "estop", value: estop ? 1 : 0 }); show(); refresh(); } });
+    host.appendChild(btn.el as El);
     const show = () => btn.update({ on: estop });
         const lines = [mk("nb-row"), mk("nb-row"), mk("nb-row"), mk("nb-row")]; lines.forEach((l) => { l.style.fontFamily = "monospace"; l.style.height = "18px"; l.style.whiteSpace = "nowrap"; l.style.overflow = "hidden"; });
     function refresh() {

@@ -1,5 +1,5 @@
 import type { PanelApi, PanelDef } from "../../core/src";
-import { domActionButton } from "../../ui/src";
+import { domWidgets } from "./widgets";
 
 /** Node ids (std.const nodes) that the bench panel drives, and the sma node it reads back. */
 export interface BenchIds { a: string; b: string; c: string; led: string; sma: string }
@@ -61,8 +61,8 @@ export const benchPanel: PanelDef = {
       r.addEventListener("input", () => changeCb(k, Number(r.value))); sliders[k] = r; row.appendChild(r);
     });
     let pulseCb: () => void = () => {}, stopCb: () => void = () => {};
-    const pulse = domActionButton({ label: "曲げて戻す 3s / Bend & release", testId: "bench-pulse", onClick: () => pulseCb() }), stop = domActionButton({ label: "■ 全停止 / Stop", testId: "bench-stop", onClick: () => stopCb() });
-    host.appendChild(pulse.el as unknown as DomEl); host.appendChild(stop.el as unknown as DomEl);
+    const pulse = domWidgets().domActionButton({ label: "曲げて戻す 3s / Bend & release", testId: "bench-pulse", onClick: () => pulseCb() }), stop = domWidgets().domActionButton({ label: "■ 全停止 / Stop", testId: "bench-stop", onClick: () => stopCb() });
+    host.appendChild(pulse.el as DomEl); host.appendChild(stop.el as DomEl);
     const srow = add(doc.createElement("div")); srow.className = "nb-row"; const slab = doc.createElement("span"); slab.className = "nb-label"; slab.textContent = "Out"; srow.appendChild(slab);
     const status = doc.createElement("span"); status.textContent = "—"; srow.appendChild(status);
     const view: BenchView = {
