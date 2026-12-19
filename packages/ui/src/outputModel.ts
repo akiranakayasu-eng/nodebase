@@ -68,3 +68,14 @@ export function createOutputController(o: OutputControllerOptions): OutputContro
     },
   };
 }
+
+/** A plain read-only picture of an output target (for a panel that shows "ON / destination / frames" without knowing the controller). */
+export interface OutputSnapshot { id: string; state: OutputState; enabled: boolean; dryRun: boolean; zeroLatched: boolean; sent: number; failed: number; fps: number; error?: string; values: Record<string, unknown> }
+export function outputSnapshot(t: OutputTarget): OutputSnapshot {
+  return { id: t.id, state: t.state, enabled: t.enabled, dryRun: t.dryRun, zeroLatched: t.zeroLatched, sent: t.stats.sent, failed: t.stats.failed, fps: t.stats.fps, error: t.error, values: { ...t.values } };
+}
+/** Subscribes to every target; `fn` gets the snapshots whenever any changes. Returns the unsubscribe. */
+export function watchOutputs(targets: OutputTarget[], fn: (s: OutputSnapshot[]) => void): () => void {
+  const emit = () => fn(targets.map(outputSnapshot)); const offs = targets.map((t) => t.subscribe(emit)); emit();
+  return () => offs.forEach((o) => o());
+}
