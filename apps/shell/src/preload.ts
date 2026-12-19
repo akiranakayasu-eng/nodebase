@@ -17,3 +17,11 @@ contextBridge.exposeInMainWorld("nodebaseIO", {
     ipcRenderer.on("nb:io-in", h); return () => { ipcRenderer.removeListener("nb:io-in", h); };
   },
 });
+// Window close / quit guard and autosave. The renderer answers "is anything unsaved / live?" and main decides what to ask; autosave is one file in the user-data folder.
+contextBridge.exposeInMainWorld("nodebaseApp", {
+  onQueryClose: (cb: () => { unsaved: boolean; live: boolean }): void => { ipcRenderer.on("nb:query-close", () => { let s = { unsaved: false, live: false }; try { s = cb(); } catch { /* close anyway */ } ipcRenderer.send("nb:close-state", s); }); },
+  autosave: (text: string): Promise<boolean> => ipcRenderer.invoke("nb:autosave", text),
+  readAutosave: (): Promise<{ text: string; at: number } | null> => ipcRenderer.invoke("nb:autosave-read"),
+  clearAutosave: (): Promise<void> => ipcRenderer.invoke("nb:autosave-clear"),
+  askRestore: (at: number): Promise<boolean> => ipcRenderer.invoke("nb:autosave-ask", at),
+});

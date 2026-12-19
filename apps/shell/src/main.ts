@@ -10,7 +10,27 @@ function createWindow() {
   const win = new BrowserWindow({ width: 1280, height: 800, title: "nodebase", backgroundColor: "#0d0f11", webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "preload.cjs") } });
   // Packaged: no reload / developer-tools keys even before the menu is set (Cmd/Ctrl+R, Cmd/Ctrl+Shift+R, F5, Cmd+Alt+I, Ctrl+Shift+I, F12).
   if (app.isPackaged) win.webContents.on("before-input-event", (e, i) => { const k = i.key.toLowerCase(), mod = i.control || i.meta; if (i.type === "keyDown" && ((mod && k === "r") || k === "f5" || k === "f12" || (mod && i.alt && k === "i") || (mod && i.shift && k === "i"))) e.preventDefault(); });
+  // Close guard: ask the window whether anything is unsaved or live before it closes. No answer in 1.5 s means close (a stuck page must never trap the user).
+  let allow = false;
+  win.on("close", (e) => {
+    if (allow || win.webContents.isDestroyed()) return;
+    e.preventDefault();
+    const done = (s: { unsaved?: boolean; live?: boolean }) => { void closeAnswer(win, !!s.unsaved, !!s.live).then((ok) => { if (ok) { allow = true; win.close(); } }); };
+    const timer = setTimeout(() => { ipcMain.removeListener("nb:close-state", h); done({}); }, 1500);
+    const h = (ev: Electron.IpcMainEvent, s: { unsaved?: boolean; live?: boolean }) => { if (ev.sender !== win.webContents) return; clearTimeout(timer); ipcMain.removeListener("nb:close-state", h); done(s ?? {}); };
+    ipcMain.on("nb:close-state", h); win.webContents.send("nb:query-close");
+  });
   void win.loadFile(path.join(__dirname, "renderer", "index.html"));
+}
+/** Decide with the user. Live: the window closes only after the renderer's `pagehide` stop (every adapter's onStop runs, blackout to the destinations the app used). Returns true to close. */
+async function closeAnswer(win: BrowserWindow, unsaved: boolean, live: boolean): Promise<boolean> {
+  if (!unsaved && !live) return true;
+  const mac = process.platform === "darwin";
+  const buttons = live ? [mac ? "Blackout and quit" : "Blackout and close", ...(mac ? ["Hide window (output keeps running)"] : []), "Cancel"] : ["Close without saving", "Cancel"];
+  const r = await dialog.showMessageBox(win, { type: "warning", buttons, defaultId: buttons.length - 1, cancelId: buttons.length - 1, title: "nodebase", message: live ? "Output is live." : "There are unsaved changes.", detail: live ? "Closing sends blackout to the destinations in use, then closes." + (unsaved ? " Unsaved changes will be lost." : "") : "Closing now loses them. (An autosave copy is kept and offered next time.)" });
+  if (r.response === buttons.length - 1) return false;
+  if (live && mac && r.response === 1) { win.hide(); return false; }
+  return true;
 }
 // View menu: zoom and full screen only. Reload and the developer tools (Cmd+R etc.) exist in an unpackaged (development) run only:
 // in a packaged app Cmd+R would rebuild the window with no confirmation and wipe the live state (cue position, manual layers) and stop output (Opus check N2, 12/19).
@@ -34,6 +54,12 @@ ipcMain.on("nb:build", (e, b: { rev?: unknown; core?: unknown; name?: unknown })
   Menu.setApplicationMenu(Menu.buildFromTemplate(tpl));
   BrowserWindow.fromWebContents(e.sender)?.setTitle(typeof b?.name === "string" && b.name ? b.name : `nodebase ${rev}`); // the app's own name when it gave one (the build is in the Window menu)
 });
+// Autosave: one backup copy in the user-data folder. It is offered at the next start, and removed when the work is saved or the user declines.
+const autosavePath = () => path.join(app.getPath("userData"), "autosave.nodebase.json");
+ipcMain.handle("nb:autosave", async (_e, text: string) => { if (typeof text !== "string" || text.length > 64 * 1024 * 1024) return false; await fs.writeFile(autosavePath(), text, "utf8"); return true; });
+ipcMain.handle("nb:autosave-read", async () => { try { const p = autosavePath(); const [text, st] = await Promise.all([fs.readFile(p, "utf8"), fs.stat(p)]); return { text, at: st.mtimeMs }; } catch { return null; } });
+ipcMain.handle("nb:autosave-clear", async () => { try { await fs.unlink(autosavePath()); } catch { /* none */ } });
+ipcMain.handle("nb:autosave-ask", async (e, at: number) => { const w = BrowserWindow.fromWebContents(e.sender); const opt = { type: "question" as const, buttons: ["Restore", "Discard"], defaultId: 0, cancelId: 1, title: "nodebase", message: "Restore the autosaved work?", detail: `Autosaved ${new Date(at).toLocaleString()}.` }; const r = w ? await dialog.showMessageBox(w, opt) : await dialog.showMessageBox(opt); return r.response === 0; });
 ipcMain.on("nb:theme", (_e, theme: string) => { nativeTheme.themeSource = theme === "light" ? "light" : "dark"; });
 ipcMain.handle("nb:save", async (_e, text: string) => {
   const r = await dialog.showSaveDialog({ defaultPath: "graph.nodebase.json", filters });
