@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.60.0 (2026-12-19) — closed choice button: label on the left, ▾ at the right edge when it is wider than its text
+- 日本語: 閉じた選択欄（ChoiceButton）が横に広がったとき、文字が中央寄りになって左が大きく空いていた。文字は左端から、▾ は右端に置く（幅が文字ぎりぎりのときは今までどおり）。基準 CHOICELEFT。ui-core 側の同じ部品（.uw-ctl-choice）も別 PR で直す。
+- English: When a closed choice button (ChoiceButton) was wider than its text, the label drifted toward the middle and left a big gap on the left. The label now starts at the left and ▾ sits at the right edge (unchanged when the button is as wide as its text). Criterion CHOICELEFT. The same part in ui-core (.uw-ctl-choice) is fixed in its own PR.
+
 ## app-kit 0.x — vendored ui-core 0.24.0
 - 日本語: 取り込み済みの ui-core を 0.24.0 に入れ替え（controls.js と ui-web.css だけが差。選択肢の一覧は ✓ を選んだ行だけに出す、左の空き無し）。改変なし・丸ごと入れ替え。
 - English: Replaced the vendored ui-core with 0.24.0 (only controls.js and ui-web.css differ: the choice list shows ✓ only on the chosen row, no empty tick column). Not edited; replaced as a whole.
