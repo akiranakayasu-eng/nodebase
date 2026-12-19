@@ -1,6 +1,6 @@
 // Editing a composition: pure functions from (composition, edit) to a new composition. Scenes (the sequence), markers / stop cues and overlay clips can be changed; the
 // timeline view follows because it is resolved from these. App-neutral: a scene's `ref` is the app's own id. Nothing here reads a clock.
-import type { Clip, Composition, Cue, Segment } from "./types";
+import type { Clip, Composition, Cue, Interp, Segment, Track } from "./types";
 import { isSeqCue, moveSegment, setSegmentDuration, setSegmentHold } from "./sequence";
 
 export type TimelineEdit =
@@ -16,7 +16,15 @@ export type TimelineEdit =
   | { type: "cue"; id: string; t?: number; name?: string; kind?: "marker" | "stop" }
   | { type: "removeCue"; id: string }
   /** Move / resize / rename an overlay clip (lane >= 1). */
-  | { type: "clip"; id: string; start?: number; duration?: number; label?: string };
+  | { type: "clip"; id: string; start?: number; duration?: number; label?: string }
+  /** A track: mute (enabled false), solo, name. */
+  | { type: "track"; id: string; enabled?: boolean; solo?: boolean; name?: string }
+  /** Keyframes of a value track. `index` counts in time order. A key added at a time that already has one replaces it. */
+  | { type: "addKey"; track: string; t: number; v: number; interp?: Interp }
+  | { type: "key"; track: string; index: number; t?: number; v?: number; interp?: Interp }
+  | { type: "removeKey"; track: string; index: number }
+  /** The loop range (in, out) of the composition, or null to clear it. */
+  | { type: "loop"; range: [number, number] | null };
 
 const MIN = 0.001;
 const num = (v: number, lo = 0) => (Number.isFinite(v) ? Math.max(lo, v) : lo);
@@ -48,9 +56,18 @@ export function editComposition(c: Composition, e: TimelineEdit): Composition {
       return { ...c, cues: c.cues.map((q) => (q.id === e.id ? { ...q, ...(e.t !== undefined ? { t: num(e.t) } : {}), ...(e.name !== undefined ? { name: e.name } : {}), ...(e.kind ? { type: e.kind } : {}) } : q)).sort((a, b) => a.t - b.t) };
     }
     case "removeCue": return isSeqCue({ id: e.id } as Cue) ? c : { ...c, cues: c.cues.filter((q) => q.id !== e.id) };
+    case "track": return { ...c, tracks: c.tracks.map((x): Track => (x.id !== e.id ? x : { ...x, ...(e.enabled !== undefined ? { enabled: e.enabled } : {}), ...(e.solo !== undefined ? { solo: e.solo || undefined } : {}), ...(e.name !== undefined ? { name: e.name } : {}) })) };
+    case "addKey": return mapKeys(c, e.track, (k) => [...k.filter((x) => Math.abs(x.t - e.t) > 1e-9), { t: num(e.t), v: e.v, ...(e.interp ? { interp: e.interp } : {}) }]);
+    case "key": return mapKeys(c, e.track, (k) => { const a = [...k].sort((x, y) => x.t - y.t); const o = a[e.index]; if (!o) return k; a[e.index] = { ...o, ...(e.t !== undefined ? { t: num(e.t) } : {}), ...(e.v !== undefined ? { v: e.v } : {}), ...(e.interp ? { interp: e.interp } : {}) }; return a; });
+    case "removeKey": return mapKeys(c, e.track, (k) => { const a = [...k].sort((x, y) => x.t - y.t); if (!a[e.index]) return k; a.splice(e.index, 1); return a; });
+    case "loop": { if (!e.range) return { ...c, loopRange: undefined }; const a = num(Math.min(...e.range)), b = num(Math.max(...e.range)); return b - a < MIN ? c : { ...c, loopRange: [a, b] }; }
     case "clip": {
       if (!c.clips?.some((k) => k.id === e.id && k.lane >= 1)) return c;
       return { ...c, clips: c.clips.map((k): Clip => (k.id !== e.id ? k : { ...k, ...(e.start !== undefined ? { start: num(e.start), anchor: undefined } : {}), ...(e.duration !== undefined ? { duration: num(e.duration, MIN) } : {}), ...(e.label !== undefined ? { label: e.label || undefined } : {}) })) };
     }
   }
+}
+
+function mapKeys(c: Composition, track: string, f: (k: import("./types").Keyframe[]) => import("./types").Keyframe[]): Composition {
+  return { ...c, tracks: c.tracks.map((x): Track => (x.id === track && x.kind === "value" ? { ...x, keys: f(x.keys).sort((a, b) => a.t - b.t) } : x)) };
 }

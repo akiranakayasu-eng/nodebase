@@ -2,8 +2,8 @@
 export type Interp = "linear" | "step";
 export interface Keyframe { t: number; v: number; interp?: Interp }       // value track
 export interface Flag { t: number; name: string; args?: (number | string)[] } // event track
-export interface ValueTrack { id: string; kind: "value"; name: string; enabled: boolean; target: string; keys: Keyframe[] }
-export interface FlagTrack { id: string; kind: "flag"; name: string; enabled: boolean; target: string; flags: Flag[] }
+export interface ValueTrack { id: string; kind: "value"; name: string; enabled: boolean; /** when any track is solo, only solo tracks (that are enabled) are output */ solo?: boolean; target: string; keys: Keyframe[] }
+export interface FlagTrack { id: string; kind: "flag"; name: string; enabled: boolean; solo?: boolean; target: string; flags: Flag[] }
 export type Track = ValueTrack | FlagTrack;
 export type Repeat = { mode: "once" } | { mode: "loop"; count: number } | { mode: "infinite" };
 /** marker = reference point (may start a loop). stop = pause playback on arrival. */

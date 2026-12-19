@@ -3,6 +3,8 @@ import { materialize } from "./sequence";
 import { editComposition, type TimelineEdit } from "./edit";
 
 const EPS = 1e-9;
+/** Is this track output? Enabled, and when some track is solo, only the solo ones. */
+export const trackActive = (tracks: { enabled: boolean; solo?: boolean }[], tr: { enabled: boolean; solo?: boolean }) => tr.enabled && (!tracks.some((x) => x.solo) || !!tr.solo);
 export function sampleValue(tr: ValueTrack, t: number): number | undefined {
   const k = tr.keys; if (!k.length) return undefined;
   if (t <= k[0].t) return k[0].v;
@@ -65,7 +67,7 @@ export class Player {
   /** Output values of every enabled track at the composition's current time (used after jumps and scrubbing). */
   sampleAll(id: string): OutEvent[] {
     const c = this.comp(id), t = this.cs(id).time, out: OutEvent[] = [];
-    for (const tr of c.tracks) if (tr.kind === "value" && tr.enabled) { const v = sampleValue(tr, t); if (v !== undefined) out.push({ type: "value", comp: id, track: tr.id, target: tr.target, value: v }); }
+    for (const tr of c.tracks) if (tr.kind === "value" && trackActive(c.tracks, tr)) { const v = sampleValue(tr, t); if (v !== undefined) out.push({ type: "value", comp: id, track: tr.id, target: tr.target, value: v }); }
     return out;
   }
 
@@ -78,12 +80,12 @@ export class Player {
 
   private emitRange(c: Composition, from: number, to: number, out: OutEvent[], inclusiveFrom: boolean) {
     for (const tr of c.tracks) {
-      if (!tr.enabled || tr.kind !== "flag") continue;
+      if (!trackActive(c.tracks, tr) || tr.kind !== "flag") continue;
       for (const f of (tr as FlagTrack).flags) if ((inclusiveFrom ? f.t >= from - EPS : f.t > from + EPS) && f.t <= to + EPS) out.push({ type: "flag", comp: c.id, track: tr.id, target: tr.target, name: f.name, args: f.args ?? [] });
     }
   }
   private emitValues(c: Composition, t: number, out: OutEvent[]) {
-    for (const tr of c.tracks) if (tr.kind === "value" && tr.enabled) { const v = sampleValue(tr, t); if (v !== undefined) out.push({ type: "value", comp: c.id, track: tr.id, target: tr.target, value: v }); }
+    for (const tr of c.tracks) if (tr.kind === "value" && trackActive(c.tracks, tr)) { const v = sampleValue(tr, t); if (v !== undefined) out.push({ type: "value", comp: c.id, track: tr.id, target: tr.target, value: v }); }
   }
   private advanceComp(c: Composition, s: CompState, dt: number, out: OutEvent[]) {
     let left = dt, guard = 0, fresh = true; // fresh: first step after (re)start, so flags exactly at the start time fire
