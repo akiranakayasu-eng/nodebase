@@ -6,6 +6,10 @@ import { readFileSync, existsSync } from "node:fs";
 
 const filters = [{ name: "nodebase", extensions: ["nodebase.json", "json"] }];
 
+// SIGTERM / SIGINT (a script or the OS stopping the app) quit without any confirmation dialog: the windows close normally, so the page's `pagehide` stop still runs
+// (every output adapter's onStop, blackout), but nothing waits for a person. Without this a stale instance could not be stopped from outside.
+let forceQuit = false;
+for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => { forceQuit = true; app.quit(); setTimeout(() => app.exit(0), 3000).unref(); });
 function createWindow() {
   const win = new BrowserWindow({ width: 1280, height: 800, title: "nodebase", backgroundColor: "#0d0f11", webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "preload.cjs") } });
   // Packaged: no reload / developer-tools keys even before the menu is set (Cmd/Ctrl+R, Cmd/Ctrl+Shift+R, F5, Cmd+Alt+I, Ctrl+Shift+I, F12).
@@ -13,7 +17,7 @@ function createWindow() {
   // Close guard: ask the window whether anything is unsaved or live before it closes. No answer in 1.5 s means close (a stuck page must never trap the user).
   let allow = false;
   win.on("close", (e) => {
-    if (allow || win.webContents.isDestroyed()) return;
+    if (allow || forceQuit || win.webContents.isDestroyed()) return;
     e.preventDefault();
     const done = (s: { unsaved?: boolean; live?: boolean }) => { void closeAnswer(win, !!s.unsaved, !!s.live).then((ok) => { if (ok) { allow = true; win.close(); } }); };
     const timer = setTimeout(() => { ipcMain.removeListener("nb:close-state", h); done({}); }, 1500);

@@ -102,7 +102,7 @@ export function createStagePanel(o: StagePanelOptions = {}): PanelDef {
       let handle = 0; let dead = false; let last: StageScene | null = null; let cam: import("./stage").Camera | null = null;  let warned = false; let fit: { key: string; cam: import("./stage").Camera } | null = null;
       if (o.onSelect) {
         const cv = canvas as unknown as { addEventListener?(t: string, f: (e: { clientX: number; clientY: number }) => void): void; getBoundingClientRect?(): { left: number; top: number; width: number; height: number } };
-        cv.addEventListener?.("click", (e) => { if (ctl?.consumeMoved()) return; if (!last || !cam || !cv.getBoundingClientRect) return; const r = cv.getBoundingClientRect(); const k = r.width ? canvas.width / r.width : 1; const hit = pickLight(last, cam, (e.clientX - r.left) * k, (e.clientY - r.top) * k); if (hit === null && !o.clearOnEmptyClick) return; o.onSelect!(hit, api); });
+        cv.addEventListener?.("click", (e) => { if (ctl?.consumeMoved()) return; if (!last || !cam || !cv.getBoundingClientRect) return; const r = cv.getBoundingClientRect(); const k = r.width ? (cam.width ?? canvas.width) / r.width : 1; const hit = pickLight(last, cam, (e.clientX - r.left) * k, (e.clientY - r.top) * k); if (hit === null && !o.clearOnEmptyClick) return; o.onSelect!(hit, api); });
         // Esc clears the selection (the canvas takes focus on click); an empty-floor click only clears when `clearOnEmptyClick` is set.
         (canvas as unknown as { setAttribute(k: string, v: string): void }).setAttribute("tabindex", "0"); (canvas as unknown as { addEventListener?(t: string, f: (e: { key: string }) => void): void }).addEventListener?.("keydown", (e) => { if (e.key === "Escape") o.onSelect!(null, api); });
         canvas.style.cursor = "pointer";
@@ -115,9 +115,12 @@ export function createStagePanel(o: StagePanelOptions = {}): PanelDef {
         if (dead) return;
         try {
         const w = Math.max(240, Math.floor(host.clientWidth ?? 320)), h = Math.max(200, Math.floor(host.clientHeight ?? 240));
-          if (canvas.width !== w) canvas.width = w; if (canvas.height !== h) canvas.height = h;
+          // Sharp on a Retina screen: the canvas has devicePixelRatio times the pixels; drawing stays in CSS pixels (the context is scaled).
+          const dpr = Math.min(3, Math.max(1, (globalThis as { devicePixelRatio?: number }).devicePixelRatio ?? 1)), pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+          if (canvas.width !== pw) canvas.width = pw; if (canvas.height !== ph) canvas.height = ph;
           const ctx = canvas.getContext("2d");
           if (ctx) {
+            (ctx as unknown as { setTransform?(a: number, b: number, c: number, d: number, e: number, f: number): void }).setTransform?.(dpr, 0, 0, dpr, 0, 0);
             const base = o.scene ? o.scene(api) : sceneFromGraph(api); const looks = o.looks ? o.looks(api) : looksFromGraph(api);
             const scene = o.selected ? { ...base, selected: o.selected(api) ?? null } : base; last = scene;
             // The framing is worked out when the view is chosen, the fixtures come or go, or the picture is resized: not every frame, so a moving head never makes the picture zoom by itself.
