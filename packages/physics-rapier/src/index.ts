@@ -23,8 +23,9 @@ const init = () => (ready ??= RAPIER.init());
 
 class RapierWorld implements PhysicsWorld {
   private world: RAPIER.World; private bodies = new Map<string, RAPIER.RigidBody>(); private colliders = new Map<string, RAPIER.Collider>(); private colRot = new Map<string, Q>();
-  private joints = new Map<string, { j: RAPIER.RevoluteImpulseJoint; parent: string; child: string; axis: V3; goal: number }>(); private ground: RAPIER.Collider; private lastDt = 1 / 120;
+  private joints = new Map<string, { j: RAPIER.RevoluteImpulseJoint; parent: string; child: string; axis: V3; goal: number; inertia: number }>(); private ground: RAPIER.Collider; private lastDt = 1 / 120; private substeps: number;
   constructor(private desc: PhysicsBodyDesc, opt: WorldOptions = {}) {
+    this.substeps = Math.max(1, Math.round(opt.substeps ?? 4));
     const g = opt.gravity ?? [0, -9.81, 0]; this.world = new RAPIER.World({ x: g[0], y: g[1], z: g[2] });
     const gy = opt.groundY ?? desc.groundY ?? 0, gf = opt.groundFriction ?? 0.8;
     this.ground = this.world.createCollider(RAPIER.ColliderDesc.cuboid(500, 0.5, 500).setTranslation(0, gy - 0.5, 0).setFriction(gf).setCollisionGroups(GROUND_GROUPS));
@@ -49,19 +50,26 @@ class RapierWorld implements PhysicsWorld {
       const data = RAPIER.JointData.revolute({ x: a[0], y: a[1], z: a[2] }, { x: a[0] - r[0], y: a[1] - r[1], z: a[2] - r[2] }, { x: jd.axis[0], y: jd.axis[1], z: jd.axis[2] });
       const j = this.world.createImpulseJoint(data, this.bodies.get(child.parent)!, this.bodies.get(child.id)!, true) as RAPIER.RevoluteImpulseJoint;
       j.setLimits(jd.min, jd.max);
-      this.joints.set(jd.id, { j, parent: child.parent, child: child.id, axis: jd.axis, goal: 0 });
+      this.joints.set(jd.id, { j, parent: child.parent, child: child.id, axis: jd.axis, goal: 0, inertia: this.inertiaAbout(child, jd.anchor) });
     }
   }
   step(dt: number, targets: Record<string, number>): void {
-    this.lastDt = dt; this.world.timestep = dt;
-    for (const jd of this.desc.joints) { const J = this.joints.get(jd.id)!; const t = Math.min(jd.max, Math.max(jd.min, targets[jd.id] ?? 0)); J.goal = driveStep(J.goal, t, dt, jd.drive); this.drive(jd.id, jd.drive, dt); }
-    this.world.step();
+    const n = this.substeps, h = dt / n; this.lastDt = h; this.world.timestep = h;
+    for (const jd of this.desc.joints) { const J = this.joints.get(jd.id)!; const t = Math.min(jd.max, Math.max(jd.min, targets[jd.id] ?? 0)); J.goal = driveStep(J.goal, t, dt, jd.drive); }
+    // Several small steps per call, and a drive torque that is semi-implicit (see `drive`): a stiff joint on a light part stays stable instead of blowing up.
+    for (let k = 0; k < n; k++) { for (const jd of this.desc.joints) this.drive(jd.id, jd.drive, h); this.world.step(); }
+  }
+  /** The part's inertia about the joint anchor (the largest principal moment plus m r²), used to make the drive torque semi-implicit. */
+  private inertiaAbout(part: PhysicsPart, anchor: V3): number {
+    const b = this.bodies.get(part.id)!, pi = b.principalInertia(), r = Math.hypot(part.rest.pos[0] - anchor[0], part.rest.pos[1] - anchor[1], part.rest.pos[2] - anchor[2]);
+    return Math.max(1e-9, Math.max(pi.x, pi.y, pi.z) + b.mass() * r * r);
   }
   /** The joint's motor: a spring-damper torque toward the lagged goal (driveTorque), applied as an equal and opposite pair about the joint axis. (Applied by the adapter, not by Rapier's motor, so stiffness N·m/rad, damping N·m·s/rad and maxTorque N·m keep their meaning.) */
   private drive(id: string, d: JointDrive, dt: number): void {
     const J = this.joints.get(id)!, p = this.bodies.get(J.parent)!, c = this.bodies.get(J.child)!, qp = p.rotation(), ax = qrot([qp.x, qp.y, qp.z, qp.w], J.axis);
     const wp = p.angvel(), wc = c.angvel(), speed = ax[0] * (wc.x - wp.x) + ax[1] * (wc.y - wp.y) + ax[2] * (wc.z - wp.z);
-    const tq = driveTorque(this.angle(id), J.goal, speed, d), k = tq * dt;
+    // Semi-implicit: the spring-damper torque is divided by 1 + h·D/I + h²·K/I, so a large stiffness cannot overshoot within one sub-step (it tends to the exact fixed point instead of exploding); then the torque limit.
+    const raw = d.stiffness * (J.goal - this.angle(id)) - d.damping * speed, tq = Math.max(-d.maxTorque, Math.min(d.maxTorque, raw / (1 + (dt * d.damping + dt * dt * d.stiffness) / J.inertia))), k = tq * dt;
     c.applyTorqueImpulse({ x: ax[0] * k, y: ax[1] * k, z: ax[2] * k }, true); p.applyTorqueImpulse({ x: -ax[0] * k, y: -ax[1] * k, z: -ax[2] * k }, true);
   }
   private angle(id: string): number { const J = this.joints.get(id)!; const q1 = this.bodies.get(J.parent)!.rotation(), q2 = this.bodies.get(J.child)!.rotation(); const rel = qmul(qinv([q1.x, q1.y, q1.z, q1.w]), [q2.x, q2.y, q2.z, q2.w]); const s = rel[0] * J.axis[0] + rel[1] * J.axis[1] + rel[2] * J.axis[2]; return 2 * Math.atan2(s, rel[3]); }
