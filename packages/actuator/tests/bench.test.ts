@@ -5,7 +5,7 @@ import { BenchController, defaultBenchIds, type BenchView } from "../src";
 const fake = (out: Record<string, Float32Array | undefined> = {}) => {
   const sent: EngineMessage[] = [];
   const api: PanelApi = { getGraph: () => { throw new Error("unused"); }, getOutput: (_n, p) => out[p], send: (m) => { sent.push(m); }, on: (_f: (e: HostEvent) => void) => () => {} };
-  const vals: Record<string, number> = {}; let status = ""; const cb: { change?: (k: "a" | "b" | "c" | "led", v: number) => void; pulse?: () => void; stop?: () => void } = {};
+  const vals: Record<string, number> = {}; let status = ""; const cb: { change?: (k: "a" | "b" | "c" | "d" | "led", v: number) => void; pulse?: () => void; stop?: () => void } = {};
   const view: BenchView = { setValue: (k, v) => { vals[k] = v; }, setStatus: (t) => { status = t; }, onChange: (f) => { cb.change = f; }, onPulse: (f) => { cb.pulse = f; }, onStop: (f) => { cb.stop = f; } };
   return { api, sent, vals, view, cb, status: () => status };
 };
@@ -17,6 +17,11 @@ describe("BenchController", () => {
     expect(f.sent).toEqual([{ type: "setParam", node: defaultBenchIds.b, key: "value", value: 1 }]);
     expect(f.vals.b).toBe(1);
   });
+  it("only one wire is on at a time (the firmware drives one)", () => {
+    const f = fake(); new BenchController(f.api, f.view);
+    f.cb.change!("a", 1); f.cb.change!("c", 0.5);
+    expect(f.vals.a).toBe(0); expect(f.vals.c).toBe(0.5);
+  });
   it("pulse bends A, then releases after 3 s", () => {
     const f = fake(); const q: { ms: number; fn: () => void }[] = [];
     new BenchController(f.api, f.view, defaultBenchIds, (ms, fn) => { q.push({ ms, fn }); });
@@ -27,7 +32,7 @@ describe("BenchController", () => {
   it("stop zeroes the wires and sends stopAll", () => {
     const f = fake(); new BenchController(f.api, f.view);
     f.cb.stop!();
-    expect(f.sent.filter((m) => m.type === "setParam").length).toBe(3);
+    expect(f.sent.filter((m) => m.type === "setParam").length).toBe(4);
     expect(f.sent[f.sent.length - 1]).toEqual({ type: "stopAll" });
   });
   it("refresh shows the sma state and the protection lock", () => {
