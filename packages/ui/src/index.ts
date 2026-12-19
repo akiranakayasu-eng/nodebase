@@ -48,3 +48,5 @@ export * from "./DemoOverlay";
 export * from "./AppDemo";
 export { LiveBar, type LiveBarProps, type LiveState } from "./LiveBar";
 export { registerLiveShortcuts, type LiveShortcutOptions, type KeyEvent } from "./liveShortcuts";
+
+export { registerLiveCheck, isLive, type CloseState } from "./closeGuard";

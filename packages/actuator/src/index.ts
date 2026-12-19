@@ -22,3 +22,4 @@ export * from "./unitdesign";
 export * from "./mechanism";
 export * from "./virtualrig";
 export * from "./livepanel";
+export { setDomWidgets, type DomWidgets } from "./widgets";

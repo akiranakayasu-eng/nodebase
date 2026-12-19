@@ -3,6 +3,7 @@ import { tr, useLang } from "./i18n";
 import { ChoiceButton, StatusButton, FieldRow, TextField, MonoValue } from "./Controls";
 import { SubTabs } from "./SubTabs";
 import { reactPanel } from "./reactPanel";
+import { registerLiveCheck } from "./closeGuard";
 import type { OutputTarget, OutputField, OutputOption, OutputState } from "./outputModel";
 
 /**
@@ -78,5 +79,6 @@ export function OutputView({ targets }: { targets: OutputTarget[] }) {
 
 /** The registered panel (one kind only). The app passes its targets: `plugin.register(host) { host.registerPanel(makeOutputPanel(targets)); }` */
 export function makeOutputPanel(targets: OutputTarget[]) {
+  registerLiveCheck(() => targets.some((t) => t.enabled && !t.dryRun)); // quitting while this is live asks first
   return reactPanel({ id: "nodebase.output", title: "Output", icon: "⇥", minSize: { w: 240, h: 200 } }, () => <OutputView targets={targets} />);
 }

@@ -1,4 +1,5 @@
 import type { PanelDef } from "../../core/src";
+import { domWidgets } from "./widgets";
 import { actuatorFrames, requestZeroFrames } from "./dmx";
 import { VirtualRig } from "./virtualrig";
 // Live: 実機なしで見られる「出力の状態」と E-STOP。出力は actuator.dmx の frames を偽の実機（VirtualRig）に通す。実機には何も送らない。
@@ -16,12 +17,13 @@ export const liveOutputPanel: PanelDef = {
   mount(container, api) {
     const host = container as unknown as Host, doc = host.ownerDocument;
     const mk = (cls: string) => { const e = doc.createElement("div"); e.className = cls; host.appendChild(e); return e; };
-    const btn = doc.createElement("button"); btn.style.width = "200px"; btn.style.height = "32px"; btn.style.whiteSpace = "nowrap"; btn.style.color = "#fff"; host.appendChild(btn);
-    const lines = [mk("nb-row"), mk("nb-row"), mk("nb-row"), mk("nb-row")]; lines.forEach((l) => { l.style.fontFamily = "monospace"; l.style.height = "18px"; l.style.whiteSpace = "nowrap"; l.style.overflow = "hidden"; });
     let estop = ((api.getGraph().nodes.find((n) => n.id === LIVE_DMX_NODE)?.params as Record<string, number> | undefined)?.estop ?? 0) >= 0.5, rig: VirtualRig | null = null, last = 0, pending = false;
     const node = () => api.getGraph().nodes.find((n) => n.id === LIVE_DMX_NODE);
-    const show = () => { btn.textContent = estop ? "■ E-STOP ON（押すと解除）" : "E-STOP"; btn.style.background = estop ? "#c0392b" : "#555"; };
-    btn.addEventListener("click", () => { estop = !estop; if (estop) requestZeroFrames(); api.send({ type: "setParam", node: LIVE_DMX_NODE, key: "estop", value: estop ? 1 : 0 }); show(); refresh(); });
+    // The base's toggle button (same look and fixed size as every other toggle); ON = pressed.
+    const btn = domWidgets().domToggleButton({ label: "E-STOP", on: estop, title: "全ユニットを 0 に / zero every unit", testId: "estop", onToggle: () => { estop = !estop; if (estop) requestZeroFrames(); api.send({ type: "setParam", node: LIVE_DMX_NODE, key: "estop", value: estop ? 1 : 0 }); show(); refresh(); } });
+    host.appendChild(btn.el as El);
+    const show = () => btn.update({ on: estop });
+        const lines = [mk("nb-row"), mk("nb-row"), mk("nb-row"), mk("nb-row")]; lines.forEach((l) => { l.style.fontFamily = "monospace"; l.style.height = "18px"; l.style.whiteSpace = "nowrap"; l.style.overflow = "hidden"; });
     function refresh() {
       const n = node();
       if (!n) { lines[0].textContent = `— ${LIVE_DMX_NODE} なし / missing`; return; }
@@ -36,8 +38,8 @@ export const liveOutputPanel: PanelDef = {
       lines[2].textContent = `偽の実機 virtual rig: 通電${rig.energised}  違反 violations ${v}`;
       lines[3].textContent = estop ? "E-STOP 中 / E-STOP is ON" : v ? `${rig.violations[v - 1].kind} (unit ${rig.violations[v - 1].unit})` : "OK";
     }
-    show(); refresh();
+    refresh();
     const off = api.on((e) => { if (e.type === "tick") { refresh(); return; } if (e.type === "graphChanged" && !pending) { pending = true; (globalThis as unknown as { requestAnimationFrame(f: () => void): void }).requestAnimationFrame(() => { pending = false; refresh(); }); } }, { tick: true });
-    return () => off();
+    return () => { off(); btn.dispose(); };
   },
 };
