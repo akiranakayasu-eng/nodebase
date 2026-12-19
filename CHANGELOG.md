@@ -3,6 +3,9 @@
 ## photometry 0.1.0 (2026-12-19) — new package (photometry core, stage 1)
 - 日本語: 新パッケージ `@nodebase/photometry`（純粋な関数、描画から独立）。(1) 配光: BeamAngle（50%）と FieldAngle（10%）から角度ごとの強さ（Spot は急、Wash/PC/Fresnel は緩）、IES の読み込みと表の配光。(2) 光束・1 m の照度から中心光度、距離の 2 乗と入射角で照度。(3) 調光カーブ（線形・2 乗・測定表）。(4) 色: エミッタの CIE 色点の混色→XYZ→sRGB／Display P3、CCT→色点。(5) 露出（EV100、18% 基準）とトーンマップ（ACES 近似・filmic。AgX は後続）。試験 13 件（ARRI L7-C Plus の 12°／45° の lx@1m を 1・3・5 m とビーム端で ±10% 再現）。仮定: 光束→光度は配光の立体角で割る。メーカーの光束がズームごとに変わるため、光束経路の照合には灯体ごとの測定が要る（1 m の照度経路は照合済み）。
 - English: New package `@nodebase/photometry` (pure functions, independent of rendering). (1) Beam distribution from BeamAngle (50%) and FieldAngle (10%) (spot steep, wash/PC/fresnel soft), IES reader and table distributions. (2) Candela from flux or lux at 1 m; illuminance with inverse square and incidence. (3) Dimmer curves (linear, square, measured table). (4) Colour: emitter CIE mix to XYZ to sRGB/Display P3, CCT to xy. (5) Exposure (EV100, 18% calibration) and tone maps (ACES fit, filmic; AgX later). 13 tests, including the ARRI L7-C Plus 12°/45° lux at 1 m reproduced within ±10% at 1, 3, 5 m and at the beam edge. Assumption: flux to candela divides by the distribution's solid angle; manufacturer flux varies with zoom, so the flux route needs per-fixture measurements (the lux-at-1 m route is verified).
+## preflight 0.1.0 (2026-12-19) — new package (dry-run pre-flight check)
+- 日本語: 新パッケージ `@nodebase/preflight`。動きを実機へ送る前にドライランで通し再生し、関節の限界・速度、部品どうしのぶつかり（粗い形）、接地、傾きを検査して通過／不通過を返す（Akira さん決定 12/19: 粗い形から）。アプリ名なし、検査はプラグイン。試験 6 件。
+- English: New package `@nodebase/preflight`. Replays a motion as a dry run before it is sent to a device and checks joint limit/speed, part-to-part collision (coarse shapes), ground contact and tilt, returning pass/fail. App-neutral; checks are plugins. 6 tests.
 - 移行 / Migration: 不要（加算）/ none.
 
 ## tools (2026-12-19) — demo-record

@@ -1,5 +1,7 @@
 export interface SmaState { x: number; onTime: number; lockTime: number }
 export interface SmaParams { tauOn: number; tauOff: number; tOnMax: number; tCool: number; threshold: number }
+/** The firmware has NO on-time protection (read 12/19), so a unit model does not lock. The sender (SendGuard) is the only limiter. */
+export const NO_PROTECTION = 1e9;
 export const defaultSmaParams: SmaParams = { tauOn: 1.0, tauOff: 1.0, tOnMax: 3.0, tCool: 3.0, threshold: 0.08 };
 export const newSmaState = (): SmaState => ({ x: 0, onTime: 0, lockTime: 0 });
 
