@@ -32,3 +32,22 @@ describe("Player.edit", () => {
     p.goto(9); p.edit("c", { type: "segment", id: "b", duration: 1 }); expect(p.project).toBe(project); expect(project.compositions[0].sequence![1].duration).toBe(1); expect(p.state.comps.c.time).toBe(5);
   });
 });
+
+describe("tracks, keyframes, loop range", () => {
+  const withTracks = (): Composition => ({ id: "c", name: "C", duration: 10, fps: 30, cues: [], tracks: [{ id: "v", kind: "value", name: "V", enabled: true, target: "x", keys: [{ t: 0, v: 0 }, { t: 10, v: 10 }] }, { id: "w", kind: "value", name: "W", enabled: true, target: "y", keys: [{ t: 0, v: 5 }] }] });
+  it("mute and solo decide which tracks are output", () => {
+    const project: Project = { schemaVersion: 1, compositions: [withTracks()], queue: { enabled: false, loop: false } }; const p = new Player(project);
+    const tracks = () => p.advance(0.5).filter((e) => e.type === "value").map((e) => (e as { track: string }).track).sort().join(",");
+    p.play("c"); expect(tracks()).toBe("v,w"); p.edit("c", { type: "track", id: "w", enabled: false }); expect(tracks()).toBe("v");
+    p.edit("c", { type: "track", id: "w", enabled: true }); p.edit("c", { type: "track", id: "w", solo: true }); expect(tracks()).toBe("w"); p.edit("c", { type: "track", id: "w", solo: false }); expect(tracks()).toBe("v,w");
+  });
+  it("keyframes: add (replaces same time), change by index (kept sorted), remove", () => {
+    let c = editComposition(withTracks(), { type: "addKey", track: "v", t: 5, v: 2, interp: "step" }); expect(c.tracks[0].kind === "value" && c.tracks[0].keys.map((k) => k.t)).toEqual([0, 5, 10]);
+    c = editComposition(c, { type: "addKey", track: "v", t: 5, v: 3 }); expect(c.tracks[0].kind === "value" && c.tracks[0].keys.find((k) => k.t === 5)!.v).toBe(3);
+    c = editComposition(c, { type: "key", track: "v", index: 1, t: 12, v: 1 }); expect(c.tracks[0].kind === "value" && c.tracks[0].keys.map((k) => k.t)).toEqual([0, 10, 12]);
+    c = editComposition(c, { type: "removeKey", track: "v", index: 0 }); expect(c.tracks[0].kind === "value" && c.tracks[0].keys.length).toBe(2);
+  });
+  it("loop range set, normalised, cleared; an empty range is refused", () => {
+    let c = editComposition(withTracks(), { type: "loop", range: [6, 2] }); expect(c.loopRange).toEqual([2, 6]); expect(editComposition(c, { type: "loop", range: [3, 3] })).toBe(c); expect(editComposition(c, { type: "loop", range: null }).loopRange).toBeUndefined();
+  });
+});
