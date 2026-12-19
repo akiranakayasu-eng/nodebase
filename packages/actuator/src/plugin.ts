@@ -16,6 +16,7 @@ import { unitDesignPanel } from "./unitdesign";
 import { defaultPlatform, solvePlatform } from "./mechanism";
 import { mlpForward, paramCount } from "./mlp";
 import { SendGuard } from "./virtualrig";
+import { liveOutputPanel } from "./livepanel";
 
 const asBundle = (v: unknown): Float32Array => (v instanceof Float32Array ? v : Float32Array.of((v as number) ?? 0));
 const bun = (name: string, def?: unknown) => ({ name, type: "bundle" as const, default: def });
@@ -298,5 +299,5 @@ export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
   name: "Soft actuator", description: "Actuator nodes, drivers and the bench / training panels.", requires: ["std"],
-  register(host: PluginHost) { [sma, joint, joint4, platformNode, swarmNode, wave4, motionNode, trackNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(unitDesignPanel); },
+  register(host: PluginHost) { [sma, joint, joint4, platformNode, swarmNode, wave4, motionNode, trackNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(unitDesignPanel); host.registerPanel(liveOutputPanel); },
 };
