@@ -18,15 +18,20 @@ const clamp = (f: DesignField, v: number) => Math.max(f.min, Math.min(f.max, f.s
 /** DOM-free logic (testable): reads the target node's params and sets one field. */
 export class UnitDesignController {
   constructor(private api: PanelApi, private nodeType = "actuator.swarm") {}
-  nodeId(): string | null { return this.api.getGraph().nodes.find((n) => n.type === this.nodeType)?.id ?? null; }
+  /** The design target: the single unit (node "unit") when present, else the first node of the type. */
+  nodeId(): string | null { const ns = this.api.getGraph().nodes; return (ns.find((n) => n.id === "unit" && n.type === this.nodeType) ?? ns.find((n) => n.type === this.nodeType))?.id ?? null; }
   values(): Record<string, number> {
-    const n = this.api.getGraph().nodes.find((x) => x.type === this.nodeType), out: Record<string, number> = {};
+    const n = this.api.getGraph().nodes.find((x) => x.id === this.nodeId()), out: Record<string, number> = {};
     for (const f of designFields) out[f.key] = Number((n?.params as Record<string, unknown> | undefined)?.[f.key] ?? (f.key === "segLenMm" ? 110 : f.key === "diaMm" ? 5 : f.key === "wireCount" ? 4 : (defaultUnitDef as unknown as Record<string, number>)[f.key] ?? 1));
     return out;
   }
   set(key: string, value: number): boolean {
     const f = designFields.find((x) => x.key === key), id = this.nodeId(); if (!f || !id || !Number.isFinite(value)) return false;
-    this.api.send({ type: "setParam", node: id, key, value: clamp(f, value) }); return true;
+    const v = clamp(f, value);
+    this.api.send({ type: "setParam", node: id, key, value: v });
+    // The physical unit definition (length, diameter, wires, bend) is shared: the other nodes of this type (the thousands) follow. The segment count stays per node.
+    if (key !== "segments") for (const n of this.api.getGraph().nodes) if (n.type === this.nodeType && n.id !== id) this.api.send({ type: "setParam", node: n.id, key, value: v });
+    return true;
   }
   /** The shape for the preview: a unit def from the values, and the centre line when a given wire of the first segment is driven. */
   preview(drive = 1): { def: UnitDef; line: [number, number, number][] } {
