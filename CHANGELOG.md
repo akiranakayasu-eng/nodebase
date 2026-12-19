@@ -1,5 +1,8 @@
 # Changelog
 
+## shell (2026-12-19) — the shell hands the app's `readOnly` and `headerOptions` to the base App
+- 日本語: シェルは、アプリの `makeHost()` が返す `readOnly()`（接続中などで編集を拒否）と `headerOptions()`（ヘッダーの項目の hide、Stop all の名前・見た目 `stop:{ja,en,title,variant}`）を基盤の `App` にそのまま渡す。これでアプリ側から使える（#162 の口を実際に通す）。どちらも返さなければ従来どおり。ノード id 単位の許可はまだ無い（全体 2 択）。
+- English: the shell passes the `readOnly()` (refuse edits, e.g. while connected) and `headerOptions()` (hide header items, Stop all's name and look `stop:{ja,en,title,variant}`) returned by the app's `makeHost()` straight to the base `App`, so apps can use the #162 hooks. Apps that return neither behave as before. A per-node-id allow-list does not exist yet (all or nothing).
 ## shell / lighting 0.x (2026-12-19) — quit by signal, stage labels, Retina
 - 日本語: (1) シェル: SIGTERM / SIGINT は確認ダイアログなしで終了する（窓は普通に閉じるので `pagehide` の停止＝各出力の `onStop`・暗転は走る。3 秒で応答がなければ強制終了）。外から古い版を止められる。(2) Stage 3D: 近い灯体のラベルが重ならないよう、あとのラベルを下へずらす（番号だけにしたいときは従来どおり `labels:"number"`）。(3) Stage 3D の canvas が devicePixelRatio（最大 3）に合わせた画素数になり、Retina でぼやけない（描画は CSS ピクセルのまま、クリック判定も同じ）。
 - English: (1) Shell: SIGTERM / SIGINT quit with no confirmation dialog (windows close normally, so the page's `pagehide` stop, every output's `onStop` and blackout, still runs; forced exit after 3 s), so a stale instance can be stopped from outside. (2) Stage 3D: labels of nearby fixtures no longer cover each other (a later label moves down; `labels:"number"` still works). (3) The Stage 3D canvas has devicePixelRatio (max 3) times the pixels, sharp on Retina (drawing stays in CSS pixels, click picking too).
