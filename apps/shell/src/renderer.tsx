@@ -16,8 +16,6 @@ import { ColorPicker } from "../../../packages/ui/src/ColorPicker";
 import { WorkspaceBar, registerWorkspaces, StatusButton as SB } from "../../../packages/ui/src";
 import { TopBar, installAppDemo, type AppDemoConfig, DemoOverlay, createDomDemoHost, timelinePanel, cueListPanel, CueStatus, assistantPanel, SliderNumber, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
 // The shell is app-neutral: the app it embeds is chosen by package.json "nodebaseApp" (aliased to "@app" in vite.config.ts).
-import { swarmViewPanel } from "../../../packages/actuator/src/swarmview";
-import { createStagePanel } from "../../../packages/lighting/src/stagePanel";
 import * as app from "@app";
 
 // Component demo for the UI criteria (SubTabs): a box whose width the test sets, with a neighbour underneath to check that nothing moves.
@@ -99,8 +97,8 @@ if (location.hash.startsWith("#hdr-keep=")) {
   document.getElementById("root")!.innerHTML = '<div class="nb-app" id="wrap" style="position:relative;width:900px;height:700px;background:var(--nb-bg)"><div id="va-swarm" data-testid="va-swarm" style="position:absolute;left:0;top:0;width:420px;height:300px;overflow:hidden"></div><div id="va-stage" data-testid="va-stage" style="position:absolute;left:440px;top:0;width:420px;height:300px;overflow:hidden"></div></div>';
   const wrap = document.getElementById("wrap")!; Object.entries(tstyle).forEach(([k, v]) => wrap.style.setProperty(k, v));
   const stubApi = { getGraph: () => ({ nodes: [], edges: [] }), getOutput: () => undefined, send: () => {}, on: () => () => {}, setParam: () => {}, select: () => {}, getSelection: () => [] } as never;
-  swarmViewPanel.mount(document.getElementById("va-swarm") as never, stubApi);
-  createStagePanel().mount(document.getElementById("va-stage") as never, stubApi);
+  const vaPanels = (app as unknown as { viewAspectPanels?: () => { mount(el: unknown, api: unknown): void }[] }).viewAspectPanels?.() ?? [];
+  vaPanels.forEach((pd, i) => pd.mount(document.getElementById(i === 0 ? "va-swarm" : "va-stage"), stubApi));
 } else if (location.hash === "#body-demo") {
   // Demo for the BODY criterion: the Body input panel in a fixed box; window.__bodyNodes() reads what the nodes would output.
   const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
