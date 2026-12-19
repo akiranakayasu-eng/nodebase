@@ -279,13 +279,13 @@ const dmxNode: NodeTypeDef = {
   inputs: () => [bun("drive", Float32Array.of(0))],
   outputs: () => [bun("units"), bun("active")],
   // Packs the drive (e, n, w, s per segment) into 5ch units and universes. Nothing leaves the app unless the Output panel is on and armed is 1; armed 0 writes zeros.
-  params: [{ name: "armed", default: 0, min: 0, max: 1 }, { name: "unitsPerUniverse", default: 102, min: 1, max: 102 }, { name: "firstUniverse", default: 1, min: 1, max: 63999 }, { name: "led", default: 0, min: 0, max: 1 }],
+  params: [{ name: "armed", default: 0, min: 0, max: 1 }, { name: "unitsPerUniverse", default: 102, min: 1, max: 102 }, { name: "firstUniverse", default: 1, min: 1, max: 63999 }, { name: "led", default: 0, min: 0, max: 1 }, { name: "mainMax", default: 0.2, min: 0, max: 1 }],
   timeDependent: true,
   evaluate(c) {
     const d = asBundle(c.inputs.drive), armed = (c.params.armed as number) >= 0.5;
-    const frames = packFrames(d, { armed, unitsPerUniverse: c.params.unitsPerUniverse as number, firstUniverse: c.params.firstUniverse as number, led: c.params.led as number });
+    const frames = packFrames(d, { armed, unitsPerUniverse: c.params.unitsPerUniverse as number, firstUniverse: c.params.firstUniverse as number, led: c.params.led as number, mainMax: c.params.mainMax as number });
     actuatorFrames.clear(); for (const [u, f] of frames) actuatorFrames.set(u, f);
-    let active = 0; if (armed) for (let i = 0; i + 3 < d.length; i += 4) if (Math.hypot(d[i] - d[i + 2], d[i + 1] - d[i + 3]) > 0.02) active++;
+    let active = 0; if (armed) for (let i = 0; i + 3 < d.length; i += 4) if (Math.max(d[i], d[i + 1], d[i + 2], d[i + 3]) > 0.02) active++;
     c.outputs.units = Float32Array.of(Math.floor(d.length / 4)); c.outputs.active = Float32Array.of(active);
   },
 };

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { createHistory } from "../../../packages/core/src";
 import { createToolRegistry, type AssistantTransport, type Block } from "../../../packages/assistant/src";
 import { OutputView, createOutputController, registerStopHook, runStopHooks } from "../../../packages/ui/src";
-import { CueListPlayer, type Composition } from "../../../packages/timeline-core/src";
+import { CueListPlayer, Player, createPlayerClock, timelineValuePlugin, type Composition } from "../../../packages/timeline-core/src";
 import { TimelinePanel } from "../../../packages/ui/src";
 import { HeatChart } from "../../../packages/ui/src/HeatChart";
 import { NumberBox } from "../../../packages/ui/src/NumberBox";
@@ -13,7 +13,7 @@ import { themes, tokens, colourAliases } from "../../../packages/ui/src/theme";
 import { sensePanel, senseNodeTypes, senseState, bodyPanel, bodyNodeTypes, bodyState } from "../../../packages/ui/src";
 import { ColorPicker } from "../../../packages/ui/src/ColorPicker";
 import { WorkspaceBar, registerWorkspaces, StatusButton as SB } from "../../../packages/ui/src";
-import { cueListPanel, assistantPanel, SliderNumber, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
+import { timelinePanel, cueListPanel, assistantPanel, SliderNumber, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
 // The shell is app-neutral: the app it embeds is chosen by package.json "nodebaseApp" (aliased to "@app" in vite.config.ts).
 import * as app from "@app";
 
@@ -78,6 +78,16 @@ if (location.hash === "#subtabs-demo") {
   const host = document.getElementById("host")!; host.style.width = bw + "px"; host.style.height = bh + "px"; Object.entries({ ...tstyle, "color-scheme": th, background: "var(--nb-bg)", color: "var(--nb-fg)" }).forEach(([k, v]) => host.style.setProperty(k, v as string));
   (window as unknown as { __stopAll: () => void }).__stopAll = () => { runStopHooks(); };
   createRoot(host).render(<OutputView targets={[ctl.target]} />);
+} else if (location.hash === "#timeline-player-demo") {
+  // Demo for the TLPLAYER criterion: timelinePanel({ player }) with a timeline-core Player, a player clock and the timeline.value node.
+  document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  const comp: Composition = { id: "show", name: "show", duration: 10, fps: 30, cues: [{ id: "c1", t: 4, name: "verse", type: "marker", repeat: { mode: "once" } }, { id: "c2", t: 8, name: "end", type: "marker", repeat: { mode: "once" } }], tracks: [{ id: "scene", kind: "value", name: "scene", enabled: true, target: "scene", keys: [{ t: 0, v: 0 }, { t: 10, v: 10 }] }] };
+  const player = new Player({ schemaVersion: 1, compositions: [comp], queue: { enabled: false, loop: false } });
+  const valueNode = timelineValuePlugin(() => player); const nodes: Record<string, any> = {}; valueNode.register({ registerNodeType: (d: any) => { nodes[d.type] = d; }, registerPortType() {}, registerIO() {}, registerPanel() {}, registerFamily() {}, setTypeRule() {} } as never);
+  (window as unknown as { __tlp: unknown }).__tlp = { player, nodeValue: () => { const c: any = { inputs: {}, outputs: {}, state: {}, params: { track: "scene" }, time: 0, dt: 0, rng: Math.random }; nodes["timeline.value"].evaluate(c); return (c.outputs.out as Float32Array)[0]; }, clock: createPlayerClock(player) };
+  const def = timelinePanel({ player }); const box = document.createElement("div"); box.style.cssText = "width:900px;height:320px;position:relative"; const host = document.createElement("div"); host.className = "nb-app"; Object.assign(host.style, tstyle, { colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)" }); host.appendChild(box); document.getElementById("root")!.appendChild(host);
+  def.mount(box as never, { on: () => () => {} } as never);
 } else if (location.hash.startsWith("#timeline-demo")) {
   // Demo for the TLP criteria: the Timeline panel (scenes, overlays, cues, value and flag tracks) with a clock the test can set.
   const th = location.hash.endsWith("light") ? "light" : "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
