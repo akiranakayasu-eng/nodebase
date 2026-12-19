@@ -12,6 +12,14 @@ describe("unit design controller", () => {
     expect(c.set("segments", 9)).toBe(true); expect(sent[0]).toEqual({ type: "setParam", node: "swarm", key: "segments", value: 3 });
     expect(c.set("nope", 1)).toBe(false);
   });
+  it("targets the unit node; the physical definition also reaches the other nodes, segments do not", () => {
+    const sent: { node: string; key: string }[] = [];
+    const api = { getGraph: () => ({ nodes: [{ id: "swarm", type: "actuator.swarm", params: {} }, { id: "unit", type: "actuator.swarm", params: { segments: 3 } }], edges: [] }), getOutput: () => undefined, send: (m: never) => { sent.push(m); }, on: () => () => {} } as never;
+    const c = new UnitDesignController(api);
+    expect(c.nodeId()).toBe("unit"); expect(c.values().segments).toBe(3);
+    c.set("segLenMm", 50); expect(sent.map((m) => m.node)).toEqual(["unit", "swarm"]);
+    sent.length = 0; c.set("segments", 2); expect(sent.map((m) => m.node)).toEqual(["unit"]);
+  });
   it("preview follows the values", () => {
     const { api } = fakeApi({ segments: 2, segLenMm: 40, wireCount: 3 });
     const p = new UnitDesignController(api).preview(0);
