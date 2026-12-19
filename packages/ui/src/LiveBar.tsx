@@ -17,6 +17,8 @@ export interface LiveBarProps {
   /** Cue transport. Omit either to hide. `next` is shown on the Go button when given. */
   go?: { onGo(): void; next?: string; disabled?: boolean };
   back?: { onBack(): void; disabled?: boolean };
+  /** Narrow panels: let the parts wrap onto 2–3 rows instead of running out of the panel. Where a part lands depends only on the width, never on an operation. Default false (one row). */
+  wrap?: boolean;
   testId?: string;
 }
 const LABELS: Record<LiveState, [string, string]> = { live: ["出力中", "LIVE"], "dry-run": ["試走", "DRY-RUN"], off: ["停止", "OFF"] };
@@ -24,10 +26,10 @@ const LABELS: Record<LiveState, [string, string]> = { live: ["出力中", "LIVE"
  * The show-time control strip: output lamp, Stop all, Master, Blackout, Back / Go. The app passes values and callbacks only.
  * Every part has a fixed size (the lamp reserves the widest label), so nothing moves when a state changes.
  */
-export function LiveBar({ state, onStop, master, blackout, go, back, testId = "live-bar" }: LiveBarProps) {
+export function LiveBar({ state, onStop, master, blackout, go, back, wrap = false, testId = "live-bar" }: LiveBarProps) {
   const all = [LABELS.live, LABELS["dry-run"], LABELS.off].map(([ja, en]) => tr(ja, en));
   const [ja, en] = LABELS[state];
-  return <div data-testid={testId} data-state={state} style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", flexWrap: "nowrap", minWidth: 0 }}>
+  return <div data-testid={testId} data-state={state} style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", flexWrap: wrap ? "wrap" : "nowrap", minWidth: 0 }}>
     <StatusButton variant="status" on={state === "live"} labels={all} testId={`${testId}-state`} title={tr("出力の状態", "Output state")}>{tr(ja, en)}</StatusButton>
     {onStop && <StatusButton variant="danger" testId={`${testId}-stop`} title={tr("すべて止める", "Stop all")} onClick={() => { onStop(); runStopHooks(); }}>{tr("停止", "Stop")}</StatusButton>}
     {master && <div style={{ width: "14rem", flex: "none" }}><SliderNumber value={master.value} onCommit={master.onChange} min={0} max={1} step={0.01} defaultValue={1} name="Master" testId={`${testId}-master`} boxWidth={4.5} /></div>}

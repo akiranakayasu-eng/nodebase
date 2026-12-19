@@ -37,11 +37,17 @@ export function cueListPanel(o: CueListPanelOptions) {
   return reactPanel({ id: o.id ?? "cuelist", title: o.title ?? "Cue list", icon: "▶", minSize: { w: 640, h: 200 } }, () => <CueListView o={o} />);
 }
 
+/** Run `f`, which changes `player.cues` directly (e.g. an app's "record to cue"), as ONE step of the cue list's Undo. Returns true when something changed. Cue numbers are frozen first, as for the panel's own edits. */
+export function recordCueEdit(p: CueListPlayer, f: () => void): boolean {
+  freezeCueNumbers(p.cues); const H = hist(p); const before = JSON.stringify(p.cues); f(); const after = JSON.stringify(p.cues);
+  if (after === before) return false;
+  H.undo.push(before); if (H.undo.length > 200) H.undo.shift(); H.redo.length = 0; return true;
+}
 function CueListView({ o }: { o: CueListPanelOptions }) {
   const p = o.player; const [, bump] = useReducer((x: number) => x + 1, 0); const [sel, setSel] = useState(0); const [badGoto, setBadGoto] = useState(false);
   useEffect(() => { const t = setInterval(bump, 100); return () => clearInterval(t); }, []);
   const H = hist(p);
-  const edit = (f: () => void) => { freezeCueNumbers(p.cues); const before = JSON.stringify(p.cues); f(); const after = JSON.stringify(p.cues); if (after !== before) { H.undo.push(before); if (H.undo.length > 200) H.undo.shift(); H.redo.length = 0; } o.onChange?.(p.cues); bump(); };
+  const edit = (f: () => void) => { recordCueEdit(p, f); o.onChange?.(p.cues); bump(); };
   const step = (from: string[], to: string[]) => { const snap = from.pop(); if (snap === undefined) return; to.push(JSON.stringify(p.cues)); restore(p, snap); setSel((x) => Math.max(0, Math.min(x, p.cues.length - 1))); o.onChange?.(p.cues); bump(); };
   const undo = () => step(H.undo, H.redo), redo = () => step(H.redo, H.undo);
   const fresh = (at: number, base?: CueItem) => { const id = `q${Date.now().toString(36)}${p.cues.length}`; const q = nextCueNumber(p.cues, at - 1); return base ? { ...base, id, num: q, name: `${base.name} copy` } : { id, name: `Cue ${cueNumberLabel(q)}`, num: q, ref: looks[0]?.id ?? "", fade: 2 } as CueItem; };
