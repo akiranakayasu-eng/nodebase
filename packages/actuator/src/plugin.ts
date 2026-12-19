@@ -13,6 +13,7 @@ import { trainPanel } from "./panels";
 import { benchPanel } from "./bench";
 import { swarmViewPanel } from "./swarmview";
 import { unitDesignPanel } from "./unitdesign";
+import { defaultPlatform, solvePlatform } from "./mechanism";
 import { mlpForward, paramCount } from "./mlp";
 
 const asBundle = (v: unknown): Float32Array => (v instanceof Float32Array ? v : Float32Array.of((v as number) ?? 0));
@@ -128,6 +129,23 @@ const trackNode: NodeTypeDef = {
   params: [{ name: "keys", default: "0:0, 0.5:1, 2:1, 2.5:0" }, { name: "loopS", default: 4, min: 0, unit: "s" }, { name: "maxValue", default: 1, min: 0, max: 1 }],
   timeDependent: true,
   evaluate(c) { c.outputs.value = Float32Array.of(sampleTrack({ keys: parseKeys(String(c.params.keys)), loopS: c.params.loopS as number, maxValue: c.params.maxValue as number }, c.time)); },
+};
+
+// Parallel platform (e.g. a neck): body rotation in degrees -> drives of n units (4 values each, unit-major: feed an actuator.swarm with count n). See mechanism.ts. Poses out of reach are scaled back (output "reach" < 1).
+const platformNode: NodeTypeDef = {
+  type: "actuator.platform",
+  inputs: () => [bun("nod", Float32Array.of(0)), bun("tilt", Float32Array.of(0)), bun("turn", Float32Array.of(0))],
+  outputs: () => [bun("drive"), bun("reach")],
+  params: [
+    { name: "nodDeg", default: 0, min: -60, max: 60, unit: "°" }, { name: "tiltDeg", default: 0, min: -60, max: 60, unit: "°" }, { name: "turnDeg", default: 0, min: -90, max: 90, unit: "°" },
+    { name: "n", default: 3, min: 3, max: 6 }, { name: "tipRadiusMm", default: 30, min: 5, unit: "mm" }, { name: "centerHeightMm", default: 15, min: 0, unit: "mm" }, { name: "maxMm", default: 13, min: 0, unit: "mm" },
+  ],
+  evaluate(c) {
+    const P = c.params as Record<string, number>, rad = Math.PI / 180, g = (k: string) => (c.inputs[k] as Float32Array | undefined)?.[0] ?? 0;
+    const def = { ...defaultPlatform, n: Math.round(P.n), tipRadiusMm: P.tipRadiusMm, centerHeightMm: P.centerHeightMm, maxMm: P.maxMm };
+    const r = solvePlatform(def, [(P.nodDeg + g("nod")) * rad, (P.tiltDeg + g("tilt")) * rad, (P.turnDeg + g("turn")) * rad]);
+    c.outputs.drive = Float32Array.from(r.drive.flat()); c.outputs.reach = Float32Array.of(r.scale);
+  },
 };
 
 const joint: NodeTypeDef = {
@@ -276,5 +294,5 @@ export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
   name: "Soft actuator", description: "Actuator nodes, drivers and the bench / training panels.", requires: ["std"],
-  register(host: PluginHost) { [sma, joint, joint4, swarmNode, wave4, motionNode, trackNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(unitDesignPanel); },
+  register(host: PluginHost) { [sma, joint, joint4, platformNode, swarmNode, wave4, motionNode, trackNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(unitDesignPanel); },
 };
