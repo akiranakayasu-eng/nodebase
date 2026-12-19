@@ -1,5 +1,9 @@
 # Changelog
 
+## core / ui 0.50.0 (2026-12-19) — read-only with an allow-list (Bubble Display request 4)
+- 日本語: 読み取り専用（`readOnly`、接続中など）のとき、通したい操作を指定できる。`createHistory` の `readOnlyAllow(op)` と `App` の `readOnlyAllow`（シェルは `makeHost()` の `readOnlyAllow` を渡す）。`op` は `{ type: "param", id, key }`（パラメータの変更）で、true を返したものだけ実行される。例: Live の Inputs で各入力の On/Off だけ通す。構造の編集・Undo・Redo は従来どおり拒否。返さなければ全拒否（従来どおり）。
+- English: while `readOnly` is on (e.g. connected) the app can name the edits that still go through: `readOnlyAllow(op)` of `createHistory` and of `App` (the shell passes the host's `readOnlyAllow` from `makeHost()`). `op` is `{ type: "param", id, key }` (a parameter change); only those it returns true for run. Example: only each input's On/Off in the Live Inputs panel. Structure edits, undo and redo are refused as before. Without it everything is refused (as before).
+
 ## ui 0.48.0 (2026-12-19) — Header "Demo" button
 - 日本語: アプリが `installAppDemo` でデモを入れると、Header に「▶ Demo」ボタンが出る（幅 1200px 以下では「▶」だけ。Header を 1 段に保つため）（Opus 点検 M12。これまで `#demo` を打たないと始められなかった）。押すと、深さ（1 俯瞰 / 2 触れる / 3 細かい調整）と、そのアプリの台本の一覧が**重ねて**開く（ほかのボタンは動かない）。台本を選ぶと操作バーつきで始まる。デモの無いアプリには出ない。Header の項目 id は `demo`（`headerOptions().hide` で隠せる）。`InstalledDemo` に `list`（台本の id と日英の題名）を追加。デモは従来どおり必ずドライランで、実機の道具は呼ばれない。試験 HDRDEMO。
 - English: when an app installs a demo with `installAppDemo`, the Header shows a "Demo" button (Opus check M12; until now a demo could only be started by typing `#demo`). It opens a list **on top of** the page (no other button moves): the depth (1 Overview / 2 Hands-on / 3 Deep dive) and the app's scenarios; choosing a scenario starts it with the control bar. Apps without a demo have no button. The Header item id is `demo` (hide it with `headerOptions().hide`). `InstalledDemo` gains `list` (scenario id and bilingual title). The demo is still always a dry run and never calls equipment tools. Criterion HDRDEMO.
