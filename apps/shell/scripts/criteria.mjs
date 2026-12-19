@@ -528,6 +528,16 @@ await check("INPUTSEC", "入力パネルの節（プラグイン）: registerInp
     const a0 = await rect("sense-audio"), c0 = await rect("sense-camera"), e0 = await rect("sense-section-extra"); await p.waitForTimeout(700); const v = await p.getByTestId("sec-value").textContent(); if (!/\d/.test(v || "") || (await rect("sense-audio")) !== a0 || (await rect("sense-camera")) !== c0 || (await rect("sense-section-extra")) !== e0) bad.push("値が変わると節の位置・大きさが動く");
     await p.evaluate(() => { window.__sechide = true; window.__secnotify(); }); await p.waitForTimeout(300); if (await p.getByTestId("sense-section-extra").count()) bad.push("visible が false でも節が出る"); if ((await rect("sense-audio")) !== a0) bad.push("節を隠すと上の節が動く"); }
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "registerInputSection: 節が下に出る・値で動かない・visible で隠せる OK" }; });
+await check("APPDEMO", "アプリのデモの正式な口: アプリが installAppDemo(config) を呼ぶだけで、#demo で操作バーつきの自動デモが始まり、実際に画面を操作して最後まで再生される／window.__demoCheck が CI 用に返る／device の道具は呼ばれない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 600 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#app-demo"); await p.waitForSelector("[data-testid=ad-count]"); await p.waitForTimeout(500);
+  if (await p.getByTestId("demo-bar").count()) bad.push("デモを始める前から操作バーが出ている");
+  if (!(await p.evaluate(() => !!window.__demoCheck && window.__demoCheck.scenarios.length === 1 && typeof window.__demoCheck.scenarios[0].show === "function"))) bad.push("window.__demoCheck が無い");
+  await p.evaluate(() => window.__nbDemo.start("counter", { depth: 3 })); await p.waitForSelector("[data-testid=demo-bar]"); await p.waitForFunction(() => window.__appdemo.count() === 5, null, { timeout: 8000 }).catch(() => bad.push("デモが画面を操作して最後まで進まない（count=" + "?" + "）"));
+  if ((await p.evaluate(() => window.__appdemo.sends())) !== 0) bad.push("device の道具が呼ばれた");
+  if ((await p.evaluate(() => window.__demoCheck.deviceCalls())) !== 0) bad.push("deviceCalls が 0 でない");
+  await p.getByTestId("demo-stop").click(); await p.waitForTimeout(200); if (await p.getByTestId("demo-bar").count()) bad.push("✕ で操作バーが消えない");
+  await p.evaluate(() => { location.hash = "#demo=counter"; }); await p.waitForSelector("[data-testid=demo-bar]", { timeout: 5000 }).catch(() => bad.push("#demo=<id> で始まらない"));
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "installAppDemo で操作バー・自動再生・__demoCheck・device 0 OK" }; });
 await check("DEMOBAR", "自動デモの操作バー: 再生中の「Pause」と選んだ深さは濃いアクセント色で薄くならない／章の進みを色の帯で出す（いまの章は濃く、済んだ章は中間、先の章は線の色）／動いていない深さだけ薄い文字／バーの大きさは再生・停止・深さの切り替えで変わらない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 600 } }); p.setDefaultTimeout(8000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#demo-run"); await p.waitForSelector("[data-testid=demo-bar]"); await p.waitForTimeout(300);
   const css = (id, prop) => p.getByTestId(id).evaluate((e, prop) => getComputedStyle(e)[prop], prop); const box = (id) => p.getByTestId(id).evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(","); });
