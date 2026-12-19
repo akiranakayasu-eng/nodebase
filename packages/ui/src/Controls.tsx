@@ -58,6 +58,18 @@ export function ChoiceButton<T extends string | number>({ value, options, onChan
   </span>;
 }
 
+
+/**
+ * IconButton: a button that shows only an icon (Akira 12/19: keep a function as an icon only, or in a right-click menu, instead of a labelled button).
+ * `label` is required: it is the tooltip and the accessible name. 24 px hit target, fixed square, never resizes. `pressed` makes it a toggle (aria-pressed, accent tint).
+ */
+export function IconButton({ icon, label, onClick, pressed, testId, disabled }: { icon: React.ReactNode; label: string; onClick(): void; pressed?: boolean; testId?: string; disabled?: boolean }) {
+  return <button type="button" data-testid={testId} data-kind="icon" aria-label={label} title={label} aria-pressed={pressed} disabled={disabled} onClick={onClick}
+    style={{ boxSizing: "border-box", width: "var(--nb-ctl-h)", height: "var(--nb-ctl-h)", minWidth: "var(--nb-ctl-h)", padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", flex: "0 0 auto", font: "inherit", lineHeight: 1,
+      border: pressed ? "var(--nb-border-w) solid var(--nb-accent)" : "var(--nb-border-w) solid transparent", borderRadius: "var(--nb-radius-sm)", cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1, color: pressed ? "var(--nb-accent)" : "var(--nb-fg)",
+      background: pressed ? "color-mix(in srgb, var(--nb-accent) 16%, var(--nb-panel))" : "transparent" }}>{icon}</button>;
+}
+
 /**
  * StatusButton: the calm state buttons of a Header or a panel toolbar (Blender / Premiere style): a dark face with a thin frame,
  * and colour only where a state is on. Same height, radius and weight as the other buttons; the size never changes with the state.

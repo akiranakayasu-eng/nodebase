@@ -25,3 +25,8 @@ contextBridge.exposeInMainWorld("nodebaseApp", {
   clearAutosave: (): Promise<void> => ipcRenderer.invoke("nb:autosave-clear"),
   askRestore: (at: number): Promise<boolean> => ipcRenderer.invoke("nb:autosave-ask", at),
 });
+// Commands in the OS menu bar: the renderer sends the menu model (id, menu, label, accelerator, enabled, checked); a click comes back as the command id.
+contextBridge.exposeInMainWorld("nodebaseMenu", {
+  set: (model: unknown): void => ipcRenderer.send("nb:menu-model", model),
+  onRun: (cb: (id: string) => void): void => { ipcRenderer.on("nb:menu-run", (_e, id: unknown) => { if (typeof id === "string") cb(id); }); },
+});
