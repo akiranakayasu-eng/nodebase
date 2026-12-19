@@ -39,8 +39,8 @@ describe("singleCurve", () => {
   it("is straight with no bend", () => { const c = singleCurve(0); expect(c[c.length - 2]).toBe(0); });
   it("the base's pan makes the scene follow the pointer (same convention as the stage view), and its orbit turns it", () => {
     const d = data("plane", 9), a = projectSwarm(d, HOME_CAM, 800, 600), b = projectSwarm(d, panBy(HOME_CAM, 30, 0, 600), 800, 600), c = projectSwarm(d, panBy(HOME_CAM, 0, 20, 600), 800, 600);
-    expect(Math.abs(b.lines[0] - a.lines[0] - 30)).toBeLessThan(1); expect(Math.abs(b.lines[1] - a.lines[1])).toBeLessThan(1);
-    expect(Math.abs(c.lines[1] - a.lines[1] - 20)).toBeLessThan(1); // pointer down = scene down
+    expect(b.lines[0] - a.lines[0]).toBeCloseTo(30, 0); expect(b.lines[1] - a.lines[1]).toBeCloseTo(0, 0);
+    expect(c.lines[1] - a.lines[1]).toBeCloseTo(20, 0); // pointer down = scene down
     const o = projectSwarm(d, orbitBy(HOME_CAM, 50, 0), 800, 600); expect(Math.abs(o.lines[0] - a.lines[0]) > 1).toBe(true);
   });
 });
