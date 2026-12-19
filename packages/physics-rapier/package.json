@@ -1,0 +1,1 @@
+{"name": "@nodebase/physics-rapier", "version": "0.1.0", "private": true, "type": "module", "main": "src/index.ts", "license": "MIT OR Apache-2.0", "description": "Rapier 3D adapter for @nodebase/physics (the default engine). Only this package imports Rapier; apps use the PhysicsEngine interface.", "dependencies": {"@dimforge/rapier3d-compat": "0.21.0"}}
