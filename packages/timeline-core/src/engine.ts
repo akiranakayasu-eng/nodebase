@@ -1,5 +1,6 @@
 import type { Composition, Cue, FlagTrack, OutEvent, Project, ValueTrack } from "./types";
 import { materialize } from "./sequence";
+import { editComposition, type TimelineEdit } from "./edit";
 
 const EPS = 1e-9;
 export function sampleValue(tr: ValueTrack, t: number): number | undefined {
@@ -23,6 +24,12 @@ export class Player {
     const comps: Record<string, CompState> = {};
     for (const c of project.compositions) comps[c.id] = { id: c.id, time: 0, playing: false, cueStates: {} };
     this.state = { comps, current: project.compositions[0]?.id ?? "", cuesEnabled: true };
+  }
+  /** Edit a composition (scenes, markers, overlay clips; see TimelineEdit). The playhead stays where it is, within the new length. Returns the new composition. */
+  edit(id: string, e: TimelineEdit): Composition {
+    const i = this.index(id); if (i < 0) throw new Error("no composition " + id);
+    this.project.compositions[i] = editComposition(this.project.compositions[i], e); // in place: the app keeps the same Project object it saves
+    const m = this.comp(id), s = this.cs(id); if (s.time > m.duration) s.time = m.duration; return m;
   }
   comp(id: string): Composition { const c = this.project.compositions.find((x) => x.id === id); if (!c) throw new Error("no composition " + id); return materialize(c); }
   private cs(id: string) { return this.state.comps[id]; }

@@ -15,6 +15,7 @@ import { swarmViewPanel } from "./swarmview";
 import { unitDesignPanel } from "./unitdesign";
 import { defaultPlatform, solvePlatform } from "./mechanism";
 import { mlpForward, paramCount } from "./mlp";
+import { SendGuard } from "./virtualrig";
 
 const asBundle = (v: unknown): Float32Array => (v instanceof Float32Array ? v : Float32Array.of((v as number) ?? 0));
 const bun = (name: string, def?: unknown) => ({ name, type: "bundle" as const, default: def });
@@ -274,15 +275,18 @@ const ripple: NodeTypeDef = {
   },
 };
 
+// Sender-side safety for the node (E-STOP and continuous-on limit); the firmware has none.
+const guard = new SendGuard();
 const dmxNode: NodeTypeDef = {
   type: "actuator.dmx",
   inputs: () => [bun("drive", Float32Array.of(0))],
   outputs: () => [bun("units"), bun("active")],
   // Packs the drive (e, n, w, s per segment) into 5ch units and universes. Nothing leaves the app unless the Output panel is on and armed is 1; armed 0 writes zeros.
-  params: [{ name: "armed", default: 0, min: 0, max: 1 }, { name: "unitsPerUniverse", default: 102, min: 1, max: 102 }, { name: "firstUniverse", default: 1, min: 1, max: 63999 }, { name: "led", default: 0, min: 0, max: 1 }, { name: "mainMax", default: 0.2, min: 0, max: 1 }],
+  params: [{ name: "armed", default: 0, min: 0, max: 1 }, { name: "unitsPerUniverse", default: 102, min: 1, max: 102 }, { name: "firstUniverse", default: 1, min: 1, max: 63999 }, { name: "led", default: 0, min: 0, max: 1 }, { name: "mainMax", default: 0.2, min: 0, max: 1 }, { name: "estop", default: 0, min: 0, max: 1 }, { name: "maxOnS", default: 6, min: 1, max: 60 }],
   timeDependent: true,
   evaluate(c) {
-    const d = asBundle(c.inputs.drive), armed = (c.params.armed as number) >= 0.5;
+    guard.estop = (c.params.estop as number) >= 0.5; guard.setMaxOn(c.params.maxOnS as number);
+    const d = guard.apply(asBundle(c.inputs.drive), 1 / 44), armed = (c.params.armed as number) >= 0.5;
     const frames = packFrames(d, { armed, unitsPerUniverse: c.params.unitsPerUniverse as number, firstUniverse: c.params.firstUniverse as number, led: c.params.led as number, mainMax: c.params.mainMax as number });
     actuatorFrames.clear(); for (const [u, f] of frames) actuatorFrames.set(u, f);
     let active = 0; if (armed) for (let i = 0; i + 3 < d.length; i += 4) if (Math.max(d[i], d[i + 1], d[i + 2], d[i + 3]) > 0.02) active++;
