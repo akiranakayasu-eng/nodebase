@@ -21,6 +21,7 @@ export type { ContextItem, ContextTarget } from "./ContextMenu";
 import { copySelection, pasteClip, duplicateSelection } from "./clipboard";
 import { Library } from "./Library";
 import { Scope, SCOPE_LEN, SCOPE_MAX_ROWS, SCOPE_MAX_CH, type ScopeExtra } from "./Scope";
+import type { HeaderOptions } from "./TopBar";
 import { openFromFile, replaceGraph, saveToFile } from "./fileio";
 import { isLive } from "./closeGuard";
 import { themes, tokens, colourAliases, type ThemeName } from "./theme";
@@ -42,13 +43,17 @@ export interface AppProps {
   undoRedo?: (redo: boolean) => void;
   /** Optional: the part of the app's own data (`graph.app`, e.g. cues or scenes) that counts as "unsaved changes". Called when comparing with the last save; return something JSON-serialisable. Without it the app field is ignored by the check (as the window arrangement is). When it differs, opening another file asks first, so the app's data is not lost silently. */
   unsavedState?: () => unknown;
+  /** Optional: while this returns true the nodes, lines and parameters in the Canvas and Inspector cannot be changed (every edit, undo and redo is refused with a one-line notice). For "connected to a device: look but do not edit". */
+  readOnly?: () => boolean;
+  /** Optional: per-render tweaks of the Header: `hide` item ids (e.g. "group", "ungroup" in a mode with no Canvas), and how Stop all looks (label, tooltip, red or plain). Called on every render, so it can follow the mode. */
+  headerOptions?: () => HeaderOptions;
 }
 /** A plugin panel with `slot: "own"`: the host layout gives it its own area (tabs, drag, collapse like the four main parts). `node` fills the area. */
 export interface OwnPanelSlot { id: string; title: string; icon?: string; minSize?: { w: number; h: number }; node: ReactNode }
 export interface AppSlots { library: ReactNode; canvas: ReactNode; inspector: ReactNode; scope: ReactNode; /** The top bar as a panel (only given to a layout that has a header panel). */ header?: ReactNode; own?: OwnPanelSlot[] }
 
 /** Whole editor: top bar, node canvas, inspector, and the registered panels (slot "side" or "bottom": both are listed under the inspector, so a plugin panel is always reachable). */
-export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo, unsavedState }: AppProps) {
+export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo, unsavedState, readOnly, headerOptions }: AppProps) {
   useLang(); useEffect(() => { startDomTranslation(); }, []);
   const [theme, setTheme] = useState<ThemeName>(themeProp);
   // Tell the desktop shell (if any) so the window title bar matches.
@@ -57,7 +62,8 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   const [selection, setSelection] = useState<Selection>(clear());
   const [mode, setMode] = useState<"sim" | "device" | "both">("sim");
   const [rev, setRev] = useState(0);
-  const rootHistory = useMemo(() => (historyFor ? historyFor(rootGraph, "main") : createHistory(rootGraph)), [rootGraph, rev]);
+  const roOpts = useMemo(() => (readOnly ? { readOnly, onRefused: () => say(tr("接続中は編集できません", "Read-only while connected")) } : {}), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const rootHistory = useMemo(() => (historyFor ? historyFor(rootGraph, "main") : createHistory(rootGraph, roOpts)), [rootGraph, rev]);
   // Live engine: rebuilt when the graph structure or parameters change; ticks at 44 Hz while running.
   // Parameter edits of plain nodes do NOT rebuild the engine (that would reset time and every node's state); they just re-evaluate that node.
   const key = JSON.stringify([rev, rootGraph.nodes.map((n) => [n.id, n.type, n.type.startsWith("group:") ? n.params : null]), rootGraph.edges, rootGraph.groups]);
@@ -93,7 +99,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   const chain = useMemo(() => { const defs: GroupDef[] = []; let cur = rootGraph.nodes; for (const id of scopeRaw) { const inst = cur.find((n) => n.id === id); const d = inst && inst.type.startsWith(GROUP_PREFIX) ? (rootGraph.groups as GroupDef[]).find((g) => `${GROUP_PREFIX}${g.id}` === inst.type) : undefined; if (!d) break; defs.push(d); cur = d.nodes; } return defs; }, [rootGraph, rev, scopeRaw, rootGraph.nodes.length, rootGraph.groups.length]);
   const scope = scopeRaw.slice(0, chain.length);
   const graph = useMemo(() => { const d = chain[chain.length - 1]; if (!d) return rootGraph; const g = { ...rootGraph } as Graph; Object.defineProperty(g, "nodes", { get: () => d.nodes, set: (v) => { d.nodes = v; }, enumerable: true, configurable: true }); Object.defineProperty(g, "edges", { get: () => d.edges, set: (v) => { d.edges = v; }, enumerable: true, configurable: true }); return g; }, [rootGraph, chain]);
-  const scopedHistory = useMemo(() => (graph === rootGraph ? undefined : createHistory(graph)), [graph, rootGraph]);
+  const scopedHistory = useMemo(() => (graph === rootGraph ? undefined : createHistory(graph, roOpts)), [graph, rootGraph]);
   const history = scopedHistory ?? rootHistory;
   const groupMap = useMemo(() => expandGroupsEx(rootGraph).outputs, [key]);
   /** Output of a node as seen by the engine (a group instance's output lives on an inner node). */
@@ -288,7 +294,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   // With a ui-core layout that has a header panel (makeLayout sets `headerPanel`), the top bar is that panel: it folds, moves and docks like the others.
   useEffect(() => { const f = () => { host.send({ type: "stopAll" }); runStopHooks(); setRunning(false); }; window.addEventListener(STOP_ALL_EVENT, f); return () => window.removeEventListener(STOP_ALL_EVENT, f); }, [host]);
   const headerInLayout = Boolean(layout && (layout as { headerPanel?: boolean }).headerPanel);
-  const topBar = <TopBar onUndo={() => doUndo(false)} onRedo={() => doUndo(true)} extra={toolbarExtra} onStopAll={() => setRunning(false)} onGroup={() => doGroup()} canGroup={selection.size > 0} onUngroup={() => doUngroup()} canUngroup={canUngroup} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph).then((ok) => { if (ok) { savedRef.current = sig(); say("保存しました / Saved"); } })} onOpen={async () => { try { const g = await openFromFile(); if (g) { if (sig() !== savedRef.current) setPendingOpen(g); else applyOpened(g); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} />;
+  const topBar = <TopBar options={headerOptions?.()} onUndo={() => doUndo(false)} onRedo={() => doUndo(true)} extra={toolbarExtra} onStopAll={() => setRunning(false)} onGroup={() => doGroup()} canGroup={selection.size > 0} onUngroup={() => doUngroup()} canUngroup={canUngroup} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph).then((ok) => { if (ok) { savedRef.current = sig(); say("保存しました / Saved"); } })} onOpen={async () => { try { const g = await openFromFile(); if (g) { if (sig() !== savedRef.current) setPendingOpen(g); else applyOpened(g); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} />;
   return (
     <HostInfoContext.Provider value={{ registry, graph }}>
     <div className="nb-app" style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif", fontSize: "var(--nb-font-body)" } as React.CSSProperties}>
