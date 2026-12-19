@@ -2,6 +2,7 @@ import { runStopHooks } from "./stopHooks";
 import { usePanelPrefs, orderCss, declarePanelBar } from "./panelPrefs";
 import { Fixed, StatusButton } from "./Controls";
 import { Preferences } from "./Preferences";
+import { DemoButton } from "./DemoButton";
 import { WorkspaceBar } from "./workspaces";
 import { tr, getLang, setLang, useLang } from "./i18n";
 import type { createHost } from "../../core/src";
@@ -12,7 +13,7 @@ const modes: { id: "sim" | "device" | "both"; label: string; tip: string }[] = [
 /** Japanese label with an English part that is hidden when the window is narrow (the tooltip keeps both). */
 /** Short commit of this build, put in at build time by the bundler (vite `define`); "dev" when not defined. */
 const L = (ja: string, en: string) => <>{tr(ja, en)}</>;
-declarePanelBar("header", { workspace: ["workspace-bar"], mode: ["header-mode-sim", "header-mode-device", "header-mode-both"], undo: ["header-undo"], redo: ["header-redo"], run: ["header-run"], step: ["header-step"], lang: ["lang-toggle"], prefs: ["prefs-open"], theme: ["theme-toggle"], open: ["header-open"], save: ["header-save"], group: ["group"], ungroup: ["ungroup"] });
+declarePanelBar("header", { workspace: ["workspace-bar"], mode: ["header-mode-sim", "header-mode-device", "header-mode-both"], undo: ["header-undo"], redo: ["header-redo"], run: ["header-run"], step: ["header-step"], lang: ["lang-toggle"], prefs: ["prefs-open"], theme: ["theme-toggle"], open: ["header-open"], save: ["header-save"], group: ["group"], ungroup: ["ungroup"], demo: ["header-demo"] });
 
 /** Top bar: simulation/device/both switch and an always-visible Stop All. */
 /** Per-render Header tweaks an app can ask for. Neutral: ids and words only. */
@@ -29,7 +30,7 @@ export function TopBar({ options, onUndo, onRedo, extra, host, mode, onSave, onO
   const btn = { boxSizing: "border-box", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-2)", color: "var(--nb-fg)", background: "transparent", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer", whiteSpace: "nowrap" } as const;
   return (
     <div className="nb-topbar" data-nb-bar="header" style={{ display: "flex", flexWrap: "wrap", gap: "var(--nb-space-1)", alignItems: "center", padding: "var(--nb-space-1) var(--nb-space-2)", background: "var(--nb-panel)", borderBottom: "var(--nb-border-w) solid var(--nb-line)" }}>
-      <style>{`.nb-topbar [data-placeholder]{visibility:hidden}@media (max-width:${layoutPx.narrow}px){.nb-topbar .nb-en{display:none}}${orderCss("header")}`}</style>
+      <style>{`.nb-topbar [data-placeholder]{visibility:hidden}@media (max-width:${layoutPx.narrow}px){.nb-topbar .nb-demo-label{display:none}}@media (max-width:${layoutPx.narrow}px){.nb-topbar .nb-en{display:none}}${orderCss("header")}`}</style>
       {sh("mode") && modes.map((m) => <StatusButton key={m.id} variant="toggle" on={mode === m.id} testId={`header-mode-${m.id}`} title={m.tip} onClick={() => host.send({ type: "setMode", mode: m.id })}>{m.label}</StatusButton>)}
       {sh("workspace") && <WorkspaceBar />}
       {(sh("undo") || ph("undo")) && onUndo && <button {...hp("undo")} data-testid="header-undo" aria-label="元に戻す / Undo" title="元に戻す / Undo (Ctrl+Z)" onClick={onUndo} disabled={canUndo === false} style={canUndo === false ? { ...btn, opacity: 0.4 } : btn}>↶</button>}
@@ -38,6 +39,7 @@ export function TopBar({ options, onUndo, onRedo, extra, host, mode, onSave, onO
       {(sh("step") || ph("step")) && onStep && <button {...hp("step")} data-testid="header-step" style={btn} onClick={onStep} title={tr("1 ステップだけ進める", "Advance one step")}>{L("⏭ 1 ステップ", "Step")}</button>}
       <div data-nb-spacer="1" aria-hidden="true" style={{ flex: 1 }} />
       {extra}
+      {sh("demo") && <DemoButton btn={btn} />}
       {sh("lang") && <button style={{ ...btn, boxSizing: "border-box", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-2)" }} data-testid="lang-toggle" aria-label="Language / 言語" title="Language / 言語" onClick={() => setLang(getLang() === "ja" ? "en" : "ja")}>{getLang() === "ja" ? "EN" : "JA"}</button>}
       <Preferences buttonHidden={!sh("prefs")} theme={theme} onTheme={onTheme} />
       {sh("theme") && onTheme && <button data-testid="theme-toggle" style={btn} onClick={onTheme} title="ライト／ダーク / Light-Dark">{theme === "dark" ? tr("☀ ライト", "☀ Light") : tr("☾ ダーク", "☾ Dark")}</button>}

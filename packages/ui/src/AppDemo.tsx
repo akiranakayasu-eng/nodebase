@@ -24,7 +24,7 @@ export interface AppDemoConfig {
   onOpen?(): void | Promise<void>;
   onClose?(): void | Promise<void>;
 }
-export interface InstalledDemo { start(id?: string, o?: { depth?: 1 | 2 | 3; lang?: "en" | "ja" }): void; stop(): void; ids: string[] }
+export interface InstalledDemo { start(id?: string, o?: { depth?: 1 | 2 | 3; lang?: "en" | "ja" }): void; stop(): void; ids: string[]; /** id and bilingual title of each scenario, for the Header's Demo menu */ list: { id: string; title: { en: string; ja: string } }[] }
 type W = Window & { __demoCheck?: unknown; __nbDemo?: InstalledDemo };
 
 export function installAppDemo(cfg: AppDemoConfig): InstalledDemo {
@@ -38,11 +38,11 @@ export function installAppDemo(cfg: AppDemoConfig): InstalledDemo {
   let show: (r: ReturnType<typeof createDemoRunner> | null) => void = () => {}; root.render(<View />);
   const make = (id: string, depth: 1 | 2 | 3, lang: "en" | "ja") => { const s = cfg.scenarios.find((x) => x.id === id) ?? cfg.scenarios[0]; return createDemoRunner(s.scenario, host, { depth, lang }); };
   const api: InstalledDemo = {
-    ids: cfg.scenarios.map((s) => s.id),
+    ids: cfg.scenarios.map((s) => s.id), list: cfg.scenarios.map((s) => ({ id: s.id, title: s.scenario.title })),
     start(id, o) { void (async () => { await cfg.onOpen?.(); current = make(id ?? cfg.scenarios[0].id, o?.depth ?? 2, o?.lang ?? (localStorage.getItem("nodebase-lang") === "ja" ? "ja" : "en")); show(current); current.play(); })(); },
     stop() { current?.stop(); current = null; show(null); void cfg.onClose?.(); },
   };
-  (window as W).__nbDemo = api;
+  (window as W).__nbDemo = api; window.dispatchEvent(new Event("nb-demo-installed"));
   (window as W).__demoCheck = {
     scenarios: cfg.scenarios.map((s) => ({ id: s.id, scenario: s.scenario, make: (depth: 1 | 2 | 3, lang: "en" | "ja") => make(s.id, depth, lang), reset: async () => { await cfg.onOpen?.(); }, show: (r: ReturnType<typeof createDemoRunner>) => { current = r; show(r); } })),
     deviceCalls: () => device, catalog: cfg.catalog, allowMove: cfg.allowMove,

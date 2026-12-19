@@ -811,6 +811,17 @@ await check("HDRKEEP", "Header: hide に keepSpace を付けると、ボタン�
   if (k.save.x !== a.save.x || k.open.x !== a.open.x) bad.push(`keepSpace で他のボタンが動いた ${a.save.x}→${k.save.x}`);
   if (!k.group || k.group.vis !== "hidden" || k.group.tab !== -1 || k.ungroup?.vis !== "hidden") bad.push("keepSpace のボタンが見えなくなっていない／Tab で止まる");
   return { ok: bad.length === 0, detail: bad.join(" / ") || `保存 x: 全部 ${a.save.x}、hide ${h.save.x}、keepSpace ${k.save.x}` }; });
+await check("HDRDEMO", "Header の Demo ボタン: デモを入れたアプリだけに出る。押すと深さ 1〜3 と台本の一覧が重なって開き（他のボタンは動かない）、選ぶと操作バーつきで始まる", async () => {
+  const bad = []; const pos = (p) => p.evaluate(() => { const q = (id) => Math.round(document.querySelector(`[data-testid=${id}]`).getBoundingClientRect().x); return [q("header-save"), q("header-open")]; });
+  const p0 = await b.newPage({ viewport: { width: 1400, height: 400 } }); await p0.goto(url + "#hdr-keep=0"); await p0.waitForSelector("[data-testid=header-save]"); await p0.waitForTimeout(600);
+  if (await p0.getByTestId("header-demo").count()) bad.push("デモの無いアプリに Demo ボタンが出ている"); await p0.close();
+  const p = await b.newPage({ viewport: { width: 1400, height: 400 } }); await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#hdr-keep=3"); await p.waitForSelector("[data-testid=header-demo]", { timeout: 4000 }).catch(() => bad.push("デモのあるアプリに Demo ボタンが出ない")); await p.waitForTimeout(300);
+  const before = await pos(p); await p.getByTestId("header-demo").click(); await p.waitForSelector("[data-testid=demo-popup]"); const during = await pos(p);
+  if (before.join() !== during.join()) bad.push(`一覧を開くと他のボタンが動いた ${before}→${during}`);
+  for (const d of [1, 2, 3]) if (!(await p.getByTestId(`demo-depth-${d}`).count())) bad.push(`深さ ${d} の選択が無い`);
+  await p.getByTestId("demo-depth-1").click(); await p.getByTestId("demo-start-tour").click(); await p.waitForSelector("[data-testid=demo-bar]", { timeout: 4000 }).catch(() => bad.push("選んでもデモが始まらない"));
+  if (await p.getByTestId("demo-popup").count()) bad.push("始めても一覧が閉じない");
+  await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || "Demo ボタン→一覧（動かない）→開始" }; });
 await check("PREFSCALE", "Preferences の「UI の大きさ」スライダー（80〜140 %）: ボタン・タブの行・文字がまとめて変わり、100 % で元に戻る。「窓に合わせる」で狭い窓だけ小さくなる。再読み込みでも残る", async () => { const p = await open(1400, 800); const bad = [];
   const m = () => p.evaluate(() => ({ btn: Math.round(document.querySelector("[data-testid=header-undo]")?.getBoundingClientRect().height * 10) / 10, tab: Math.round(document.querySelector(".uw-tabs")?.getBoundingClientRect().height * 10) / 10, font: parseFloat(getComputedStyle(document.querySelector("[data-testid=header-undo]")).fontSize) }));
   const set = async (v) => { await p.getByTestId("prefs-open").click(); await p.getByTestId("pref-scale").fill(String(v)); await p.waitForTimeout(250); await p.keyboard.press("Escape"); await p.waitForTimeout(250); };
