@@ -27,7 +27,7 @@ import "../vendor/ui-core/ui-web.css";
 const FIT_OPS = new Set(["moveTab", "dropTab", "dropTabWindow", "split", "splitTab", "join", "close", "closeTab", "setCollapsed", "swap", "setKind", "addTab"]);
 export const RESET_EVENT = "nb-reset-layout";
 const SLOTS = ["library", "canvas", "inspector", "scope", "header"] as const;
-const TITLES: Record<(typeof SLOTS)[number], string> = { library: "Library", canvas: "Canvas", inspector: "Inspector", scope: "Timeline", header: "Header" };
+const TITLES: Record<(typeof SLOTS)[number], string> = { library: "Library", canvas: "Canvas", inspector: "Inspector", scope: "Scope", header: "Header" };
 const ICONS: Record<(typeof SLOTS)[number], string> = { library: "☰", canvas: "⧉", inspector: "⚙", scope: "∿", header: "▭" };
 
 /** Which build is running: the commit it was built from and the pinned ui-core version. Not drawn in the top bar any more (Akira 2026-12-15):

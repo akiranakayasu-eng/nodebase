@@ -193,7 +193,7 @@ await check("SIZE1", "ボタンの大きさ: 種類によらず高さがそろ�
     await p.close(); }
   return { ok, detail: out.join("、") }; });
 await check("NARROW1", "パネル幅 200〜600px でも、Timeline・Library・Inspector・Canvas の部品どうしが重ならず、横にはみ出さない", async () => { const p = await open(1400, 800); const n = await nodeCount(p); for (let i = 0; i < n; i++) { await pickNode(p, i); await p.waitForTimeout(200); if ((await p.getByTestId("timeline-mode").count()) > 0) break; }
-  const roots = { Timeline: "[data-testid=scope]", Library: "[data-testid=library]", Inspector: "[data-testid=inspector-column]", Canvas: ".nb-canvas" }; const bad = []; let checked = 0;
+  const roots = { Scope: "[data-testid=scope]", Library: "[data-testid=library]", Inspector: "[data-testid=inspector-column]", Canvas: ".nb-canvas" }; const bad = []; let checked = 0;
   for (const [name, sel] of Object.entries(roots)) for (const W of [200, 260, 320, 400, 480, 600]) {
     await p.evaluate(([sel, W]) => { const e = document.querySelector(sel); e.dataset.nbw = e.style.cssText; e.style.width = W + "px"; e.style.maxWidth = W + "px"; e.style.minWidth = "0"; e.style.boxSizing = "border-box"; e.style.overflow = "visible"; }, [sel, W]); await p.waitForTimeout(250);
     const r = await p.evaluate(([sel, W]) => { const root = document.querySelector(sel); const els = [...root.querySelectorAll("button, input, select, [data-testid=timeline-period], [data-testid=scope-time-num], .nb-label, b")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden" && !e.closest("[data-testid=legend-resizer]") && !e.closest("svg") && !e.closest(".react-flow__node") && !e.closest(".react-flow__minimap"); });
@@ -338,8 +338,8 @@ await check("FOLDDROP", "畳んだ縦の帯の端にタブ（Timeline）をド�
   await p.locator(".uw-area", { has: p.locator(".uw-tab.active", { hasText: "Inspector" }) }).first().locator(".uw-tab.active").click(); await p.waitForTimeout(450);
   const a0 = await info(); const ins = a0.find((a) => /Inspector/.test(a.t) && a.c); if (!ins) { await p.close(); return { ok: false, detail: `Inspector が畳めない ${JSON.stringify(a0)}` }; }
   const drag = async (tabText, x, y) => { const sb = await p.locator(".uw-tab", { hasText: tabText }).first().boundingBox(); await p.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2); await p.mouse.down(); await p.mouse.move(x, y, { steps: 8 }); await p.mouse.move(x + 1, y, { steps: 2 }); await p.mouse.up(); await p.waitForTimeout(500); };
-  await drag("Timeline", ins.x + Math.max(2, Math.round(ins.w * 0.15)), ins.y + Math.round(ins.h / 2));
-  const a1 = await info(); const tl = a1.find((a) => a.t === "Timeline"), in1 = a1.find((a) => /Inspector/.test(a.t));
+  await drag("Scope", ins.x + Math.max(2, Math.round(ins.w * 0.15)), ins.y + Math.round(ins.h / 2));
+  const a1 = await info(); const tl = a1.find((a) => a.t === "Scope"), in1 = a1.find((a) => /Inspector/.test(a.t));
   if (!tl) bad.push(`Timeline が単独の帯にならない ${JSON.stringify(a1.map((a) => a.t))}`);
   else { if (!tl.c) bad.push("新しい帯が畳まれていない"); if (!in1.c) bad.push("元の帯が開いてしまった"); if (Math.abs((tl.x + tl.w) - in1.x) > 10 && Math.abs((in1.x + in1.w) - tl.x) > 10) bad.push(`帯が隣に並ばない ${JSON.stringify([tl, in1])}`); if (tl.w > 60) bad.push(`新しい帯が太い ${tl.w}px`); }
   await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || `Inspector の帯の端に落とす → Timeline が隣の ${tl.w}px の帯になった` }; });
@@ -520,6 +520,14 @@ await check("DEMOOVERLAY", "自動デモ: シナリオが実際に画面を操�
   await p.evaluate(() => { window.__demo.runner.stop(); window.__demo.state.n = 0; }); await p.waitForTimeout(100); await p.locator("[data-testid=demo-play]").click(); await p.waitForFunction(() => window.__demo.runner.state.status === "ended", null, { timeout: 15000 }); const shown = await p.evaluate(() => window.__demo.runner.state.shown); if (shown !== 4) bad.push(`深さ 3 で 4 手順にならない ${shown}`);
   await p.locator("[data-testid=demo-back]").click(); await p.waitForTimeout(400); const bk = await p.evaluate(() => window.__demo.runner.state); if (bk.status !== "paused" || bk.step !== 3) bad.push(`戻るで一つ前に戻らない ${bk.status} ${bk.step}`);
   await p.keyboard.press("Escape"); await p.waitForTimeout(100); await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "再生・枠・字幕・クリック・道具・期待・指すだけ・深さ・言語・戻る・位置不変 OK" }; });
+await check("INPUTSEC", "入力パネルの節（プラグイン）: registerInputSection で足した節が音・カメラの下に出る／値が変わっても他の節の位置が動かない／visible で隠せる／名前は Scope（旧 Timeline）", async () => { const p = await b.newPage({ viewport: { width: 700, height: 900 } }); p.setDefaultTimeout(5000); const bad = [];
+  await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#sense-demo"); await p.waitForSelector("[data-testid=sense-audio]"); await p.waitForTimeout(300); if (await p.getByTestId("sense-section-extra").count()) bad.push("登録前から節が出ている"); await p.evaluate(() => window.__secadd()); await p.waitForTimeout(400);
+  const rect = (id) => p.getByTestId(id).evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(","); });
+  if (!(await p.getByTestId("sense-section-extra").count())) bad.push("足した節が出ない"); else {
+    const ya = await p.getByTestId("sense-audio").evaluate((e) => e.getBoundingClientRect().y), yc = await p.getByTestId("sense-camera").evaluate((e) => e.getBoundingClientRect().y), ye = await p.getByTestId("sense-section-extra").evaluate((e) => e.getBoundingClientRect().y); if (!(ya < yc && yc < ye)) bad.push(`節の並びが 音 < カメラ < 追加 でない ${ya}/${yc}/${ye}`);
+    const a0 = await rect("sense-audio"), c0 = await rect("sense-camera"), e0 = await rect("sense-section-extra"); await p.waitForTimeout(700); const v = await p.getByTestId("sec-value").textContent(); if (!/\d/.test(v || "") || (await rect("sense-audio")) !== a0 || (await rect("sense-camera")) !== c0 || (await rect("sense-section-extra")) !== e0) bad.push("値が変わると節の位置・大きさが動く");
+    await p.evaluate(() => { window.__sechide = true; window.__secnotify(); }); await p.waitForTimeout(300); if (await p.getByTestId("sense-section-extra").count()) bad.push("visible が false でも節が出る"); if ((await rect("sense-audio")) !== a0) bad.push("節を隠すと上の節が動く"); }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "registerInputSection: 節が下に出る・値で動かない・visible で隠せる OK" }; });
 await check("TLPLAYER", "アプリが使うタイムライン: timelinePanel({ player }) は Player の時刻・再生を表示し、ルーラーのクリックで移動、再生/一時停止、キューへジャンプができる／timeline.value ノードが再生位置の値トラックの値を出す／createPlayerClock で時間が進む／押しても周りの位置が動かない", async () => { const p = await b.newPage({ viewport: { width: 1000, height: 400 } }); p.setDefaultTimeout(6000); const bad = [];
   await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#timeline-player-demo"); await p.waitForSelector("[data-testid=timeline-panel]"); await p.waitForTimeout(400);
   const t = () => p.evaluate(() => window.__tlp.player.state.comps.show.time);
