@@ -53,7 +53,6 @@ interface Host { ownerDocument: { createElement(tag: string): unknown }; appendC
 
 const HOME_2D: View2D = { x: 0, y: 0, zoom: 1 };
 /** Single-unit view: node "unit" (else the first unit of "swarm") drawn large from the side, E–W on the left and N–S on the right, at true scale (110 mm). */
-const HOME_2D: View2D = { x: 0, y: 0, zoom: 1 };
 function drawSingle(g: Ctx2D, api: PanelApi, w: number, h: number, v: View2D = HOME_2D) {
   (g as unknown as { setTransform?(a: number, b: number, c: number, d: number, e: number, f: number): void }).setTransform?.(v.zoom, 0, 0, v.zoom, v.x, v.y); // zoom / pan of the two side views (attachView2D)
   const d = readSwarm(api, "unit") ?? readSwarm(api, "swarm");
