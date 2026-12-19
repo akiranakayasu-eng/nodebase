@@ -1,5 +1,9 @@
 # Changelog
 
+## shell / ui 0.46.0 (2026-12-19) — signal quit on macOS, header Undo/Redo dim when empty
+- 日本語: (1) SIGTERM/SIGINT の登録をアプリの準備完了のあとに移した（それ以前は Electron が先に受けて通常の終了を始め、窓の close ガードに止められて Mac で 3 プロセスが残った）。さらに、終了が始まっている（`before-quit`）ときは、ガードが止めたあとで窓が閉じれば `window-all-closed` で `app.quit()` をやり直す（ガードで取り消したら印を戻す）。(2) Header の Undo/Redo は、戻す・やり直す操作が無いとき薄くなり押せない（アプリが共通の Undo 列 `undoRedo` を持つときは従来どおり常に押せる）。
+- English: (1) SIGTERM/SIGINT are registered after the app is ready (before that Electron took the first signal, began a normal quit, the close guard cancelled it, and three processes were left on macOS). Also, while a quit is under way (`before-quit`) the app finishes it with `app.quit()` from `window-all-closed` once the guard lets the windows close (a cancel in the guard clears the mark). (2) Header Undo/Redo are dimmed and disabled when there is nothing to undo or redo (when the app supplies a shared undo sequence, `undoRedo`, they stay always enabled as before).
+
 ## shell / lighting 0.x (2026-12-19) — quit by signal, stage labels, Retina
 - 日本語: (1) シェル: SIGTERM / SIGINT は確認ダイアログなしで終了する（窓は普通に閉じるので `pagehide` の停止＝各出力の `onStop`・暗転は走る。3 秒で応答がなければ強制終了）。外から古い版を止められる。(2) Stage 3D: 近い灯体のラベルが重ならないよう、あとのラベルを下へずらす（番号だけにしたいときは従来どおり `labels:"number"`）。(3) Stage 3D の canvas が devicePixelRatio（最大 3）に合わせた画素数になり、Retina でぼやけない（描画は CSS ピクセルのまま、クリック判定も同じ）。
 - English: (1) Shell: SIGTERM / SIGINT quit with no confirmation dialog (windows close normally, so the page's `pagehide` stop, every output's `onStop` and blackout, still runs; forced exit after 3 s), so a stale instance can be stopped from outside. (2) Stage 3D: labels of nearby fixtures no longer cover each other (a later label moves down; `labels:"number"` still works). (3) The Stage 3D canvas has devicePixelRatio (max 3) times the pixels, sharp on Retina (drawing stays in CSS pixels, click picking too).

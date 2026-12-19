@@ -9,7 +9,9 @@ const filters = [{ name: "nodebase", extensions: ["nodebase.json", "json"] }];
 // SIGTERM / SIGINT (a script or the OS stopping the app) quit without any confirmation dialog: the windows close normally, so the page's `pagehide` stop still runs
 // (every output adapter's onStop, blackout), but nothing waits for a person. Without this a stale instance could not be stopped from outside.
 let forceQuit = false;
-for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => { forceQuit = true; app.quit(); setTimeout(() => app.exit(0), 3000).unref(); });
+// Registered after the app is ready (earlier, Electron's own handler gets the first signal and starts a normal quit that the close guard then cancels: three processes were left on macOS).
+let wantQuit = false; // a quit is under way (Cmd+Q, or the OS); if the close guard cancels it the user stays in the app
+const onSignal = () => { forceQuit = true; app.quit(); setTimeout(() => app.exit(0), 3000).unref(); };
 function createWindow() {
   const win = new BrowserWindow({ width: 1280, height: 800, title: "nodebase", backgroundColor: "#0d0f11", webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "preload.cjs") } });
   // Packaged: no reload / developer-tools keys even before the menu is set (Cmd/Ctrl+R, Cmd/Ctrl+Shift+R, F5, Cmd+Alt+I, Ctrl+Shift+I, F12).
@@ -19,7 +21,7 @@ function createWindow() {
   win.on("close", (e) => {
     if (allow || forceQuit || win.webContents.isDestroyed()) return;
     e.preventDefault();
-    const done = (s: { unsaved?: boolean; live?: boolean }) => { void closeAnswer(win, !!s.unsaved, !!s.live).then((ok) => { if (ok) { allow = true; win.close(); } }); };
+    const done = (s: { unsaved?: boolean; live?: boolean }) => { void closeAnswer(win, !!s.unsaved, !!s.live).then((ok) => { if (ok) { allow = true; win.close(); } else wantQuit = false; }); };
     const timer = setTimeout(() => { ipcMain.removeListener("nb:close-state", h); done({}); }, 1500);
     const h = (ev: Electron.IpcMainEvent, s: { unsaved?: boolean; live?: boolean }) => { if (ev.sender !== win.webContents) return; clearTimeout(timer); ipcMain.removeListener("nb:close-state", h); done(s ?? {}); };
     ipcMain.on("nb:close-state", h); win.webContents.send("nb:query-close");
@@ -93,5 +95,6 @@ function loadAppMain() {
   } catch (e) { console.error("nodebase: could not load the app's main-process code:", e); }
 }
 ipcMain.on("nb:io", (_e, id: unknown, payload: unknown) => { if (typeof id !== "string") return; const h = Object.prototype.hasOwnProperty.call(ioHandlers, id) ? ioHandlers[id] : undefined; if (!h) return; try { h(payload); } catch (e) { console.error(`nodebase: IO handler ${id} failed:`, e); } });
-app.whenReady().then(() => { loadAppMain(); createWindow(); try { startMain?.({ push }); } catch (e) { console.error("nodebase: the app's startMain failed:", e); } app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); });
-app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
+app.on("before-quit", () => { wantQuit = true; });
+app.whenReady().then(() => { for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, onSignal); loadAppMain(); createWindow(); try { startMain?.({ push }); } catch (e) { console.error("nodebase: the app's startMain failed:", e); } app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); });
+app.on("window-all-closed", () => { if (process.platform !== "darwin" || wantQuit || forceQuit) app.quit(); }); // on macOS a quit that the close guard held up is finished once the windows are gone
