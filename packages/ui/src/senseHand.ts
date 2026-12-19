@@ -28,10 +28,14 @@ export const handAssets = (base: string): HandAssets => ({ moduleUrl: new URL("m
 export const browserHandDeps = (deviceId = ""): HandDeps => ({
   getStream: async () => { if (!navigator.mediaDevices?.getUserMedia) throw new Error("camera API not available"); return navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, ...(deviceId ? { deviceId: { exact: deviceId } } : {}) }, audio: false }); },
   loadModule: (url) => import(/* @vite-ignore */ url) as Promise<VisionModule>,
-  schedule: (cb) => { const id = requestAnimationFrame(cb); return () => cancelAnimationFrame(id); },
+  // a timer, not requestAnimationFrame: the detector must not run at the page's drawing rate (a busy 3D view or a covered window slows requestAnimationFrame, and the hand then looks lost)
+  schedule: (cb) => { const id = setTimeout(cb, 8); return () => clearTimeout(id); },
   now: () => performance.now(),
 });
-export interface HandTrackerOpts extends HandAssets { video: VideoLike; /** camera to use ("" = the browser's default) */ deviceId?: string; source?: HandSource; mirror?: boolean; onStatus?(s: HandStatus, detail?: string): void; deps?: Partial<HandDeps> }
+/** One line per stage in the console ("[hand] …"), so a failure on a real machine can be read from the developer tools or the log. */
+export const handLog = (m: string, e?: unknown): void => { try { (e === undefined ? console.info : console.warn)(`[hand] ${m}${e === undefined ? "" : ": " + String((e as Error)?.message ?? e)}`); } catch { /* ignore */ } };
+export interface HandStats { /** frames given to the detector per second */ fps: number; /** detector time per frame, ms */ ms: number; /** share of the last frames in which a hand was found, 0..1 */ seen: number; frames: number }
+export interface HandTrackerOpts extends HandAssets { video: VideoLike; /** camera to use ("" = the browser's default) */ deviceId?: string; source?: HandSource; mirror?: boolean; onStatus?(s: HandStatus, detail?: string): void; onStats?(st: HandStats): void; deps?: Partial<HandDeps> }
 
 /** Start the webcam and the hand tracker. Never throws; the result's `stop()` releases the camera. */
 export async function startHandTracker(o: HandTrackerOpts): Promise<{ stop(): void; status(): HandStatus }> {
@@ -40,20 +44,29 @@ export async function startHandTracker(o: HandTrackerOpts): Promise<{ stop(): vo
   const set = (s: HandStatus, detail?: string) => { status = s; o.onStatus?.(s, detail); };
   const release = () => { tracks.forEach((t) => t.stop()); tracks = []; };
   const stop = () => { stopped = true; cancel(); release(); try { lm?.close?.(); } catch { /* ignore */ } lm = null; src.set(null); if (status === "running" || status === "starting") set("stopped"); };
-  set("starting");
+  set("starting"); handLog(`start (camera ${o.deviceId || "default"}, module ${o.moduleUrl})`);
   let stream: Awaited<ReturnType<HandDeps["getStream"]>>;
-  try { stream = await d.getStream(); } catch (e) { set("no-camera", String(e)); return { stop, status: () => status }; }
-  tracks = stream.getTracks();
+  try { stream = await d.getStream(); } catch (e) { handLog("camera failed", e); set("no-camera", String(e)); return { stop, status: () => status }; }
+  tracks = stream.getTracks(); handLog(`camera open (${tracks.length} track)`);
   try {
-    const mod = await d.loadModule(o.moduleUrl), fileset = await mod.FilesetResolver.forVisionTasks(o.wasmBase);
+    const mod = await d.loadModule(o.moduleUrl); handLog("MediaPipe module loaded"); const fileset = await mod.FilesetResolver.forVisionTasks(o.wasmBase); handLog(`wasm ready (${o.wasmBase})`);
     try { lm = await mod.HandLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: o.modelUrl }, runningMode: "VIDEO", numHands: 1 }); }
-    catch (e) { release(); set("no-model", String(e)); return { stop, status: () => status }; }
-  } catch (e) { release(); set("unavailable", String(e)); return { stop, status: () => status }; }
+    catch (e) { handLog(`model failed (${o.modelUrl})`, e); release(); set("no-model", String(e)); return { stop, status: () => status }; }
+  } catch (e) { handLog(`module or wasm failed (${o.moduleUrl})`, e); release(); set("unavailable", String(e)); return { stop, status: () => status }; }
   o.video.srcObject = stream; try { await o.video.play(); } catch { /* autoplay refused: frames just do not arrive */ }
-  set("running");
+  handLog("model ready; detecting"); set("running");
+  let frames = 0, seen = 0, ms = 0, t0 = d.now(), firstFrame = false, firstHand = false, lastErr = "", win: number[] = [];
   const loop = () => {
     if (stopped || !lm) return;
-    try { if (o.video.readyState >= 2) { const r = lm.detectForVideo(o.video, d.now()); src.set(r.landmarks?.[0] ? handFeatures(r.landmarks[0], o.mirror ?? true) : null, r.worldLandmarks?.[0] ?? null); } } catch { src.set(null); }
+    try {
+      if (o.video.readyState >= 2) {
+        if (!firstFrame) { firstFrame = true; handLog("first video frame reaches the detector"); }
+        const a = d.now(), r = lm.detectForVideo(o.video, a), hit = !!r.landmarks?.[0]; ms = ms * 0.8 + (d.now() - a) * 0.2; frames++; win.push(hit ? 1 : 0); if (win.length > 30) win.shift(); seen = win.reduce((x, y) => x + y, 0) / win.length;
+        if (hit && !firstHand) { firstHand = true; handLog("first hand found"); }
+        src.set(hit ? handFeatures(r.landmarks![0], o.mirror ?? true) : null, r.worldLandmarks?.[0] ?? null);
+        const t = d.now(); if (t - t0 >= 1000) { o.onStats?.({ fps: Math.round((frames * 1000) / (t - t0)), ms: Math.round(ms), seen, frames }); frames = 0; t0 = t; }
+      }
+    } catch (e) { src.set(null); const m = String((e as Error)?.message ?? e); if (m !== lastErr) { lastErr = m; handLog("detection error", e); } }
     cancel = d.schedule(loop);
   };
   cancel = d.schedule(loop);
@@ -79,10 +92,11 @@ export function createHandNode(src: HandSource = handSource): NodeTypeDef {
 }
 
 // ---- the shared hand camera: one state for the panel, the app's status display and the device choice ----
-export interface HandCameraState { status: HandStatus; detail: string; /** chosen camera ("" = default); kept across restarts of the app */ deviceId: string }
+export interface HandCameraState { status: HandStatus; detail: string; /** detector speed and hit rate, refreshed about once a second while running */ stats: HandStats; /** chosen camera ("" = default); kept across restarts of the app */ deviceId: string }
 const hkey = "nodebase.sense.hand";
 const savedHand = (): string => { try { return typeof window === "undefined" ? "" : String(JSON.parse(window.localStorage.getItem(hkey) ?? "{}").deviceId ?? ""); } catch { return ""; } };
-const hs: HandCameraState = { status: "idle", detail: "", deviceId: savedHand() };
+const NO_STATS: HandStats = { fps: 0, ms: 0, seen: 0, frames: 0 };
+const hs: HandCameraState = { status: "idle", detail: "", stats: NO_STATS, deviceId: savedHand() };
 let hver = 0; const hsubs = new Set<() => void>(); const hemit = () => { hver++; hsubs.forEach((f) => f()); };
 let live: { stop(): void } | null = null, liveArgs: { video: VideoLike; assets: HandAssets; deps?: Partial<HandDeps> } | null = null;
 /** The video element the running hand camera reads (null while off). */
@@ -96,7 +110,7 @@ export const subscribeHandCamera = (f: () => void): (() => void) => { hsubs.add(
 export async function startHandCamera(video: VideoLike, assets: HandAssets, deps?: Partial<HandDeps>): Promise<void> {
   stopHandCamera(); liveArgs = { video, assets, deps };
   const mine = { stop() { /* set below */ } }; live = mine;
-  const t = await startHandTracker({ video, ...assets, deviceId: hs.deviceId, deps, onStatus: (st, detail) => { if (live === mine) { hs.status = st; hs.detail = detail ?? ""; hemit(); } } });
+  const t = await startHandTracker({ video, ...assets, deviceId: hs.deviceId, deps, onStatus: (st, detail) => { if (live === mine) { hs.status = st; hs.detail = detail ?? ""; if (st !== "running") hs.stats = NO_STATS; hemit(); } }, onStats: (x) => { if (live === mine) { hs.stats = x; hemit(); } } });
   if (live === mine) live = t; else t.stop();
 }
 export function stopHandCamera(): void { const l = live; live = null; l?.stop(); if (hs.status === "running" || hs.status === "starting") { hs.status = "stopped"; hemit(); } }
