@@ -96,3 +96,10 @@ describe("CueListPlayer: where we are survives list edits, Back does not Follow,
     p.go(); p.go(); p.advance(2); const v = p.values()["f1.dim"]; expect(v).toBeCloseTo(0.5); p.stop(); p.advance(10); expect(p.values()["f1.dim"]).toBeCloseTo(v); expect(p.currentCue!.id).toBe("2");
   });
 });
+
+describe("CueListState.left", () => {
+  it("counts down delay and fade, then 0", () => {
+    const p = new CueListPlayer([{ id: "a", name: "A", ref: "x", fade: 2, delay: 1 }], () => ({ v: 1 }));
+    expect(p.state().left).toBe(0); p.go(); expect(p.state().left).toBeCloseTo(3, 6); p.advance(1.5); expect(p.state().left).toBeCloseTo(1.5, 6); p.advance(5); expect(p.state().left).toBe(0);
+  });
+});

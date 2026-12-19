@@ -14,7 +14,7 @@ import { themes, tokens, colourAliases } from "../../../packages/ui/src/theme";
 import { sensePanel, senseNodeTypes, senseState, bodyPanel, bodyNodeTypes, bodyState } from "../../../packages/ui/src";
 import { ColorPicker } from "../../../packages/ui/src/ColorPicker";
 import { WorkspaceBar, registerWorkspaces, StatusButton as SB } from "../../../packages/ui/src";
-import { DemoOverlay, createDomDemoHost, timelinePanel, cueListPanel, assistantPanel, SliderNumber, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
+import { DemoOverlay, createDomDemoHost, timelinePanel, cueListPanel, CueStatus, assistantPanel, SliderNumber, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
 // The shell is app-neutral: the app it embeds is chosen by package.json "nodebaseApp" (aliased to "@app" in vite.config.ts).
 import * as app from "@app";
 
@@ -129,8 +129,11 @@ if (location.hash === "#subtabs-demo") {
   const looks: Record<string, Record<string, number>> = { dark: { "f1.dim": 0, "f1.r": 0 }, warm: { "f1.dim": 0.8, "f1.r": 1 }, blue: { "f1.dim": 1, "f1.r": 0 } };
   const player = new CueListPlayer([{ id: "q1", name: "Preset", ref: "dark", fade: 0 }, { id: "q2", name: "Warm up", ref: "warm", fade: 2 }, { id: "q3", name: "Blue", ref: "blue", fade: 1, follow: 0.5 }, { id: "q4", name: "End", ref: "dark", fade: 3 }], (r) => looks[r] ?? {});
   (window as unknown as { __cue: unknown }).__cue = player; setInterval(() => { player.advance(0.1); document.getElementById("vals")!.textContent = JSON.stringify(player.values()); }, 100);
-  const def = cueListPanel({ player, looks: () => Object.keys(looks).map((k) => ({ id: k, name: k })), onChange: () => { (window as unknown as { __saved: number }).__saved = ((window as unknown as { __saved?: number }).__saved ?? 0) + 1; } });
-  document.getElementById("root")!.innerHTML = '<div class="nb-app" style="position:relative;width:640px;height:380px;margin:8px"><div id="box" data-testid="demo-box" style="position:absolute;inset:0"></div></div><pre id="vals" data-testid="vals"></pre>';
+  const lookNames: Record<string, string> = {}; (window as unknown as { __looks: unknown }).__looks = looks;
+  const def = cueListPanel({ player, looks: () => Object.keys(looks).map((k) => ({ id: k, name: lookNames[k] ?? k })), onChange: () => { (window as unknown as { __saved: number }).__saved = ((window as unknown as { __saved?: number }).__saved ?? 0) + 1; },
+    updateCue: (cue) => { looks[cue.ref] = { "f1.dim": 0.33, "f1.r": 0.5 }; }, renameLook: (id, name) => { lookNames[id] = name; } });
+  document.getElementById("root")!.innerHTML = '<div class="nb-app" style="position:relative;width:640px;height:380px;margin:8px"><div id="box" data-testid="demo-box" style="position:absolute;inset:0"></div></div><div class="nb-app" id="status" style="width:640px;margin:8px"></div><pre id="vals" data-testid="vals"></pre>';
+  createRoot(document.getElementById("status")!).render(<CueStatus player={player} />);
   def.mount(document.getElementById("box"), { getGraph: () => ({}), getOutput: () => undefined, send: () => {}, on: () => () => {} } as never);
 } else if (location.hash === "#assistant-demo") {
   // Demo for the AssistantPanel criterion: scripted transport (no network), a tiny document, a fake key store and a "device" tool that only logs.
