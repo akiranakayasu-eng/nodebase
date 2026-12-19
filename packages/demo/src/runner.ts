@@ -32,7 +32,9 @@ export function createDemoRunner(scenario: DemoScenario, host: DemoHost, init: {
   let plan: PlannedStep[] = planDepth(scenario, depth, overrides); let pos = 0; let status: RunnerStatus = "idle"; let error: string | undefined;
   const checkpoints = new Map<number, unknown>(); let running = false; let cancel = 0; const subs = new Set<Listener>();
   const state = (): RunnerState => { const cur = plan[Math.min(pos, plan.length - 1)]; return { status, depth, speed, lang, chapter: cur?.chapterIndex ?? 0, step: pos, total: plan.length, shown: plan.filter((p) => p.play === "show").length, error }; };
-  const emit = () => { const s = state(); subs.forEach((f) => f(s)); };
+  // The same object while nothing changed (React's useSyncExternalStore needs a stable snapshot).
+  let last: RunnerState | null = null; const stable = (): RunnerState => { const n = state(); if (!last || JSON.stringify(last) !== JSON.stringify(n)) last = n; return last; };
+  const emit = () => { const s = stable(); subs.forEach((f) => f(s)); };
   const text = (b: { en: string; ja: string } | undefined) => (b ? b[lang] : null);
   const replan = () => { const id = plan[pos]?.step.id; plan = planDepth(scenario, depth, overrides); const i = id ? plan.findIndex((p) => p.step.id === id) : -1; pos = i >= 0 ? i : Math.min(pos, plan.length); };
 
@@ -62,7 +64,7 @@ export function createDemoRunner(scenario: DemoScenario, host: DemoHost, init: {
     finally { running = false; emit(); }
   }
   const api = {
-    get state() { return state(); }, subscribe(f: Listener) { subs.add(f); return () => { subs.delete(f); }; },
+    get state() { return stable(); }, subscribe(f: Listener) { subs.add(f); return () => { subs.delete(f); }; },
     play() { if (status === "ended") { pos = 0; checkpoints.clear(); } if (status === "failed") return; status = "playing"; cancel++; emit(); void loop(cancel); },
     pause() { if (status !== "playing") return; status = "paused"; cancel++; emit(); },
     /** Run to the end and resolve (for CI). */

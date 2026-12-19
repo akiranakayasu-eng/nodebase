@@ -503,6 +503,23 @@ await check("HDRNOSCROLL", "Header の帯は中身がちょうど収まり、初
     const q = await p.evaluate(() => [...document.querySelectorAll(".uw-area[data-path=a] *")].filter((e) => { const cs = getComputedStyle(e); return (e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight) && /auto|scroll/.test(cs.overflowX + cs.overflowY) && e.clientWidth > 0; }).length);
     if (q) bad.push(`${w}x${h}${reg ? " モードあり" : ""}: スクロールの出る要素 ${q}`); await p.close(); }
   return { ok: !bad.length, detail: bad.join("; ") || "5 つの大きさ×モードあり/なしで、Header 内にスクロールなし" }; });
+await check("DEMOOVERLAY", "自動デモ: シナリオが実際に画面を操作して最後まで再生される（目印を枠で光らせ、字幕を出し、押す・道具を呼ぶ・期待を確かめる）／指すだけの手順は押さない／深さで手順が変わる／戻る・一時停止・言語切替／操作バーは固定の大きさ／デモ中もアプリの部品の位置は 1px も動かない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 600 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#demo-run"); await p.waitForSelector("[data-testid=demo-bar]"); await p.waitForTimeout(300);
+  const snap = () => p.evaluate(() => ["demo-count", "demo-plus", "demo-guard", "demo-after"].map((id) => { const r = document.querySelector(`[data-testid=${id}]`).getBoundingClientRect(); return [id, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(); }).join("|"));
+  const bar = () => p.evaluate(() => { const r = document.querySelector("[data-testid=demo-bar]").getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(); });
+  const s0 = await snap(), bar0 = await bar();
+  await p.locator("[data-testid=demo-play]").click(); await p.waitForTimeout(250);
+  const cap1 = (await p.locator("[data-testid=demo-caption]").textContent()).trim(); if (!/counter/.test(cap1)) bad.push(`最初の字幕が出ない: ${cap1}`);
+  const fr = await p.evaluate(() => { const f = document.querySelector("[data-testid=demo-frame]"), t = document.querySelector("[data-testid=demo-count]"); if (!f) return null; const a = f.getBoundingClientRect(), c = t.getBoundingClientRect(); return a.left <= c.left && a.top <= c.top && a.right >= c.right && a.bottom >= c.bottom; }); if (!fr) bad.push("目印を枠が囲んでいない");
+  if ((await snap()) !== s0) bad.push("デモ再生中にアプリの部品が動いた"); if ((await bar()).split(",").slice(2).join() !== bar0.split(",").slice(2).join()) bad.push(`再生中に操作バーの大きさが変わった ${bar0} → ${await bar()}`);
+  await p.waitForFunction(() => window.__demo.runner.state.status === "ended" || window.__demo.runner.state.status === "failed", null, { timeout: 15000 });
+  const st = await p.evaluate(() => ({ s: window.__demo.runner.state, n: window.__demo.state.n, g: window.__guard ?? 0 })); if (st.s.status !== "ended") bad.push(`最後まで行かない: ${st.s.status} ${st.s.error ?? ""}`);
+  if (st.n !== 6) bad.push(`操作の結果が違う n=${st.n}（深さ 2 でも深い手順の操作は説明なしで適用されるはず）`); if (st.g) bad.push("指すだけの手順で押してしまった");
+  if ((await snap()) !== s0.replace(/demo-count,(\d+),(\d+),(\d+),(\d+)/, (m) => m) && (await snap()).split("|").slice(1).join("|") !== s0.split("|").slice(1).join("|")) bad.push("再生後に他の部品の位置が動いた");
+  await p.locator("[data-testid=demo-lang]").click(); await p.waitForTimeout(100); await p.locator("[data-testid=demo-depth-3]").click(); await p.waitForTimeout(100); if (await p.evaluate(() => window.__demo.runner.state.lang) !== "ja") bad.push("言語が切り替わらない");
+  await p.evaluate(() => { window.__demo.runner.stop(); window.__demo.state.n = 0; }); await p.waitForTimeout(100); await p.locator("[data-testid=demo-play]").click(); await p.waitForFunction(() => window.__demo.runner.state.status === "ended", null, { timeout: 15000 }); const shown = await p.evaluate(() => window.__demo.runner.state.shown); if (shown !== 4) bad.push(`深さ 3 で 4 手順にならない ${shown}`);
+  await p.locator("[data-testid=demo-back]").click(); await p.waitForTimeout(400); const bk = await p.evaluate(() => window.__demo.runner.state); if (bk.status !== "paused" || bk.step !== 3) bad.push(`戻るで一つ前に戻らない ${bk.status} ${bk.step}`);
+  await p.keyboard.press("Escape"); await p.waitForTimeout(100); await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "再生・枠・字幕・クリック・道具・期待・指すだけ・深さ・言語・戻る・位置不変 OK" }; });
 await check("TLP", "Timeline（Vezér 風）: 大きなタイムコード・トラック列（色・名前・再生位置の値）・目盛り（細かい目盛り付き）・キューの旗・シーン／重ねのブロック・キーフレーム付きの曲線・全体表示（ドラッグで動く）／再生・時刻・選択で周りの部品が動かない／ボタンは 24px 以上／幅 900・1400 で崩れない", async () => { const bad = [];
   for (const W of [900, 1400]) {
     const p = await b.newPage({ viewport: { width: W + 40, height: 420 } }); p.setDefaultTimeout(5000); await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#timeline-demo"); await p.waitForSelector("[data-testid=timeline-panel]"); await p.waitForTimeout(400);
