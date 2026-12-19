@@ -822,6 +822,14 @@ await check("HDRDEMO", "Header の Demo ボタン: デモを入れたアプリ�
   await p.getByTestId("demo-depth-1").click(); await p.getByTestId("demo-start-tour").click(); await p.waitForSelector("[data-testid=demo-bar]", { timeout: 4000 }).catch(() => bad.push("選んでもデモが始まらない"));
   if (await p.getByTestId("demo-popup").count()) bad.push("始めても一覧が閉じない");
   await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || "Demo ボタン→一覧（動かない）→開始" }; });
+await check("TLCUEN", "Cues の印: 近い印は 1 つにまとめて個数を出し、狭い幅（300〜900px）でも印どうしが重ならない", async () => {
+  const bad = []; const res = [];
+  for (const w of [300, 360, 420, 520, 700, 900]) {
+    const p = await b.newPage({ viewport: { width: w + 40, height: 420 } }); p.setDefaultTimeout(5000); await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + `index.html?crowd=1&w=${w}#timeline-player-demo`); await p.waitForSelector("[data-testid=timeline-panel]"); await p.waitForTimeout(500);
+    const r = await p.evaluate(() => { const panel = document.querySelector("[data-testid=timeline-panel]").getBoundingClientRect(); const m = [...document.querySelectorAll("[data-cue-type]")].map((e) => e.getBoundingClientRect()); let overlap = 0; for (let i = 0; i < m.length; i++) for (let j = i + 1; j < m.length; j++) if (m[i].left < m[j].right - 1 && m[j].left < m[i].right - 1) overlap++; return { n: m.length, overlap, out: m.filter((q) => q.right > panel.right + 1).length }; });
+    res.push(`${w}:${r.n}個`); if (r.overlap) bad.push(`${w}px で印が ${r.overlap} 組重なる`); if (r.n < 2) bad.push(`${w}px で印が出ていない`); await p.close();
+  }
+  return { ok: bad.length === 0, detail: bad.join(" / ") || res.join("、") }; });
 await check("PREFSCALE", "Preferences の「UI の大きさ」スライダー（80〜140 %）: ボタン・タブの行・文字がまとめて変わり、100 % で元に戻る。「窓に合わせる」で狭い窓だけ小さくなる。再読み込みでも残る", async () => { const p = await open(1400, 800); const bad = [];
   const m = () => p.evaluate(() => ({ btn: Math.round(document.querySelector("[data-testid=header-undo]")?.getBoundingClientRect().height * 10) / 10, tab: Math.round(document.querySelector(".uw-tabs")?.getBoundingClientRect().height * 10) / 10, font: parseFloat(getComputedStyle(document.querySelector("[data-testid=header-undo]")).fontSize) }));
   const set = async (v) => { await p.getByTestId("prefs-open").click(); await p.getByTestId("pref-scale").fill(String(v)); await p.waitForTimeout(250); await p.keyboard.press("Escape"); await p.waitForTimeout(250); };
