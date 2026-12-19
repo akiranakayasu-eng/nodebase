@@ -91,6 +91,14 @@ if (location.hash.startsWith("#hdr-keep=")) {
   def.mount(document.getElementById("box"), { getGraph: () => ({}), getOutput: () => undefined, send: () => {}, on: () => () => {} } as never);
   (window as unknown as Record<string, unknown>).__senseNodes = () => Object.fromEntries(senseNodeTypes.map((n) => { const o: Record<string, Float32Array> = {}; n.evaluate({ outputs: o, inputs: {}, params: {} } as never); return [n.type, Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.from(v)]))]; }));
   (window as unknown as Record<string, unknown>).__sense = () => senseState();
+} else if (location.hash.startsWith("#view-aspect")) {
+  // Demo for the VIEWASPECT criterion: the shared 3D views (Swarm, Stage) in a box whose width and height the test changes independently; the bitmap must keep the box's aspect.
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  document.getElementById("root")!.innerHTML = '<div class="nb-app" id="wrap" style="position:relative;width:900px;height:700px;background:var(--nb-bg)"><div id="va-swarm" data-testid="va-swarm" style="position:absolute;left:0;top:0;width:420px;height:300px;overflow:hidden"></div><div id="va-stage" data-testid="va-stage" style="position:absolute;left:440px;top:0;width:420px;height:300px;overflow:hidden"></div></div>';
+  const wrap = document.getElementById("wrap")!; Object.entries(tstyle).forEach(([k, v]) => wrap.style.setProperty(k, v));
+  const stubApi = { getGraph: () => ({ nodes: [], edges: [] }), getOutput: () => undefined, send: () => {}, on: () => () => {}, setParam: () => {}, select: () => {}, getSelection: () => [] } as never;
+  const vaPanels = (app as unknown as { viewAspectPanels?: () => { mount(el: unknown, api: unknown): void }[] }).viewAspectPanels?.() ?? [];
+  vaPanels.forEach((pd, i) => pd.mount(document.getElementById(i === 0 ? "va-swarm" : "va-stage"), stubApi));
 } else if (location.hash === "#body-demo") {
   // Demo for the BODY criterion: the Body input panel in a fixed box; window.__bodyNodes() reads what the nodes would output.
   const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);

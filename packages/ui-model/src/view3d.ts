@@ -91,3 +91,17 @@ export function attachView2D(el: ViewElement & { getBoundingClientRect?(): { lef
   if (el.style) { el.style.touchAction = "none"; el.style.cursor = "grab"; }
   return { consumeMoved: () => { const m = moved; moved = false; return m; }, dispose: () => { for (const [t, f] of on) el.removeEventListener?.(t, f); } };
 }
+
+/**
+ * Viewport sync for any 3D/canvas view (Akira 12/19: "stretching the panel's height stretches the picture").
+ * Call every frame with the host's CSS size: it says when the drawing buffer and the camera aspect must be refreshed.
+ * It compares BOTH width and height (and the pixel ratio); an app that compared only the width kept a stale aspect when only the height changed.
+ */
+export function createViewportSync(): (w: number, h: number, dpr?: number) => { changed: boolean; aspect: number } {
+  let pw = -1, ph = -1, pd = -1;
+  return (w, h, dpr = 1) => {
+    const W = Math.max(1, Math.round(w)), H = Math.max(1, Math.round(h)), changed = W !== pw || H !== ph || dpr !== pd;
+    pw = W; ph = H; pd = dpr;
+    return { changed, aspect: W / H };
+  };
+}
