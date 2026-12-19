@@ -9,7 +9,7 @@ const same = (a: EdgeData, b: EdgeData) => a.from[0] === b.from[0] && a.from[1] 
 
 /** A step as seen by a host that keeps ONE undo sequence for the whole app (ui-core): `merged` steps do not add a new entry. */
 export interface HistoryStep { label: string; /** grouping key (e.g. a slider being dragged) */ key?: string }
-export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?: number; max?: number; onStep?: (s: HistoryStep) => void } = {}) {
+export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?: number; max?: number; onStep?: (s: HistoryStep) => void; /** While it returns true every edit, undo and redo is refused (nothing changes, nothing is recorded) and `onRefused` is called. For "connected: look but do not edit". */ readOnly?: () => boolean; onRefused?: () => void } = {}) {
   const now = opts.now ?? (() => Date.now());
   const mergeMs = opts.mergeMs ?? 500;
   const max = opts.max ?? 200;
@@ -23,7 +23,9 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
     if (fresh) { fresh = false; return false; } // the first edit of a new gesture always starts a new step
     return !!(c.key && last && last.key === c.key && (gesture || c.t - last.t <= mergeMs));
   };
+  const locked = () => { if (opts.readOnly?.()) { opts.onRefused?.(); return true; } return false; };
   function push(c: Cmd) {
+    if (locked()) return;
     c.do();
     if (collect) { collect.push(c); return; }
     const last = done[done.length - 1];
@@ -202,8 +204,8 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
     },
     /** The shared undo sequence dropped this owner's oldest step (capacity): forget it here too. */
     dropOldest() { done.shift(); },
-    undo() { const c = done.pop(); if (c) { c.undo(); undone.push(c); } },
-    redo() { const c = undone.pop(); if (c) { c.do(); done.push(c); } },
+    undo() { if (locked()) return; const c = done.pop(); if (c) { c.undo(); undone.push(c); } },
+    redo() { if (locked()) return; const c = undone.pop(); if (c) { c.do(); done.push(c); } },
     get canUndo() { return done.length > 0; },
     get canRedo() { return undone.length > 0; },
     get size() { return done.length; },
