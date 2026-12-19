@@ -32,7 +32,7 @@ export function handJointAngles(world: ArrayLike<Lm3> | ArrayLike<number> | null
   const n = unit(cross(bone(0, 5), bone(0, 17))); if (len(n) === 0) return null; // palm normal (its sign depends on the hand; only the plane is used)
   const long = unit(sub(bone(0, 9), [n[0] * dot(bone(0, 9), n), n[1] * dot(bone(0, 9), n), n[2] * dot(bone(0, 9), n)]));
   let across = unit(cross(n, long)); if (dot(across, bone(17, 5)) < 0) across = [-across[0], -across[1], -across[2]]; // square to `long`, pointing little -> index = towards the thumb side
-  const dirDeg = (v: V) => (Math.atan2(dot(v, across), dot(v, long)) * 180) / Math.PI; // direction in the palm plane, 0 = along the middle metacarpal
+  const dirDeg = (v: V) => (Math.atan2(dot(v, across), Math.abs(dot(v, long))) * 180) / Math.PI; // direction in the palm plane, 0 = along the middle metacarpal; |long| so a bone bent past 90 deg does not flip the sign (spread of a bent finger is only roughly known)
   const finger = (m: number): FingerJoints => ({ mcp: ang(bone(0, m), bone(m, m + 1)), pip: ang(bone(m, m + 1), bone(m + 1, m + 2)), dip: ang(bone(m + 1, m + 2), bone(m + 2, m + 3)), abd: dirDeg(bone(m, m + 1)) - dirDeg(bone(0, m)) });
   return {
     thumb: { cmc: ang(bone(0, 1), bone(1, 2)), mcp: ang(bone(1, 2), bone(2, 3)), ip: ang(bone(2, 3), bone(3, 4)), aperture: ang(bone(1, 2), bone(0, 5)) },
