@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.52.0 — camera pictures in the Inputs panel can be resized
+- 日本語: Akira さんの依頼（「このカメラ画像もリサイズできるように」）。Inputs の「Camera」と「手のカメラ」の画像を、右下の角をドラッグして大きさを変えられる（4:3 固定、行の幅まで。矢印キーでも変更、ダブルクリックか Home で元に戻す）。大きさは枠ごとに localStorage に残る。動くのはこの枠と、その下の行だけで、上の UI は動かない。部品 `ResizableFrame`（アプリも使える）。実ブラウザで確認: 215→316 px、行の幅で止まる、再読み込み後も保持、リセット。
+- English: Akira's request ("make this camera picture resizable too"). The pictures of the Inputs panel's "Camera" and "Hand camera" can be resized by dragging the bottom-right corner (4:3, up to the row width; arrow keys too, double-click or Home resets). The size is kept per frame in localStorage. Only the frame and the rows below it move; the UI above does not. New component `ResizableFrame` (apps can use it). Checked in a real browser: 215→316 px, stops at the row width, kept after reload, resets.
+
 ## ui 0.52.0 (2026-12-19) — choice list without the empty tick column; `Section` / `domSection` for closable groups
 - 日本語: (1) 選択肢の一覧（pull-down）は、✓ を選ばれた行の右にだけ出し、全行の左にあった ✓ 用の空き列をなくした（Akira さん「左がこんなに空いているのか」。ui-core 0.24.0 も同じ）。(2) 閉じられる節の共通部品 `Section`（React）と `domSection`（手描きパネル用）を追加。見出しは枠なしで左端に caret ▾/▸ と太字の題、中身は細い案内線の下に字下げ。閉じても見出しは動かず中身だけ隠れる（旧: 枠つきボタンの見出しで中身が字下げされず、見出しが内側に見えた）。画面試験 CHOICETICK・SECTION を追加。アプリは自前の枠つき開閉ボタンをやめて Section / domSection を使う。
 - English: (1) The choice list shows its ✓ only on the chosen row, after the label; the empty tick column on every row is gone (same as ui-core 0.24.0). (2) New closable-group parts `Section` (React) and `domSection` (hand-drawn panels): frameless head at the left edge with a ▾/▸ caret and a bold title, body indented under a thin guide line; closing never moves the head, only hides the body (the old framed-button head with an unindented body looked nested inside its own content). New screen tests CHOICETICK and SECTION. Apps drop their own framed disclosure buttons for Section / domSection.
