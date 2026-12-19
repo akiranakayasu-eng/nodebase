@@ -9,7 +9,7 @@ export const BANDS = 8;
 export type AudioSource = "mic" | "song";
 export interface AudioInput { on: boolean; deviceId: string; /** 0.25..4, 1 = normal */ sensitivity: number; level: number; bands: number[]; low: number; mid: number; high: number; beat: boolean; bpm: number;
   bass: number; onset: boolean; onsetStrength: number; /** 0..1 within the beat */ phase: number; /** build-up 0..1 */ intensity: number; source: AudioSource;
-  /** the loaded song (name "" = none), its length and position in seconds, and whether it is being analysed / played */ song: { name: string; duration: number; position: number; bpm: number; loading: boolean; playing: boolean }; error: string }
+  /** the loaded song (name "" = none), its length and position in seconds, and whether it is being analysed / played */ song: { name: string; duration: number; position: number; bpm: number; loading: boolean; playing: boolean; paused: boolean }; error: string }
 export interface CameraInput { on: boolean; deviceId: string; sensitivity: number; amount: number; x: number; y: number; grid: number[]; error: string }
 export interface SenseState { audio: AudioInput; camera: CameraInput }
 
@@ -18,7 +18,7 @@ const saved = (k: string): { deviceId?: string; sensitivity?: number } => { try 
 const persist = () => { try { window.localStorage.setItem(key("audio"), JSON.stringify({ deviceId: state.audio.deviceId, sensitivity: state.audio.sensitivity })); window.localStorage.setItem(key("camera"), JSON.stringify({ deviceId: state.camera.deviceId, sensitivity: state.camera.sensitivity })); } catch { /* ignore */ } };
 const sa = typeof window === "undefined" ? {} : saved("audio"), sc = typeof window === "undefined" ? {} : saved("camera");
 const state: SenseState = {
-  audio: { on: false, deviceId: sa.deviceId ?? "", sensitivity: sa.sensitivity ?? 1, level: 0, bands: new Array(BANDS).fill(0), low: 0, mid: 0, high: 0, beat: false, bpm: 0, bass: 0, onset: false, onsetStrength: 0, phase: 0, intensity: 0, source: "mic", song: { name: "", duration: 0, position: 0, bpm: 0, loading: false, playing: false }, error: "" },
+  audio: { on: false, deviceId: sa.deviceId ?? "", sensitivity: sa.sensitivity ?? 1, level: 0, bands: new Array(BANDS).fill(0), low: 0, mid: 0, high: 0, beat: false, bpm: 0, bass: 0, onset: false, onsetStrength: 0, phase: 0, intensity: 0, source: "mic", song: { name: "", duration: 0, position: 0, bpm: 0, loading: false, playing: false, paused: false }, error: "" },
   camera: { on: false, deviceId: sc.deviceId ?? "", sensitivity: sc.sensitivity ?? 1, amount: 0, x: 0.5, y: 0.5, grid: new Array(16).fill(0), error: "" },
 };
 let ver = 0; const subs = new Set<() => void>(); const emit = () => { ver++; subs.forEach((f) => f()); };
@@ -53,32 +53,45 @@ function applyFeatures(f: import("../../analysis/src").MusicFeatures): void {
 }
 
 // ---- a song file as the audio source (analysed once; played here; the same nodes read it) ----
-let songAn: MusicAnalysis | null = null, songCtx: AudioContext | null = null, songBuf: AudioBuffer | null = null, songNode: AudioBufferSourceNode | null = null, songStart = 0, songTimer: ReturnType<typeof setInterval> | null = null;
+let songAn: MusicAnalysis | null = null, songCtx: AudioContext | null = null, songBuf: AudioBuffer | null = null, songNode: AudioBufferSourceNode | null = null, songStart = 0, songOffset = 0, songTimer: ReturnType<typeof setInterval> | null = null;
 /** `?mute` in the page address plays through a gain of 0, so checks run without any sound. */
 const songMuted = (): boolean => typeof location !== "undefined" && new URLSearchParams(location.search).has("mute");
-const songPos = (): number => (songNode && songCtx ? songCtx.currentTime - songStart : 0);
+/** Where the song is, in seconds: while playing the clock of the audio output, otherwise where it was paused / sought to. */
+const songPos = (): number => (songNode && songCtx ? songOffset + (songCtx.currentTime - songStart) : state.audio.song.position);
+const EMPTY_SONG = { name: "", duration: 0, position: 0, bpm: 0, loading: false, playing: false, paused: false };
 /** Decode and analyse a song (any format the browser reads). Nothing is sent anywhere. Does not start it. */
 export async function loadSong(name: string, data: ArrayBuffer, make: () => AudioContext = () => new AudioContext()): Promise<void> {
-  const a = state.audio; stopSong(); a.error = ""; a.song = { name: "", duration: 0, position: 0, bpm: 0, loading: true, playing: false }; emit();
+  const a = state.audio; stopSong(); a.error = ""; a.song = { ...EMPTY_SONG, loading: true }; emit();
   try {
     songCtx ??= make(); const b = await songCtx.decodeAudioData(data), mono = new Float32Array(b.length);
     for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < mono.length; i++) mono[i] += d[i] / b.numberOfChannels; }
     await new Promise((r) => setTimeout(r, 0)); songBuf = b; songAn = analyzeMusic(mono, b.sampleRate);
-    a.song = { name, duration: songAn.duration, position: 0, bpm: songAn.bpm, loading: false, playing: false };
-  } catch { songAn = null; songBuf = null; a.song = { name: "", duration: 0, position: 0, bpm: 0, loading: false, playing: false }; a.error = "This file could not be read as audio."; }
+    a.song = { ...EMPTY_SONG, name, duration: songAn.duration, bpm: songAn.bpm };
+  } catch { songAn = null; songBuf = null; a.song = { ...EMPTY_SONG }; a.error = "This file could not be read as audio."; }
   emit();
 }
-/** Play the loaded song from the start (switches the microphone off). */
-export function playSong(): void {
-  if (!songCtx || !songBuf || !songAn) return; void switchInput("audio", false); stopSong(); const a = state.audio, ctx = songCtx;
+function killNode(): void { const n = songNode; songNode = null; if (n) { n.onended = null; try { n.stop(); } catch { /* already ended */ } } if (songTimer) { clearInterval(songTimer); songTimer = null; } }
+/** Start the output at `t` seconds. The beat / bpm / onset values come from the analysis at the same time, so they follow any position at once. */
+function startAt(t: number): void {
+  if (!songCtx || !songBuf || !songAn) return; killNode(); const a = state.audio, ctx = songCtx, an = songAn;
   void ctx.resume(); const n = ctx.createBufferSource(); n.buffer = songBuf;
   if (songMuted()) { const g = ctx.createGain(); g.gain.value = 0; n.connect(g); g.connect(ctx.destination); } else n.connect(ctx.destination);
-  n.onended = () => { if (songNode === n) stopSong(); }; songStart = ctx.currentTime; n.start(); songNode = n; a.source = "song"; a.song.playing = true;
-  const an = songAn; songTimer = setInterval(() => { const t = songPos(); a.song.position = t; applyFeatures(musicFrameAt(an, t)); emit(); }, 33); emit();
+  n.onended = () => { if (songNode === n) stopSong(); }; songOffset = Math.max(0, Math.min(an.duration - 0.01, t)); songStart = ctx.currentTime; n.start(0, songOffset); songNode = n;
+  a.source = "song"; a.song.playing = true; a.song.paused = false; a.song.position = songOffset;
+  songTimer = setInterval(() => { const p = songPos(); a.song.position = p; applyFeatures(musicFrameAt(an, p)); emit(); }, 33); emit();
+}
+/** Play the loaded song (from the start, or from where it was paused / sought to). Switches the microphone off. */
+export function playSong(): void { if (!songAn) return; void switchInput("audio", false); const a = state.audio.song; startAt(a.paused || a.position > 0 ? a.position : 0); }
+/** Pause: the position is kept, the values go to 0 until it plays again. */
+export function pauseSong(): void { const a = state.audio; if (!a.song.playing) return; const p = songPos(); killNode(); a.song.playing = false; a.song.paused = true; a.song.position = p; Object.assign(a, QUIET()); emit(); }
+/** Move to `t` seconds. While playing it continues from there; while paused or stopped it only moves the position. The beat grid and tempo follow (they are read from the analysis at that time). */
+export function seekSong(t: number): void {
+  const a = state.audio; if (!songAn) return; const p = Math.max(0, Math.min(songAn.duration - 0.01, t));
+  if (a.song.playing) startAt(p); else { a.song.position = p; a.song.paused = p > 0; emit(); }
 }
 export function stopSong(): void {
-  const n = songNode; songNode = null; try { n?.stop(); } catch { /* already ended */ } if (songTimer) { clearInterval(songTimer); songTimer = null; }
-  const a = state.audio; if (a.song.playing) { a.song.playing = false; a.song.position = 0; if (a.source === "song") Object.assign(a, QUIET()); emit(); }
+  killNode(); const a = state.audio; const was = a.song.playing || a.song.paused || a.song.position > 0; a.song.playing = false; a.song.paused = false; a.song.position = 0;
+  if (a.source === "song") Object.assign(a, QUIET()); if (was) emit();
 }
 /** Which source the Inputs panel offers (does not start anything; stops the one that is running). */
 export function setAudioSource(src: AudioSource): void { if (state.audio.source === src) return; void switchInput("audio", false); stopSong(); state.audio.source = src; emit(); }
@@ -119,7 +132,7 @@ export const senseNodeTypes: NodeTypeDef[] = [
   node("sense.audio.beat", ["beat", "bpm", "phase"], () => ({ beat: state.audio.beat ? 1 : 0, bpm: state.audio.bpm, phase: state.audio.phase }), { category: "Input/Audio", help: { summary: "1 for a short moment on every beat of the music; bpm is the estimated tempo (0 until it is known); phase is 0..1 inside the current beat.", ports: { beat: "pulse 0/1", bpm: "beats per minute", phase: "0..1 within the beat" } } }),
   node("sense.audio.onset", ["onset", "strength"], () => ({ onset: state.audio.onset ? 1 : 0, strength: state.audio.onsetStrength }), { category: "Input/Audio", help: { summary: "1 for a short moment each time a new sound starts (a drum hit, a note); strength is how hard, fading out.", ports: { onset: "pulse 0/1", strength: "0..1, fades" } } }),
   node("sense.audio.intensity", ["intensity"], () => ({ intensity: state.audio.intensity }), { category: "Input/Audio", help: { summary: "Build-up of the music over the last few seconds (0..1): rises into a chorus, falls in a break.", ports: { intensity: "0..1" } } }),
-  node("sense.audio.song", ["playing", "position", "duration"], () => ({ playing: state.audio.song.playing ? 1 : 0, position: state.audio.song.position, duration: state.audio.song.duration }), { category: "Input/Audio", help: { summary: "The song loaded in the Inputs panel: whether it is playing, the position and the length in seconds.", ports: { playing: "0/1", position: "seconds", duration: "seconds" } } }),
+  node("sense.audio.song", ["playing", "position", "duration", "paused"], () => ({ playing: state.audio.song.playing ? 1 : 0, position: state.audio.song.position, duration: state.audio.song.duration, paused: state.audio.song.paused ? 1 : 0 }), { category: "Input/Audio", help: { summary: "The song loaded in the Inputs panel: whether it is playing or paused, the position and the length in seconds.", ports: { playing: "0/1", paused: "0/1", position: "seconds", duration: "seconds" } } }),
   node("sense.camera.motion", ["amount", "x", "y", "grid"], () => ({ amount: state.camera.amount, x: state.camera.x, y: state.camera.y, grid: state.camera.grid }), { category: "Input/Camera", help: { summary: "How much of the camera picture is moving (0..1), where the movement is (x, y 0..1) and a 4 x 4 grid of movement.", ports: { amount: "0..1", x: "0..1 left to right", y: "0..1 top to bottom", grid: "16 values" } } }),
 ];
 export const sensePlugin: Plugin = { id: "sense", version: "0.2.0", name: "Live inputs", description: "Microphone or a song file (level, bands, bass, onset, beat, build-up) and camera (motion) as nodes.", register(host) { senseNodeTypes.forEach((n) => host.registerNodeType(n)); } };
