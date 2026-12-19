@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { tr } from "./i18n";
 import { seriesPalette, timelineLayout } from "./theme";
-import { ActionButton, StatusButton, ToggleButton } from "./Controls";
+import { ActionButton, IconButton, StatusButton, ToggleButton } from "./Controls";
+import { showContextMenu } from "./commands";
+import type { ContextItem } from "./ContextMenu";
 import { clock, fit, ppsToSlider, rulerGrid, sliderToPps, timecode, timeToX, xToTime, zoomAt, type TimeView } from "./timelineGeometry";
 import { resolve, sampleValue, type Clip, type Composition, type Cue, type ValueTrack } from "../../timeline-core/src";
 
@@ -34,6 +36,10 @@ export interface TimelinePanelProps {
   loop?: { on: boolean; onToggle(): void; disabled?: boolean };
   /** Live use: play / pause / rewind and clicks on the ruler are locked (dimmed, they stay in place); only Go works. */
   locked?: boolean;
+  /** Right-click on the timeline: on a scene clip, on a marker, or on empty space / the ruler (with the time under the pointer). The host selects the target and opens a menu (`showContextMenu`). */
+  onContext?(e: React.MouseEvent, target: { kind: "clip"; id: string } | { kind: "cue"; id: string } | { kind: "empty"; t: number }): void;
+  /** Extra items for the "…" menu of the transport (rarely used settings). The Fit and Frames items are always there. */
+  moreItems?: ContextItem[];
   testId?: string;
 }
 const { row: ROW, ruler: RULER, cueRow: CUE_ROW, labelW: LABEL_W, trackH: TRACK_H, overview: OV_H } = timelineLayout;
@@ -42,7 +48,7 @@ const line = "var(--nb-border-w) solid var(--nb-line)", softLine = "var(--nb-bor
 const num: React.CSSProperties = { fontVariantNumeric: "tabular-nums" };
 const cell: React.CSSProperties = { position: "absolute", left: 0, top: 0, width: LABEL_W, boxSizing: "border-box", zIndex: 1, background: "var(--nb-panel)", borderRight: line, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 var(--nb-space-2) 0 var(--nb-space-3)", overflow: "hidden", color: "var(--nb-muted)" };
 
-export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue, onTogglePlay, onSelectClip, selectedClip, clipText, timeFormat = "sec", onTimeFormat, go, loop, locked = false, testId = "timeline-panel" }: TimelinePanelProps) {
+export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue, onTogglePlay, onSelectClip, selectedClip, clipText, timeFormat = "sec", onTimeFormat, go, loop, locked = false, onContext, moreItems, testId = "timeline-panel" }: TimelinePanelProps) {
   const r = useMemo(() => resolve(composition), [composition]);
   const body = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
@@ -78,24 +84,26 @@ export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue,
     <div data-testid={testId} style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, color: "var(--nb-fg)", fontSize: "var(--nb-font-body)" }}>
       {/* transport */}
       <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", padding: "var(--nb-space-1) var(--nb-space-2)", flex: "none", minHeight: "var(--nb-ctl-h)" }}>
-        <ActionButton onClick={() => onSeek(0)} disabled={locked} title={tr("先頭へ", "Go to start")} testId={`${testId}-rewind`}>⏮</ActionButton>
-        <StatusButton variant="default" onClick={onTogglePlay} disabled={locked} testId={`${testId}-play`} labels={[tr("再生", "Play"), tr("一時停止", "Pause")]}>{playing ? tr("一時停止", "Pause") : tr("再生", "Play")}</StatusButton>
+        <IconButton onClick={() => onSeek(0)} disabled={locked} label={tr("先頭へ", "Go to start")} testId={`${testId}-rewind`} icon="⏮" />
+        <IconButton onClick={onTogglePlay} disabled={locked} label={playing ? tr("一時停止", "Pause") : tr("再生", "Play")} testId={`${testId}-play`} pressed={playing} icon={playing ? "⏸" : "▶"} />
         <span data-testid={`${testId}-clock`} title={timeFormat === "frames" ? tr("タイムコード 分:秒:フレーム", "Timecode min:sec:frame") : tr("時刻 分:秒.1/100", "Time min:sec.1/100")} style={{ ...num, display: "inline-block", minWidth: "8ch", textAlign: "right", fontSize: "calc(var(--nb-font-body) * 1.35)", fontWeight: 600, letterSpacing: "0.02em" }}>{stamp(time)}</span>
         <span style={{ ...num, color: "var(--nb-muted)", display: "inline-block", minWidth: "9ch" }}>/ {stamp(r.duration)}</span>
         <span style={{ ...num, color: "var(--nb-muted)", display: "inline-block", minWidth: "6ch" }}>{Math.round(fps)} fps</span>
-        {onTimeFormat && <ToggleButton on={timeFormat === "frames"} onToggle={() => onTimeFormat(timeFormat === "frames" ? "sec" : "frames")} testId={`${testId}-timeformat`} title={tr("時刻を分:秒:コマで表示", "Show time as min:sec:frame")}>{tr("コマ", "Frames")}</ToggleButton>}
         {loop && <ToggleButton on={loop.on} onToggle={loop.onToggle} disabled={loop.disabled} testId={`${testId}-loop`} title={tr("範囲を繰り返す", "Repeat the range")}>Loop</ToggleButton>}
         {go && <ActionButton onClick={go.onGo} disabled={go.disabled} testId={`${testId}-go`} title={tr("次の場面へ進む／待ちを進める（Go）", "Go: next scene / continue after a wait")}>Go</ActionButton>}
         <span style={{ flex: 1 }} />
-        <ActionButton onClick={() => zoom(1 / 1.5)} title={tr("縮小", "Zoom out")} testId={`${testId}-zoom-out`}>−</ActionButton>
+        <IconButton onClick={() => zoom(1 / 1.5)} label={tr("縮小", "Zoom out")} testId={`${testId}-zoom-out`} icon="−" />
         <input type="range" min={0} max={1} step={0.001} value={ppsToSlider(view.pxPerSec)} aria-label={tr("ズーム", "Zoom")} data-testid={`${testId}-zoom`}
           onChange={(e) => setView((v) => { const c = centre(v), pps = sliderToPps(Number(e.target.value)); return { pxPerSec: pps, scroll: Math.max(0, c - width / 2 / pps) }; })}
           style={{ width: "6rem", height: "var(--nb-ctl-h)", margin: 0, accentColor: "var(--nb-accent)", cursor: "pointer" }} />
-        <ActionButton onClick={() => zoom(1.5)} title={tr("拡大", "Zoom in")} testId={`${testId}-zoom-in`}>＋</ActionButton>
-        <ActionButton onClick={() => setView(fit(r.duration, width))} testId={`${testId}-fit`}>{tr("全体", "Fit")}</ActionButton>
+        <IconButton onClick={() => zoom(1.5)} label={tr("拡大", "Zoom in")} testId={`${testId}-zoom-in`} icon="＋" />
+        <IconButton onClick={(e) => { const r0 = (e.currentTarget as HTMLElement).getBoundingClientRect(); showContextMenu({ clientX: r0.right - 200, clientY: r0.bottom + 2, preventDefault: () => {} }, [
+          { id: "fit", label: tr("全体を表示", "Fit to window"), run: () => setView(fit(r.duration, width)) },
+          ...(onTimeFormat ? [{ id: "timeformat", label: `${timeFormat === "frames" ? "✓ " : ""}${tr("時刻をコマで表示（分:秒:コマ）", "Show time as frames (min:sec:frame)")}`, run: () => onTimeFormat(timeFormat === "frames" ? "sec" : "frames") }] : []),
+          ...(moreItems?.length ? moreItems.map((m, i) => (i === 0 ? { ...m, sep: true } : m)) : [])], tr("タイムライン", "Timeline")); }} label={tr("その他（全体表示・コマ表示…）", "More (fit, frames…)")} testId={`${testId}-more`} icon="⋯" />
       </div>
       <div ref={body} style={{ position: "relative", flex: 1, minHeight: 0, overflowX: "hidden", overflowY: "auto", borderTop: line, background: "var(--nb-bg)" }}>
-        <div style={{ position: "relative", height, minHeight: "100%" }} onPointerDown={(e) => { if (e.button !== 0 || locked) return; if ((e.target as HTMLElement).closest("[data-hit]")) return; if (e.clientX - body.current!.getBoundingClientRect().left < LABEL_W) return; drag.current = true; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); seekAt(e); }}
+        <div style={{ position: "relative", height, minHeight: "100%" }} onContextMenu={(e) => { if (!onContext || (e.target as HTMLElement).closest("[data-hit]")) return; const bx = body.current!.getBoundingClientRect(); if (e.clientX - bx.left < LABEL_W) return; onContext(e, { kind: "empty", t: Math.max(0, xToTime(view, e.clientX - bx.left - LABEL_W)) }); }} onPointerDown={(e) => { if (e.button !== 0 || locked) return; if ((e.target as HTMLElement).closest("[data-hit]")) return; if (e.clientX - body.current!.getBoundingClientRect().left < LABEL_W) return; drag.current = true; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); seekAt(e); }}
           onPointerMove={(e) => { if (drag.current) seekAt(e); }} onPointerUp={() => { drag.current = false; }}>
           {/* grid behind everything: minor and major ticks run down through the rows, stop cues as faint poles */}
           <svg width="100%" height={height} aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none" }}>
@@ -115,7 +123,7 @@ export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue,
               {/* Marks closer than a mark is wide (a narrow panel, or zoomed out) are merged into one with a count, so no two overlap and nothing is cut in the middle; the tooltip lists the names. */}
               {(() => { const groups: Cue[][] = []; for (const q of sorted) { const g = groups[groups.length - 1]; if (g && xT(q.t) - xT(g[0].t) < CLUSTER_PX) g.push(q); else groups.push([q]); }
                 return groups.map((g, i) => { const q = g[0], next = groups[i + 1]?.[0]; const room = (next ? xT(next.t) : Math.max(xT(r.duration), xT(q.t) + 14)) - xT(q.t) - 8;
-                  return <CueMark key={q.id} cue={q} extra={g.slice(1)} x={xT(q.t)} x1={xT(loopEnd(q, r.cues, r.duration))} maxW={Math.max(14, room)} min={LABEL_W} onJump={() => onJumpToCue(q.id)} testId={`${testId}-cue-${q.id}`} />; }); })()}
+                  return <CueMark key={q.id} cue={q} extra={g.slice(1)} x={xT(q.t)} x1={xT(loopEnd(q, r.cues, r.duration))} maxW={Math.max(14, room)} min={LABEL_W} onJump={() => onJumpToCue(q.id)} onContext={onContext ? (e) => onContext(e, { kind: "cue", id: q.id }) : undefined} testId={`${testId}-cue-${q.id}`} />; }); })()}
             </div>
           </div>
           {/* scene + overlay lanes */}
@@ -126,7 +134,7 @@ export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue,
                 const sel = selectedClip === c.id, col = laneColors[lane % laneColors.length], x0 = xT(c.start), w = Math.max(2, c.duration * view.pxPerSec - 1);
                 return (
                   <button key={c.id} data-hit data-testid={`${testId}-clip-${c.id}`} data-selected={sel ? "1" : undefined} title={`${text(c)} · ${clock(c.start, 2)}–${clock(c.start + c.duration, 2)}`}
-                    onClick={() => onSelectClip?.(c.id)} onDoubleClick={() => onSeek(c.start)}
+                    onClick={() => onSelectClip?.(c.id)} onDoubleClick={() => onSeek(c.start)} onContextMenu={onContext && c.lane === 0 ? (e) => onContext(e, { kind: "clip", id: c.id }) : undefined}
                     style={{ position: "absolute", left: x0, width: w, top: 2, height: ROW - 4, padding: "0 var(--nb-space-2)", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", textAlign: "left", font: "inherit", fontSize: "var(--nb-font-small)", cursor: "pointer", boxSizing: "border-box",
                       color: "var(--nb-fg)", background: `linear-gradient(to bottom, color-mix(in srgb, ${col} ${sel ? 60 : 40}%, var(--nb-panel)), color-mix(in srgb, ${col} ${sel ? 46 : 26}%, var(--nb-panel)))`, border: `var(--nb-border-w) solid color-mix(in srgb, ${col} 70%, var(--nb-line))`, borderLeft: `calc(var(--nb-border-w) * 3) solid ${col}`, borderRadius: "var(--nb-radius-sm)",
                       outline: sel ? "calc(var(--nb-border-w) * 2) solid var(--nb-accent)" : "none", outlineOffset: 0, zIndex: x0 < LABEL_W ? 0 : undefined }}>{text(c)}</button>
@@ -184,13 +192,13 @@ function Overview({ r, view, width, time, setView, testId }: { r: ReturnType<typ
 }
 
 const CLUSTER_PX = 18;
-function CueMark({ cue, extra = [], x, x1, maxW, min, onJump, testId }: { cue: Cue; extra?: Cue[]; x: number; x1: number; maxW: number; min: number; onJump(): void; testId: string }) {
+function CueMark({ cue, extra = [], x, x1, maxW, min, onJump, onContext, testId }: { cue: Cue; extra?: Cue[]; x: number; x1: number; maxW: number; min: number; onJump(): void; onContext?(e: React.MouseEvent): void; testId: string }) {
   const looping = cue.repeat.mode !== "once", stop = cue.type === "stop";
   const one = `${cue.name}${looping ? (cue.repeat.mode === "loop" ? ` ×${cue.repeat.count}` : " ∞") : ""}`; const label = extra.length ? `${one} +${extra.length}` : one; const tip = extra.length ? [cue, ...extra].map((c) => c.name).join(", ") : label;
   const left = Math.max(min + 2, x - 5);
   return <>
     {looping && <span aria-hidden="true" style={{ position: "absolute", left: Math.max(min, x), width: Math.max(0, x1 - Math.max(min, x)), top: CUE_ROW - 4, height: 3, borderRadius: 2, background: "var(--nb-accent)", opacity: 0.6 }} />}
-    <button data-hit data-testid={testId} data-cue-type={cue.type} title={`${tip} — ${stop ? tr("停止キュー", "Stop cue") : tr("マーカー", "Marker")}`} onClick={onJump}
+    <button data-hit data-testid={testId} data-cue-type={cue.type} onContextMenu={onContext} title={`${tip} — ${stop ? tr("停止キュー", "Stop cue") : tr("マーカー", "Marker")}`} onClick={onJump}
       style={{ position: "absolute", left, top: 2, height: CUE_ROW - 6, maxWidth: maxW, padding: "0 var(--nb-space-2)", font: "inherit", fontSize: "var(--nb-font-small)", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)", boxSizing: "border-box",
         border: `var(--nb-border-w) solid ${stop ? "var(--nb-accent)" : "var(--nb-line)"}`, borderRadius: "var(--nb-radius-sm)", background: stop ? "color-mix(in srgb, var(--nb-accent) 22%, var(--nb-panel))" : "var(--nb-panel)", color: stop ? "var(--nb-accent)" : "var(--nb-muted)", whiteSpace: "nowrap" }}>
       <span aria-hidden="true">{stop ? "■" : "◆"}</span><span style={{ color: "var(--nb-fg)", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
