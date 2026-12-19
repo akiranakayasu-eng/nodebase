@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.47.0 (2026-12-19) — header Undo/Redo dim when the app's own undo sequence is empty
+- 日本語: アプリが共通の Undo 列を自分で持つ（`undoRedo`）と、Header の Undo/Redo が空でも押せた。`App` の `undoState?: () => {canUndo, canRedo}`（シェルは `makeHost()` の `undoState` を渡す）を足した。返せば空のとき薄く押せない。返さなければ従来どおり常に押せる。アプリが直接変えた操作（キューの記録など）をその列に積むのはアプリの列の側の仕事（`recordCueEdit` は 1 回分の Undo を作る）で、積んだら `undoState` に反映されれば Header で戻せる。
+- English: when an app keeps its own shared undo sequence (`undoRedo`), the header's Undo/Redo stayed pressable even when empty. `App` gets `undoState?: () => {canUndo, canRedo}` (the shell passes the host's `undoState`); if given the buttons dim when empty, otherwise they stay always enabled as before. Pushing operations the app changed directly (cue recording etc.) onto that sequence is the app's own sequence's job (`recordCueEdit` makes one Undo step); once pushed and reflected in `undoState`, the header undoes them too.
+
 ## shell / ui 0.46.0 (2026-12-19) — signal quit on macOS, header Undo/Redo dim when empty
 - 日本語: (1) SIGTERM/SIGINT の登録をアプリの準備完了のあとに移した（それ以前は Electron が先に受けて通常の終了を始め、窓の close ガードに止められて Mac で 3 プロセスが残った）。さらに、終了が始まっている（`before-quit`）ときは、ガードが止めたあとで窓が閉じれば `window-all-closed` で `app.quit()` をやり直す（ガードで取り消したら印を戻す）。(2) Header の Undo/Redo は、戻す・やり直す操作が無いとき薄くなり押せない（アプリが共通の Undo 列 `undoRedo` を持つときは従来どおり常に押せる）。
 - English: (1) SIGTERM/SIGINT are registered after the app is ready (before that Electron took the first signal, began a normal quit, the close guard cancelled it, and three processes were left on macOS). Also, while a quit is under way (`before-quit`) the app finishes it with `app.quit()` from `window-all-closed` once the guard lets the windows close (a cancel in the guard clears the mark). (2) Header Undo/Redo are dimmed and disabled when there is nothing to undo or redo (when the app supplies a shared undo sequence, `undoRedo`, they stay always enabled as before).

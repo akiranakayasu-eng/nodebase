@@ -41,6 +41,8 @@ export interface AppProps {
   historyFor?: (graph: Graph, owner: string) => ReturnType<typeof createHistory>;
   /** Optional: the host's one Undo/Redo (replaces this editor's own Ctrl+Z handling). */
   undoRedo?: (redo: boolean) => void;
+  /** With `undoRedo` (the app keeps ONE undo sequence): whether there is anything to undo / redo, so the header's Undo / Redo dim when empty. Called on every render. */
+  undoState?: () => { canUndo: boolean; canRedo: boolean };
   /** Optional: the part of the app's own data (`graph.app`, e.g. cues or scenes) that counts as "unsaved changes". Called when comparing with the last save; return something JSON-serialisable. Without it the app field is ignored by the check (as the window arrangement is). When it differs, opening another file asks first, so the app's data is not lost silently. */
   unsavedState?: () => unknown;
   /** Optional: while this returns true the nodes, lines and parameters in the Canvas and Inspector cannot be changed (every edit, undo and redo is refused with a one-line notice). For "connected to a device: look but do not edit". */
@@ -53,7 +55,7 @@ export interface OwnPanelSlot { id: string; title: string; icon?: string; minSiz
 export interface AppSlots { library: ReactNode; canvas: ReactNode; inspector: ReactNode; scope: ReactNode; /** The top bar as a panel (only given to a layout that has a header panel). */ header?: ReactNode; own?: OwnPanelSlot[] }
 
 /** Whole editor: top bar, node canvas, inspector, and the registered panels (slot "side" or "bottom": both are listed under the inspector, so a plugin panel is always reachable). */
-export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo, unsavedState, readOnly, headerOptions }: AppProps) {
+export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo, undoState, unsavedState, readOnly, headerOptions }: AppProps) {
   useLang(); useEffect(() => { startDomTranslation(); }, []);
   const [theme, setTheme] = useState<ThemeName>(themeProp);
   // Tell the desktop shell (if any) so the window title bar matches.
@@ -294,7 +296,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   // With a ui-core layout that has a header panel (makeLayout sets `headerPanel`), the top bar is that panel: it folds, moves and docks like the others.
   useEffect(() => { const f = () => { host.send({ type: "stopAll" }); runStopHooks(); setRunning(false); }; window.addEventListener(STOP_ALL_EVENT, f); return () => window.removeEventListener(STOP_ALL_EVENT, f); }, [host]);
   const headerInLayout = Boolean(layout && (layout as { headerPanel?: boolean }).headerPanel);
-  const topBar = <TopBar options={headerOptions?.()} canUndo={undoRedo && !scopedHistory ? undefined : history.canUndo} canRedo={undoRedo && !scopedHistory ? undefined : history.canRedo} onUndo={() => doUndo(false)} onRedo={() => doUndo(true)} extra={toolbarExtra} onStopAll={() => setRunning(false)} onGroup={() => doGroup()} canGroup={selection.size > 0} onUngroup={() => doUngroup()} canUngroup={canUngroup} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph).then((ok) => { if (ok) { savedRef.current = sig(); say("保存しました / Saved"); } })} onOpen={async () => { try { const g = await openFromFile(); if (g) { if (sig() !== savedRef.current) setPendingOpen(g); else applyOpened(g); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} />;
+  const topBar = <TopBar options={headerOptions?.()} canUndo={undoRedo && !scopedHistory ? undoState?.().canUndo : history.canUndo} canRedo={undoRedo && !scopedHistory ? undoState?.().canRedo : history.canRedo} onUndo={() => doUndo(false)} onRedo={() => doUndo(true)} extra={toolbarExtra} onStopAll={() => setRunning(false)} onGroup={() => doGroup()} canGroup={selection.size > 0} onUngroup={() => doUngroup()} canUngroup={canUngroup} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph).then((ok) => { if (ok) { savedRef.current = sig(); say("保存しました / Saved"); } })} onOpen={async () => { try { const g = await openFromFile(); if (g) { if (sig() !== savedRef.current) setPendingOpen(g); else applyOpened(g); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} />;
   return (
     <HostInfoContext.Provider value={{ registry, graph }}>
     <div className="nb-app" style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif", fontSize: "var(--nb-font-body)" } as React.CSSProperties}>
