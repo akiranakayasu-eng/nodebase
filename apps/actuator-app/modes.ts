@@ -19,6 +19,6 @@ export const modes: WorkspaceDef[] = [
   // Show: scenes on a time axis, music / people inputs (timeline and 3D overview arrive with their panels).
   { id: "show", ja: "演出", en: "Show", panels: ["sense", "body", "show.timeline"], areas: { main: ["actuator.view"], right: ["inspector", "sense", "body"], bottom: ["show.timeline", "canvas"], bottomRatio: 0.4 } },
   // Live: real device. Output state, safety and the sim-vs-real comparison are the main thing.
-  { id: "live", ja: "本番", en: "Live", areas: { main: ["scope"], right: ["inspector"], bottom: ["actuator.bench"], bottomRatio: 0.34 } },
+  { id: "live", ja: "本番", en: "Live", panels: ["actuator.live"], areas: { main: ["scope"], right: ["inspector", "actuator.live"], bottom: ["actuator.bench"], bottomRatio: 0.34 } },
 ];
 export const registerModes = (appId: string): void => registerWorkspaces(appId, modes, { initial: "unit" });

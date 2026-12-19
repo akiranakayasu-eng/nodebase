@@ -19,7 +19,7 @@ export interface DemoHost {
   restore(token: unknown): Promise<void>;
 }
 export type RunnerStatus = "idle" | "playing" | "paused" | "ended" | "failed";
-export interface RunnerState { status: RunnerStatus; depth: Depth; speed: number; lang: "en" | "ja"; chapter: number; step: number; total: number; shown: number; error?: string }
+export interface RunnerState { status: RunnerStatus; depth: Depth; speed: number; lang: "en" | "ja"; chapter: number; /** how many chapters the scenario has */ chapters: number; step: number; total: number; shown: number; error?: string }
 type Listener = (s: RunnerState) => void;
 
 /**
@@ -31,7 +31,7 @@ export function createDemoRunner(scenario: DemoScenario, host: DemoHost, init: {
   let depth: Depth = init.depth ?? 2, lang = init.lang ?? "en", speed = init.speed ?? 1; const overrides = { ...(init.chapterDepth ?? {}) };
   let plan: PlannedStep[] = planDepth(scenario, depth, overrides); let pos = 0; let status: RunnerStatus = "idle"; let error: string | undefined;
   const checkpoints = new Map<number, unknown>(); let running = false; let cancel = 0; const subs = new Set<Listener>();
-  const state = (): RunnerState => { const cur = plan[Math.min(pos, plan.length - 1)]; return { status, depth, speed, lang, chapter: cur?.chapterIndex ?? 0, step: pos, total: plan.length, shown: plan.filter((p) => p.play === "show").length, error }; };
+  const state = (): RunnerState => { const cur = plan[Math.min(pos, plan.length - 1)]; return { status, depth, speed, lang, chapter: cur?.chapterIndex ?? 0, chapters: scenario.chapters.length, step: pos, total: plan.length, shown: plan.filter((p) => p.play === "show").length, error }; };
   // The same object while nothing changed (React's useSyncExternalStore needs a stable snapshot).
   let last: RunnerState | null = null; const stable = (): RunnerState => { const n = state(); if (!last || JSON.stringify(last) !== JSON.stringify(n)) last = n; return last; };
   const emit = () => { const s = stable(); subs.forEach((f) => f(s)); };
