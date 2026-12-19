@@ -528,6 +528,22 @@ await check("INPUTSEC", "入力パネルの節（プラグイン）: registerInp
     const a0 = await rect("sense-audio"), c0 = await rect("sense-camera"), e0 = await rect("sense-section-extra"); await p.waitForTimeout(700); const v = await p.getByTestId("sec-value").textContent(); if (!/\d/.test(v || "") || (await rect("sense-audio")) !== a0 || (await rect("sense-camera")) !== c0 || (await rect("sense-section-extra")) !== e0) bad.push("値が変わると節の位置・大きさが動く");
     await p.evaluate(() => { window.__sechide = true; window.__secnotify(); }); await p.waitForTimeout(300); if (await p.getByTestId("sense-section-extra").count()) bad.push("visible が false でも節が出る"); if ((await rect("sense-audio")) !== a0) bad.push("節を隠すと上の節が動く"); }
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "registerInputSection: 節が下に出る・値で動かない・visible で隠せる OK" }; });
+await check("DEMOBAR", "自動デモの操作バー: 再生中の「Pause」と選んだ深さは濃いアクセント色で薄くならない／章の進みを色の帯で出す（いまの章は濃く、済んだ章は中間、先の章は線の色）／動いていない深さだけ薄い文字／バーの大きさは再生・停止・深さの切り替えで変わらない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 600 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#demo-run"); await p.waitForSelector("[data-testid=demo-bar]"); await p.waitForTimeout(300);
+  const css = (id, prop) => p.getByTestId(id).evaluate((e, prop) => getComputedStyle(e)[prop], prop); const box = (id) => p.getByTestId(id).evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(","); });
+  const bar0 = await box("demo-bar"); const accent = await p.evaluate(() => { const d = document.createElement("i"); d.style.color = "var(--nb-accent)"; document.querySelector(".nb-app").appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; });
+  if ((await css("demo-depth-2", "backgroundColor")) !== accent) bad.push("選んだ深さが濃いアクセント色でない: " + (await css("demo-depth-2", "backgroundColor")) + " / " + accent);
+  if ((await css("demo-depth-1", "backgroundColor")) === accent) bad.push("選んでいない深さまで濃い色");
+  const dim = await css("demo-depth-1", "color"), lit = await css("demo-depth-2", "color"); if (dim === lit) bad.push("選んでいない深さの文字が薄くない");
+  await p.evaluate(() => window.__demo.runner.play()); await p.waitForTimeout(250);
+  if ((await css("demo-play", "backgroundColor")) !== accent) bad.push("再生中の Pause が濃い色でない: " + (await css("demo-play", "backgroundColor")));
+  if ((await p.getByTestId("demo-chapter-0").getAttribute("data-state")) !== "current") bad.push("いまの章が current でない");
+  if ((await p.getByTestId("demo-chapter-0").evaluate((e) => getComputedStyle(e).backgroundColor)) !== accent) bad.push("いまの章の帯が濃くない");
+  if ((await p.locator("[data-testid^=demo-chapter-]").count()) !== 2) bad.push("章の帯の数が章の数（2）でない");
+  await p.waitForTimeout(900); await p.getByTestId("demo-depth-3").click(); await p.waitForTimeout(150); if ((await css("demo-depth-3", "backgroundColor")) !== accent) bad.push("深さ 3 を押しても濃くならない");
+  await p.evaluate(() => window.__demo.runner.pause()); await p.waitForTimeout(150); if ((await css("demo-play", "backgroundColor")) === accent) bad.push("停止中の Play が濃い塗りのまま（動いていないのに目立つ）");
+  if ((await box("demo-bar")) !== bar0) bad.push("再生・停止・深さの切り替えでバーの位置・大きさが変わる: " + bar0 + " → " + (await box("demo-bar")));
+  await p.screenshot({ path: process.env.DEMOBAR_SHOT || "/tmp/demobar.png" }); await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "再生中・深さ・章の帯が濃いアクセント色、停止中の Play と未選択の深さは薄い、バーの大きさ不変 OK" }; });
 await check("TLPLAYER", "アプリが使うタイムライン: timelinePanel({ player }) は Player の時刻・再生を表示し、ルーラーのクリックで移動、再生/一時停止、キューへジャンプができる／timeline.value ノードが再生位置の値トラックの値を出す／createPlayerClock で時間が進む／押しても周りの位置が動かない", async () => { const p = await b.newPage({ viewport: { width: 1000, height: 400 } }); p.setDefaultTimeout(6000); const bad = [];
   await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#timeline-player-demo"); await p.waitForSelector("[data-testid=timeline-panel]"); await p.waitForTimeout(400);
   const t = () => p.evaluate(() => window.__tlp.player.state.comps.show.time);
