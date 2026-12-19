@@ -3,6 +3,9 @@
 ## core / ui (2026-12-19) — additive (panel tick event, stop notification, IODef.onStop)
 - 日本語: (1) パネルは `api.on(listener, { tick: true })` で毎 tick の `{type:"tick", time}` を受けられる（既定の購読者には届かない）。(2) 停止の通知 `{type:"stop", reason}`（Stop all・モード変更・出力 OFF・閉じる）をパネルが受けられる。(3) 出力アダプタ `IODef.onStop(ctx)` を追加。停止時に基盤が全アダプタへ呼び、各アプリは送出先へ「ゼロ・消灯」を送れる（`runIOStop`）。失敗は他を止めない。nagi の依頼。
 - English: (1) Panels can receive per-tick `{type:"tick", time}` with `api.on(listener, { tick: true })` (default listeners do not get it). (2) Panels receive `{type:"stop", reason}` on Stop all, mode change, output OFF and close. (3) New output-adapter hook `IODef.onStop(ctx)`: on stop the base calls every adapter so an app can send zero/blackout to its destination (`runIOStop`); one failure does not stop the others. Requested by the nagi thread.
+## ui 0.40.0 / timeline-core 0.27.0 (2026-12-19) — additive (cue numbers fixed once given; ColorPicker output swatch)
+- 日本語: (1) キュー番号は付けた時点で固定: `freezeCueNumbers(cues)`。キューリストの編集（挿入・複製・並べ替え・削除）の前に、番号の無いキューへ現在の番号を付ける。「+」で 1.5 を挿入しても他のキューの番号は変わらず、Go To の宛先がずれない（miseru Desktop の実動作確認）。(2) `ColorPicker` に `output`（いま出力されている色）を追加: プレビューの右半分に出力色を出す。キュー再生中にピッカー自身の値が黒のままでも、出ている色が分かる。大きさは同じ。
+- English: (1) Cue numbers are fixed once given: `freezeCueNumbers(cues)`. Before any cue list edit (insert, duplicate, move, remove), unnumbered cues get their current number, so inserting 1.5 never renumbers the others and Go To targets do not move (miseru Desktop hands-on check). (2) `ColorPicker` gains `output` (the colour actually on output): shown as the right half of the preview square, so the output colour is visible while a cue plays and the picker's own value is still black. Same size.
 - 移行 / Migration: 不要（加算）/ none.
 
 ## lighting (2026-12-19) — Stage: an empty-floor click no longer clears the selection (Opus check N5)
