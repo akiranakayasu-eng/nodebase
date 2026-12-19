@@ -62,6 +62,8 @@ export interface StagePanelOptions {
   selected?(api: PanelApi): string | null | undefined;
   /** A click on a fixture gives its id; a click on empty floor gives null. */
   onSelect?(id: string | null, api: PanelApi): void;
+  /** A click on empty floor clears the selection (default false: it leaves the selection alone, so a stray click or the end of a drag never changes what is selected; Esc clears). */
+  clearOnEmptyClick?: boolean;
   /** Show the view buttons (Home / Top / Front / Side) over the picture (default true). */
   viewBar?: boolean;
   /** Camera control on the picture (default true): drag = orbit (down to looking up from below), wheel / pinch = zoom, Shift-drag / middle button / two fingers = pan, double-click = back to Home. A view button also returns to its fixed view. */
@@ -111,7 +113,9 @@ export function createStagePanel(o: StagePanelOptions = {}): PanelDef {
       let handle = 0; let dead = false; let last: StageScene | null = null; let cam: import("./stage").Camera | null = null; let user: OrbitState | null = null; let dragMoved = false; let warned = false; let fit: { key: string; cam: import("./stage").Camera } | null = null;
       if (o.onSelect) {
         const cv = canvas as unknown as { addEventListener?(t: string, f: (e: { clientX: number; clientY: number }) => void): void; getBoundingClientRect?(): { left: number; top: number; width: number; height: number } };
-        cv.addEventListener?.("click", (e) => { if (dragMoved) { dragMoved = false; return; } if (!last || !cam || !cv.getBoundingClientRect) return; const r = cv.getBoundingClientRect(); const k = r.width ? canvas.width / r.width : 1; o.onSelect!(pickLight(last, cam, (e.clientX - r.left) * k, (e.clientY - r.top) * k), api); });
+        cv.addEventListener?.("click", (e) => { if (dragMoved) { dragMoved = false; return; } if (!last || !cam || !cv.getBoundingClientRect) return; const r = cv.getBoundingClientRect(); const k = r.width ? canvas.width / r.width : 1; const hit = pickLight(last, cam, (e.clientX - r.left) * k, (e.clientY - r.top) * k); if (hit === null && !o.clearOnEmptyClick) return; o.onSelect!(hit, api); });
+        // Esc clears the selection (the canvas takes focus on click); an empty-floor click only clears when `clearOnEmptyClick` is set.
+        (canvas as unknown as { setAttribute(k: string, v: string): void }).setAttribute("tabindex", "0"); (canvas as unknown as { addEventListener?(t: string, f: (e: { key: string }) => void): void }).addEventListener?.("keydown", (e) => { if (e.key === "Escape") o.onSelect!(null, api); });
         canvas.style.cursor = "pointer";
       }
       type Ptr = { pointerId: number; clientX: number; clientY: number; shiftKey?: boolean; button?: number; buttons?: number; deltaY?: number; preventDefault?(): void };

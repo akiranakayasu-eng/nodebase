@@ -1,5 +1,10 @@
 # Changelog
 
+## lighting (2026-12-19) — Stage: an empty-floor click no longer clears the selection (Opus check N5)
+- 日本語: 3D ステージの空き地のクリック（ドラッグの終わりを含む）で選択が外れなくなった。外すのは Esc。従来の動き（空き地で外す）が要るアプリは `clearOnEmptyClick: true`。miseru Desktop で空き地をクリックすると選択が外れ、Easy が「すべて」になって全灯体が変わった件の対策。
+- English: Clicking empty floor in the 3D Stage (including the end of a drag) no longer clears the selection; Esc does. Apps that want the old behaviour set `clearOnEmptyClick: true`. Fixes miseru Desktop's empty-floor click dropping the selection so Easy edited all fixtures.
+- 移行 / Migration: 動きの変更（既定が変わる）/ behaviour change: set `clearOnEmptyClick: true` to keep the old behaviour.
+
 ## tools (2026-12-19) — demo-record
 - 日本語: 自動デモの動画化 `apps/shell/scripts/demo-record.mjs` を追加。シナリオ × 深さ × 言語ごとに、画面なし・無音・固定の画面サイズで再生を録画し、`full.webm`・`full.vtt`（英または日本語の字幕）・`chapters.json` と、ffmpeg があれば章ごとの `chapter-NN-<id>.webm / .vtt` を `demo-out/<scenario>/depth<d>-<lang>/` に出す。ページの規約は demo-check と同じで、各シナリオに `show(runner)`（重ね表示をそのランナーに向ける）が要る。環境変数: OUT, DEMO_ROUTES, DEMO_DEPTHS, DEMO_LANGS, DEMO_SPEED, DEMO_W, DEMO_H。リリース時だけ動く `.github/workflows/demo-videos.yml`（release published と手動）が成果物 `demo-videos` に出す。手作りの動画は作らない。
 - English: Added `apps/shell/scripts/demo-record.mjs`: per scenario x depth x language it records the run headless, muted, at a fixed size, and writes `full.webm`, `full.vtt` (English or Japanese captions), `chapters.json` and, with ffmpeg, per-chapter `chapter-NN-<id>.webm / .vtt` into `demo-out/<scenario>/depth<d>-<lang>/`. Same page contract as demo-check plus `show(runner)` on each scenario (the page points the overlay at that runner). Env: OUT, DEMO_ROUTES, DEMO_DEPTHS, DEMO_LANGS, DEMO_SPEED, DEMO_W, DEMO_H. `.github/workflows/demo-videos.yml` (release published, or manual) runs it at release time and uploads the `demo-videos` artifact. No hand-made videos.
