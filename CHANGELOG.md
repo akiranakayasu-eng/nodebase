@@ -4,6 +4,10 @@
 - 日本語: 3D ステージの空き地のクリック（ドラッグの終わりを含む）で選択が外れなくなった。外すのは Esc。従来の動き（空き地で外す）が要るアプリは `clearOnEmptyClick: true`。miseru Desktop で空き地をクリックすると選択が外れ、Easy が「すべて」になって全灯体が変わった件の対策。
 - English: Clicking empty floor in the 3D Stage (including the end of a drag) no longer clears the selection; Esc does. Apps that want the old behaviour set `clearOnEmptyClick: true`. Fixes miseru Desktop's empty-floor click dropping the selection so Easy edited all fixtures.
 - 移行 / Migration: 動きの変更（既定が変わる）/ behaviour change: set `clearOnEmptyClick: true` to keep the old behaviour.
+## preflight 0.1.0 (2026-12-19) — new package (dry-run pre-flight check)
+- 日本語: 新パッケージ `@nodebase/preflight`。動きを実機へ送る前にドライランで通し再生し、関節の限界・速度、部品どうしのぶつかり（粗い形）、接地、傾きを検査して通過／不通過を返す（Akira さん決定 12/19: 粗い形から）。アプリ名なし、検査はプラグイン。試験 6 件。
+- English: New package `@nodebase/preflight`. Replays a motion as a dry run before it is sent to a device and checks joint limit/speed, part-to-part collision (coarse shapes), ground contact and tilt, returning pass/fail. App-neutral; checks are plugins. 6 tests.
+- 移行 / Migration: 不要（加算）/ none.
 
 ## tools (2026-12-19) — demo-record
 - 日本語: 自動デモの動画化 `apps/shell/scripts/demo-record.mjs` を追加。シナリオ × 深さ × 言語ごとに、画面なし・無音・固定の画面サイズで再生を録画し、`full.webm`・`full.vtt`（英または日本語の字幕）・`chapters.json` と、ffmpeg があれば章ごとの `chapter-NN-<id>.webm / .vtt` を `demo-out/<scenario>/depth<d>-<lang>/` に出す。ページの規約は demo-check と同じで、各シナリオに `show(runner)`（重ね表示をそのランナーに向ける）が要る。環境変数: OUT, DEMO_ROUTES, DEMO_DEPTHS, DEMO_LANGS, DEMO_SPEED, DEMO_W, DEMO_H。リリース時だけ動く `.github/workflows/demo-videos.yml`（release published と手動）が成果物 `demo-videos` に出す。手作りの動画は作らない。
