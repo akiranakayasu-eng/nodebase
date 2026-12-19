@@ -1,4 +1,4 @@
-import { CH_PER_UNIT, packFrames, type DmxPackOptions } from "./dmx";
+import { CH_PER_UNIT, LIMITS, packFrames, type DmxPackOptions } from "./dmx";
 // 実機なしの試験用: 送る側の安全（SendGuard）と、PIC ファームの動きを真似た偽の実機（VirtualRig）。どちらも実機・ネットワークには一切触れない。
 // For testing without hardware: sender-side safety (SendGuard) and a fake device that mimics the PIC firmware (VirtualRig). Neither touches hardware or the network.
 
@@ -10,7 +10,7 @@ export class SendGuard {
   setMaxOn(s: number): void { this.o = { ...this.o, maxOnS: s }; }
   /** drive = [e,n,w,s] per unit (0..1). Returns the drive that may be sent. */
   apply(drive: ArrayLike<number>, dt: number): Float32Array {
-    const n = Math.floor(drive.length / 4), out = new Float32Array(drive.length), maxOn = this.o.maxOnS ?? 6, coolS = this.o.coolS ?? 6;
+    const n = Math.floor(drive.length / 4), out = new Float32Array(drive.length), maxOn = this.o.maxOnS ?? LIMITS.maxOnS, coolS = this.o.coolS ?? LIMITS.coolS;
     if (this.on.length !== n) { this.on = new Array(n).fill(0); this.cool = new Array(n).fill(0); this.forced.length = 0; }
     for (let u = 0; u < n; u++) {
       const want = Math.max(drive[u * 4], drive[u * 4 + 1], drive[u * 4 + 2], drive[u * 4 + 3]) > 0.02;
@@ -48,8 +48,8 @@ export class VirtualRig {
     this.units.forEach((u, i) => {
       u.onS = u.select > 0 && u.duty > 0 ? u.onS + dt : 0;
       const flag = (kind: Violation["kind"]) => { const k = kind + i; if (!this.seen.has(k)) { this.seen.add(k); this.violations.push({ unit: i, t: this.t, kind }); } };
-      if (u.duty > (this.o.dutyCap ?? 0.25)) flag("duty");
-      if (u.onS > (this.o.maxOnS ?? 8)) flag("on-too-long");
+      if (u.duty > (this.o.dutyCap ?? LIMITS.mainMax + 0.05)) flag("duty");
+      if (u.onS > (this.o.maxOnS ?? LIMITS.maxOnS + 0.5)) flag("on-too-long");
       if (u.duty > 0 && this.t - this.lastRx > (this.o.lossS ?? 1)) flag("energised-without-signal");
     });
   }

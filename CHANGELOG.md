@@ -3,6 +3,9 @@
 ## ui 0.39.0 (2026-12-19) — additive (LiveBar, live shortcuts)
 - 日本語: 本番の操作帯の共通部品（miseru Desktop の依頼 1・2）。`LiveBar`: 出力の状態灯（LIVE / DRY-RUN / OFF。最長の文字で幅を確保）、停止（Stop all。押すと `onStop` のあと登録済みの停止フックを実行）、Master スライダー（SliderNumber、既定 1）、暗転トグル、戻る・進む。アプリは値とコールバックだけ渡し、渡さなかった部品は出ない。`registerLiveShortcuts({ enabled, go, back, blackout })`: Space=進む、Backspace=戻る、B=暗転。長押し（auto-repeat）・修飾キー・入力欄の編集中・`enabled()` が偽（編集モードなど）では動かない。試験 2 件。
 - English: Shared show-time control strip (miseru Desktop requests 1 and 2). `LiveBar`: output lamp (LIVE / DRY-RUN / OFF, width reserved by the longest label), Stop all (runs `onStop`, then the registered stop hooks), Master slider (SliderNumber, default 1), Blackout toggle, Back / Go. The app passes values and callbacks only; parts it omits are not drawn. `registerLiveShortcuts({ enabled, go, back, blackout })`: Space = Go, Backspace = Back, B = Blackout; ignored on key repeat, with modifier keys, while a text field is edited, and when `enabled()` is false (edit modes). 2 tests.
+## preflight 0.1.0 (2026-12-19) — new package (dry-run pre-flight check)
+- 日本語: 新パッケージ `@nodebase/preflight`。動きを実機へ送る前にドライランで通し再生し、関節の限界・速度、部品どうしのぶつかり（粗い形）、接地、傾きを検査して通過／不通過を返す（Akira さん決定 12/19: 粗い形から）。アプリ名なし、検査はプラグイン。試験 6 件。
+- English: New package `@nodebase/preflight`. Replays a motion as a dry run before it is sent to a device and checks joint limit/speed, part-to-part collision (coarse shapes), ground contact and tilt, returning pass/fail. App-neutral; checks are plugins. 6 tests.
 - 移行 / Migration: 不要（加算）/ none.
 
 ## tools (2026-12-19) — demo-record
