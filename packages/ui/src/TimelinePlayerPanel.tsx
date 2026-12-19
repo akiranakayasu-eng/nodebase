@@ -111,6 +111,7 @@ function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
     <div style={{ flex: 1, minHeight: 0 }}><TimelinePanel composition={comp} time={st?.time ?? 0} playing={!!st?.playing} selectedClip={selClip} clipText={o.clipText} timeFormat={tf} onTimeFormat={setTf} locked={live}
       go={o.transport === false ? undefined : { onGo: () => { if (st?.at) { p.play(id); o.onTransport?.("play", id); } else { p.nextCue(id); o.onTransport?.("cue", id); } bump(); } }}
       loop={o.transport === false || live ? undefined : { on: !!srcComp.loopRange, onToggle: () => doEdit({ type: "loop", range: srcComp.loopRange ? null : [0, comp.duration] }) }} onSelectClip={(c) => { setSelClip(c); o.onSelectClip?.(c); }}
+      onReorder={editable ? (cid, to) => { const sq = p.project.compositions.find((c) => c.id === id)!.sequence ?? []; if (sq.some((x) => x.id === cid)) doEdit({ type: "moveSegment", id: cid, to }); } : undefined}
       onSeek={(tt) => { p.goto(tt, id); o.onTransport?.("seek", id); bump(); }}
       onTogglePlay={() => { if (st?.playing) { p.pause(id); o.onTransport?.("pause", id); } else { p.play(id); o.onTransport?.("play", id); } bump(); }}
       onJumpToCue={(cueId) => { const cues = [...comp.cues].sort((a, b) => a.t - b.t); const i = cues.findIndex((c) => c.id === cueId); if (i >= 0) { p.jumpToCue({ index: i + 1 }, id); o.onTransport?.("cue", id); } if (!isSeqCue({ id: cueId } as never)) setSelCue(cueId); bump(); }} /></div>

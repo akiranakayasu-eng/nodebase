@@ -12,6 +12,13 @@ describe("editComposition", () => {
     c = editComposition(c, { type: "addSegment", ref: "z", duration: 2, index: 1 }); expect(c.sequence!.map((s) => s.ref)).toEqual(["y", "z", "x"]);
     c = editComposition(c, { type: "removeSegment", id: "b" }); expect(c.sequence!.length).toBe(2);
   });
+  it("reordering keeps each scene's length / Wait / name, lays the starts out again with no gaps, and leaves markers at their times", () => {
+    let c = editComposition(base(), { type: "segment", id: "a", label: "Intro" }); c = editComposition(c, { type: "addCue", id: "m1", t: 5 });
+    const before = resolve(c).cues.find((q) => q.id === "m1")!.t;
+    c = editComposition(c, { type: "moveSegment", id: "b", to: 0 }); const r = resolve(c);
+    expect(c.sequence!.map((s) => [s.id, s.duration, !!s.hold, s.label ?? ""])).toEqual([["b", 6, true, ""], ["a", 4, false, "Intro"]]);
+    expect(r.cues.find((q) => q.id === "seq:a")!.t).toBe(6); expect(r.cues.find((q) => q.id === "m1")!.t).toBe(before); expect(r.duration).toBe(10);
+  });
   it("a scene length can never be 0 or negative", () => { expect(editComposition(base(), { type: "segment", id: "a", duration: -3 }).sequence![0].duration).toBeGreaterThan(0); });
   it("markers: add, rename, move (sorted), kind, remove; scene cues cannot be edited", () => {
     let c = editComposition(base(), { type: "addCue", t: 5, name: "Hit" }); c = editComposition(c, { type: "addCue", t: 1 });
