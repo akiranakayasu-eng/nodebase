@@ -3,6 +3,7 @@ import { BANDS, cameraVideo, listDevices, loadSong, playSong, senseState, senseV
 import { reactPanel } from "./reactPanel";
 import { ActionButton, ChoiceButton, MonoValue, StatusButton, TextField } from "./Controls";
 import { tr } from "./i18n";
+import { SubTabs, type SubTab } from "./SubTabs";
 
 const useSense = () => { useSyncExternalStore(subscribeSense, senseVersion, senseVersion); return senseState(); };
 const bar = (v: number): React.CSSProperties => ({ width: `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`, height: "100%", background: "var(--nb-accent)" });
@@ -87,6 +88,8 @@ export interface InputSectionDef {
   render(): React.ReactNode;
   /** Return false to hide the section for now (default: shown). */
   visible?(): boolean;
+  /** Tabs look only: the small state dot on this section's tab. "off" (hollow), "on" (the source is live), "active" (it is reacting now). Default: no dot. */
+  status?(): "off" | "on" | "active";
 }
 const inputSections = new Map<string, InputSectionDef>(); let sectionsVer = 0; const sectionSubs = new Set<() => void>();
 /** Add (or replace) a section of the Inputs panel. Returns a function that removes it. */
@@ -104,10 +107,25 @@ function ExtraSections() {
  * The shared Inputs panel: switch the microphone and the camera on, pick the device, watch the level, bands, beat and motion, set the sensitivity.
  * Plugins add their own sections with registerInputSection (one Inputs panel for everything the app watches). What the values drive is the app's (nodes read them; the app's plugin decides). Fixed layout: meters have a fixed size, the preview has a fixed size, the message line is always there.
  */
-export function sensePanel(o: { id?: string; title?: string } = {}) {
-  return reactPanel({ id: o.id ?? "sense", title: o.title ?? "Inputs", icon: "◉", minSize: { w: 300, h: 320 } }, () => <div style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-3)" }}>
+export function sensePanel(o: { id?: string; title?: string; /** Show Audio / Camera / the registered sections as sub-tabs (one at a time, each tab with a state dot) instead of one long column. */ tabs?: boolean } = {}) {
+  return reactPanel({ id: o.id ?? "sense", title: o.title ?? "Inputs", icon: "◉", minSize: { w: 300, h: 320 } }, () => o.tabs ? <InputTabs /> : <div style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-3)" }}>
     <Section kind="audio" title={tr("音", "Audio")}><AudioMeters /></Section>
     <Section kind="camera" title={tr("カメラ", "Camera")}><CameraView /></Section>
     <ExtraSections />
   </div>);
+}
+
+/** Inputs as sub-tabs: the tab row has a fixed height and fixed tab widths (the dot slot is always there), so switching tabs moves nothing but the content under it. Read-only (Live) never disables the tabs or the dots. */
+function InputTabs() {
+  const st = useSense(); const list = useSections();
+  const [cur, setCur] = useState<string>(() => { try { return window.localStorage.getItem("nodebase-inputs-tab") ?? "audio"; } catch { return "audio"; } });
+  const dotA: SubTab["dot"] = !st.audio.on ? "off" : st.audio.level > 0.02 || st.audio.beat ? "active" : "on";
+  const dotC: SubTab["dot"] = !st.camera.on ? "off" : st.camera.amount > 0.02 ? "active" : "on";
+  const tabs: SubTab[] = [{ id: "audio", ja: "音", en: "Audio", dot: dotA }, { id: "camera", ja: "カメラ", en: "Camera", dot: dotC }, ...list.map((d) => ({ id: d.id, ja: d.ja, en: d.en, ...(d.status ? { dot: d.status() } : {}) }))];
+  const id = tabs.some((t) => t.id === cur) ? cur : "audio";
+  const body = id === "audio" ? <Section kind="audio" title={tr("音", "Audio")}><AudioMeters /></Section> : id === "camera" ? <Section kind="camera" title={tr("カメラ", "Camera")}><CameraView /></Section> : <section data-testid={`sense-section-${id}`} style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-1)" }}>{list.find((d) => d.id === id)?.render()}</section>;
+  return <div style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-2)" }}>
+    <SubTabs tabs={tabs} value={id} onChange={(v) => { setCur(v); try { window.localStorage.setItem("nodebase-inputs-tab", v); } catch { /* ignore */ } }} testId="inputs-tabs" ariaLabel={tr("入力", "Inputs")} />
+    {body}
+  </div>;
 }
