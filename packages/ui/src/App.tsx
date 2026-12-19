@@ -4,7 +4,7 @@ import { PanelSettings } from "./PanelSettings";
 import { setViewPrefs, getViewPrefs } from "./viewPrefs";
 import { tr, useLang, startDomTranslation } from "./i18n";
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { GROUP_PREFIX, runIOTick, runIOStop, createEngine, createHistory, createHost, saveGraph, expandGroups, expandGroupsEx, groupPorts, type Graph, type GroupDef, type HelpExample, type Registry, type HostEvent, type JobFn } from "../../core/src";
+import { GROUP_PREFIX, runIOTick, runIOStop, createEngine, createHistory, createHost, saveGraph, loadGraph, expandGroups, expandGroupsEx, groupPorts, type Graph, type GroupDef, type HelpExample, type Registry, type HostEvent, type JobFn } from "../../core/src";
 import { DebugPanel, type DebugInfo } from "./DebugPanel";
 import { clear, type Selection } from "../../ui-model/src";
 import { HelpSection, insertExample } from "./HelpSection";
@@ -22,6 +22,7 @@ import { copySelection, pasteClip, duplicateSelection } from "./clipboard";
 import { Library } from "./Library";
 import { Scope, SCOPE_LEN, SCOPE_MAX_ROWS, SCOPE_MAX_CH, type ScopeExtra } from "./Scope";
 import { openFromFile, replaceGraph, saveToFile } from "./fileio";
+import { isLive } from "./closeGuard";
 import { themes, tokens, colourAliases, type ThemeName } from "./theme";
 import { useWorkspaces } from "./workspaces";
 
@@ -69,8 +70,21 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   // Unsaved changes: the graph (without the window arrangement) is compared with how it was when last opened or saved.
   const sig = () => saveGraph({ ...graph, app: undefined } as Graph) + (unsavedState ? "\u0000" + (() => { try { return JSON.stringify(unsavedState()) ?? ""; } catch { return ""; } })() : "");
   const savedRef = useRef<string>(""); useEffect(() => { savedRef.current = sig(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const applyOpenedRef = useRef<(g: Graph) => void>(() => {});
   const [pendingOpen, setPendingOpen] = useState<Graph | null>(null);
   const applyOpened = (g: Graph) => { replaceGraph(rootGraph, g); savedRef.current = sig(); setSelection(clear()); setScope([]); setRev((n) => n + 1); window.dispatchEvent(new Event("nodebase:graph-replaced")); setOpenError(null); setPendingOpen(null); };
+  applyOpenedRef.current = applyOpened;
+  // Close guard + autosave (desktop shell only; nothing happens in a plain browser). The shell asks before the window closes; one backup copy is written every 30 s while there are unsaved changes, removed once saved, offered at the next start.
+  const sigRef = useRef(sig); sigRef.current = sig;
+  const appApi = () => (globalThis as { nodebaseApp?: { onQueryClose(cb: () => { unsaved: boolean; live: boolean }): void; autosave(t: string): Promise<boolean>; readAutosave(): Promise<{ text: string; at: number } | null>; clearAutosave(): Promise<void>; askRestore(at: number): Promise<boolean> } }).nodebaseApp;
+  useEffect(() => { appApi()?.onQueryClose(() => ({ unsaved: sigRef.current() !== savedRef.current, live: isLive() })); }, []);
+  const lastAuto = useRef("");
+  useEffect(() => {
+    const a = appApi(); if (!a) return;
+    const h = setInterval(() => { const cur = sigRef.current(); if (cur === savedRef.current) { if (lastAuto.current) { lastAuto.current = ""; void a.clearAutosave(); } return; } if (cur !== lastAuto.current) { lastAuto.current = cur; void a.autosave(saveGraph(rootGraph)).catch(() => { lastAuto.current = ""; }); } }, 30000);
+    return () => clearInterval(h);
+  }, [rootGraph]);
+  useEffect(() => { const a = appApi(); if (!a) return; void (async () => { try { const r = await a.readAutosave(); if (!r) return; if (r.text === saveGraph(rootGraph)) { await a.clearAutosave(); return; } if (await a.askRestore(r.at)) { applyOpenedRef.current(loadGraph(r.text)); savedRef.current = "\u0001restored"; /* still unsaved relative to the file */ } else await a.clearAutosave(); } catch { /* keep the file; ask again next time */ } })(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useMemo(() => { try { engRef.current = createEngine(expandGroups(rootGraph), registry, { dt: 1 / 44, seed: 1 }); setError(null); } catch (e) { engRef.current = null; setTimeout(() => setError(String(e)), 0); } }, [key, registry]);
   const seenParams = useRef(new Map<string, string>());
   for (const n of rootGraph.nodes) { const j = JSON.stringify(n.params); if (seenParams.current.get(n.id) !== j) { seenParams.current.set(n.id, j); engRef.current?.touch(n.id); } }
