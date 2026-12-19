@@ -32,7 +32,7 @@ export function ToggleButton({ on, onToggle, children, testId, title, disabled }
 
 export interface ChoiceOption<T extends string | number> { value: T; label: string }
 
-export function ChoiceButton<T extends string | number>({ value, options, onChange, testId, title, disabled, leading }: Common & { value: T; options: ChoiceOption<T>[]; onChange(v: T): void; leading?: React.ReactNode }) {
+export function ChoiceButton<T extends string | number>({ value, options, onChange, testId, title, disabled, leading, width }: Common & { value: T; options: ChoiceOption<T>[]; onChange(v: T): void; leading?: React.ReactNode; /** A fixed CSS width for the button (e.g. "11em"). Use it when the options change (a list of items), so the button never grows or shrinks; the label is cut. */ width?: string }) {
   const [open, setOpenRaw] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
   // The list is drawn with position: fixed from the button's rectangle, so it never enlarges a scrolling panel (nothing scrolls or moves when it opens),
@@ -47,7 +47,7 @@ export function ChoiceButton<T extends string | number>({ value, options, onChan
       title={`${title ?? ""}${title ? " — " : ""}${tr("クリックで一覧を開いて選ぶ", "click to open the list and pick")}`}
       onClick={() => setOpen(!open)}
       onKeyDown={(e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setOpen(true); } }}
-      style={{ ...frame, background: "transparent", fontWeight: 500, paddingRight: "var(--nb-space-1)", opacity: disabled ? 0.5 : 1, cursor: disabled ? "default" : "pointer" }}>
+      style={{ ...frame, background: "transparent", fontWeight: 500, paddingRight: "var(--nb-space-1)", opacity: disabled ? 0.5 : 1, cursor: disabled ? "default" : "pointer", ...(width ? { width, minWidth: width, maxWidth: width, boxSizing: "border-box", overflow: "hidden", justifyContent: "space-between" } : {}) }}>
       {leading}<span style={{ display: "inline-grid" }}>{options.map((o) => <span key={String(o.value)} aria-hidden={o === cur ? undefined : true} style={{ gridArea: "1 / 1", visibility: o === cur ? "visible" : "hidden", whiteSpace: "nowrap" }}>{o.label}</span>)}</span>
       <span aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", marginLeft: "var(--nb-space-1)", color: "var(--nb-muted)" }}>▾</span>
     </button>
