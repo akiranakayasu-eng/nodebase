@@ -2,7 +2,7 @@
 // 1 本ごとの違い（個体差・置き場所）は定義とは別の欄で、定義を直しても消えない。
 // A unit DEFINITION (segments, 4 bearings, bend, thermal coefficients) is shared by reference: edit it and every instance that points to it follows.
 // Per-instance differences (spread, placement) live apart from it and survive a definition edit.
-import { defaultSmaParams, newSmaState, stepSma, type SmaParams, type SmaState } from "./thermal";
+import { NO_PROTECTION, defaultSmaParams, newSmaState, stepSma, type SmaParams, type SmaState } from "./thermal";
 import { jointTip4, jointTipN } from "./bend4";
 
 export interface UnitDef {
@@ -20,7 +20,7 @@ export interface UnitDef {
   tauOn: number; tauOff: number;
   tOnMax: number; tCool: number; threshold: number;
 }
-export const defaultUnitDef: UnitDef = { id: "fever4", segments: 1, maxMm: 13, tauOn: defaultSmaParams.tauOn, tauOff: defaultSmaParams.tauOff, tOnMax: defaultSmaParams.tOnMax, tCool: defaultSmaParams.tCool, threshold: defaultSmaParams.threshold };
+export const defaultUnitDef: UnitDef = { id: "fever4", segments: 1, maxMm: 13, tauOn: defaultSmaParams.tauOn, tauOff: defaultSmaParams.tauOff, tOnMax: NO_PROTECTION, tCool: 0, threshold: defaultSmaParams.threshold };
 
 /** One placed tentacle: which definition it uses, where it is, and its own spread seed. Not part of the definition. */
 export interface UnitInstance {

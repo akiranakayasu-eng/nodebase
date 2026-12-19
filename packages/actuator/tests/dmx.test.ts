@@ -27,3 +27,17 @@ describe("DMX 5ch packing (meaning read from the PIC firmware source)", () => {
   });
   it("packChannels5 clamps", () => { expect(Array.from(packChannels5(-1, 300, 1, 2, 3))).toEqual([0, 255, 1, 2, 3]); });
 });
+import { realizeDrive, LIMITS, publishFrames, actuatorFrames, createActuatorSacnAdapter, requestZeroFrames } from "../src/dmx";
+describe("what the real device can do", () => {
+  it("only the strongest wire is on and Main is capped (the simulation in 'real' mode follows this)", () => {
+    const r = realizeDrive(Float32Array.from([0.9, 0.5, 0, 0, 0, 0, 0.3, 0.1]));
+    expect(Array.from(r).map((v) => Math.round(v * 1000) / 1000)).toEqual([LIMITS.mainMax, 0, 0, 0, 0, 0, LIMITS.mainMax, 0]);
+  });
+  it("two actuator.dmx nodes keep their own frames; zero frames are sent after a request", () => {
+    const a = {}, b = {}; publishFrames(a, new Map([[1, Uint8Array.from({ length: 512 }, () => 7)]])); publishFrames(b, new Map([[2, Uint8Array.from({ length: 512 }, () => 9)]]));
+    expect([...actuatorFrames.keys()].sort()).toEqual([1, 2]);
+    const sent: { universe: number; slots: Uint8Array }[] = []; requestZeroFrames(2);
+    const ad = createActuatorSacnAdapter(); const tick = () => ad.onTick!({ send: (m: unknown) => sent.push(m as { universe: number; slots: Uint8Array }) } as never);
+    tick(); expect(sent.every((m) => m.slots.every((v) => v === 0))).toBe(true); tick(); tick(); expect(sent[sent.length - 1].slots[0] !== 0).toBe(true);
+  });
+});
