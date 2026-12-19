@@ -14,7 +14,8 @@ export interface PlatformDef {
   /** Bend of one unit at full drive (mm). */
   maxMm: number;
 }
-export const defaultPlatform: PlatformDef = { n: 3, startDeg: 90, lengthMm: 110, rootRadiusMm: 8, tipRadiusMm: 30, centerHeightMm: 15, tip: "ball-slide", maxMm: 13 };
+// Default = the first doll: head 40 mm across, 10 g or less (Akira 12/19) -> tip circle radius 20 mm. Provisional.
+export const defaultPlatform: PlatformDef = { n: 3, startDeg: 90, lengthMm: 110, rootRadiusMm: 8, tipRadiusMm: 20, centerHeightMm: 15, tip: "ball-slide", maxMm: 13 };
 
 type V3 = [number, number, number];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

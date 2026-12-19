@@ -30,7 +30,7 @@ describe("actuator.platform node", () => {
     const types: Record<string, { evaluate(c: unknown): void }> = {};
     actuatorPlugin.register({ registerNodeType: (n: { type: string; evaluate(c: unknown): void }) => { types[n.type] = n; }, registerPanel() {} } as never);
     const out: Record<string, Float32Array> = {};
-    types["actuator.platform"].evaluate({ params: { nodDeg: 0, tiltDeg: 0, turnDeg: 10, n: 3, tipRadiusMm: 30, centerHeightMm: 15, maxMm: 13 }, inputs: {}, outputs: out });
+    types["actuator.platform"].evaluate({ params: { nodDeg: 0, tiltDeg: 0, turnDeg: 10, n: 3, tipRadiusMm: 20, centerHeightMm: 15, maxMm: 13 }, inputs: {}, outputs: out });
     expect(out.drive.length).toBe(12); expect(out.reach[0]).toBe(1); expect(Math.max(...out.drive)).toBeGreaterThan(0);
   });
 });

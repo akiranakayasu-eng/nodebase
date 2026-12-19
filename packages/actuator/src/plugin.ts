@@ -138,7 +138,7 @@ const platformNode: NodeTypeDef = {
   outputs: () => [bun("drive"), bun("reach")],
   params: [
     { name: "nodDeg", default: 0, min: -60, max: 60, unit: "°" }, { name: "tiltDeg", default: 0, min: -60, max: 60, unit: "°" }, { name: "turnDeg", default: 0, min: -90, max: 90, unit: "°" },
-    { name: "n", default: 3, min: 3, max: 6 }, { name: "tipRadiusMm", default: 30, min: 5, unit: "mm" }, { name: "centerHeightMm", default: 15, min: 0, unit: "mm" }, { name: "maxMm", default: 13, min: 0, unit: "mm" },
+    { name: "n", default: 3, min: 3, max: 6 }, { name: "tipRadiusMm", default: 20, min: 5, unit: "mm" }, { name: "centerHeightMm", default: 15, min: 0, unit: "mm" }, { name: "maxMm", default: 13, min: 0, unit: "mm" },
   ],
   evaluate(c) {
     const P = c.params as Record<string, number>, rad = Math.PI / 180, g = (k: string) => (c.inputs[k] as Float32Array | undefined)?.[0] ?? 0;
