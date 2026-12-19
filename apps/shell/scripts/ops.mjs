@@ -515,7 +515,7 @@ await guard("plugin-panels-reachable", async () => {
   const p = await open(1440, 900); await tool(p, /Bench/); await p.waitForTimeout(200); const t = await p.locator("body").innerText();
   const labels = await p.locator(".nb-label").allInnerTexts(); // short labels, one row each (UI rule LAB1)
   if (!t.includes("Bench")) fail('a plugin panel (Bench) is not shown: "Bench" is missing from the page');
-  for (const w of ["A", "B", "C", "LED"]) if (!labels.includes(w)) fail(`a plugin panel (Bench) is not shown: label "${w}" is missing (${labels.join(",")})`);
+  for (const w of ["E", "N", "W", "S", "LED"]) if (!labels.includes(w)) fail(`a plugin panel (Bench) is not shown: label "${w}" is missing (${labels.join(",")})`);
 });
 
 await guard("language-default-english-and-switch", async () => {
