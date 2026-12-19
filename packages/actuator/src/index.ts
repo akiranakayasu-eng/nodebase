@@ -20,3 +20,4 @@ export * from "./dmx";
 export * from "./unitgeom";
 export * from "./unitdesign";
 export * from "./mechanism";
+export * from "./virtualrig";
