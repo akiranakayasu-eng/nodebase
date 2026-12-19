@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 // The node catalogue shown by the Library and the Add-node menu: every type with its category path and tags, plus favourites / recent / open-folder memory.
 // ライブラリと追加メニューが使うノード一覧: カテゴリのパス、タグ、お気に入り、最近使った、開いている枝の記憶。
 import { useSyncExternalStore } from "react";
@@ -9,7 +10,7 @@ const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 /** All node types (and the user's groups under "My groups") with their category path. */
 export function catalog(graph: Graph, registry: Registry): CatalogEntry[] {
   const out: CatalogEntry[] = [];
-  for (const [type, def] of registry.nodeTypes) out.push({ type, name: type.split(".").slice(1).join(".") || type, path: def.category ? def.category.split("/").filter(Boolean) : [cap(type.split(".")[0])], tags: def.tags ?? [] });
+  for (const [type, def] of registry.nodeTypes) out.push({ type, name: def.label ? tr(def.label.ja, def.label.en) : type.split(".").slice(1).join(".") || type, path: def.category ? def.category.split("/").filter(Boolean) : [cap(type.split(".")[0])], tags: def.tags ?? [] });
   for (const g of graph.groups as { id: string }[]) out.push({ type: `group:${g.id}`, name: g.id, path: [MY_GROUPS], tags: [] });
   return out.sort((a, b) => a.path.join("/").localeCompare(b.path.join("/")) || a.name.localeCompare(b.name));
 }
