@@ -1,5 +1,9 @@
 # Changelog
 
+## core/ui 0.58.0 (2026-12-19) — node display names: `NodeTypeDef.label {ja,en}`
+- 日本語: ノードの型に表示名 `label {ja, en}` を付けられる（型 id は同一性のまま）。ライブラリの一覧・ノードの見出し・検索（型 id でも見つかる）が表示名になり、日英切り替えに従う。label が無い型は今までどおり型 id。Bubble Display の依頼 (5) の前半。
+- English: A node type can carry a display name `label {ja, en}` (the type id stays the identity). The Library list, the node heading and search (the type id still finds it) use it and follow the ja/en switch; types without a label look as before. First half of Bubble Display's request (5).
+
 ## ui 0.57.0 (2026-12-19) — Cues band reorganised (rule CMD): icons, one "+" menu, right-click, OS menu "Timeline"
 - 日本語: Cues 帯の整理（Akira さん「ボタン等が多すぎる」）。再生（先頭へ・再生）とズームはアイコンだけ、Fit は無くし、Frames などまれな設定は「⋯」メニューへ。編集帯は 1 行にして、場面・マーカーの追加は 1 つの「＋足す…」メニュー（いまの位置のマーカー／場面）、選んだ場面・マーカーの欄（名前・長さ・待ち・前後・削除／名前・時刻・Stop・削除）は同じ行に出す。トラック・キー・ループは閉じた「Tracks & loop」に。場面・マーカー・空きを右クリックするとメニュー（前へ・後ろへ・Go を待つ・Stop・削除・ここにマーカーを足す）、OS メニュー「Timeline」にも同じコマンドが出る（registerCommand 1 回）。`TimelinePanel` に `onContext` / `moreItems`。基準 TLCOMPACT。
 - English: The Cues band is reorganised for Akira's "too many buttons". Rewind/play and zoom are icon-only, Fit is gone, rare settings (Frames…) live in a "⋯" menu. The edit band is one row: a single "+ Add…" menu (marker at the playhead / scene) and the fields of the selected scene or marker beside it; tracks, keys and loop are in a closed "Tracks & loop" section. Right-click a scene, a marker or empty space for the menu (earlier / later / Wait for Go / Stop / remove / add marker here); the same commands are in the OS menu "Timeline" (one `registerCommand` each). `TimelinePanel` gets `onContext` / `moreItems`. Criterion TLCOMPACT.
