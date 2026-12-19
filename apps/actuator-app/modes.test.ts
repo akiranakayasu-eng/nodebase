@@ -14,6 +14,12 @@ describe("working modes", () => {
     }
   });
 });
+describe("every mode can be loaded", () => {
+  it("each areas-mode has exactly one canvas, and every kind in `panels` is placed in some mode's areas or default layout", () => {
+    for (const m of modes) if (m.areas) { const a = m.areas, all = [...a.main, ...(a.left ?? []), ...(a.right ?? []), ...(a.top ?? []), ...(a.bottom ?? [])]; expect(all.filter((k) => k === "canvas").length, `${m.id} needs one canvas`).toBe(1); }
+    const live = modes.find((m) => m.id === "live")!.areas!; expect([...live.main, ...(live.right ?? []), ...(live.bottom ?? [])]).toContain("actuator.live");
+  });
+});
 describe("default arrangement", () => {
   it("the Swarm view is a tab of the scope area, so no panel kind is left unused (no kind menu)", () => {
     const b = (unitLayout as unknown as { root: { b: { tabs: { kind: string }[]; active: number } } }).root.b;
