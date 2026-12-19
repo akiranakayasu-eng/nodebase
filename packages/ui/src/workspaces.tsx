@@ -9,6 +9,8 @@ import { tr } from "./i18n";
 export interface WorkspaceAreas { main: string[]; left?: string[]; right?: string[]; top?: string[]; bottom?: string[]; leftRatio?: number; rightRatio?: number; topRatio?: number; bottomRatio?: number }
 export interface WorkspaceDef {
   id: string; ja: string; en: string;
+  /** A short explanation of this mode, shown as the tooltip of its mode-switch button (e.g. Show: "edit and try", Setup: "place and wire"). */
+  hint?: { ja: string; en: string };
   /** Simple arrangement by regions … */
   areas?: WorkspaceAreas;
   /** … or a ui-core layout JSON (version 2) written by hand. One of the two is needed. */
@@ -74,7 +76,7 @@ export function WorkspaceBar({ look = "segment", caption }: { look?: "tabs" | "s
   if (list.length < 2) return null;
   return <div data-testid="workspace-bar-wrap" style={{ display: "inline-flex", alignItems: "center", minWidth: 0, maxWidth: "100%", ...(caption ? { borderInline: "var(--nb-border-w) solid var(--nb-line)", paddingInline: "var(--nb-space-2)" } : {}) }}>
     {caption && <span aria-hidden="true" style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-1)", textTransform: "uppercase", letterSpacing: "0.06em", marginRight: "var(--nb-space-1)", whiteSpace: "nowrap" }}>{tr("モード", "Mode")}</span>}
-    <SubTabs look={look} key={list.map((d) => `${d.id}:${d.ja}:${d.en}`).join("|")} testId="workspace-bar" ariaLabel="Workspace" tabs={list.map((d) => ({ id: d.id, ja: d.ja, en: d.en }))} value={active} onChange={selectWorkspace} />
+    <SubTabs look={look} key={list.map((d) => `${d.id}:${d.ja}:${d.en}:${d.hint?.ja ?? ""}:${d.hint?.en ?? ""}`).join("|")} testId="workspace-bar" ariaLabel="Workspace" tabs={list.map((d) => ({ id: d.id, ja: d.ja, en: d.en, ...(d.hint ? { hint: d.hint } : {}) }))} value={active} onChange={selectWorkspace} />
   </div>;
 }
 

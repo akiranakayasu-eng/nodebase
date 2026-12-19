@@ -150,7 +150,7 @@ if (location.hash.startsWith("#hdr-keep=")) {
   const comp: Composition = { id: "show", name: "show", duration: 0, fps: 30, cues: [], tracks: [{ id: "lv", kind: "value", name: "Level", enabled: true, target: "level", keys: [{ t: 0, v: 0 }, { t: 10, v: 10 }] }, { id: "pn", kind: "value", name: "Pan", enabled: true, target: "pan", keys: [{ t: 0, v: 5 }] }], sequence: [{ id: "a", ref: "intro", duration: 4, label: "Intro" }, { id: "b", ref: "verse", duration: 6 }, { id: "c", ref: "end", duration: 3, hold: true }] };
   const player = new Player({ schemaVersion: 1, compositions: [comp], queue: { enabled: false, loop: false } });
   (window as unknown as { __tle: unknown }).__tle = { player, edits: [] as unknown[] };
-  const def = timelinePanel({ player, scenes: () => [{ id: "intro", name: "Intro" }, { id: "verse", name: "Verse" }, { id: "end", name: "End" }], onEdit: (_c, e) => { ((window as unknown as { __tle: { edits: unknown[] } }).__tle).edits.push(e); } });
+  const def = timelinePanel({ player, timeFormatToggle: !location.search.includes("noframes"), scenes: () => [{ id: "intro", name: "Intro" }, { id: "verse", name: "Verse" }, { id: "end", name: "End" }], onEdit: (_c, e) => { ((window as unknown as { __tle: { edits: unknown[] } }).__tle).edits.push(e); } });
   const box = document.createElement("div"); box.style.cssText = "width:1000px;height:420px;position:relative"; const host = document.createElement("div"); host.className = "nb-app"; Object.assign(host.style, tstyle, { colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)" }); host.appendChild(box); document.getElementById("root")!.appendChild(host);
   def.mount(box as never, { on: () => () => {} } as never);
 } else if (location.hash.startsWith("#timeline-demo")) {

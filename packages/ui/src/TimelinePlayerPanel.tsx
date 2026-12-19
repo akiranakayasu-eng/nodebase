@@ -24,6 +24,8 @@ export interface TimelinePlayerPanelOptions {
   timeFormat?: "sec" | "frames";
   /** Show Go (next scene / continue after a Go-wait) and Loop (the loop range on / off) in the transport. Default true. */
   transport?: boolean;
+  /** Show the small Frames switch (seconds ↔ min:sec:frame) in the transport. Default true; an app that only uses seconds sets false (the switch is hidden, `timeFormat` still applies). */
+  timeFormatToggle?: boolean;
   /** Live use: no editing, play / pause / rewind / seeking are locked (dimmed, in place); the playhead, the next scene and the time left are shown, and only Go works. */
   live?: boolean;
   /** data-testid of the panel's root box (for an app's demo scenario to point at). Default "timeline-player". */
@@ -108,7 +110,7 @@ function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
         <div style={{ display: "flex", gap: "var(--nb-space-1)", minWidth: 0, overflow: "hidden", whiteSpace: "nowrap" }}><span style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-1)" }}>{tr("次の場面", "Next")}</span><span data-testid={`${t}-live-next`} style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{nx ? nx.name : "–"}</span></div>
         <div style={{ display: "flex", gap: "var(--nb-space-1)", alignItems: "center" }}><span style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-1)" }}>{tr("残り", "Left")}</span><MonoValue chars={7} testId={`${t}-live-left`} align="right">{left.toFixed(1)} s</MonoValue></div>
       </div>; })()}
-    <div style={{ flex: 1, minHeight: 0 }}><TimelinePanel composition={comp} time={st?.time ?? 0} playing={!!st?.playing} selectedClip={selClip} clipText={o.clipText} timeFormat={tf} onTimeFormat={setTf} locked={live}
+    <div style={{ flex: 1, minHeight: 0 }}><TimelinePanel composition={comp} time={st?.time ?? 0} playing={!!st?.playing} selectedClip={selClip} clipText={o.clipText} timeFormat={tf} onTimeFormat={o.timeFormatToggle === false ? undefined : setTf} locked={live}
       go={o.transport === false ? undefined : { onGo: () => { if (st?.at) { p.play(id); o.onTransport?.("play", id); } else { p.nextCue(id); o.onTransport?.("cue", id); } bump(); } }}
       loop={o.transport === false || live ? undefined : { on: !!srcComp.loopRange, onToggle: () => doEdit({ type: "loop", range: srcComp.loopRange ? null : [0, comp.duration] }) }} onSelectClip={(c) => { setSelClip(c); o.onSelectClip?.(c); }}
       onSeek={(tt) => { p.goto(tt, id); o.onTransport?.("seek", id); bump(); }}
