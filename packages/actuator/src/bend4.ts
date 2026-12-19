@@ -12,3 +12,10 @@ export function chainTip4(segs: ReadonlyArray<readonly [number, number, number, 
   for (const [e, n, w, s] of segs) { const [dx, dy] = jointTip4(e, n, w, s, maxMm); x += dx; y += dy; }
   return [x, y];
 }
+
+/** Tip deflection (mm) of one segment with any number of wires at the given angles (degrees); wire displacements 0..1. For [0,90,180,270] this equals jointTip4. */
+export function jointTipN(x: ReadonlyArray<number>, anglesDeg: ReadonlyArray<number>, maxMm = 13): [number, number] {
+  let dx = 0, dy = 0;
+  for (let k = 0; k < anglesDeg.length; k++) { const a = (anglesDeg[k] * Math.PI) / 180; dx += (x[k] ?? 0) * Math.cos(a); dy += (x[k] ?? 0) * Math.sin(a); }
+  return [maxMm * dx, maxMm * dy];
+}
