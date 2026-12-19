@@ -11,7 +11,7 @@ export const defaultSmaDrive: JointDrive = { stiffness: 1, damping: 0.1, maxTorq
 export interface PhysicsPart extends PartDesc { mass: number; friction?: number; /** the joint that carries this part (id), or null for the root */ joint?: string | null; parent?: string | null; /** pose of this part at all joints = 0, relative to the parent (or world for the root) */ rest: Pose }
 export interface PhysicsJoint extends JointDesc { /** rotation axis in the parent's frame */ axis: V3; /** where the joint sits in the parent's frame */ anchor: V3; drive: JointDrive }
 export interface PhysicsBodyDesc extends Omit<BodyDesc, "parts" | "joints"> { parts: PhysicsPart[]; joints: PhysicsJoint[] }
-export interface WorldOptions { gravity?: V3; groundFriction?: number; groundY?: number }
+export interface WorldOptions { gravity?: V3; groundFriction?: number; groundY?: number; /** engine sub-steps per `step()` call (default 4): smaller internal steps keep stiff joints and hard contacts stable */ substeps?: number }
 export interface Contact { part: string; force: number; slip: number }
 
 export interface PhysicsWorld {
