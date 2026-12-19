@@ -29,6 +29,7 @@ function HandCamera({ assets }: { assets: () => HandAssets }) {
       <div style={{ minWidth: 0, flex: 1, overflow: "hidden" }}><ChoiceButton value={s.deviceId} options={opts} onChange={(v) => setHandDevice(v)} testId="hand-device" /></div>
     </div>
     <div style={{ minHeight: "var(--nb-ctl-h)", color: "var(--nb-muted)" }} data-testid="hand-status">{tr(ja, en)}</div>
+    <div style={{ minHeight: "var(--nb-ctl-h)", color: "var(--nb-muted)", fontVariantNumeric: "tabular-nums", whiteSpace: "pre", overflow: "hidden" }} data-testid="hand-stats">{s.status === "running" ? tr(`検出 ${String(s.stats.fps).padStart(2, " ")} コマ/秒 · ${String(s.stats.ms).padStart(3, " ")} ms · 手が見えた割合 ${String(Math.round(s.stats.seen * 100)).padStart(3, " ")}%`, `Detector ${String(s.stats.fps).padStart(2, " ")} fps · ${String(s.stats.ms).padStart(3, " ")} ms · hand found ${String(Math.round(s.stats.seen * 100)).padStart(3, " ")}%`) : ""}</div>
     <ResizableFrame id="hand" testId="hand-preview" defaultRem={16}>
       <video ref={video} muted playsInline style={{ width: "100%", height: "100%", transform: "scaleX(-1)", objectFit: "contain", display: "block", visibility: on ? "visible" : "hidden" }} />
     </ResizableFrame>
