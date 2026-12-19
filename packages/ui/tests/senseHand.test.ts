@@ -14,11 +14,11 @@ describe("sense.hand tracker never throws", () => {
   });
   it("runs: landmarks -> node outputs; no hand -> present 0 and values held; stop releases the camera", async () => {
     const s = stream(), r = runner(); let hand = true;
-    const mod: VisionModule = { FilesetResolver: { forVisionTasks: async () => ({}) }, HandLandmarker: { createFromOptions: async () => ({ detectForVideo: () => ({ landmarks: hand ? [handLm()] : [] }) }) } };
+    const mod: VisionModule = { FilesetResolver: { forVisionTasks: async () => ({}) }, HandLandmarker: { createFromOptions: async () => ({ detectForVideo: () => ({ landmarks: hand ? [handLm()] : [], worldLandmarks: hand ? [handLm()] : [] }) }) } };
     const b = base({ deps: { getStream: async () => s, loadModule: async () => mod, schedule: r.schedule, now: () => 0 } }); const t = await startHandTracker(b.opts);
     const node = createHandNode(b.src), st = {}, run = () => { const outputs: Record<string, Float32Array> = {}; node.evaluate({ params: { smooth: 0 }, state: st, outputs } as never); return outputs; };
-    expect(t.status()).toBe("running"); r.step(); const a = run(); expect(a.present[0]).toBe(1); expect(a.x[0]).toBeCloseTo(0.5, 5); expect(a.openness[0]).toBeGreaterThan(0.3);
-    hand = false; r.step(); const z = run(); expect(z.present[0]).toBe(0); expect(z.x[0]).toBeCloseTo(0.5, 5);
+    expect(t.status()).toBe("running"); r.step(); const a = run(); expect(a.present[0]).toBe(1); expect(a.x[0]).toBeCloseTo(0.5, 5); expect(a.openness[0]).toBeGreaterThan(0.3); expect(a.joints.length).toBe(63); expect(a.joints[1]).toBeCloseTo(0.8, 5);
+    hand = false; r.step(); const z = run(); expect(z.present[0]).toBe(0); expect(z.x[0]).toBeCloseTo(0.5, 5); expect(z.joints.length).toBe(0);
     t.stop(); expect(s.stopped).toBe(1); expect(b.seen).toEqual(["starting", "running", "stopped"]);
   });
 });
