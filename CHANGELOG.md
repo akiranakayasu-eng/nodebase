@@ -1,5 +1,10 @@
 # Changelog
 
+## preflight 0.1.0 (2026-12-19) — new package (dry-run pre-flight check)
+- 日本語: 新パッケージ `@nodebase/preflight`。動きを実機へ送る前にドライランで通し再生し、関節の限界・速度、部品どうしのぶつかり（粗い形）、接地、傾きを検査して通過／不通過を返す（Akira さん決定 12/19: 粗い形から）。アプリ名なし、検査はプラグイン。試験 6 件。
+- English: New package `@nodebase/preflight`. Replays a motion as a dry run before it is sent to a device and checks joint limit/speed, part-to-part collision (coarse shapes), ground contact and tilt, returning pass/fail. App-neutral; checks are plugins. 6 tests.
+- 移行 / Migration: 不要（加算）/ none.
+
 ## tools (2026-12-19) — demo-record
 - 日本語: 自動デモの動画化 `apps/shell/scripts/demo-record.mjs` を追加。シナリオ × 深さ × 言語ごとに、画面なし・無音・固定の画面サイズで再生を録画し、`full.webm`・`full.vtt`（英または日本語の字幕）・`chapters.json` と、ffmpeg があれば章ごとの `chapter-NN-<id>.webm / .vtt` を `demo-out/<scenario>/depth<d>-<lang>/` に出す。ページの規約は demo-check と同じで、各シナリオに `show(runner)`（重ね表示をそのランナーに向ける）が要る。環境変数: OUT, DEMO_ROUTES, DEMO_DEPTHS, DEMO_LANGS, DEMO_SPEED, DEMO_W, DEMO_H。リリース時だけ動く `.github/workflows/demo-videos.yml`（release published と手動）が成果物 `demo-videos` に出す。手作りの動画は作らない。
 - English: Added `apps/shell/scripts/demo-record.mjs`: per scenario x depth x language it records the run headless, muted, at a fixed size, and writes `full.webm`, `full.vtt` (English or Japanese captions), `chapters.json` and, with ffmpeg, per-chapter `chapter-NN-<id>.webm / .vtt` into `demo-out/<scenario>/depth<d>-<lang>/`. Same page contract as demo-check plus `show(runner)` on each scenario (the page points the overlay at that runner). Env: OUT, DEMO_ROUTES, DEMO_DEPTHS, DEMO_LANGS, DEMO_SPEED, DEMO_W, DEMO_H. `.github/workflows/demo-videos.yml` (release published, or manual) runs it at release time and uploads the `demo-videos` artifact. No hand-made videos.
