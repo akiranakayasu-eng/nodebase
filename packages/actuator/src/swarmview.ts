@@ -26,7 +26,7 @@ export function projectSwarm(d: SwarmData, cam: OrbitState, w: number, h: number
   const n = d.x.length, lines = new Float32Array(n * 4), bend = new Float32Array(n);
   const yo = (-cam.yawDeg * Math.PI) / 180, po = (cam.pitchDeg * Math.PI) / 180, cy = Math.cos(yo), sy = Math.sin(yo), cp = Math.cos(po), sp = Math.sin(po), s = (Math.min(w, h) * 1.1) / cam.distance, [tx, ty, tz] = cam.target;
   const pr = (x: number, y: number, z: number, o: number) => {
-    const x1 = x * cy + z * sy, z1 = -x * sy + z * cy, y1 = (y - 0.4) * cp - z1 * sp; // centre the model, tilt by pitch
+    const X = x - tx, Y = y - ty, Z = z - tz, x1 = X * cy + Z * sy, z1 = -X * sy + Z * cy, y1 = Y * cp - z1 * sp; // centre on the target, tilt by pitch
     lines[o] = w / 2 + x1 * s; lines[o + 1] = h / 2 - y1 * s;
   };
   for (let i = 0; i < n; i++) { const e = tentacleEnds(d, i); pr(e[0], e[1], e[2], i * 4); pr(e[3], e[4], e[5], i * 4 + 2); bend[i] = Math.min(1, Math.hypot(d.tipX[i], d.tipY[i]) / Math.max(maxMm, 1e-6)); }
