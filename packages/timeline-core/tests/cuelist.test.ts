@@ -103,3 +103,17 @@ describe("CueListState.left", () => {
     expect(p.state().left).toBe(0); p.go(); expect(p.state().left).toBeCloseTo(3, 6); p.advance(1.5); expect(p.state().left).toBeCloseTo(1.5, 6); p.advance(5); expect(p.state().left).toBe(0);
   });
 });
+
+describe("Fade Up / Fade Down", () => {
+  const L: Record<string, Record<string, number>> = { lo: { up: 0, dn: 1 }, hi: { up: 1, dn: 0 } };
+  it("values going up use fade/delay, values going down use fadeDown/delayDown", () => {
+    const p = new CueListPlayer([{ id: "a", name: "A", ref: "lo", fade: 0 }, { id: "b", name: "B", ref: "hi", fade: 2, fadeDown: 4, delayDown: 1 }], (r) => L[r]);
+    p.go(); p.go(); p.advance(1); let v = p.values(); expect(v.up).toBeCloseTo(0.5, 6); expect(v.dn).toBeCloseTo(1, 6);
+    p.advance(1); v = p.values(); expect(v.up).toBeCloseTo(1, 6); expect(v.dn).toBeCloseTo(1 - 1 / 4, 6);
+    p.advance(3); v = p.values(); expect(v.dn).toBeCloseTo(0, 6); expect(p.state().left).toBe(0);
+  });
+  it("without the Down fields everything fades as before", () => {
+    const p = new CueListPlayer([{ id: "a", name: "A", ref: "lo", fade: 0 }, { id: "b", name: "B", ref: "hi", fade: 2 }], (r) => L[r]);
+    p.go(); p.go(); p.advance(1); const v = p.values(); expect(v.up).toBeCloseTo(0.5, 6); expect(v.dn).toBeCloseTo(0.5, 6);
+  });
+});

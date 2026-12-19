@@ -129,7 +129,7 @@ if (location.hash === "#subtabs-demo") {
   (window as unknown as { __cue: unknown }).__cue = player; setInterval(() => { player.advance(0.1); document.getElementById("vals")!.textContent = JSON.stringify(player.values()); }, 100);
   const lookNames: Record<string, string> = {}; (window as unknown as { __looks: unknown }).__looks = looks;
   const def = cueListPanel({ player, looks: () => Object.keys(looks).map((k) => ({ id: k, name: lookNames[k] ?? k })), onChange: () => { (window as unknown as { __saved: number }).__saved = ((window as unknown as { __saved?: number }).__saved ?? 0) + 1; },
-    updateCue: (cue) => { looks[cue.ref] = { "f1.dim": 0.33, "f1.r": 0.5 }; }, renameLook: (id, name) => { lookNames[id] = name; } });
+    updateCue: (cue) => { looks[cue.ref] = { "f1.dim": 0.33, "f1.r": 0.5 }; }, renameLook: (id, name) => { lookNames[id] = name; }, calls: () => [{ id: "tl1", name: "Intro" }, { id: "tl2", name: "Outro" }] });
   document.getElementById("root")!.innerHTML = '<div class="nb-app" style="position:relative;width:640px;height:380px;margin:8px"><div id="box" data-testid="demo-box" style="position:absolute;inset:0"></div></div><div class="nb-app" id="status" style="width:640px;margin:8px"></div><pre id="vals" data-testid="vals"></pre>';
   createRoot(document.getElementById("status")!).render(<CueStatus player={player} />);
   def.mount(document.getElementById("box"), { getGraph: () => ({}), getOutput: () => undefined, send: () => {}, on: () => () => {} } as never);
