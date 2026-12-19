@@ -1,0 +1,1 @@
+{"name": "@nodebase/photometry", "version": "0.1.0", "private": true, "type": "module", "main": "src/index.ts", "license": "MIT OR Apache-2.0", "description": "App-neutral photometry core: beam distribution, candela/lux, dimmer curves, colour (CIE to sRGB/P3, CCT), exposure and tone mapping. Pure functions, no rendering, no I/O."}
