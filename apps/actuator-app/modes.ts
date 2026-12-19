@@ -1,7 +1,8 @@
 // nagi の作業モード（Blender のワークスペース式）。どのパネルをどこに並べるかだけをここに持つ。基盤は中身を知らない。
 // Working modes of this app: which panels sit where. The base only switches and remembers the arrangement.
 // Panel kinds that do not exist yet (3D views, patch table, camera) are added here when their plugin ships; unknown kinds are not listed.
-import { registerWorkspaces, type WorkspaceDef } from "../../packages/ui/src";
+import { registerWorkspaces, activeWorkspace, type WorkspaceDef } from "../../packages/ui/src";
+import { setViewInitial } from "../../packages/actuator/src";
 import { standardFourPanel, kindOf } from "../../packages/app-kit/src";
 
 /** The standard four panels, with the Swarm view and the unit Design panel as further tabs of the scope area, so every panel kind of this app is in use in the default arrangement (no kind menu). */
@@ -21,4 +22,4 @@ export const modes: WorkspaceDef[] = [
   // Live: real device. Output state, safety and the sim-vs-real comparison are the main thing.
   { id: "live", ja: "本番", en: "Live", panels: ["actuator.live"], areas: { main: ["actuator.live"], right: ["inspector"], bottom: ["canvas"], bottomRatio: 0.4 } },
 ];
-export const registerModes = (appId: string): void => registerWorkspaces(appId, modes, { initial: "unit" });
+export const registerModes = (appId: string): void => { setViewInitial(() => activeWorkspace() === "unit"); registerWorkspaces(appId, modes, { initial: "unit" }); };
