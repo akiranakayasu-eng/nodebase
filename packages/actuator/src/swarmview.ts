@@ -1,4 +1,5 @@
 import type { PanelApi, PanelDef } from "../../core/src";
+import { everyFrame } from "./frameloop";
 import { attachView2D, attachView3D, type OrbitState, type View2D, type ViewElement } from "@nodebase/ui-model";
 
 // 数千本の見える化（Install／Show）。根元から先端まで 1 本の線で描く。ドラッグで回し、ホイールで拡大。
@@ -108,6 +109,7 @@ export const swarmViewPanel: PanelDef = {
     redraw = draw;
     const off = api.on((e) => { if (e.type === "graphChanged" && !pending) { pending = true; (globalThis as unknown as { requestAnimationFrame(f: () => void): void }).requestAnimationFrame(() => { pending = false; draw(); }); } });
     draw();
-    return () => { off(); observer?.disconnect(); ctl.dispose(); if (redraw === draw) redraw = null; };
+    const stopLoop = everyFrame(draw);
+    return () => { stopLoop(); off(); observer?.disconnect(); ctl.dispose(); if (redraw === draw) redraw = null; };
   },
 };
