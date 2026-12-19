@@ -1,4 +1,5 @@
 import type { PanelApi, PanelDef } from "../../core/src";
+import { everyFrame } from "./frameloop";
 
 /** Node ids (std.const nodes) that the bench panel drives, and the sma node it reads back. */
 export interface BenchIds { a: string; b: string; c: string; led: string; sma: string }
@@ -71,6 +72,7 @@ export const benchPanel: PanelDef = {
     };
     const ctl = new BenchController(api, view);
     const off = api.on((e) => { if (e.type === "graphChanged") ctl.refresh(); });
-    return () => off();
+    const stopLoop = everyFrame(() => ctl.refresh());
+    return () => { stopLoop(); off(); };
   },
 };
