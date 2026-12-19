@@ -1,4 +1,4 @@
-# Music input / 音楽入力 (ui 0.49.0, analysis 0.2.0)
+# Music input / 音楽入力 (ui 0.50.0, analysis 0.2.0)
 
 [日本語](#日本語) | [English](#english)
 
