@@ -638,6 +638,22 @@ await check("CUEEDIT", "キューリストの編集（共通）: 現在キュー
   await p.waitForTimeout(300); const st = await p.getByTestId("cue-status-now").textContent(); if (!/Preset/.test(st || "")) bad.push("Now が出ない: " + st); if (!/Warm/.test((await p.getByTestId("cue-status-next").textContent()) || "")) bad.push("Next が出ない: " + (await p.getByTestId("cue-status-next").textContent()) + " now=" + st + " " + (await names())); await p.getByTestId("cue-go").click(); await p.waitForTimeout(500); const left = await p.getByTestId("cue-status-left").textContent(); if (!/^\s*[01]\.\d s/.test(left || "")) bad.push("Fade left が出ない: " + left);
   if ((await snap()) !== s0) bad.push("操作でツールバーの部品の位置が動く");
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "挿入 1.5・複製・並べ替え・Update・改名・Undo/Redo/Ctrl+Z・Now/Next/Fade left・位置不変 OK" }; });
+await check("CUEEDIT2", "キューリストの欄（共通）: Fade Up / Fade Down・Delay Up / Down を別々に持つ（空 = 上と同じ）／キューごとのノート／呼ぶタイムラインの選択／選んだ行へ「Here」で移る／操作で周りの位置が動かない", async () => { const p = await b.newPage({ viewport: { width: 1000, height: 560 } }); p.setDefaultTimeout(5000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#cuelist-demo"); await p.waitForSelector("[data-testid=cuelist]"); await p.waitForTimeout(300);
+  const snap = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=cuelist] [data-testid]")].filter((e) => !["cue-progress", "cuelist", "cue-row"].includes(e.getAttribute("data-testid"))).map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid"), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(","); }).join("|"));
+  const cue = (i) => p.evaluate((i) => JSON.parse(JSON.stringify(window.__cue.cues[i])), i);
+  const s0 = await snap();
+  await p.getByTestId("cue-row").nth(1).click({ position: { x: 4, y: 4 } }); await p.waitForTimeout(100);
+  await p.getByTestId("cue-fadedown-1").fill("5"); await p.keyboard.press("Enter"); await p.getByTestId("cue-delaydown-1").fill("1.5"); await p.keyboard.press("Enter"); await p.waitForTimeout(100);
+  { const c = await cue(1); if (c.fadeDown !== 5 || c.delayDown !== 1.5) bad.push("Fade↓/Delay↓ が保存されない " + JSON.stringify(c)); }
+  await p.getByTestId("cue-fadedown-1").fill(""); await p.keyboard.press("Enter"); await p.waitForTimeout(100); if ((await cue(1)).fadeDown !== undefined) bad.push("空にしても Fade↓ が残る");
+  await p.getByTestId("cue-note").fill("tech rehearsal: hold 2 s"); await p.keyboard.press("Enter"); await p.waitForTimeout(100); if ((await cue(1)).note !== "tech rehearsal: hold 2 s") bad.push("ノートが保存されない");
+  await p.getByTestId("cue-row").nth(2).click({ position: { x: 4, y: 4 } }); await p.waitForTimeout(100); if (((await p.getByTestId("cue-note").inputValue()) || "") !== "") bad.push("別の行を選んでもノート欄が前の行のまま");
+  await p.getByTestId("cue-row").nth(1).click({ position: { x: 4, y: 4 } }); await p.waitForTimeout(100); if ((await p.getByTestId("cue-note").inputValue()) !== "tech rehearsal: hold 2 s") bad.push("行を戻してもノートが出ない");
+  await p.getByTestId("cue-call").click(); await p.getByTestId("cue-call-opt-tl2").click(); await p.waitForTimeout(150); if ((await cue(1)).call !== "tl2") bad.push("呼ぶタイムラインが選べない: " + JSON.stringify(await cue(1)));
+  await p.getByTestId("cue-here").click(); await p.waitForTimeout(200); if ((await p.evaluate(() => window.__cue.index)) !== 1) bad.push("Here で選んだ行へ移らない");
+  if ((await snap()) !== s0) bad.push("操作でツールバー・列の位置が動く");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "Fade↑↓・Delay↑↓・ノート・Call・Here・位置不変 OK" }; });
 await check("FIELDS", "入力欄の標準部品: FieldRow は「左にラベル・同じ行の右に部品」、TextField は不正な値で赤枠になっても、MonoValue の数字が増えても、状態ボタンの文言が変わっても、他の部品の位置・幅が動かない", async () => { const p = await b.newPage({ viewport: { width: 700, height: 400 } }); p.setDefaultTimeout(5000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#fields-demo"); await p.waitForSelector("[data-testid=demo-form]"); await p.waitForTimeout(300);
   const snap = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=demo-form] [data-testid]")].filter((e) => !["msg"].includes(e.getAttribute("data-testid"))).map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid") || e.tagName, Math.round(r.x * 10) / 10, Math.round(r.y * 10) / 10, Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10]; }));

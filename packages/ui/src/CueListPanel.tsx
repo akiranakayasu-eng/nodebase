@@ -15,6 +15,8 @@ export interface CueListPanelOptions {
   onGo?(index: number): void;
   /** "Update": the app overwrites the Look this cue points at with what is on output now. Shown only when given. */
   updateCue?(cue: CueItem, index: number): void;
+  /** The timelines a cue can call when its fade starts (id + name). When given, the third toolbar row shows a "Call" choice for the selected cue. */
+  calls?(): { id: string; name: string }[];
   /** Rename a Look (id stays). Shown only when given (a name field for the selected cue's Look). Not part of the list's Undo: the Looks are the app's. */
   renameLook?(id: string, name: string): void;
   id?: string; title?: string;
@@ -24,7 +26,7 @@ const num = (s: string): number | null => { const v = Number(s.trim()); return s
 const HIST = new WeakMap<CueListPlayer, { undo: string[]; redo: string[] }>();
 const hist = (p: CueListPlayer) => { let h = HIST.get(p); if (!h) { h = { undo: [], redo: [] }; HIST.set(p, h); } return h; };
 const restore = (p: CueListPlayer, snap: string) => { p.cues.splice(0, p.cues.length, ...(JSON.parse(snap) as CueItem[])); };
-const COLS = "1.5em 3.6em minmax(6em,1fr) 9em 4.6em 4.6em 4.6em";
+const COLS = "1.5em 3.6em minmax(6em,1fr) 9em 4.6em 4.6em 4.6em 4.6em 4.6em";
 
 /**
  * Cue list panel (theatre style): one row per cue (name, Look, fade s, delay s, Follow s) and a Go / Back bar. App-neutral: the Looks are the app's.
@@ -32,7 +34,7 @@ const COLS = "1.5em 3.6em minmax(6em,1fr) 9em 4.6em 4.6em 4.6em";
  * Go also on the space bar when no field is being edited.
  */
 export function cueListPanel(o: CueListPanelOptions) {
-  return reactPanel({ id: o.id ?? "cuelist", title: o.title ?? "Cue list", icon: "▶", minSize: { w: 480, h: 180 } }, () => <CueListView o={o} />);
+  return reactPanel({ id: o.id ?? "cuelist", title: o.title ?? "Cue list", icon: "▶", minSize: { w: 640, h: 200 } }, () => <CueListView o={o} />);
 }
 
 function CueListView({ o }: { o: CueListPanelOptions }) {
@@ -73,9 +75,15 @@ function CueListView({ o }: { o: CueListPanelOptions }) {
       <ActionButton testId="cue-undo" title={tr("元に戻す（Ctrl/Cmd+Z）", "Undo (Ctrl/Cmd+Z)")} onClick={undo} disabled={!H.undo.length}>Undo</ActionButton>
       <ActionButton testId="cue-redo" title={tr("やり直す（Shift+Ctrl/Cmd+Z）", "Redo (Shift+Ctrl/Cmd+Z)")} onClick={redo} disabled={!H.redo.length}>Redo</ActionButton>
     </div>
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-1)", flex: "0 0 auto", minHeight: "var(--nb-ctl-h)" }}>
+      <ActionButton testId="cue-here" title={tr("選んだ行のキューへ移る（番号を打たずに）", "Go to the selected row's cue (no need to type its number)")} onClick={() => n && go(() => p.goto(sel))} disabled={!n}>Here</ActionButton>
+      {o.calls && <div style={{ flex: "0 0 auto", minWidth: 0 }}><ChoiceButton value={p.cues[sel]?.call ?? ""} options={[{ value: "", label: tr("呼ぶ: なし", "Call: none") }, ...o.calls().map((c) => ({ value: c.id, label: `${tr("呼ぶ", "Call")}: ${c.name}` }))]} onChange={(v) => edit(() => { const c = p.cues[sel]; if (c) c.call = v === "" ? undefined : v; })} testId="cue-call" /></div>}
+      <div style={{ flex: 1, minWidth: 0 }}><TextField value={p.cues[sel]?.note ?? ""} key={p.cues[sel]?.id} placeholder={tr("リハ用のメモ（選んだキュー）", "Rehearsal note (selected cue)")} testId="cue-note" ariaLabel="note" disabled={!n}
+        onCommit={(v) => edit(() => { const c = p.cues[sel]; if (c) c.note = v === "" ? undefined : v; })} /></div>
+    </div>
     <div data-testid="cue-progress" style={{ flex: "0 0 auto", height: "var(--nb-space-1)", background: "var(--nb-line)", borderRadius: "var(--nb-radius)", overflow: "hidden" }}><div style={{ width: `${Math.round(st.progress * 100)}%`, height: "100%", background: "var(--nb-accent)" }} /></div>
     <div style={{ display: "grid", gridTemplateColumns: COLS, gap: "var(--nb-space-1)", flex: "0 0 auto", alignItems: "center" }}>
-      <span /><span style={hdr}>#</span><span style={hdr}>{tr("名前", "Name")}</span><span style={hdr}>Look</span><span style={hdr}>{tr("フェード", "Fade")} s</span><span style={hdr}>{tr("遅れ", "Delay")} s</span><span style={hdr}>Follow s</span>
+      <span /><span style={hdr}>#</span><span style={hdr}>{tr("名前", "Name")}</span><span style={hdr}>Look</span><span style={hdr} title={tr("上がる値のフェード（秒）", "Fade Up: seconds for values going up")}>Fade↑ s</span><span style={hdr} title={tr("下がる値のフェード（秒）。空 = 上と同じ", "Fade Down: seconds for values going down. Empty = same as Up")}>Fade↓ s</span><span style={hdr} title={tr("上がる値の遅れ（秒）", "Delay Up: seconds before values going up start")}>Delay↑ s</span><span style={hdr} title={tr("下がる値の遅れ（秒）。空 = 上と同じ", "Delay Down: seconds before values going down start. Empty = same as Up")}>Delay↓ s</span><span style={hdr}>Follow s</span>
     </div>
     <div style={{ flex: 1, minHeight: 0, overflow: "auto", display: "flex", flexDirection: "column", gap: "var(--nb-space-1)" }}>
       {p.cues.map((c, i) => <div key={c.id} data-testid="cue-row" data-current={i === p.index ? "1" : "0"} data-selected={i === sel ? "1" : "0"} onPointerDown={() => setSel(i)}
@@ -84,8 +92,10 @@ function CueListView({ o }: { o: CueListPanelOptions }) {
         <TextField mono value={cueNumberLabel(cueNumber(p.cues, i))} testId={`cue-num-${i}`} ariaLabel="number" onCommit={(v) => { const x = Number(v.trim()); if (v.trim() !== "" && Number.isFinite(x) && x > 0 && !p.cues.some((q, j) => j !== i && Math.abs(cueNumber(p.cues, j) - x) < 1e-9)) edit(() => { c.num = x; }); }} />
         <TextField value={c.name} onCommit={(v) => edit(() => { c.name = v; })} testId={`cue-name-${i}`} ariaLabel="name" />
         <div style={{ minWidth: 0, overflow: "hidden" }}><ChoiceButton value={c.ref} options={looks.map((l) => ({ value: l.id, label: l.name }))} onChange={(v) => edit(() => { c.ref = v; })} testId={`cue-look-${i}`} /></div>
-        <TextField mono value={String(c.fade)} invalid={false} onCommit={(v) => { const x = num(v); if (x !== null) edit(() => { c.fade = x; }); }} testId={`cue-fade-${i}`} ariaLabel="fade" />
-        <TextField mono value={String(c.delay ?? 0)} onCommit={(v) => { const x = num(v); if (x !== null) edit(() => { c.delay = x; }); }} testId={`cue-delay-${i}`} ariaLabel="delay" />
+        <TextField mono value={String(c.fade)} invalid={false} onCommit={(v) => { const x = num(v); if (x !== null) edit(() => { c.fade = x; }); }} testId={`cue-fade-${i}`} ariaLabel="fade up" />
+        <TextField mono value={c.fadeDown == null ? "" : String(c.fadeDown)} placeholder="=" onCommit={(v) => { if (v.trim() === "") edit(() => { c.fadeDown = undefined; }); else { const x = num(v); if (x !== null) edit(() => { c.fadeDown = x; }); } }} testId={`cue-fadedown-${i}`} ariaLabel="fade down" />
+        <TextField mono value={String(c.delay ?? 0)} onCommit={(v) => { const x = num(v); if (x !== null) edit(() => { c.delay = x; }); }} testId={`cue-delay-${i}`} ariaLabel="delay up" />
+        <TextField mono value={c.delayDown == null ? "" : String(c.delayDown)} placeholder="=" onCommit={(v) => { if (v.trim() === "") edit(() => { c.delayDown = undefined; }); else { const x = num(v); if (x !== null) edit(() => { c.delayDown = x; }); } }} testId={`cue-delaydown-${i}`} ariaLabel="delay down" />
         <TextField mono value={c.follow == null ? "" : String(c.follow)} placeholder="Go" onCommit={(v) => { if (v.trim() === "") edit(() => { c.follow = null; }); else { const x = num(v); if (x !== null) edit(() => { c.follow = x; }); } }} testId={`cue-follow-${i}`} ariaLabel="follow" />
       </div>)}
     </div>
