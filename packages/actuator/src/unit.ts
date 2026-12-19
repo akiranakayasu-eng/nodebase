@@ -18,6 +18,8 @@ export interface UnitDef {
   /** Outer diameter in mm (default 5). */
   diaMm?: number;
   tauOn: number; tauOff: number;
+  /** Mechanical response (s): how the deforming body speeds up and slows down toward what is asked (critically damped). Part of the actuator's own specification, so every timeline, cue and gesture sees the same acceleration and deceleration. 0 = none. Default DEFAULT_TAU_MECH (assumed, not measured). */
+  tauMech?: number;
   tOnMax: number; tCool: number; threshold: number;
 }
 export const defaultUnitDef: UnitDef = { id: "fever4", segments: 1, maxMm: 13, tauOn: defaultSmaParams.tauOn, tauOff: defaultSmaParams.tauOff, tOnMax: NO_PROTECTION, tCool: 0, threshold: defaultSmaParams.threshold };
@@ -59,7 +61,7 @@ export function createSwarm(instances: UnitInstance[], defs: UnitDef[], opts: { 
   build();
   const params = (d: UnitDef, i: number): { p: SmaParams; gain: number } => {
     const s = instanceSpread(i, seed, variation);
-    return { p: { tauOn: d.tauOn * s.tauScale, tauOff: d.tauOff * s.tauScale, tOnMax: d.tOnMax, tCool: d.tCool, threshold: d.threshold }, gain: s.gain };
+    return { p: { tauOn: d.tauOn * s.tauScale, tauOff: d.tauOff * s.tauScale, tauMech: d.tauMech, tOnMax: d.tOnMax, tCool: d.tCool, threshold: d.threshold }, gain: s.gain };
   };
   return {
     get count() { return instances.length; },
