@@ -25,7 +25,7 @@ export class BenchController {
     this.api.send({ type: "setParam", node: this.ids[key], key: "value", value });
     this.view.setValue(key, value);
   }
-  /** Bend wire A fully for 3 s, then release (matches the PIC protection limit). */
+  /** Bend wire A fully for 3 s, then release (a convenient pulse; the firmware itself has no protection, the sender's limit is in LIMITS). */
   pulse(bendSeconds = 3) {
     this.set("a", 1);
     this.after(bendSeconds * 1000, () => this.set("a", 0));

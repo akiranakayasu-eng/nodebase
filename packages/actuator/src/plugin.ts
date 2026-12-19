@@ -6,7 +6,7 @@ import { surfacePoints, surfaceKinds, type SurfaceKind } from "./surfaces";
 import { motionDrive, motionKinds, parseKeys, sampleTrack, type MotionKind } from "./motion";
 import { createSwarm, defaultUnitDef, type Swarm, type UnitDef } from "./unit";
 import { packChannels4 } from "./channels";
-import { packFrames, actuatorFrames } from "./dmx";
+import { packFrames, publishFrames, realizeDrive, requestZeroFrames, LIMITS } from "./dmx";
 import { legTip } from "./leg";
 import { gridPositions, rippleValue } from "./layout";
 import { trainPanel } from "./panels";
@@ -276,20 +276,28 @@ const ripple: NodeTypeDef = {
   },
 };
 
-// Sender-side safety for the node (E-STOP and continuous-on limit); the firmware has none.
-const guard = new SendGuard();
+// "Real" view of the simulation: the device energises only the strongest wire of a unit and Main is capped, so a drive that should look like the real unit goes through here first (real 0 = ideal, passes unchanged).
+const realizeNode: NodeTypeDef = {
+  type: "actuator.realize",
+  inputs: () => [bun("drive", Float32Array.of(0))],
+  outputs: () => [bun("drive")],
+  params: [{ name: "real", default: 0, min: 0, max: 1 }, { name: "mainMax", default: LIMITS.mainMax, min: 0, max: 1 }],
+  evaluate(c) { const d = asBundle(c.inputs.drive); c.outputs.drive = (c.params.real as number) >= 0.5 ? realizeDrive(d, c.params.mainMax as number) : Float32Array.from(d, (v) => Math.max(0, Math.min(1, v))); },
+};
 const dmxNode: NodeTypeDef = {
   type: "actuator.dmx",
   inputs: () => [bun("drive", Float32Array.of(0))],
   outputs: () => [bun("units"), bun("active")],
   // Packs the drive (e, n, w, s per segment) into 5ch units and universes. Nothing leaves the app unless the Output panel is on and armed is 1; armed 0 writes zeros.
-  params: [{ name: "armed", default: 0, min: 0, max: 1 }, { name: "perUni", default: 102, min: 1, max: 102 }, { name: "firstUniverse", default: 1, min: 1, max: 63999 }, { name: "led", default: 0, min: 0, max: 1 }, { name: "mainMax", default: 0.2, min: 0, max: 1 }, { name: "estop", default: 0, min: 0, max: 1 }, { name: "maxOnS", default: 6, min: 1, max: 60 }],
+  params: [{ name: "armed", default: 0, min: 0, max: 1 }, { name: "perUni", default: 102, min: 1, max: 102 }, { name: "firstUniverse", default: 1, min: 1, max: 63999 }, { name: "led", default: 0, min: 0, max: 1 }, { name: "mainMax", default: LIMITS.mainMax, min: 0, max: 1 }, { name: "estop", default: 0, min: 0, max: 1 }, { name: "maxOnS", default: LIMITS.maxOnS, min: 1, max: 60 }],
   timeDependent: true,
   evaluate(c) {
-    guard.estop = (c.params.estop as number) >= 0.5; guard.setMaxOn(c.params.maxOnS as number);
-    const d = guard.apply(asBundle(c.inputs.drive), 1 / 44), armed = (c.params.armed as number) >= 0.5;
+    const st = c.state as { guard?: SendGuard; estop?: boolean }, guard = (st.guard ??= new SendGuard()); // one guard per node (not shared)
+    const stop = (c.params.estop as number) >= 0.5; if (stop && !st.estop) requestZeroFrames(); st.estop = stop;
+    guard.estop = stop; guard.setMaxOn(c.params.maxOnS as number);
+    const d = guard.apply(asBundle(c.inputs.drive), c.dt > 0 ? c.dt : 1 / 44), armed = (c.params.armed as number) >= 0.5;
     const frames = packFrames(d, { armed, unitsPerUniverse: c.params.perUni as number, firstUniverse: c.params.firstUniverse as number, led: c.params.led as number, mainMax: c.params.mainMax as number });
-    actuatorFrames.clear(); for (const [u, f] of frames) actuatorFrames.set(u, f);
+    publishFrames(st, frames);
     let active = 0; if (armed) for (let i = 0; i + 3 < d.length; i += 4) if (Math.max(d[i], d[i + 1], d[i + 2], d[i + 3]) > 0.02) active++;
     c.outputs.units = Float32Array.of(Math.floor(d.length / 4)); c.outputs.active = Float32Array.of(active);
   },
@@ -299,5 +307,5 @@ export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
   name: "Soft actuator", description: "Actuator nodes, drivers and the bench / training panels.", requires: ["std"],
-  register(host: PluginHost) { [sma, joint, joint4, platformNode, swarmNode, wave4, motionNode, trackNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(unitDesignPanel); host.registerPanel(liveOutputPanel); },
+  register(host: PluginHost) { [sma, joint, joint4, platformNode, swarmNode, wave4, motionNode, trackNode, realizeNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(unitDesignPanel); host.registerPanel(liveOutputPanel); },
 };
