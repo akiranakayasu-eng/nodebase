@@ -14,12 +14,17 @@ import { themes, tokens, colourAliases } from "../../../packages/ui/src/theme";
 import { registerInputSection, notifyInputSections, sensePanel, senseNodeTypes, senseState, bodyPanel, bodyNodeTypes, bodyState } from "../../../packages/ui/src";
 import { ColorPicker } from "../../../packages/ui/src/ColorPicker";
 import { WorkspaceBar, registerWorkspaces, StatusButton as SB } from "../../../packages/ui/src";
-import { installAppDemo, type AppDemoConfig, DemoOverlay, createDomDemoHost, timelinePanel, cueListPanel, CueStatus, assistantPanel, SliderNumber, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
+import { TopBar, installAppDemo, type AppDemoConfig, DemoOverlay, createDomDemoHost, timelinePanel, cueListPanel, CueStatus, assistantPanel, SliderNumber, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
 // The shell is app-neutral: the app it embeds is chosen by package.json "nodebaseApp" (aliased to "@app" in vite.config.ts).
 import * as app from "@app";
 
 // Component demo for the UI criteria (SubTabs): a box whose width the test sets, with a neighbour underneath to check that nothing moves.
-if (location.hash === "#subtabs-demo") {
+if (location.hash.startsWith("#hdr-keep=")) {
+  // Test route for the Header's `keepSpace`: 0 = every button, 1 = Group/Ungroup hidden, 2 = hidden but keeping their place.
+  const v = location.hash.slice(10); document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
+  const options = v === "0" ? {} : v === "1" ? { hide: ["group", "ungroup"] } : { hide: ["group", "ungroup"], keepSpace: ["group", "ungroup"] };
+  createRoot(document.getElementById("root")!).render(<div className="nb-app" style={{ width: 1200 }}><TopBar options={options} onSave={() => {}} onOpen={() => {}} onStep={() => {}} onGroup={() => {}} onUngroup={() => {}} canGroup canUngroup host={{ send() {} } as never} mode="sim" theme="dark" running={false} onToggle={() => {}} onStopAll={() => {}} /></div>);
+} else if (location.hash === "#subtabs-demo") {
   const T = [{ id: "controls", ja: "操作", en: "Controls" }, { id: "stage", ja: "ステージ", en: "Stage" }, { id: "layout", ja: "配置", en: "Layout" }, { id: "show", ja: "ショー", en: "Show" }, { id: "scenes", ja: "シーン", en: "Scenes" }, { id: "safety", ja: "安全", en: "Safety" }];
   document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
   createRoot(document.getElementById("root")!).render(<div className="nb-app" style={{ padding: 8 }}><div data-testid="demo-box" style={{ width: 600 }}><SubTabs tabs={T} storageKey="demo-subtab" ariaLabel="demo" /><div data-testid="demo-neighbour" style={{ marginTop: 4 }}>below</div></div></div>);

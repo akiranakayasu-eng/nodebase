@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.46.0 (2026-12-19) — Header `keepSpace` (hide a button but keep its place)
+- 日本語: `headerOptions().keepSpace`（`hide` の項目 id のうち場所を残すもの）。見えなくして、押せず、Tab でも止まらない（`aria-hidden`、`tabIndex -1`、`visibility:hidden`）。モードによって出し分けても、ほかのボタンが横へ動かない（位置不変ルール）。対象: undo / redo / step / open / save / group / ungroup。付けなければ従来どおり詰める。試験 HDRKEEP（shell の #hdr-keep=0/1/2）。
+- English: `headerOptions().keepSpace` (ids from `hide` that keep their place): the button is invisible, not clickable and not focusable (`aria-hidden`, `tabIndex -1`, `visibility:hidden`), so showing or hiding it per mode never moves the other buttons (UI position rule). Works for undo / redo / step / open / save / group / ungroup. Without it the bar closes up as before. Criterion HDRKEEP (shell route #hdr-keep=0/1/2).
+
 ## shell (2026-12-19) — the shell hands the app's `readOnly` and `headerOptions` to the base App
 - 日本語: シェルは、アプリの `makeHost()` が返す `readOnly()`（接続中などで編集を拒否）と `headerOptions()`（ヘッダーの項目の hide、Stop all の名前・見た目 `stop:{ja,en,title,variant}`）を基盤の `App` にそのまま渡す。これでアプリ側から使える（#162 の口を実際に通す）。どちらも返さなければ従来どおり。ノード id 単位の許可はまだ無い（全体 2 択）。
 - English: the shell passes the `readOnly()` (refuse edits, e.g. while connected) and `headerOptions()` (hide header items, Stop all's name and look `stop:{ja,en,title,variant}`) returned by the app's `makeHost()` straight to the base `App`, so apps can use the #162 hooks. Apps that return neither behave as before. A per-node-id allow-list does not exist yet (all or nothing).
