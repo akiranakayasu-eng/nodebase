@@ -42,3 +42,15 @@ describe("attachView2D (plan / side view)", () => {
     el.fire("dblclick", {}); expect(v).toEqual({ x: 0, y: 0, zoom: 1 });
   });
 });
+
+import { createViewportSync } from "../src/view3d";
+describe("createViewportSync: both axes and the pixel ratio refresh the buffer", () => {
+  it("height-only and width-only changes are detected; aspect = w/h", () => {
+    const s = createViewportSync();
+    expect(s(400, 300).changed).toBe(true);
+    expect(s(400, 300).changed).toBe(false);
+    const a = s(400, 600); expect(a.changed).toBe(true); expect(a.aspect).toBeCloseTo(400 / 600);
+    const b = s(700, 600); expect(b.changed).toBe(true); expect(b.aspect).toBeCloseTo(700 / 600);
+    expect(s(700, 600, 2).changed).toBe(true);
+  });
+});

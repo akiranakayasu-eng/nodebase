@@ -35,7 +35,7 @@ export const stagePanel: PanelDef = {
     let handle = 0; let dead = false;
     const frame = () => {
       if (dead) return;
-      const w = Math.max(240, Math.floor(host.clientWidth ?? 320)), h = Math.max(200, Math.floor(host.clientHeight ?? 240));
+      const w = Math.max(2, Math.floor(host.clientWidth ?? 320)), h = Math.max(2, Math.floor(host.clientHeight ?? 240)); // the bitmap keeps the box's own aspect (no minimum that would stretch it)
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
       const ctx = canvas.getContext("2d");
@@ -114,7 +114,7 @@ export function createStagePanel(o: StagePanelOptions = {}): PanelDef {
       const frame = () => {
         if (dead) return;
         try {
-        const w = Math.max(240, Math.floor(host.clientWidth ?? 320)), h = Math.max(200, Math.floor(host.clientHeight ?? 240));
+        const w = Math.max(2, Math.floor(host.clientWidth ?? 320)), h = Math.max(2, Math.floor(host.clientHeight ?? 240)); // the bitmap keeps the box's own aspect (no minimum that would stretch it)
           // Sharp on a Retina screen: the canvas has devicePixelRatio times the pixels; drawing stays in CSS pixels (the context is scaled).
           const dpr = Math.min(3, Math.max(1, (globalThis as { devicePixelRatio?: number }).devicePixelRatio ?? 1)), pw = Math.round(w * dpr), ph = Math.round(h * dpr);
           if (canvas.width !== pw) canvas.width = pw; if (canvas.height !== ph) canvas.height = ph;

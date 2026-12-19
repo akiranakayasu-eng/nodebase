@@ -482,6 +482,20 @@ await check("WSACCENT", "モードごとのアクセント色: 指定したモ�
   if (JSON.stringify(h0) !== JSON.stringify(h1)) bad.push("モード切替で Header の部品が動いた");
   await p.locator("[data-testid=workspace-bar] [role=tab]", { hasText: /Plain|標準/ }).first().click(); await p.waitForTimeout(500); const a2 = await acc(); if (a2.line !== 0 || a2.v !== a0.v) bad.push(`元に戻らない ${JSON.stringify(a2)}`);
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || `標準 ${a0.v}・紫 ${a1.v}・線 1 本・選択中の塗りも紫・位置不変・戻る OK` }; });
+await check("VIEWASPECT", "共通 3D ビュー（Swarm・Stage）はパネルの高さ・幅を別々に変えても、描画（ビットマップ）の縦横比が箱の縦横比と一致し、円が円のまま（縦に伸びない）", async () => { const p = await b.newPage({ viewport: { width: 1000, height: 760 }, deviceScaleFactor: 2 }); p.setDefaultTimeout(6000); const bad = [];
+  await p.addInitScript(() => { if (!sessionStorage.getItem("c")) { sessionStorage.setItem("c", "1"); localStorage.clear(); } localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#view-aspect"); await p.waitForSelector("[data-testid=va-swarm] canvas"); await p.waitForSelector("[data-testid=va-stage] canvas");
+  const read = (id) => p.evaluate((id) => { const box = document.querySelector(`[data-testid=${id}]`), c = box.querySelector("canvas"), r = c.getBoundingClientRect(); return { bw: box.clientWidth, bh: box.clientHeight, cw: c.width, ch: c.height, rw: r.width, rh: r.height }; }, id);
+  const sizes = [[420, 300], [420, 640], [420, 200], [180, 640], [700, 120], [150, 150], [420, 300]];
+  for (const [w, h] of sizes) {
+    await p.evaluate(([w, h]) => { for (const id of ["va-swarm", "va-stage"]) { const e = document.querySelector(`[data-testid=${id}]`); e.style.width = w + "px"; e.style.height = h + "px"; } }, [w, h]); await p.waitForTimeout(250);
+    for (const id of ["va-swarm", "va-stage"]) {
+      const m = await read(id); if (!m.cw || !m.ch) { bad.push(`${id} ${w}x${h}: キャンバスが空`); continue; }
+      const bitmap = m.cw / m.ch, shown = m.rw / m.rh;
+      if (Math.abs(bitmap - shown) / shown > 0.03) bad.push(`${id} ${w}x${h}: 描画 ${m.cw}x${m.ch} が表示 ${Math.round(m.rw)}x${Math.round(m.rh)} と縦横比が違う（伸びる）`);
+      if (Math.abs(m.rw - w) > 2 && w >= 100) bad.push(`${id} ${w}x${h}: 表示幅 ${m.rw}`);
+    }
+  }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || `${sizes.length} 通りの寸法（高さだけ・幅だけ・小さい箱）で 2 つのビューの縦横比が一致` }; });
 await check("BODY", "深度・骨格の入力パネル: 録画を読み込むと人・速さ・中心・コマ数が動く／止めると 0 に戻る／つながらないときは文言が出る／値が動いても欄・ボタンの位置が動かない／ノードが関節の値を読める", async () => { const p = await b.newPage({ viewport: { width: 700, height: 760 } }); p.setDefaultTimeout(6000); const bad = [];
   await p.addInitScript(() => { if (!sessionStorage.getItem("c")) { sessionStorage.setItem("c", "1"); localStorage.clear(); } localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#body-demo"); await p.waitForSelector("[data-testid=body-panel]");
   const snap = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=body-panel] [data-testid], [data-testid=body-panel] button, [data-testid=body-panel] input")].map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid"), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(); }).join("|"));
