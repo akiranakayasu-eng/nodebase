@@ -8,7 +8,7 @@ const defs = new Map<string, PanelSettingDef[]>();
 /** A panel (by its kind id) declares its settings. Plugins and apps may declare for their own panels. */
 export function declarePanelSettings(panelId: string, list: PanelSettingDef[]): void { defs.set(panelId, list); }
 export const panelSettingDefs = (panelId: string): PanelSettingDef[] => defs.get(panelId) ?? [];
-export const panelTitleOf: Record<string, [string, string]> = { library: ["Library", "Library"], inspector: ["Inspector", "Inspector"], scope: ["Timeline", "Timeline"], header: ["Header", "Header"] };
+export const panelTitleOf: Record<string, [string, string]> = { library: ["Library", "Library"], inspector: ["Inspector", "Inspector"], scope: ["Scope", "Scope"], header: ["Header", "Header"] };
 
 const KEY = "nodebase-panel-prefs";
 let cur: Record<string, Record<string, boolean>> = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } })();

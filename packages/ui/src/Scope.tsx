@@ -120,7 +120,7 @@ function ScopeOne({ values, label, info, fill, wide, params = [], extra = [], on
   return (
     <div ref={rootEl} data-testid="scope" style={{ padding: lowMode ? "var(--nb-space-1) var(--nb-space-2)" : "var(--nb-space-2) var(--nb-space-3)", color: "var(--nb-fg)", ...(big ? { position: "fixed", inset: "var(--nb-space-5)", zIndex: 60, background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-lg)", boxShadow: "var(--nb-shadow)", boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "auto" } : fill ? { height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "auto" } : {}) }}>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", columnGap: "var(--nb-space-3)", rowGap: "var(--nb-space-1)", fontSize: "var(--nb-font-body)" }}>
-        {!lowMode && <span style={{ display: "flex", alignItems: "center" }}><b>{tr("タイムライン", "Timeline")}</b>
+        {!lowMode && <span style={{ display: "flex", alignItems: "center" }}><b>{tr("スコープ", "Scope")}</b>
 </span>}
         {!lowMode && <span data-testid="timeline-info" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", minHeight: "var(--nb-ctl-h)", gap: "var(--nb-space-1) var(--nb-space-2)", flex: "1 1 46ch", minWidth: 0 }}>
         {pages > 1 ? <div style={{ display: "flex", gap: 4, }}>{Array.from({ length: pages }, (_, i) => <ToggleButton key={i} testId={`legend-page-${i}`} on={pg === i} onToggle={() => setPage(i)}>{i * PAGE + 1}–{Math.min(chs, (i + 1) * PAGE)}</ToggleButton>)}</div> : null}
@@ -209,7 +209,7 @@ export function Scope(p: ScopeProps & { rows?: ScopeRow[]; selectedCount?: numbe
   return (
     <div data-testid="scope-multi" style={{ padding: "var(--nb-space-2) var(--nb-space-3)", color: "var(--nb-fg)", ...(p.fill ? { height: "100%", boxSizing: "border-box", overflow: "auto" } : {}) }}>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--nb-font-body)", marginBottom: 4 }}>
-        <b>{tr("タイムライン", "Timeline")} ({rows.length})</b>
+        <b>{tr("スコープ", "Scope")} ({rows.length})</b>
         <span style={{ color: "var(--nb-muted)" }}>{(p.selectedCount ?? rows.length) > rows.length ? tr(`先頭 ${rows.length} 個を表示（${p.selectedCount} 個選択中）`, `showing the first ${rows.length} of ${p.selectedCount} selected`) : ""}</span>
       </div>
       {rows.map((r) => {
