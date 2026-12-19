@@ -164,3 +164,4 @@ export function peaks(vals: ArrayLike<number>, opts: { minProminence?: number; m
 export * from "./sense";
 export * from "./body";
 export * from "./features";
+export * from "./hand";

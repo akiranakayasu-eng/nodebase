@@ -38,3 +38,11 @@ describe("features", () => {
   it("still after staying quiet long enough", () => { const s = new StillDetector(); expect(s.step(0.01, 0.4, 0.1, 1)).toBe(false); expect(s.step(0.01, 0.7, 0.1, 1)).toBe(true); expect(s.step(0.5, 0.1, 0.1, 1)).toBe(false); });
   it("distance", () => { expect(distance([0, 0, 0], [3, 4, 0])).toBe(5); });
 });
+
+import { handFeatures as _hf, NO_HAND as _nh } from "../src";
+describe("handFeatures", () => {
+  it("open hand: present, mirrored x, openness high; missing landmarks -> NO_HAND", () => {
+    const lm = Array.from({ length: 21 }, () => ({ x: 0.25, y: 0.6 })); lm[0] = { x: 0.25, y: 0.8 }; lm[9] = { x: 0.25, y: 0.6 }; [4, 8, 12, 16, 20].forEach((i, k) => { lm[i] = { x: 0.1 + k * 0.1, y: 0.1 }; });
+    const f = _hf(lm); expect(f.present).toBe(1); expect(f.x).toBeCloseTo(0.75, 5); expect(f.openness).toBeGreaterThan(0.5); expect(_hf(lm, false).x).toBeCloseTo(0.25, 5); expect(_hf(null)).toBe(_nh);
+  });
+});

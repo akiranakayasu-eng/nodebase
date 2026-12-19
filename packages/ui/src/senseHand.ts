@@ -1,0 +1,75 @@
+// Webcam hand input for any app: the camera feeds a MediaPipe Hand Landmarker that runs in the page (the picture never leaves the device),
+// and the hand comes out as plain numbers (x, y in 0..1 with y down, openness, pinch, present) through the node `sense.hand`. App-neutral.
+// Nothing starts by itself: a person presses Start. Every failure (no camera, permission refused, module or model missing) ends in a status
+// string; nothing throws, and the node reports "no hand". The MediaPipe files are not bundled: the app gives their URLs (`handAssets`).
+import { handFeatures, NO_HAND, type HandFeatures, type Landmark } from "../../analysis/src";
+import type { NodeTypeDef, Plugin, PortDef } from "../../core/src";
+
+export type HandStatus = "idle" | "starting" | "running" | "no-camera" | "unavailable" | "no-model" | "stopped";
+export interface HandSource { set(f: HandFeatures | null): void; get(): HandFeatures }
+/** Holds the latest hand between the camera loop (writes) and the node (reads). A sample older than `staleSec` counts as "no hand". */
+export function createHandSource(now: () => number = () => performance.now() / 1000, staleSec = 0.5): HandSource {
+  let last: (HandFeatures & { t: number }) | null = null;
+  return { set(f) { last = f && f.present ? { ...f, t: now() } : null; }, get() { return last && now() - last.t <= staleSec ? last : NO_HAND; } };
+}
+export const handSource: HandSource = createHandSource();
+
+export interface VideoLike { srcObject: unknown; readyState: number; play(): Promise<void> | void }
+export interface LandmarkerLike { detectForVideo(video: unknown, timeMs: number): { landmarks?: Landmark[][] }; close?(): void }
+export interface VisionModule { FilesetResolver: { forVisionTasks(wasmBase: string): Promise<unknown> }; HandLandmarker: { createFromOptions(fileset: unknown, o: unknown): Promise<LandmarkerLike> } }
+export interface HandDeps { getStream(): Promise<{ getTracks(): { stop(): void }[] }>; loadModule(url: string): Promise<VisionModule>; schedule(cb: () => void): () => void; now(): number }
+export interface HandAssets { moduleUrl: string; wasmBase: string; modelUrl: string }
+/** The MediaPipe files sit next to the page: `mediapipe/vision_bundle.mjs`, `mediapipe/wasm/`, `models/hand_landmarker.task`. Full URLs (a relative import() would resolve against the script's folder). */
+export const handAssets = (base: string): HandAssets => ({ moduleUrl: new URL("mediapipe/vision_bundle.mjs", base).href, wasmBase: new URL("mediapipe/wasm", base).href, modelUrl: new URL("models/hand_landmarker.task", base).href });
+export const browserHandDeps = (): HandDeps => ({
+  getStream: async () => { if (!navigator.mediaDevices?.getUserMedia) throw new Error("camera API not available"); return navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false }); },
+  loadModule: (url) => import(/* @vite-ignore */ url) as Promise<VisionModule>,
+  schedule: (cb) => { const id = requestAnimationFrame(cb); return () => cancelAnimationFrame(id); },
+  now: () => performance.now(),
+});
+export interface HandTrackerOpts extends HandAssets { video: VideoLike; source?: HandSource; mirror?: boolean; onStatus?(s: HandStatus, detail?: string): void; deps?: Partial<HandDeps> }
+
+/** Start the webcam and the hand tracker. Never throws; the result's `stop()` releases the camera. */
+export async function startHandTracker(o: HandTrackerOpts): Promise<{ stop(): void; status(): HandStatus }> {
+  const d: HandDeps = { ...browserHandDeps(), ...o.deps }, src = o.source ?? handSource;
+  let status: HandStatus = "idle", stopped = false, cancel = () => {}, tracks: { stop(): void }[] = [], lm: LandmarkerLike | null = null;
+  const set = (s: HandStatus, detail?: string) => { status = s; o.onStatus?.(s, detail); };
+  const release = () => { tracks.forEach((t) => t.stop()); tracks = []; };
+  const stop = () => { stopped = true; cancel(); release(); try { lm?.close?.(); } catch { /* ignore */ } lm = null; src.set(null); if (status === "running" || status === "starting") set("stopped"); };
+  set("starting");
+  let stream: Awaited<ReturnType<HandDeps["getStream"]>>;
+  try { stream = await d.getStream(); } catch (e) { set("no-camera", String(e)); return { stop, status: () => status }; }
+  tracks = stream.getTracks();
+  try {
+    const mod = await d.loadModule(o.moduleUrl), fileset = await mod.FilesetResolver.forVisionTasks(o.wasmBase);
+    try { lm = await mod.HandLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: o.modelUrl }, runningMode: "VIDEO", numHands: 1 }); }
+    catch (e) { release(); set("no-model", String(e)); return { stop, status: () => status }; }
+  } catch (e) { release(); set("unavailable", String(e)); return { stop, status: () => status }; }
+  o.video.srcObject = stream; try { await o.video.play(); } catch { /* autoplay refused: frames just do not arrive */ }
+  set("running");
+  const loop = () => {
+    if (stopped || !lm) return;
+    try { if (o.video.readyState >= 2) { const r = lm.detectForVideo(o.video, d.now()); src.set(r.landmarks?.[0] ? handFeatures(r.landmarks[0], o.mirror ?? true) : null); } } catch { src.set(null); }
+    cancel = d.schedule(loop);
+  };
+  cancel = d.schedule(loop);
+  return { stop, status: () => status };
+}
+
+const out = (name: string): PortDef => ({ name, type: "bundle", default: new Float32Array(0) });
+const one = (v: number) => Float32Array.of(v);
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+/** Node `sense.hand`: the latest hand (x, y in 0..1, y down; openness, pinch 0..1; present 0/1). `smooth` 0..0.95 low-passes x / y / openness / pinch (0 = raw). No hand: present = 0 and the others hold their last value. */
+export function createHandNode(src: HandSource = handSource): NodeTypeDef {
+  return {
+    type: "sense.hand", category: "Input/Camera", tags: ["input", "camera", "hand"], timeDependent: true,
+    params: [{ name: "smooth", default: 0.5, min: 0, max: 0.95, group: "Input" }],
+    inputs: () => [], outputs: () => [out("x"), out("y"), out("openness"), out("pinch"), out("present")],
+    help: { summary: "Where the hand is in the webcam picture (x, y in 0..1, y down), how open it is, the thumb-index pinch, and whether a hand is seen.", ports: { x: "0..1, left to right (mirrored: like a mirror)", y: "0..1, top to bottom", openness: "0 fist .. 1 open hand", pinch: "0 apart .. 1 touching", present: "1 while a hand is seen" } },
+    evaluate(c) {
+      const h = src.get(), s = clamp01(Number(c.params.smooth ?? 0.5)), st = c.state as { x?: number; y?: number; o?: number; p?: number };
+      if (h.present) { const mix = (prev: number | undefined, v: number) => (prev === undefined ? v : prev + (v - prev) * (1 - s)); st.x = mix(st.x, h.x); st.y = mix(st.y, h.y); st.o = mix(st.o, h.openness); st.p = mix(st.p, h.pinch); }
+      c.outputs.x = one(st.x ?? 0.5); c.outputs.y = one(st.y ?? 0.5); c.outputs.openness = one(st.o ?? 0); c.outputs.pinch = one(st.p ?? 0); c.outputs.present = one(h.present);
+    },
+  };
+}
