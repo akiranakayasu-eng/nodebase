@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 0.40.0 / timeline-core 0.27.0 (2026-12-19) — additive (cue numbers fixed once given; ColorPicker output swatch)
+- 日本語: (1) キュー番号は付けた時点で固定: `freezeCueNumbers(cues)`。キューリストの編集（挿入・複製・並べ替え・削除）の前に、番号の無いキューへ現在の番号を付ける。「+」で 1.5 を挿入しても他のキューの番号は変わらず、Go To の宛先がずれない（miseru Desktop の実動作確認）。(2) `ColorPicker` に `output`（いま出力されている色）を追加: プレビューの右半分に出力色を出す。キュー再生中にピッカー自身の値が黒のままでも、出ている色が分かる。大きさは同じ。
+- English: (1) Cue numbers are fixed once given: `freezeCueNumbers(cues)`. Before any cue list edit (insert, duplicate, move, remove), unnumbered cues get their current number, so inserting 1.5 never renumbers the others and Go To targets do not move (miseru Desktop hands-on check). (2) `ColorPicker` gains `output` (the colour actually on output): shown as the right half of the preview square, so the output colour is visible while a cue plays and the picker's own value is still black. Same size.
+- 移行 / Migration: 不要（加算）/ none.
+
 ## preflight 0.1.0 (2026-12-19) — new package (dry-run pre-flight check)
 - 日本語: 新パッケージ `@nodebase/preflight`。動きを実機へ送る前にドライランで通し再生し、関節の限界・速度、部品どうしのぶつかり（粗い形）、接地、傾きを検査して通過／不通過を返す（Akira さん決定 12/19: 粗い形から）。アプリ名なし、検査はプラグイン。試験 6 件。
 - English: New package `@nodebase/preflight`. Replays a motion as a dry run before it is sent to a device and checks joint limit/speed, part-to-part collision (coarse shapes), ground contact and tilt, returning pass/fail. App-neutral; checks are plugins. 6 tests.
