@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { tr } from "./i18n";
 import { seriesPalette, timelineLayout } from "./theme";
-import { ActionButton, StatusButton } from "./Controls";
+import { ActionButton, StatusButton, ToggleButton } from "./Controls";
 import { clock, fit, ppsToSlider, rulerGrid, sliderToPps, timecode, timeToX, xToTime, zoomAt, type TimeView } from "./timelineGeometry";
 import { resolve, sampleValue, type Clip, type Composition, type Cue, type ValueTrack } from "../../timeline-core/src";
 
@@ -25,6 +25,15 @@ export interface TimelinePanelProps {
   selectedClip?: string | null;
   /** Text shown for a clip (default: its label or id). Lets the app show a scene's name instead of a reference. */
   clipText?(c: Clip): string;
+  /** How times are written in the transport: "sec" (0:01.71, default) or "frames" (min:sec:frame). With `onTimeFormat` a small toggle switches it. */
+  timeFormat?: "sec" | "frames";
+  onTimeFormat?(f: "sec" | "frames"): void;
+  /** A Go button (next scene / continue after a wait) in the transport. Omit to hide. */
+  go?: { onGo(): void; disabled?: boolean };
+  /** A Loop toggle in the transport (the composition's loop range on / off). Omit to hide. */
+  loop?: { on: boolean; onToggle(): void; disabled?: boolean };
+  /** Live use: play / pause / rewind and clicks on the ruler are locked (dimmed, they stay in place); only Go works. */
+  locked?: boolean;
   testId?: string;
 }
 const { row: ROW, ruler: RULER, cueRow: CUE_ROW, labelW: LABEL_W, trackH: TRACK_H, overview: OV_H } = timelineLayout;
@@ -33,7 +42,7 @@ const line = "var(--nb-border-w) solid var(--nb-line)", softLine = "var(--nb-bor
 const num: React.CSSProperties = { fontVariantNumeric: "tabular-nums" };
 const cell: React.CSSProperties = { position: "absolute", left: 0, top: 0, width: LABEL_W, boxSizing: "border-box", zIndex: 1, background: "var(--nb-panel)", borderRight: line, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 var(--nb-space-2) 0 var(--nb-space-3)", overflow: "hidden", color: "var(--nb-muted)" };
 
-export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue, onTogglePlay, onSelectClip, selectedClip, clipText, testId = "timeline-panel" }: TimelinePanelProps) {
+export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue, onTogglePlay, onSelectClip, selectedClip, clipText, timeFormat = "sec", onTimeFormat, go, loop, locked = false, testId = "timeline-panel" }: TimelinePanelProps) {
   const r = useMemo(() => resolve(composition), [composition]);
   const body = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
@@ -63,16 +72,20 @@ export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue,
   const zoom = (f: number) => setView((v) => zoomAt(v, f, Math.max(0, timeToX(v, time))));
   const sorted = [...r.cues].sort((a, b) => a.t - b.t);
   const fps = composition.fps || 30;
+  const stamp = (t: number) => (timeFormat === "frames" ? timecode(t, fps) : clock(t, 2));
   const toX = (x: number) => Math.max(LABEL_W, Math.min(LABEL_W + width, x));
   return (
     <div data-testid={testId} style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, color: "var(--nb-fg)", fontSize: "var(--nb-font-body)" }}>
       {/* transport */}
       <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", padding: "var(--nb-space-1) var(--nb-space-2)", flex: "none", minHeight: "var(--nb-ctl-h)" }}>
-        <ActionButton onClick={() => onSeek(0)} title={tr("先頭へ", "Go to start")} testId={`${testId}-rewind`}>⏮</ActionButton>
-        <StatusButton variant="default" onClick={onTogglePlay} testId={`${testId}-play`} labels={[tr("再生", "Play"), tr("一時停止", "Pause")]}>{playing ? tr("一時停止", "Pause") : tr("再生", "Play")}</StatusButton>
-        <span data-testid={`${testId}-clock`} title={tr("タイムコード 分:秒:フレーム", "Timecode min:sec:frame")} style={{ ...num, display: "inline-block", minWidth: "8ch", textAlign: "right", fontSize: "calc(var(--nb-font-body) * 1.35)", fontWeight: 600, letterSpacing: "0.02em" }}>{timecode(time, fps)}</span>
-        <span style={{ ...num, color: "var(--nb-muted)", display: "inline-block", minWidth: "9ch" }}>/ {timecode(r.duration, fps)}</span>
+        <ActionButton onClick={() => onSeek(0)} disabled={locked} title={tr("先頭へ", "Go to start")} testId={`${testId}-rewind`}>⏮</ActionButton>
+        <StatusButton variant="default" onClick={onTogglePlay} disabled={locked} testId={`${testId}-play`} labels={[tr("再生", "Play"), tr("一時停止", "Pause")]}>{playing ? tr("一時停止", "Pause") : tr("再生", "Play")}</StatusButton>
+        <span data-testid={`${testId}-clock`} title={timeFormat === "frames" ? tr("タイムコード 分:秒:フレーム", "Timecode min:sec:frame") : tr("時刻 分:秒.1/100", "Time min:sec.1/100")} style={{ ...num, display: "inline-block", minWidth: "8ch", textAlign: "right", fontSize: "calc(var(--nb-font-body) * 1.35)", fontWeight: 600, letterSpacing: "0.02em" }}>{stamp(time)}</span>
+        <span style={{ ...num, color: "var(--nb-muted)", display: "inline-block", minWidth: "9ch" }}>/ {stamp(r.duration)}</span>
         <span style={{ ...num, color: "var(--nb-muted)", display: "inline-block", minWidth: "6ch" }}>{Math.round(fps)} fps</span>
+        {onTimeFormat && <ToggleButton on={timeFormat === "frames"} onToggle={() => onTimeFormat(timeFormat === "frames" ? "sec" : "frames")} testId={`${testId}-timeformat`} title={tr("時刻を分:秒:コマで表示", "Show time as min:sec:frame")}>{tr("コマ", "Frames")}</ToggleButton>}
+        {loop && <ToggleButton on={loop.on} onToggle={loop.onToggle} disabled={loop.disabled} testId={`${testId}-loop`} title={tr("範囲を繰り返す", "Repeat the range")}>Loop</ToggleButton>}
+        {go && <ActionButton onClick={go.onGo} disabled={go.disabled} testId={`${testId}-go`} title={tr("次の場面へ進む／待ちを進める（Go）", "Go: next scene / continue after a wait")}>Go</ActionButton>}
         <span style={{ flex: 1 }} />
         <ActionButton onClick={() => zoom(1 / 1.5)} title={tr("縮小", "Zoom out")} testId={`${testId}-zoom-out`}>−</ActionButton>
         <input type="range" min={0} max={1} step={0.001} value={ppsToSlider(view.pxPerSec)} aria-label={tr("ズーム", "Zoom")} data-testid={`${testId}-zoom`}
@@ -82,7 +95,7 @@ export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue,
         <ActionButton onClick={() => setView(fit(r.duration, width))} testId={`${testId}-fit`}>{tr("全体", "Fit")}</ActionButton>
       </div>
       <div ref={body} style={{ position: "relative", flex: 1, minHeight: 0, overflowX: "hidden", overflowY: "auto", borderTop: line, background: "var(--nb-bg)" }}>
-        <div style={{ position: "relative", height, minHeight: "100%" }} onPointerDown={(e) => { if (e.button !== 0) return; if ((e.target as HTMLElement).closest("[data-hit]")) return; if (e.clientX - body.current!.getBoundingClientRect().left < LABEL_W) return; drag.current = true; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); seekAt(e); }}
+        <div style={{ position: "relative", height, minHeight: "100%" }} onPointerDown={(e) => { if (e.button !== 0 || locked) return; if ((e.target as HTMLElement).closest("[data-hit]")) return; if (e.clientX - body.current!.getBoundingClientRect().left < LABEL_W) return; drag.current = true; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); seekAt(e); }}
           onPointerMove={(e) => { if (drag.current) seekAt(e); }} onPointerUp={() => { drag.current = false; }}>
           {/* grid behind everything: minor and major ticks run down through the rows, stop cues as faint poles */}
           <svg width="100%" height={height} aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none" }}>
