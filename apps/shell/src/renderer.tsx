@@ -9,6 +9,8 @@ import { createDemoRunner, DEMO_SCHEMA } from "../../../packages/demo/src";
 import { CueListPlayer, Player, createPlayerClock, timelineValuePlugin, type Composition } from "../../../packages/timeline-core/src";
 import { TimelinePanel } from "../../../packages/ui/src";
 import { HeatChart } from "../../../packages/ui/src/HeatChart";
+import { ChoiceButton, Section, ToggleButton } from "../../../packages/ui/src/Controls";
+import { domSection } from "../../../packages/ui/src/domWidgets";
 import { NumberBox } from "../../../packages/ui/src/NumberBox";
 import { themes, tokens, colourAliases } from "../../../packages/ui/src/theme";
 import { registerInputSection, notifyInputSections, sensePanel, senseNodeTypes, senseState, bodyPanel, bodyNodeTypes, bodyState } from "../../../packages/ui/src";
@@ -91,6 +93,21 @@ if (location.hash.startsWith("#hdr-keep=")) {
   def.mount(document.getElementById("box"), { getGraph: () => ({}), getOutput: () => undefined, send: () => {}, on: () => () => {} } as never);
   (window as unknown as Record<string, unknown>).__senseNodes = () => Object.fromEntries(senseNodeTypes.map((n) => { const o: Record<string, Float32Array> = {}; n.evaluate({ outputs: o, inputs: {}, params: {} } as never); return [n.type, Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.from(v)]))]; }));
   (window as unknown as Record<string, unknown>).__sense = () => senseState();
+} else if (location.hash === "#choice-demo") {
+  // Demo for the CHOICETICK criterion: one choice list (pull-down) with three options.
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  document.getElementById("root")!.innerHTML = '<div class="nb-app" id="wrap" style="position:relative;width:400px;height:300px;background:var(--nb-bg);color:var(--nb-fg);font-family:system-ui,sans-serif;padding:20px"><div id="ch"></div></div>';
+  const wrap = document.getElementById("wrap")!; Object.entries(tstyle).forEach(([k, v]) => wrap.style.setProperty(k, v));
+  const ChoiceDemo = () => { const [v, setV] = useState("a"); return <ChoiceButton testId="choice-demo" value={v} onChange={(x) => setV(String(x))} options={[{ value: "a", label: "Show order" }, { value: "b", label: "Vortex" }, { value: "c", label: "Wave" }]} />; };
+  createRoot(document.getElementById("ch")!).render(<ChoiceDemo />);
+} else if (location.hash === "#section-demo") {
+  // Demo for the SECTION criterion: a closable section (React) and one built from plain DOM, each with two toggles inside, under a fixed row.
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  document.getElementById("root")!.innerHTML = '<div class="nb-app" id="wrap" style="position:relative;width:420px;height:420px;background:var(--nb-bg);color:var(--nb-fg);font-family:system-ui,sans-serif;padding:20px"><div id="sx"></div><div id="sd" style="margin-top:12px"></div></div>';
+  const wrap = document.getElementById("wrap")!; Object.entries(tstyle).forEach(([k, v]) => wrap.style.setProperty(k, v));
+  createRoot(document.getElementById("sx")!).render(<Section title="Reactions" testId="sec-react"><ToggleButton on={false} onToggle={() => {}} testId="sec-t1">Beat → pattern</ToggleButton><br /><ToggleButton on onToggle={() => {}} testId="sec-t2">Move → vortex</ToggleButton></Section>);
+  const ds = domSection({ title: "Reactions (DOM)", open: true, testId: "sec-dom" }); document.getElementById("sd")!.append(ds.el);
+  const bt = document.createElement("div"); bt.dataset.testid = "sec-dom-body-item"; bt.textContent = "Body item"; bt.style.cssText = "height:24px"; ds.body.append(bt);
 } else if (location.hash.startsWith("#view-aspect")) {
   // Demo for the VIEWASPECT criterion: the shared 3D views (Swarm, Stage) in a box whose width and height the test changes independently; the bitmap must keep the box's aspect.
   const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
