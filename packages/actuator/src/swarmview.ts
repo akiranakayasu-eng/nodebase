@@ -3,9 +3,8 @@ import { attachView2D, attachView3D, type OrbitState, type View2D, type ViewElem
 
 // 数千本の見える化（Install／Show）。根元から先端まで 1 本の線で描く。ドラッグで回し、ホイールで拡大。
 // Shows thousands of tentacles as one line each (root to tip). Drag to turn, wheel to zoom. Reads the outputs of an `actuator.swarm` node.
-/** The camera is the base's standard OrbitState (drag = orbit, wheel = zoom, Shift/middle/right drag = pan, double-click = Home: ui-model attachView3D). distance 3 is 1x zoom; the model is centred on target (default y 0.4). */
-export const HOME_CAM: OrbitState = { yawDeg: -34.38, pitchDeg: 14.32, distance: 3, target: [0, 0.4, 0] };
-const D0 = 3;
+/** The camera is the base's standard OrbitState (drag = orbit, wheel = zoom, Shift/middle/right drag = pan, double-click = Home: ui-model attachView3D). pixels per world unit = 1.1 * (short side) / distance, which is what the base's pan assumes (so a pan follows the pointer exactly); the model is centred on target (default y 0.4). */
+export const HOME_CAM: OrbitState = { yawDeg: -34.38, pitchDeg: 14.32, distance: 1.375, target: [0, 0.4, 0] };
 export interface SwarmData { x: Float32Array; y: Float32Array; z: Float32Array; nx: Float32Array; ny: Float32Array; nz: Float32Array; tipX: Float32Array; tipY: Float32Array }
 
 /** Visual tentacle length in surface units, and the real length it stands for (mm). */
@@ -25,7 +24,7 @@ export function tentacleEnds(d: SwarmData, i: number): [number, number, number, 
 /** Project every tentacle to the screen. Returns [x0,y0,x1,y1, ...] in pixels and the bend (0..1) of each. */
 export function projectSwarm(d: SwarmData, cam: OrbitState, w: number, h: number, maxMm = 13): { lines: Float32Array; bend: Float32Array } {
   const n = d.x.length, lines = new Float32Array(n * 4), bend = new Float32Array(n);
-  const yo = (-cam.yawDeg * Math.PI) / 180, po = (cam.pitchDeg * Math.PI) / 180, cy = Math.cos(yo), sy = Math.sin(yo), cp = Math.cos(po), sp = Math.sin(po), s = Math.min(w, h) * 0.8 * (D0 / cam.distance), [tx, ty, tz] = cam.target;
+  const yo = (-cam.yawDeg * Math.PI) / 180, po = (cam.pitchDeg * Math.PI) / 180, cy = Math.cos(yo), sy = Math.sin(yo), cp = Math.cos(po), sp = Math.sin(po), s = (Math.min(w, h) * 1.1) / cam.distance, [tx, ty, tz] = cam.target;
   const pr = (x: number, y: number, z: number, o: number) => {
     const x1 = x * cy + z * sy, z1 = -x * sy + z * cy, y1 = (y - 0.4) * cp - z1 * sp; // centre the model, tilt by pitch
     lines[o] = w / 2 + x1 * s; lines[o + 1] = h / 2 - y1 * s;
