@@ -1,5 +1,9 @@
 # Changelog
 
+## lighting — rig / stage types no longer pull in the GDTF package
+- 日本語: `BeamState` を GDTF に依存しない `beamTypes.ts` に移し（`beam.ts` は再エクスポート）、`rig.ts`・`stage.ts`・`stageScene.ts` が GDTF（とその依存 fflate など）を型でも参照しないようにした。rig だけ使うアプリは `@nodebase/lighting/src/rig` を取り込めば、gdtf 用の型宣言を足さずに型検査が通る。試験 `rigDeps` が取り込みの鎖に gdtf が入らないことを守る。
+- English: `BeamState` moved to `beamTypes.ts`, which has no GDTF dependency (`beam.ts` re-exports it), so `rig.ts`, `stage.ts` and `stageScene.ts` no longer reach the GDTF package (or its dependencies such as fflate), even for types. An app that only uses the rig imports `@nodebase/lighting/src/rig` and type-checks without declaring the gdtf dependencies. The test `rigDeps` keeps gdtf out of their import chain.
+
 ## lighting — Rig: fixtures defined once drive both the 3D view and DMX / sACN (`registerRig`, `lighting.rig`)
 - 日本語: 器具定義 `RigFixtureDef`（位置・向き（aim か direction）・ビーム角・universe・address・チャンネル位置）を `registerRig(id, defs)` で登録すると、3D の灯体（`rigStageLights`）と DMX フレーム（`rigFrames`、dimmer があれば強度、なければ色×強度）が同じ定義で動く。パッチの範囲外・重なりは `validateRig` が報告しスキップ。ノード `lighting.rig`（入力 dimmer/r/g/b、要素 i = 器具 i、param `rig` と `send`）。**`send` の既定は off（ドライラン。何も出ない）**。送信は既存の sACN アダプタ経由。基盤は灯体の用途（例: 装置の 4 隅のスポット）を知らない。
 - English: Register fixture definitions `RigFixtureDef` (position, aim or direction, beam angle, universe, address, channel slots) with `registerRig(id, defs)`; the 3D lights (`rigStageLights`) and the DMX frames (`rigFrames`: intensity on the dimmer slot if there is one, else colour × intensity) then come from the same definition. `validateRig` reports out-of-range and overlapping patches (they are skipped). Node `lighting.rig` (inputs dimmer/r/g/b, element i = fixture i; params `rig`, `send`). **`send` defaults to off (dry run, nothing leaves).** Sending goes through the existing sACN adapter. The base does not know what the fixtures are for.

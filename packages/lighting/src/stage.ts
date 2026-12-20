@@ -1,6 +1,6 @@
 // 3D ビューの描画（Canvas 2D の簡易透視投影。描画先は構造だけ決めた Ctx2D なので DOM なしで試験できる）。
 // 3D stage view: simple perspective projection onto a Canvas 2D context (structural Ctx2D, testable without a DOM).
-import type { BeamState } from "./beam";
+import type { BeamState } from "./beamTypes";
 
 export type Vec3 = [number, number, number];
 export interface Camera { yawDeg: number; pitchDeg: number; distance: number; width: number; height: number; focal?: number; /** world point the camera looks at (default the origin); with it the point sits at the middle of the picture */ target?: Vec3 }
