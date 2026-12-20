@@ -53,6 +53,7 @@ export { registerLiveCheck, isLive, type CloseState } from "./closeGuard";
 export * from "./senseHand";
 export * from "./senseHandPanel";
 export * from "./ResizableFrame";
+export * from "./cameraOverlay";
 
 
 export { registerCommand, commandList, getCommand, commandItems, showContextMenu, runCommand, notifyCommands, osMenuModel, subscribeCommands, commandVersion, type Command, type OsMenuEntry } from "./commands";

@@ -5,6 +5,7 @@ import { ChoiceButton, IconButton, MonoValue, TextField } from "./Controls";
 import { tr } from "./i18n";
 import { ResizableFrame } from "./ResizableFrame";
 import { SubTabs, type SubTab } from "./SubTabs";
+import { cameraMapper, cameraOverlays, cameraOverlayVersion, cameraView, overlayState, setCameraView, setOverlayOn, setOverlayOpacity, subscribeCameraOverlay } from "./cameraOverlay";
 import { handCameraVersion, handCameraVideo, setHandDevice, subscribeHandCamera } from "./senseHand";
 
 const useSense = () => { useSyncExternalStore(subscribeSense, senseVersion, senseVersion); return senseState(); };
@@ -144,28 +145,46 @@ export function notifyCameraAnalyses(): void { camEmit(); }
 const camList = (): CameraAnalysisDef[] => [...cameraAnalyses.values()];
 const useCamAnalyses = (): CameraAnalysisDef[] => { useSyncExternalStore((f) => { camSubs.add(f); return () => { camSubs.delete(f); }; }, () => camVer, () => camVer); return [...cameraAnalyses.values()].sort((a, b) => (a.order ?? 100) - (b.order ?? 100)); };
 
+/** The overlay layer over the picture: every registered layer that is On, in order, drawn about 20 times a second through the picture's mapping (mirror, turn, fit) and its own opacity. */
+function OverlayLayer() {
+  const cv = useRef<HTMLCanvasElement>(null);
+  useEffect(() => { const t = setInterval(() => { const c = cv.current, g = c?.getContext("2d"); if (!c || !g) return; g.clearRect(0, 0, c.width, c.height);
+    const v = (cameraVideo() ?? handCameraVideo()) as HTMLVideoElement | null, m = cameraMapper(c.width, c.height, v?.videoWidth || 4, v?.videoHeight || 3);
+    for (const l of cameraOverlays()) { const o = overlayState(l.id); if (!o.on) continue; g.save(); g.globalAlpha = o.opacity; try { l.draw(g, m); } catch { /* one layer's error must not stop the others */ } g.restore(); } }, 50); return () => clearInterval(t); }, []);
+  return <canvas ref={cv} width={320} height={240} data-testid="cam-overlay-layer" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", color: "var(--nb-accent)" }} />;
+}
+
 /** The Camera tab: one camera (device choice + picture), then one row per analysis with its own On/Off. Nothing moves when an analysis is switched. */
 function CameraTab() {
-  useSyncExternalStore(subscribeHandCamera, handCameraVersion, handCameraVersion); const st = useSense(); const list = useCamAnalyses(); const [devs, setDevs] = useState<{ id: string; label: string }[]>([]);
+  useSyncExternalStore(subscribeHandCamera, handCameraVersion, handCameraVersion); useSyncExternalStore(subscribeCameraOverlay, cameraOverlayVersion, cameraOverlayVersion); const st = useSense(); const list = useCamAnalyses(); const view = cameraView(), layers = cameraOverlays(); const [devs, setDevs] = useState<{ id: string; label: string }[]>([]);
   useEffect(() => { let dead = false; const load = () => void listDevices("camera").then((d) => { if (!dead) setDevs(d); }); load(); navigator.mediaDevices?.addEventListener?.("devicechange", load); return () => { dead = true; navigator.mediaDevices?.removeEventListener?.("devicechange", load); }; }, [st.camera.on]);
   const opts = [{ value: "", label: tr("既定の機器", "Default device") }, ...devs.map((d) => ({ value: d.id, label: d.label }))];
   const cv = useRef<HTMLCanvasElement>(null);
-  useEffect(() => { const t = setInterval(() => { const v = (cameraVideo() ?? handCameraVideo()) as HTMLVideoElement | null, g = cv.current?.getContext("2d"); if (!cv.current || !g) return; if (v && v.videoWidth) g.drawImage(v, 0, 0, cv.current.width, cv.current.height); else g.clearRect(0, 0, cv.current.width, cv.current.height); }, 100); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => { const v = (cameraVideo() ?? handCameraVideo()) as HTMLVideoElement | null, cnv = cv.current, g = cnv?.getContext("2d"); if (!cnv || !g) return; g.clearRect(0, 0, cnv.width, cnv.height);
+    if (v && v.videoWidth) { const m = cameraMapper(cnv.width, cnv.height, v.videoWidth, v.videoHeight); g.save(); m.apply(g); g.drawImage(v, -v.videoWidth / 2, -v.videoHeight / 2, v.videoWidth, v.videoHeight); g.restore(); } }, 100); return () => clearInterval(t); }, []);
   const c = st.camera;
   const motion: CameraAnalysisDef = { id: "motion", onTestId: "sense-camera-on", ja: "動き", en: "Motion", order: 0, on: () => c.on, setOn: (on) => void switchInput("camera", on), status: () => (c.on ? tr(`量 ${c.amount.toFixed(2)}`, `amount ${c.amount.toFixed(2)}`) : tr("切れています", "off")),
     render: () => <><div style={row}><span style={{ color: "var(--nb-muted)" }}>{tr("動き", "Motion")}</span><div style={track} data-testid="sense-motion"><div style={bar(c.amount)} /></div><MonoValue chars={5}>{c.amount.toFixed(2)}</MonoValue></div>
       <div style={row}><span style={{ color: "var(--nb-muted)" }}>{tr("感度", "Sensitivity")}</span><input type="range" min={0.25} max={4} step={0.05} value={c.sensitivity} aria-label="sensitivity" data-testid="sense-camera-sens" onChange={(e) => setSensitivity("camera", Number(e.target.value))} style={{ width: "100%", margin: 0, minWidth: 0 }} /><TextField mono value={c.sensitivity.toFixed(2)} onCommit={(v) => { const x = Number(v); if (Number.isFinite(x)) setSensitivity("camera", x); }} testId="sense-camera-sens-n" ariaLabel="sensitivity" /></div></>,
-    overlay: () => <span aria-hidden data-testid="sense-motion-marker" style={{ position: "absolute", left: `${(1 - c.x) * 100}%`, top: `${c.y * 100}%`, width: "0.75rem", height: "0.75rem", marginLeft: "-0.375rem", marginTop: "-0.375rem", borderRadius: "50%", border: "var(--nb-border-w) solid var(--nb-accent)", opacity: c.amount > 0.01 ? 1 : 0 }} />, active: () => c.amount > 0.02 };
+    overlay: () => { const pv = (cameraVideo() ?? handCameraVideo()) as HTMLVideoElement | null, mp = cameraMapper(100, 75, pv?.videoWidth || 4, pv?.videoHeight || 3, view).pt(c.x, c.y); return <span aria-hidden data-testid="sense-motion-marker" style={{ position: "absolute", left: `${mp[0]}%`, top: `${mp[1] / 0.75}%`, width: "0.75rem", height: "0.75rem", marginLeft: "-0.375rem", marginTop: "-0.375rem", borderRadius: "50%", border: "var(--nb-border-w) solid var(--nb-accent)", opacity: c.amount > 0.01 ? 1 : 0 }} />; }, active: () => c.amount > 0.02 };
   const all = [motion, ...list];
   return <section data-testid="sense-camera" style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-1)" }}>
     <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
       <strong style={{ flex: "0 0 5.5rem" }}>{tr("カメラ", "Camera")}</strong>
       <div style={{ minWidth: 0, flex: 1, overflow: "hidden" }}><ChoiceButton value={c.deviceId} options={opts} onChange={(v) => { setDevice("camera", v); setHandDevice(v); }} testId="sense-camera-device" /></div>
+      <IconButton pressed={view.mirror} testId="cam-view-mirror" icon="⇋" label={view.mirror ? tr("鏡のように表示（オン）", "Shown as in a mirror (on)") : tr("鏡のように表示（オフ）", "Shown as in a mirror (off)")} onClick={() => setCameraView({ mirror: !view.mirror })} />
+      <IconButton pressed={view.rotate !== 0} testId="cam-view-rotate" icon="↻" label={tr(`映像を右に 90° 回す（今 ${view.rotate}°）`, `Turn the picture 90° clockwise (now ${view.rotate}°)`)} onClick={() => setCameraView({ rotate: ((view.rotate + 90) % 360) as 0 | 90 | 180 | 270 })} />
     </div>
     <ResizableFrame id="camera" testId="sense-preview">
-      <canvas ref={cv} width={160} height={120} style={{ width: "100%", height: "100%", display: "block", transform: "scaleX(-1)" }} />
+      <canvas ref={cv} width={160} height={120} style={{ width: "100%", height: "100%", display: "block" }} />
+      <OverlayLayer />
       {all.map((a) => <span key={a.id}>{a.on() ? a.overlay?.() : null}</span>)}
     </ResizableFrame>
+    {layers.map((l) => { const o = overlayState(l.id); return <div key={l.id} data-testid={`cam-overlay-${l.id}`} style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
+      <strong style={{ flex: "0 0 5.5rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tr(l.ja, l.en)}</strong>
+      <IconButton pressed={o.on} testId={`cam-overlay-${l.id}-on`} icon="◫" label={o.on ? tr(`${l.ja}の重ね表示を消す（表示中）`, `Hide the ${l.en} overlay (shown)`) : tr(`${l.ja}を映像に重ねる（非表示）`, `Show the ${l.en} overlay (hidden)`)} onClick={() => setOverlayOn(l.id, !o.on)} />
+      <input type="range" min={0} max={1} step={0.05} value={o.opacity} aria-label={`${l.en} opacity`} data-testid={`cam-overlay-${l.id}-opacity`} onChange={(e) => setOverlayOpacity(l.id, Number(e.target.value))} style={{ width: "100%", margin: 0, minWidth: 0 }} />
+    </div>; })}
     {all.map((a) => <div key={a.id} data-testid={`cam-analysis-${a.id}`} style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-1)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
         <strong style={{ flex: "0 0 5.5rem" }}>{tr(a.ja, a.en)}</strong>
