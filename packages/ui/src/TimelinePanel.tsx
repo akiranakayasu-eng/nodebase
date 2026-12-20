@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { tr } from "./i18n";
+import { stepsFor, stepLabel } from "./valueSteps";
 import { seriesPalette, timelineLayout } from "./theme";
 import { ActionButton, IconButton, StatusButton, ToggleButton } from "./Controls";
 import { showContextMenu } from "./commands";
@@ -162,7 +163,7 @@ export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue,
               <div key={t.id} data-testid={`${testId}-track-${t.id}`} style={{ position: "relative", height: h, opacity: t.enabled ? 1 : 0.45, borderBottom: softLine }}>
                 <span title={t.target} style={{ ...cell, height: h, borderLeft: `calc(var(--nb-border-w) * 3) solid ${col}` }}>
                   <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--nb-fg)", fontSize: "var(--nb-font-small)" }}>{t.enabled ? "" : "⊘ "}{t.name}</span>
-                  {t.kind === "value" ? <span data-testid={`${testId}-readout-${t.id}`} style={{ ...num, color: col, fontSize: "var(--nb-font-small)", display: "block", minWidth: "6ch" }}>{val === undefined ? "—" : val.toFixed(2)}</span>
+                  {t.kind === "value" ? <span data-testid={`${testId}-readout-${t.id}`} style={{ ...num, color: col, fontSize: "var(--nb-font-small)", display: "block", minWidth: "6ch", ...(stepsFor(t) ? { maxWidth: "6ch", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : null) }} title={val === undefined ? undefined : stepLabel(stepsFor(t), val, (n) => n.toFixed(2))}>{val === undefined ? "—" : stepLabel(stepsFor(t), val, (n) => n.toFixed(2))}</span>
                     : <span style={{ fontSize: "var(--nb-font-small)" }}>{t.flags.length} {tr("個", "flags")}</span>}
                 </span>
                 <svg width="100%" height={h} style={{ position: "absolute", left: 0, top: 0, overflow: "hidden" }}>
