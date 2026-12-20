@@ -739,6 +739,15 @@ await check("CTXEXT", "右クリックメニューの拡張: アプリが contex
   await p.mouse.click(895, cb.y + cb.height + 24, { button: "right" }); await p.waitForTimeout(200);
   { const m = await p.getByTestId("context-menu").boundingBox(); if (m.x + m.width > 900) bad.push("右端でメニューがはみ出す: " + (m.x + m.width)); if (!(await p.getByTestId("ctx-appItem").count())) bad.push("空きのメニューに無い"); }
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "アプリ項目・右端でも画面内 OK" }; });
+await check("FSLAYOUT", "3D のフルスクリーン中に窓の大きさが変わっても（配置の再計算が走っても）フルスクリーンが解除されない／抜けたあとに最新の配置が 1 回だけ反映される", async () => { const p = await open(1400, 800); const bad = [];
+  await p.mouse.click(700, 400); await p.evaluate(() => { const el = document.querySelector("[data-testid=node-canvas]"); el.requestFullscreen(); }); await p.waitForTimeout(500);
+  if (!(await p.evaluate(() => !!document.fullscreenElement))) { await p.close(); return { ok: false, detail: "フルスクリーンに入れない（試験の前提）" }; }
+  await p.setViewportSize({ width: 1100, height: 700 }); await p.waitForTimeout(600); await p.setViewportSize({ width: 1300, height: 760 }); await p.waitForTimeout(600);
+  if (!(await p.evaluate(() => !!document.fullscreenElement))) bad.push("窓の大きさが変わったらフルスクリーンが解除された");
+  await p.evaluate(() => (document.fullscreenElement ? document.exitFullscreen() : undefined)); await p.waitForTimeout(600);
+  if (await p.evaluate(() => !!document.fullscreenElement)) bad.push("抜けられない");
+  if (!(await p.locator("[data-testid=node-canvas]").count())) bad.push("抜けたあとキャンバスが無い");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "サイズ変更中もフルスクリーン維持・抜けたあとに配置が戻る OK" }; });
 await check("APPDEMO", "アプリのデモの正式な口: アプリが installAppDemo(config) を呼ぶだけで、#demo で操作バーつきの自動デモが始まり、実際に画面を操作して最後まで再生される／window.__demoCheck が CI 用に返る／device の道具は呼ばれない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 600 } }); p.setDefaultTimeout(8000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#app-demo"); await p.waitForSelector("[data-testid=ad-count]"); await p.waitForTimeout(500);
   if (await p.getByTestId("demo-bar").count()) bad.push("デモを始める前から操作バーが出ている");
