@@ -1,6 +1,6 @@
 # Changelog
 
-## std/ui 0.61.0 (2026-12-19) — Frame (colour, nesting, carries its nodes) and Note (a written explanation node)
+## std/ui 0.63.0 (2026-12-19) — Frame (colour, nesting, carries its nodes) and Note (a written explanation node)
 - 日本語: 処理の読み取りやすさのための共通部品。(1) 枠 Frame（std.frame）: 色（8 色、右クリックで選ぶ）、名前はダブルクリックで書き換え、タイトルバーをつかんで動かすと中のノードも一緒に動く（Alt で枠だけ）、入れ子（小さい枠が前面）、右クリック／OS メニュー Edit の「枠を中のノードに合わせる」。移動は Undo 1 回で枠と中が戻る。(2) 説明ノード Note（std.note、ComfyUI のノートに相当）: タイトルと本文（最小限の Markdown: # 見出し・- 箇条書き・**太字**・`コード`、HTML は文字のまま）、ダブルクリックで編集、▾/▸ で折りたたみ、日英それぞれの本文（text / textEn）、色、サイズ変更。どちらも普通のノードのパラメータなので保存・読み込み・Undo/Redo はグラフのまま。ほかのノードの位置は動かない。表示名 label 付き。基準 FRAMENOTE、単体試験 canvasNotes。
 - English: Shared parts that make a busy graph readable. (1) Frame (std.frame): 8 colours (right-click), rename by double-click, drag the title bar and the nodes inside come along (Alt = the box alone), nesting (smaller frames in front), "Fit frame to its nodes" in the right-click menu and the OS menu Edit; one move is one Undo step. (2) Note (std.note, like ComfyUI's note): title and body in minimal Markdown (# heading, - list, **bold**, `code`; HTML stays text), edit by double-click, fold with ▾/▸, separate ja / en bodies (text / textEn), colour, resizable. Both are ordinary node params, so save/load and Undo/Redo are the graph's own, and no other node moves. Criterion FRAMENOTE, unit tests canvasNotes.
 ## ui 0.60.0 (2026-12-19) — song file: pause, seek bar, time display
