@@ -12,8 +12,8 @@ export interface Resolved { clips: Clip[]; cues: Cue[]; duration: number }
 /** Timeline view of a composition: lane-0 clips and one cue per segment (stop cue for a Go-wait), plus overlay clips with anchors resolved. */
 export function resolve(comp: Composition): Resolved {
   const segs = comp.sequence ?? [], starts = segmentStarts(segs);
-  const seqClips: Clip[] = segs.map((s, i) => ({ id: s.id, ref: s.ref, lane: 0, start: starts[i], duration: s.duration, label: s.label }));
-  const seqCues: Cue[] = segs.map((s, i) => ({ id: SEQ_PREFIX + s.id, t: starts[i], name: s.label ?? s.id, type: s.hold ? "stop" : "marker", repeat: { mode: "once" } }));
+  const seqClips: Clip[] = segs.map((s, i) => ({ id: s.id, ref: s.ref, lane: 0, start: starts[i], duration: s.duration, label: s.label, ...(s.color !== undefined ? { color: s.color } : {}) }));
+  const seqCues: Cue[] = segs.map((s, i) => ({ id: SEQ_PREFIX + s.id, t: starts[i], name: s.label ?? s.id, type: s.hold ? "stop" : "marker", repeat: { mode: "once" }, ...(s.color !== undefined ? { color: s.color } : {}) }));
   const overlays = (comp.clips ?? []).filter((c) => c.lane >= 1).map((c) => {
     if (!c.anchor) return c; const i = segs.findIndex((s) => s.id === c.anchor!.segment);
     return i < 0 ? c : { ...c, start: starts[i] + c.anchor.offset };

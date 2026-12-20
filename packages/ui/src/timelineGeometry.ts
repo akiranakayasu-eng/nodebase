@@ -40,3 +40,16 @@ export function timecode(t: number, fps: number): string {
 /** Zoom slider position (0–1, logarithmic) <-> pixels per second. */
 export const ppsToSlider = (pps: number) => (Math.log(clampPps(pps)) - Math.log(MIN_PPS)) / (Math.log(MAX_PPS) - Math.log(MIN_PPS));
 export const sliderToPps = (x: number) => clampPps(Math.exp(Math.log(MIN_PPS) + Math.min(1, Math.max(0, x)) * (Math.log(MAX_PPS) - Math.log(MIN_PPS))));
+
+/**
+ * Read a time the way people write it: seconds ("18.35", "18.35s"), minutes ("0:18.35"), timecode min:sec:frame ("0:18:10"), or frames ("550f").
+ * Returns seconds, or null when it is not a time. `fps` is needed for frames and timecode.
+ */
+export function parseTime(text: string, fps: number): number | null {
+  const x = text.trim().toLowerCase(); if (!x) return null; const f = Math.max(1, fps);
+  let m = /^(\d+(?:\.\d+)?)\s*f$/.exec(x); if (m) return Number(m[1]) / f;
+  m = /^(\d+(?:\.\d+)?)\s*s?$/.exec(x); if (m) return Number(m[1]);
+  m = /^(\d+):(\d+(?:\.\d+)?)$/.exec(x); if (m) return Number(m[1]) * 60 + Number(m[2]);
+  m = /^(\d+):(\d+):(\d+)$/.exec(x); if (m) return Number(m[1]) * 60 + Number(m[2]) + Number(m[3]) / f;
+  return null;
+}

@@ -7,11 +7,11 @@ export interface FlagTrack { id: string; kind: "flag"; name: string; enabled: bo
 export type Track = ValueTrack | FlagTrack;
 export type Repeat = { mode: "once" } | { mode: "loop"; count: number } | { mode: "infinite" };
 /** marker = reference point (may start a loop). stop = pause playback on arrival. */
-export interface Cue { id: string; t: number; name: string; type: "marker" | "stop"; repeat: Repeat }
+export interface Cue { id: string; t: number; name: string; type: "marker" | "stop"; repeat: Repeat; /** Colour: an index into the host palette (0–7), or none. */ color?: number }
 /** Ordered "time node": one scene with a duration. The sequence is the source of truth; the timeline is a view of it. `hold` = wait for Go before this segment starts. */
-export interface Segment { id: string; ref: string; duration: number; hold?: boolean; label?: string }
+export interface Segment { id: string; ref: string; duration: number; hold?: boolean; label?: string; /** Colour: an index into the host palette (0–7), or none. */ color?: number }
 /** A block on the timeline. Lane 0 is the sequence itself (derived); lanes >= 1 are overlays. An overlay with `anchor` follows its segment when the sequence is reordered or resized (start = segment start + offset). */
-export interface Clip { id: string; ref: string; lane: number; start: number; duration: number; label?: string; anchor?: { segment: string; offset: number } }
+export interface Clip { id: string; ref: string; lane: number; start: number; duration: number; label?: string; color?: number; anchor?: { segment: string; offset: number } }
 export interface Composition { sequence?: Segment[]; clips?: Clip[]; id: string; name: string; duration: number; fps: number; cues: Cue[]; tracks: Track[]; loopRange?: [number, number] }
 export interface Project { schemaVersion: 1; compositions: Composition[]; queue: { enabled: boolean; loop: boolean } }
 /** Output events produced while advancing. */
