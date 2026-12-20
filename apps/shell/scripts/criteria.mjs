@@ -697,6 +697,13 @@ await check("CUEMENU", "Cue の右クリックメニュー: 場面・マーカ�
   await p.getByTestId("timeline-panel-fps").click(); await p.getByTestId("timeline-panel-fps").fill("24"); await p.keyboard.press("Enter"); await p.waitForTimeout(200); if ((await comp()).fps !== 24) bad.push("fps が入らない");
   if ((await snap()) !== s0) bad.push("操作で周りの位置が動く: " + s0 + " → " + (await snap()));
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "場面・マーカー・空きのメニュー、サブメニュー位置、移動・色・複製、時間の入力・位置不変 OK" }; });
+await check("RESTOREMODE", "ファイルを開く・控えを戻したあとの配置: 作業モードがあるときは、そのモードを選び直したときと同じ配置になる（別モードの配置にならない）", async () => { const p = await open(1400, 800); const bad = [];
+  const tabs = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=uicore-root] .uw-tab")].map((t) => t.textContent.trim()).filter(Boolean).sort().join(","));
+  await p.evaluate(() => window.nodebaseWorkspaces.register("ws-rm", [{ id: "edit", ja: "編集", en: "Edit", areas: { main: ["canvas"], left: ["library"], right: ["inspector"], bottom: ["scope"] } }, { id: "watch", ja: "監視", en: "Watch", areas: { main: ["canvas"], bottom: ["scope"], bottomRatio: 0.4 } }])); await p.waitForTimeout(400);
+  await p.evaluate(() => window.nodebaseWorkspaces.select("edit")); await p.waitForTimeout(500); const te = await tabs();
+  await p.evaluate(() => window.nodebaseWorkspaces.select("watch")); await p.waitForTimeout(500); const tw = await tabs(); if (te === tw) bad.push("モードで配置が違わず試験にならない");
+  for (const m of ["watch", "edit"]) { await p.evaluate((x) => window.nodebaseWorkspaces.select(x), m); await p.waitForTimeout(500); const want = await tabs(); await p.evaluate(() => window.dispatchEvent(new Event("nodebase:graph-replaced"))); await p.waitForTimeout(600); const got = await tabs(); if (got !== want) bad.push(`${m}: 開いた直後が選び直しと違う ${want} → ${got}`); }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "開く・戻す直後の配置がモードと一致 OK" }; });
 await check("VALSTEPS", "Cues の値トラックの名前つきの段: アプリが registerValueSteps で段（名前と値）を登録すると、キーの値を名前で表示・選択でき、選ぶと数値が入る／登録の無いトラックは従来どおり数値／操作で編集帯の位置が動かない", async () => {
   const p = await b.newPage({ viewport: { width: 1100, height: 700 } }); p.setDefaultTimeout(8000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "index.html?steps#timeline-edit-demo"); await p.waitForSelector("[data-testid=timeline-player-edit]"); await p.waitForTimeout(400);

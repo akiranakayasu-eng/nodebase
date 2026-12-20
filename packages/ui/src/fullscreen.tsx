@@ -1,7 +1,7 @@
 // Full screen of a 3D / plan view, UI side: the one menu command ("View ▸ Full screen") that acts on the view the pointer is over (or the only one), and an icon button for a view's toolbar.
 // The controller itself is `attachFullscreen` in @nodebase/ui-model. 3D 表示のフルスクリーン: メニューのコマンド 1 つと、ツールバー用のアイコンボタン。
 import { useEffect, useState } from "react";
-import { activeFullscreen, type FullscreenControl } from "@nodebase/ui-model";
+import { activeFullscreen, type FullscreenControl } from "../../ui-model/src";
 import { IconButton } from "./Controls";
 import { registerCommand } from "./commands";
 import { tr } from "./i18n";

@@ -135,7 +135,7 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
     const onWsReg = () => { if (!r) return; modeSync(); r.setLayout((r as unknown as { layout: unknown }).layout); };
     window.addEventListener(WORKSPACES_REGISTERED_EVENT, onWsReg);
     // A file was opened into this graph: show the arrangement saved in it (or the standard one).
-    const reload = () => { if (!r) return; const l = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? standard, registry: toUiCoreRegistry(panels, REG), standard }); tooNew = !!l.tooNew; saved = withHeader(l.layout, root.current?.clientHeight ?? 800); r.setLayout(narrow ? narrowLayout(saved, root.current?.clientHeight ?? 800) : saved); };
+    const reload = () => { if (!r) return; if (getWorkspaces().length && workspaceDef(activeWorkspace())) { onWs(new CustomEvent(WORKSPACE_EVENT, { detail: { id: activeWorkspace() } })); return; } /* with working modes the screen after opening / restoring is the one choosing the current mode again shows (never another mode's arrangement) */ const l = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? standard, registry: toUiCoreRegistry(panels, REG), standard }); tooNew = !!l.tooNew; saved = withHeader(l.layout, root.current?.clientHeight ?? 800); r.setLayout(narrow ? narrowLayout(saved, root.current?.clientHeight ?? 800) : saved); };
     window.addEventListener("nodebase:graph-replaced", reload);
     (async () => {
       try {
