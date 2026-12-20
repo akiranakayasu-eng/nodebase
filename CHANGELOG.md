@@ -1,5 +1,9 @@
 # Changelog
 
+## app-kit — Full screen survives window resizes and layout updates
+- 日本語: 3D のフルスクリーン中に窓の大きさが変わる（フルスクリーンに入る時の画面サイズ変化も含む）と、レイアウトの ResizeObserver が `setLayout` を呼び、ui-core がパネルを付け替えてフルスクリーンの要素が外れ、すぐ解除されていた。フルスクリーン中は `setLayout` を保留し、抜けたあとに最新の配置を 1 回だけ反映する（`fullscreenchange`）。基準 FSLAYOUT（窓の大きさを変えてもフルスクリーンが保たれる。修正前は失敗を確認）。
+- English: While a 3D view was full screen, a window resize (including the screen-size change on entering full screen) made the layout's ResizeObserver call `setLayout`; ui-core re-attached the panels, the full-screen element left the page and full screen ended at once. `setLayout` is now held while anything is full screen and the latest layout is applied once after it ends (`fullscreenchange`). Criterion FSLAYOUT (full screen is kept while the window is resized; fails without the fix).
+
 ## ui 0.79.0 — Right-click menu: height measured after drawing (no needless scrolling); the app's font
 - 日本語: (a) メニューの高さを項目数から見積もっていたため、2 行に折り返す項目があると足りず、画面に入るのにスクロールになっていた。描画後に実際の高さを測り、入る限りスクロールなしで、入るだけ上へずらして出す（窓より高いときだけスクロール）。(b) メニューの置き場にアプリのフォント（font-family・size・line-height）も引き継ぐ（ウェブ版で明朝になっていた）。基準 CTXEXT（ちょうど入る高さでスクロールにならない、フォントが同じ）。
 - English: (a) The menu height was estimated from the item count, so an item wrapping to two lines made it too short and it scrolled even though it fitted. The real height is now measured after drawing: no scrolling whenever it fits, shifted up just enough (it scrolls only when taller than the window). (b) The menu host also takes the app's font (family, size, line height), so the web version no longer falls back to a serif. Criterion CTXEXT (no scroll at exactly the needed height; same font).
