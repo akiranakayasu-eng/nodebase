@@ -61,6 +61,10 @@ let host: { el: HTMLDivElement; root: Root } | null = null;
 export function showContextMenu(e: { clientX: number; clientY: number; preventDefault(): void; stopPropagation?(): void }, items: ContextItem[], title?: string): void {
   e.preventDefault(); e.stopPropagation?.(); if (!items.length) return;
   if (!host) { const el = document.createElement("div"); el.setAttribute("data-nb-context-host", ""); document.body.appendChild(el); host = { el, root: createRoot(el) }; }
+  // The menu lives in <body>, outside the app root where the theme variables (--nb-*, --uw-*) are set: carry them over from the app root under the pointer, so the menu is themed like the app.
+  const src = (document.elementFromPoint?.(e.clientX, e.clientY)?.closest?.(".nb-app") ?? document.querySelector(".nb-app")) as HTMLElement | null; const dst = host.el;
+  for (const k of [...dst.style as unknown as string[]]) if (k.startsWith("--")) dst.style.removeProperty(k);
+  if (src) { for (const k of [...src.style as unknown as string[]]) if (k.startsWith("--")) dst.style.setProperty(k, src.style.getPropertyValue(k)); dst.style.colorScheme = src.style.colorScheme; dst.className = "nb-app"; const th = src.closest("[data-theme]")?.getAttribute("data-theme"); if (th) dst.setAttribute("data-theme", th); }
   const close = () => host?.root.render(<></>);
   host.root.render(<ContextMenu items={items} screen={{ x: e.clientX, y: e.clientY }} title={title} onClose={close} />);
 }
