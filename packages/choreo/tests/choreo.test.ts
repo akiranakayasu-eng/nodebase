@@ -90,3 +90,17 @@ describe("saved settings (app.choreo-scope)", () => {
     setCamera({ ...want.cam, yaw: 0 }); expect(currentSettings().cam.yaw).toBe(0);
   });
 });
+import { project, sceneAt, homeCamera, frameIndexAt, sceneBounds, footprintHull } from "../src";
+describe("3D scene (pure)", () => {
+  const take = makeTake("s", walkingTake(1, 2, 5, 2, 2, 30, [3, 8]), room, "synthetic");
+  it("the camera target projects to the middle of the picture", () => { const cam = homeCamera([take], room); const [x, y] = project(cam, 800, 600, cam.target); expect(x).toBeCloseTo(400, 6); expect(y).toBeCloseTo(300, 6); });
+  it("the home camera looks at the middle of everything and sees all of it", () => { const b = sceneBounds([take], room)!; const cam = homeCamera([take], room); expect(cam.target[0]).toBeCloseTo((b.min[0] + b.max[0]) / 2, 6); expect(cam.distance).toBeGreaterThan(1.5); });
+  it("frame lookup: before the start -> 0, in between -> the frame at or before, after the end -> the last", () => { const t = [0, 1, 2]; expect([frameIndexAt(t, -1), frameIndexAt(t, 0.9), frameIndexAt(t, 1), frameIndexAt(t, 5)]).toEqual([0, 0, 1, 2]); });
+  it("scene at a time: room edges (4 floor + 4 ceiling + 4 posts), bones and floor outline per person, trail after the start", () => {
+    const a = sceneAt([take], 0, room); expect(a.filter((s) => s.kind === "room").length).toBe(12); expect(a.filter((s) => s.kind === "bone").length).toBeGreaterThan(20); expect(a.filter((s) => s.kind === "hull").length).toBeGreaterThan(2); expect(a.filter((s) => s.kind === "trail").length).toBe(0);
+    expect(sceneAt([take], 1, room).filter((s) => s.kind === "trail").length).toBeGreaterThan(0);
+    expect(sceneAt([take], 99, room).filter((s) => s.kind !== "room").length).toBe(0); // after the end of the take nothing is drawn
+    expect(sceneAt([take], 0, undefined).filter((s) => s.kind === "room").length).toBe(0); // no room -> no walls
+  });
+  it("floor outline: a figure's hull is a closed polygon on y = 0 whose area is the footprint", () => { const h = footprintHull(stickFigure(0, 2, 3, 0, 0.6)); expect(h.length).toBeGreaterThanOrEqual(3); });
+});

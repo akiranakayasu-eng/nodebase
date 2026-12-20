@@ -20,14 +20,20 @@ export function wallDistance(b: VenueBody, room?: Room): number {
   const p = pelvis(b); if (!room || !ok(p)) return NaNv; // no room given (e.g. a public dataset whose studio is unknown) -> no value, never a guess
   return Math.min(p.x - room.x[0], room.x[1] - p.x, p.z - room.z[0], room.z[1] - p.z);
 }
-function hullArea(pts: [number, number][]): number {
-  const s = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (s.length < 3) return 0;
+/** Convex hull of floor points (counter-clockwise, no repeated first point); fewer than 3 points give the points themselves. */
+export function convexHull(pts: [number, number][]): [number, number][] {
+  const s = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (s.length < 3) return s;
   const cross = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
   const h: [number, number][] = [];
   for (const p of s) { while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p); }
   const lo = h.length + 1; for (let i = s.length - 2; i >= 0; i--) { const p = s[i]; while (h.length >= lo && cross(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p); }
-  h.pop(); let a = 0; for (let i = 0; i < h.length; i++) { const q = h[(i + 1) % h.length]; a += h[i][0] * q[1] - q[0] * h[i][1]; } return Math.abs(a) / 2;
+  h.pop(); return h;
 }
+function hullArea(pts: [number, number][]): number {
+  const h = convexHull(pts); if (h.length < 3) return 0; let a = 0; for (let i = 0; i < h.length; i++) { const q = h[(i + 1) % h.length]; a += h[i][0] * q[1] - q[0] * h[i][1]; } return Math.abs(a) / 2;
+}
+/** The floor outline behind the "footprint" number: hull of all confident joints on the floor. */
+export function footprintHull(b: VenueBody): [number, number][] { return convexHull(b.joints.filter(ok).map((p) => [p.x, p.z] as [number, number])); }
 export function footprint(b: VenueBody): number { return hullArea(b.joints.filter(ok).map((p) => [p.x, p.z] as [number, number])); }
 export function partnerDistance(b: VenueBody, others: VenueBody[]): number {
   const p = pelvis(b); if (!ok(p)) return NaNv; let best = NaNv;

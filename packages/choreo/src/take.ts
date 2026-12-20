@@ -3,7 +3,7 @@ import { FEATURES } from "./features";
 import { frameFeatures } from "./features";
 import type { Room, VenueFrame } from "./venue";
 
-export interface Take { name: string; room?: Room; /** seconds, one per frame */ t: number[]; /** key "p<i>.<featureId>" -> one value per frame (NaN = missing) */ traces: Record<string, number[]>; /** how the data was made: "synthetic" must be shown on screen */ origin: "synthetic" | "recorded" }
+export interface Take { name: string; room?: Room; /** seconds, one per frame */ t: number[]; /** key "p<i>.<featureId>" -> one value per frame (NaN = missing) */ traces: Record<string, number[]>; /** how the data was made: "synthetic" must be shown on screen */ origin: "synthetic" | "recorded"; /** the frames the traces were made from (venue coordinates), for the 3D view */ frames: VenueFrame[] }
 export function makeTake(name: string, frames: VenueFrame[], room: Room | undefined, origin: Take["origin"]): Take {
   const traces: Record<string, number[]> = {}; const t: number[] = [];
   frames.forEach((f, n) => {
@@ -12,7 +12,7 @@ export function makeTake(name: string, frames: VenueFrame[], room: Room | undefi
     feats.forEach((m, i) => { for (const d of FEATURES) { const key = `p${i}.${d.id}`; (traces[key] ??= new Array(n).fill(NaN)).push(m[d.id]); } });
     for (const k of Object.keys(traces)) while (traces[k].length < n + 1) traces[k].push(NaN);
   });
-  return { name, room, t, traces, origin };
+  return { name, room, t, traces, origin, frames };
 }
 const num = (v: number) => (Number.isFinite(v) ? String(Math.round(v * 1e4) / 1e4) : "");
 export function toCsv(take: Take): string {
