@@ -3,8 +3,8 @@ import { FEATURES } from "./features";
 import { frameFeatures } from "./features";
 import type { Room, VenueFrame } from "./venue";
 
-export interface Take { name: string; room: Room; /** seconds, one per frame */ t: number[]; /** key "p<i>.<featureId>" -> one value per frame (NaN = missing) */ traces: Record<string, number[]>; /** how the data was made: "synthetic" must be shown on screen */ origin: "synthetic" | "recorded" }
-export function makeTake(name: string, frames: VenueFrame[], room: Room, origin: Take["origin"]): Take {
+export interface Take { name: string; room?: Room; /** seconds, one per frame */ t: number[]; /** key "p<i>.<featureId>" -> one value per frame (NaN = missing) */ traces: Record<string, number[]>; /** how the data was made: "synthetic" must be shown on screen */ origin: "synthetic" | "recorded" }
+export function makeTake(name: string, frames: VenueFrame[], room: Room | undefined, origin: Take["origin"]): Take {
   const traces: Record<string, number[]> = {}; const t: number[] = [];
   frames.forEach((f, n) => {
     t.push(f.t); const feats = frameFeatures(f.bodies, room);

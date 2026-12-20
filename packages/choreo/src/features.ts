@@ -16,8 +16,8 @@ const ok = (p: Pt) => p.conf > 0.3 && Number.isFinite(p.x + p.y + p.z);
 const pelvis = (b: VenueBody) => b.joints[J("pelvis")];
 const NaNv = Number.NaN;
 
-export function wallDistance(b: VenueBody, room: Room): number {
-  const p = pelvis(b); if (!ok(p)) return NaNv;
+export function wallDistance(b: VenueBody, room?: Room): number {
+  const p = pelvis(b); if (!room || !ok(p)) return NaNv; // no room given (e.g. a public dataset whose studio is unknown) -> no value, never a guess
   return Math.min(p.x - room.x[0], room.x[1] - p.x, p.z - room.z[0], room.z[1] - p.z);
 }
 function hullArea(pts: [number, number][]): number {
@@ -41,7 +41,7 @@ export function reach(b: VenueBody): number {
   return m;
 }
 /** All features of every person in one frame: [personIndex][featureId]. */
-export function frameFeatures(bodies: VenueBody[], room: Room): Record<string, number>[] {
+export function frameFeatures(bodies: VenueBody[], room?: Room): Record<string, number>[] {
   return bodies.map((b, i) => ({ wall: wallDistance(b, room), footprint: footprint(b), partner: partnerDistance(b, bodies.filter((_, k) => k !== i)), height: bodyHeight(b), reach: reach(b) }));
 }
 void JOINT_COUNT;

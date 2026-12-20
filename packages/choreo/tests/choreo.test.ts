@@ -47,3 +47,20 @@ describe("a take, CSV and OSC", () => {
     expect(oscFrame(take, 0).length).toBe(Object.keys(take.traces).filter((k) => Number.isFinite(take.traces[k][0])).length);
   });
 });
+import { fromCoco17, reach as reachOf, bodyHeight } from "../src";
+describe("COCO-17 reader (public 3D keypoints, centimetres, y up, floor offset)", () => {
+  // one frame: ankles at y=70 cm (the floor offset), hips at 160, wrists at 150 -> metres: ankle 0, hips 0.9, wrists 0.8
+  const f = new Float64Array(51); for (let j = 0; j < 17; j++) { f[j * 3 + 1] = 120; } const set = (j: number, x: number, y: number, z: number) => { f[j * 3] = x; f[j * 3 + 1] = y; f[j * 3 + 2] = z; };
+  set(15, -10, 70, 0); set(16, 10, 70, 0); set(11, -10, 160, 0); set(12, 10, 160, 0); set(9, -90, 150, 0); set(10, 90, 150, 0);
+  it("floor = lowest ankle; units to metres; pelvis = hip midpoint; hand = wrist", () => {
+    const r = fromCoco17(f); expect(r.floorY).toBe(70); const b = r.frames[0].bodies[0];
+    expect(b.joints.find((_, i) => i === 0)).toBeDefined();
+    expect(reachOf(b)).toBeCloseTo(Math.hypot(0.9, 0.9 - 0.8), 6); // wrist 0.9 m sideways, 0.1 m below the pelvis (0.9 high vs 0.8)
+  });
+  it("no room -> wall distance is NaN (never a guess)", () => {
+    const take = makeTake("x", fromCoco17(f).frames, undefined, "recorded"); expect(take.traces["p0.wall"][0]).toBeNaN(); expect(Number.isFinite(take.traces["p0.reach"][0])).toBe(true);
+  });
+  it("missing joints (head, spine) have confidence 0 and do not enter the height mean", () => {
+    const b = fromCoco17(f).frames[0].bodies[0]; expect(bodyHeight(b)).toBeGreaterThan(0); expect(b.joints[BODY_JOINTS.indexOf("head")].conf).toBe(0);
+  });
+});
