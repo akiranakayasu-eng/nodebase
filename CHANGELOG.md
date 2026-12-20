@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.76.0 / app-kit — After opening a file or restoring a backup the layout matches the current mode; ui no longer imports `@nodebase/ui-model` by name
+- 日本語: (1) ファイルを開く・控えを戻す（`nodebase:graph-replaced`）とき、作業モードがあれば、そのモードを選び直したときと同じ配置（そのモードで最後に使った配置、無ければ登録の配置）を出す。以前はファイルに入っていた別モードの配置や標準配置が出ていた。(2) `packages/ui/src/fullscreen.tsx` が `@nodebase/ui-model` を名前で取り込んでいたため、ui だけを取り込むアプリのビルドが失敗した。相対の取り込みに直し、ui は ui-model を名前で参照しない。基準 RESTOREMODE。
+- English: (1) When a file is opened or a backup restored (`nodebase:graph-replaced`), an app with working modes shows the arrangement that choosing the current mode again shows (the one last used in that mode, else the registered one), not another mode's arrangement or the standard one stored in the file. (2) `packages/ui/src/fullscreen.tsx` imported `@nodebase/ui-model` by name, which broke the build of apps that take only ui; it now uses a relative import, so ui never refers to ui-model by name. Criterion RESTOREMODE.
+
 ## ui 0.74.0 (2026-12-20) — Named steps for Cues value tracks (`registerValueSteps`)
 - 日本語: Cues の値トラックで、キーの値を数値でなく「名前つきの段」で表示・選択できるようにした。アプリのプラグインが `registerValueSteps(トラックの target か判定関数, [{value, ja, en}…])` を呼ぶだけ。基盤は段の意味を知らない。登録の無いトラックは従来どおり数値。レーンの値表示とキー選択にも名前を出す。基準 VALSTEPS。
 - English: A Cues value track can show and pick key values as NAMED steps instead of bare numbers. An app plugin just calls `registerValueSteps(track target | predicate, [{value, ja, en}…])`; the base knows nothing about what the steps mean. Tracks with no registration stay numeric. The lane readout and key picker show the names too. Criterion VALSTEPS.
