@@ -5,6 +5,7 @@ import { ChoiceButton, IconButton, MonoValue, TextField } from "./Controls";
 import { tr } from "./i18n";
 import { ResizableFrame } from "./ResizableFrame";
 import { SubTabs, type SubTab } from "./SubTabs";
+import { handCameraVersion, handCameraVideo, setHandDevice, subscribeHandCamera } from "./senseHand";
 
 const useSense = () => { useSyncExternalStore(subscribeSense, senseVersion, senseVersion); return senseState(); };
 const bar = (v: number): React.CSSProperties => ({ width: `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`, height: "100%", background: "var(--nb-accent)" });
@@ -115,6 +116,68 @@ function ExtraSections() {
     <div style={{ display: "flex", alignItems: "center", minHeight: "var(--nb-ctl-h)" }}><strong>{tr(d.ja, d.en)}</strong></div>{d.render()}</section>)}</>;
 }
 
+/** One analysis of the shared camera (Motion, Hand, …): a row with an On/Off icon button and a state line, an optional detail under the row while it is on, and an optional drawing over the shared picture. The base knows nothing about the content. */
+export interface CameraAnalysisDef {
+  id: string; ja: string; en: string;
+  /** test id of the On/Off button (default `cam-analysis-<id>-on`) */ onTestId?: string;
+  /** Position among the analyses; lower first (default 100; the built-in Motion is 0). */
+  order?: number;
+  /** Is it running now (or starting)? */
+  on(): boolean;
+  /** Switch it on or off (a person pressed the row's button). The camera itself is shared: it opens once and closes when the last analysis lets go. */
+  setOn(on: boolean): void;
+  /** The one-line state shown beside the button (fixed height; keep it short). */
+  status?(): string;
+  /** Detail shown under the row while it is on (fixed layout). */
+  render?(): React.ReactNode;
+  /** Drawn over the shared picture (absolutely positioned, pointer-events none). */
+  overlay?(): React.ReactNode;
+  /** Tabs look only: the state dot on the Camera tab counts "active" while any analysis reports it. */
+  active?(): boolean;
+}
+const cameraAnalyses = new Map<string, CameraAnalysisDef>(); let camVer = 0; const camSubs = new Set<() => void>();
+const camEmit = () => { camVer++; camSubs.forEach((f) => f()); };
+/** Add (or replace) an analysis row of the Camera tab. Returns a function that removes it. */
+export function registerCameraAnalysis(def: CameraAnalysisDef): () => void { cameraAnalyses.set(def.id, def); camEmit(); return () => { if (cameraAnalyses.get(def.id) === def) { cameraAnalyses.delete(def.id); camEmit(); } }; }
+/** Tell the Camera tab that an analysis changed (on/off, state text), so it draws again now. */
+export function notifyCameraAnalyses(): void { camEmit(); }
+const camList = (): CameraAnalysisDef[] => [...cameraAnalyses.values()];
+const useCamAnalyses = (): CameraAnalysisDef[] => { useSyncExternalStore((f) => { camSubs.add(f); return () => { camSubs.delete(f); }; }, () => camVer, () => camVer); return [...cameraAnalyses.values()].sort((a, b) => (a.order ?? 100) - (b.order ?? 100)); };
+
+/** The Camera tab: one camera (device choice + picture), then one row per analysis with its own On/Off. Nothing moves when an analysis is switched. */
+function CameraTab() {
+  useSyncExternalStore(subscribeHandCamera, handCameraVersion, handCameraVersion); const st = useSense(); const list = useCamAnalyses(); const [devs, setDevs] = useState<{ id: string; label: string }[]>([]);
+  useEffect(() => { let dead = false; const load = () => void listDevices("camera").then((d) => { if (!dead) setDevs(d); }); load(); navigator.mediaDevices?.addEventListener?.("devicechange", load); return () => { dead = true; navigator.mediaDevices?.removeEventListener?.("devicechange", load); }; }, [st.camera.on]);
+  const opts = [{ value: "", label: tr("既定の機器", "Default device") }, ...devs.map((d) => ({ value: d.id, label: d.label }))];
+  const cv = useRef<HTMLCanvasElement>(null);
+  useEffect(() => { const t = setInterval(() => { const v = (cameraVideo() ?? handCameraVideo()) as HTMLVideoElement | null, g = cv.current?.getContext("2d"); if (!cv.current || !g) return; if (v && v.videoWidth) g.drawImage(v, 0, 0, cv.current.width, cv.current.height); else g.clearRect(0, 0, cv.current.width, cv.current.height); }, 100); return () => clearInterval(t); }, []);
+  const c = st.camera;
+  const motion: CameraAnalysisDef = { id: "motion", onTestId: "sense-camera-on", ja: "動き", en: "Motion", order: 0, on: () => c.on, setOn: (on) => void switchInput("camera", on), status: () => (c.on ? tr(`量 ${c.amount.toFixed(2)}`, `amount ${c.amount.toFixed(2)}`) : tr("切れています", "off")),
+    render: () => <><div style={row}><span style={{ color: "var(--nb-muted)" }}>{tr("動き", "Motion")}</span><div style={track} data-testid="sense-motion"><div style={bar(c.amount)} /></div><MonoValue chars={5}>{c.amount.toFixed(2)}</MonoValue></div>
+      <div style={row}><span style={{ color: "var(--nb-muted)" }}>{tr("感度", "Sensitivity")}</span><input type="range" min={0.25} max={4} step={0.05} value={c.sensitivity} aria-label="sensitivity" data-testid="sense-camera-sens" onChange={(e) => setSensitivity("camera", Number(e.target.value))} style={{ width: "100%", margin: 0, minWidth: 0 }} /><TextField mono value={c.sensitivity.toFixed(2)} onCommit={(v) => { const x = Number(v); if (Number.isFinite(x)) setSensitivity("camera", x); }} testId="sense-camera-sens-n" ariaLabel="sensitivity" /></div></>,
+    overlay: () => <span aria-hidden data-testid="sense-motion-marker" style={{ position: "absolute", left: `${(1 - c.x) * 100}%`, top: `${c.y * 100}%`, width: "0.75rem", height: "0.75rem", marginLeft: "-0.375rem", marginTop: "-0.375rem", borderRadius: "50%", border: "var(--nb-border-w) solid var(--nb-accent)", opacity: c.amount > 0.01 ? 1 : 0 }} />, active: () => c.amount > 0.02 };
+  const all = [motion, ...list];
+  return <section data-testid="sense-camera" style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-1)" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
+      <strong style={{ flex: "0 0 5.5rem" }}>{tr("カメラ", "Camera")}</strong>
+      <div style={{ minWidth: 0, flex: 1, overflow: "hidden" }}><ChoiceButton value={c.deviceId} options={opts} onChange={(v) => { setDevice("camera", v); setHandDevice(v); }} testId="sense-camera-device" /></div>
+    </div>
+    <ResizableFrame id="camera" testId="sense-preview">
+      <canvas ref={cv} width={160} height={120} style={{ width: "100%", height: "100%", display: "block", transform: "scaleX(-1)" }} />
+      {all.map((a) => <span key={a.id}>{a.on() ? a.overlay?.() : null}</span>)}
+    </ResizableFrame>
+    {all.map((a) => <div key={a.id} data-testid={`cam-analysis-${a.id}`} style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-1)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
+        <strong style={{ flex: "0 0 5.5rem" }}>{tr(a.ja, a.en)}</strong>
+        <IconButton pressed={a.on()} testId={a.onTestId ?? `cam-analysis-${a.id}-on`} icon="⏻" label={a.on() ? tr(`${a.ja}を止める（動作中）`, `Switch ${a.en} off (running)`) : tr(`${a.ja}を始める（停止中）`, `Switch ${a.en} on (off)`)} onClick={() => a.setOn(!a.on())} />
+        <span data-testid={`cam-analysis-${a.id}-status`} style={{ minWidth: 0, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--nb-muted)", fontVariantNumeric: "tabular-nums" }}>{a.status?.() ?? ""}</span>
+      </div>
+      {a.on() ? a.render?.() : null}
+    </div>)}
+    <div data-testid="sense-camera-error" role="status" style={{ minHeight: "1.5em", color: "var(--nb-warn)", fontSize: "var(--nb-font-1)" }}>{c.error}</div>
+  </section>;
+}
+
 /**
  * The shared Inputs panel: switch the microphone and the camera on, pick the device, watch the level, bands, beat and motion, set the sensitivity.
  * Plugins add their own sections with registerInputSection (one Inputs panel for everything the app watches). What the values drive is the app's (nodes read them; the app's plugin decides). Fixed layout: meters have a fixed size, the preview has a fixed size, the message line is always there.
@@ -129,13 +192,13 @@ export function sensePanel(o: { id?: string; title?: string; /** Show Audio / Ca
 
 /** Inputs as sub-tabs: the tab row has a fixed height and fixed tab widths (the dot slot is always there), so switching tabs moves nothing but the content under it. Read-only (Live) never disables the tabs or the dots. */
 function InputTabs() {
-  const st = useSense(); const list = useSections();
+  useSyncExternalStore(subscribeHandCamera, handCameraVersion, handCameraVersion); useCamAnalyses(); const st = useSense(); const list = useSections();
   const [cur, setCur] = useState<string>(() => { try { return window.localStorage.getItem("nodebase-inputs-tab") ?? "audio"; } catch { return "audio"; } });
   const dotA: SubTab["dot"] = !st.audio.on ? "off" : st.audio.level > 0.02 || st.audio.beat ? "active" : "on";
-  const dotC: SubTab["dot"] = !st.camera.on ? "off" : st.camera.amount > 0.02 ? "active" : "on";
+  const anyOn = st.camera.on || camList().some((a) => a.on()); const dotC: SubTab["dot"] = !anyOn ? "off" : st.camera.amount > 0.02 || camList().some((a) => a.on() && a.active?.()) ? "active" : "on";
   const tabs: SubTab[] = [{ id: "audio", ja: "音", en: "Audio", dot: dotA }, { id: "camera", ja: "カメラ", en: "Camera", dot: dotC }, ...list.map((d) => ({ id: d.id, ja: d.ja, en: d.en, ...(d.status ? { dot: d.status() } : {}) }))];
   const id = tabs.some((t) => t.id === cur) ? cur : "audio";
-  const body = id === "audio" ? <Section kind="audio" title={tr("音", "Audio")}><AudioMeters /></Section> : id === "camera" ? <Section kind="camera" title={tr("カメラ", "Camera")}><CameraView /></Section> : <section data-testid={`sense-section-${id}`} style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-1)" }}>{list.find((d) => d.id === id)?.render()}</section>;
+  const body = id === "audio" ? <Section kind="audio" title={tr("音", "Audio")}><AudioMeters /></Section> : id === "camera" ? <CameraTab /> : <section data-testid={`sense-section-${id}`} style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-1)" }}>{list.find((d) => d.id === id)?.render()}</section>;
   return <div style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-2)" }}>
     <SubTabs tabs={tabs} value={id} onChange={(v) => { setCur(v); try { window.localStorage.setItem("nodebase-inputs-tab", v); } catch { /* ignore */ } }} testId="inputs-tabs" ariaLabel={tr("入力", "Inputs")} />
     {body}
