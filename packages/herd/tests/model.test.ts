@@ -10,8 +10,11 @@ const run = (p = defaultHerdParams(), secs = 5, viewer?: (t: number) => [number,
 describe("provenance (no guessing)", () => {
   it("every brain parameter has a provenance entry and none is shown as measured", () => {
     for (const p of brainNode.params) if (p.name !== "count" && p.name !== "seed" && p.name !== "anchored") expect(PARAM_INFO.some((i) => i.name === p.name), p.name).toBe(true);
-    expect(unsourcedParams().length).toBe(PARAM_INFO.length);
-    expect(provenanceLabel("zor")).toContain("出典なし"); expect(provenanceLabel("nope")).toContain("出典なし");
+    expect(unsourcedParams().length).toBe(PARAM_INFO.filter((p) => p.status === "unsourced").length);
+    expect(PARAM_INFO.some((p) => p.status === "unsourced")).toBe(true); // viewer-response numbers have no source
+    expect(provenanceLabel("sensRange")).toContain("出典なし"); expect(provenanceLabel("nope")).toContain("出典なし");
+    expect(provenanceLabel("zor")).toContain("未検証"); // one source is never called verified
+    for (const p of PARAM_INFO) if (p.range) { expect(p.default).toBeGreaterThanOrEqual(p.range[0]); expect(p.default).toBeLessThanOrEqual(p.range[1]); }
   });
   it("node defaults equal the registry defaults", () => { for (const p of brainNode.params) { const i = PARAM_INFO.find((x) => x.name === p.name); if (i) expect(p.default).toBe(i.default); } });
 });

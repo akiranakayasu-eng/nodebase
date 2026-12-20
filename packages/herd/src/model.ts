@@ -1,5 +1,5 @@
 // Herd brain: perception -> mood -> action, for N individuals in a 2D world [0,1]^2.
-// Zones (repulsion > orientation/attraction, blind cone) follow Couzin et al. 2002; every number is "unsourced" (see provenance.ts).
+// Zones (repulsion > orientation/attraction, blind cone) follow Couzin et al. 2002 (eqns 1-3). Table 1 of that paper gives only explored ranges; see provenance.ts for what each number is.
 // Anchored individuals (tentacles, garden eels) keep their position; only mood/drive change. Free individuals also steer.
 import { PARAM_INFO } from "./provenance";
 
@@ -72,7 +72,7 @@ export function stepHerd(h: Herd, p: HerdParams, dt: number, vxs: ArrayLike<numb
   }
   if (!p.anchored) for (let i = 0; i < n; i++) {
     h.vx[i] = nvx[i]; h.vy[i] = nvy[i];
-    h.x[i] += h.vx[i] * p.speed * dt; h.y[i] += h.vy[i] * p.speed * dt;
+    h.x[i] += h.vx[i] * p.speed * p.bodyLen * dt; h.y[i] += h.vy[i] * p.speed * p.bodyLen * dt; // speed in body lengths per second (Couzin 2002 units)
     // reflect at the walls of the unit world
     if (h.x[i] < 0 || h.x[i] > 1) { h.vx[i] = -h.vx[i]; h.x[i] = clamp01(h.x[i]); } if (h.y[i] < 0 || h.y[i] > 1) { h.vy[i] = -h.vy[i]; h.y[i] = clamp01(h.y[i]); }
   }
