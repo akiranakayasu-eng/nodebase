@@ -1,5 +1,8 @@
 # Changelog
 
+## ui 0.62.0 (2026-12-19) — Inputs: icon buttons for on/off, Play, Load and the camera
+- 日本語: Inputs パネルの「On/Off」「Play/Stop」「読み込み…」「カメラを始める/止める」を、アイコンボタン（IconButton）にした: マイク 🎤、曲 ▶（再生中は ⏸）、読み込み 📂、カメラ 📷。状態は押下の強調（aria-pressed）で分かり、ホバーで名前と現在の状態（再生中・停止中・カメラ動作中など）を出す。ボタンの大きさは固定で、操作で他の位置は動かない。testId は従来どおり（sense-audio-on / sense-audio-load / sense-camera-on / hand-toggle）。基準 INPUTICONS。
+- English: The Inputs panel's "On/Off", "Play/Stop", "Load…" and "Start/Stop camera" are now icon buttons (IconButton): microphone 🎤, song ▶ (⏸ while playing), load 📂, camera 📷. The state shows as the pressed look (aria-pressed) and the hover text gives the name and the current state (playing, stopped, camera running…). Fixed size; nothing else moves. Test ids unchanged (sense-audio-on / sense-audio-load / sense-camera-on / hand-toggle). Criterion INPUTICONS.
 ## ui 0.53.1 — hand camera: the detector read-out kept showing 0
 - 日本語: Bubble Display の依頼 21。`startHandCamera` が開始後に内部の目印を差し替えるため、検出の速度・手が見えた割合の更新が捨てられ、「検出 0 コマ/秒 · 手が見えた割合 0%」のまま表示されていた（検出自体は動いていた）。世代番号で見分けるよう直し、動作中は更新が届き、止めると 0 に戻ることを試験で確認。
 - English: Bubble Display request 21. `startHandCamera` swapped its internal marker after starting, so the read-out updates were dropped and the panel kept showing "Detector 0 fps · hand found 0%" (detection itself worked). Now told apart by a generation number; a test checks that updates arrive while running and return to 0 after Stop.
