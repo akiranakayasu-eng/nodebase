@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Plugin } from "../../core/src";
 import { ChoiceButton } from "./Controls";
 import { registerCameraAnalysis } from "./SensePanel";
+import { registerCameraOverlay, type CameraMapper } from "./cameraOverlay";
 import { createHandNode, HAND_BONES, handAssets, handCameraState, handCameraVersion, handSource, setHandMax, startHandCamera, stopHandCamera, subscribeHandCamera, type HandAssets, type HandStatus } from "./senseHand";
 import { tr } from "./i18n";
 
@@ -12,25 +13,17 @@ const MSG: Record<HandStatus, [string, string]> = {
   stopped: ["カメラは切れています。", "Camera off."], "no-camera": ["カメラがないか、許可されませんでした。", "No camera, or permission was refused."],
   unavailable: ["この版には MediaPipe がありません。", "MediaPipe is not available in this build."], "no-model": ["手のモデルファイルがありません（models/hand_landmarker.task）。", "Hand model file is missing (models/hand_landmarker.task)."],
 };
-/** The hands over the picture: bones and points in the picture's own (mirrored) view, drawn about 20 times a second. Hand 1 in the accent colour, the others in the text colour. */
-function HandOverlay() {
-  const cv = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const t = setInterval(() => {
-      const c = cv.current, g = c?.getContext("2d"); if (!c || !g) return; g.clearRect(0, 0, c.width, c.height);
-      const W = c.width, H = c.height, cs = getComputedStyle(c);
-      for (const h of handSource.hands()) {
-        const p = h.points; if (p.length < 42) continue;
-        const X = (i: number) => (1 - p[i * 2]) * W, Y = (i: number) => p[i * 2 + 1] * H, col = h.slot === 1 ? cs.color : cs.getPropertyValue("--nb-fg").trim() || cs.color;
-        g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 2;
-        for (const [a, b] of HAND_BONES) { g.beginPath(); g.moveTo(X(a), Y(a)); g.lineTo(X(b), Y(b)); g.stroke(); }
-        for (let i = 0; i < 21; i++) { g.beginPath(); g.arc(X(i), Y(i), i % 4 === 0 && i > 0 ? 4 : 2.5, 0, Math.PI * 2); g.fill(); }
-        g.font = `${cs.fontSize} sans-serif`; g.fillText(`${h.slot}${h.side === "left" ? " L" : h.side === "right" ? " R" : ""}`, X(0) + 6, Y(0) + 14);
-      }
-    }, 50);
-    return () => clearInterval(t);
-  }, []);
-  return <canvas ref={cv} width={320} height={240} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", color: "var(--nb-accent)" }} />;
+/** The hands over the picture, as an overlay layer ("Skeleton", its own On/Off and opacity): bones and points through the picture's mapping. Hand 1 in the accent colour, the others in the text colour. */
+function drawHands(g: CanvasRenderingContext2D, m: CameraMapper): void {
+  const cs = getComputedStyle(g.canvas);
+  for (const h of handSource.hands()) {
+    const p = h.points; if (p.length < 42) continue;
+    const P = (i: number) => m.pt(p[i * 2], p[i * 2 + 1]), col = h.slot === 1 ? cs.color : cs.getPropertyValue("--nb-fg").trim() || cs.color;
+    g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 2;
+    for (const [a, b] of HAND_BONES) { const A = P(a), B = P(b); g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.stroke(); }
+    for (let i = 0; i < 21; i++) { const q = P(i); g.beginPath(); g.arc(q[0], q[1], i % 4 === 0 && i > 0 ? 4 : 2.5, 0, Math.PI * 2); g.fill(); }
+    const w = P(0); g.font = `${cs.fontSize} sans-serif`; g.fillText(`${h.slot}${h.side === "left" ? " L" : h.side === "right" ? " R" : ""}`, w[0] + 6, w[1] + 14);
+  }
 }
 const f2 = (v: number) => v.toFixed(2).padStart(5, " ");
 /** One row for each hand the camera looks for (fixed count, so nothing moves): slot, side, and the numbers `sense.hand` gives now. */
@@ -57,8 +50,9 @@ function HandDetail() {
 /** The plugin: adds the node `sense.hand` and the row "Hand" of the Inputs Camera tab (On/Off, state, detector numbers, the skeleton over the shared picture). `assets` gives the MediaPipe file URLs (default: next to the page). */
 export function handPlugin(assets: () => HandAssets = () => handAssets(document.baseURI)): Plugin {
   return { id: "sense-hand", version: "0.2.0", name: "Hand input", description: "Webcam hand position, openness and pinch (MediaPipe) as the node sense.hand.",
-    register(host) { host.registerNodeType(createHandNode(handSource)); registerCameraAnalysis({ id: "hand", onTestId: "hand-toggle", ja: "手", en: "Hand", order: 20, on: handOn,
+    register(host) { host.registerNodeType(createHandNode(handSource)); registerCameraOverlay({ id: "skeleton", ja: "骨格", en: "Skeleton", order: 10, draw: drawHands });
+      registerCameraAnalysis({ id: "hand", onTestId: "hand-toggle", ja: "手", en: "Hand", order: 20, on: handOn,
       setOn: (on) => { if (on) void startHandCamera(null, assets()); else stopHandCamera(); },
-      status: () => { const [ja, en] = MSG[handCameraState().status]; return tr(ja, en); }, render: () => <HandDetail />, overlay: () => <HandOverlay />, active: () => handSource.count() > 0 });
+      status: () => { const [ja, en] = MSG[handCameraState().status]; return tr(ja, en); }, render: () => <HandDetail />, active: () => handSource.count() > 0 });
     } };
 }
