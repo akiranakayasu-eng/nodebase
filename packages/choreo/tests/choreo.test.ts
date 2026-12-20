@@ -64,3 +64,18 @@ describe("COCO-17 reader (public 3D keypoints, centimetres, y up, floor offset)"
     const b = fromCoco17(f).frames[0].bodies[0]; expect(bodyHeight(b)).toBeGreaterThan(0); expect(b.joints[BODY_JOINTS.indexOf("head")].conf).toBe(0);
   });
 });
+import { takeFromJsonl, addJsonlTake, choreoState, clearTakes, valueAt, setRoom, addSyntheticTake } from "../src";
+describe("take from a recording, and the store", () => {
+  const line = (z: number) => JSON.stringify({ present: true, t: 0, bodies: [{ id: 0, joints: Object.fromEntries(BODY_JOINTS.map((n) => [n, [0, 0, z, 3]])) }] });
+  const text = [line(1), line(2), "", line(3)].join("\n");
+  it("reads one frame per non-empty line", () => { const t = takeFromJsonl("a", text, { pos: [0, 2, 0], yaw: 0, pitch: 0 }, room); expect(t.t.length).toBe(3); expect(t.origin).toBe("recorded"); });
+  it("store: add, valueAt at a time, room change recomputes, clear", () => {
+    clearTakes(); addJsonlTake("a.jsonl", text); expect(choreoState().takes.length).toBe(1);
+    expect(choreoState().takes[0].traces["p0.wall"][0]).toBeNaN(); // no room yet
+    setRoom(room); expect(Number.isFinite(choreoState().takes[0].traces["p0.wall"][0])).toBe(true);
+    expect(valueAt(choreoState().takes[0], "p0.height", -1)).toBeNaN(); clearTakes(); expect(choreoState().takes.length).toBe(0);
+  });
+  it("bad input gives a message, not a crash; synthetic take is marked", () => {
+    clearTakes(); addJsonlTake("empty", ""); expect(choreoState().error).toBe("Empty recording"); addSyntheticTake(); expect(choreoState().takes[0].origin).toBe("synthetic");
+  });
+});
