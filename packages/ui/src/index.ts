@@ -56,3 +56,4 @@ export * from "./ResizableFrame";
 
 
 export { registerCommand, commandList, getCommand, commandItems, showContextMenu, runCommand, notifyCommands, osMenuModel, subscribeCommands, commandVersion, type Command, type OsMenuEntry } from "./commands";
+export * from "./cameraStream";

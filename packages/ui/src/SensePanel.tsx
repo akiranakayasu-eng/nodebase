@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BANDS, cameraVideo, listDevices, loadSong, pauseSong, playSong, seekSong, senseState, senseVersion, setAudioSource, setDevice, setSensitivity, stopSong, subscribeSense, switchInput } from "./senseInputs";
 import { reactPanel } from "./reactPanel";
-import { ActionButton, ChoiceButton, MonoValue, StatusButton, TextField } from "./Controls";
+import { ChoiceButton, IconButton, MonoValue, TextField } from "./Controls";
 import { tr } from "./i18n";
 import { ResizableFrame } from "./ResizableFrame";
 import { SubTabs, type SubTab } from "./SubTabs";
@@ -17,7 +17,7 @@ function SeekRow() {
   const s = useSense().audio, d = s.song.duration, on = s.source === "song" && !!s.song.name && !s.song.loading; const [drag, setDrag] = useState<number | null>(null); const pos = drag ?? s.song.position;
   const commit = () => { if (drag !== null) { seekSong(drag); setDrag(null); } };
   return <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
-    <ActionButton testId="sense-audio-stop" disabled={!on || (!s.song.playing && !s.song.paused && s.song.position === 0)} onClick={() => stopSong()} title={tr("止めて頭に戻す", "Stop and return to the start")}>{tr("停止", "Stop")}</ActionButton>
+    <IconButton testId="sense-audio-stop" icon="⏹" disabled={!on || (!s.song.playing && !s.song.paused && s.song.position === 0)} onClick={() => stopSong()} label={tr("止めて頭に戻す", "Stop and return to the start")} />
     <input type="range" min={0} max={Math.max(0.01, d)} step={0.01} value={Math.min(pos, Math.max(0.01, d))} disabled={!on} aria-label="position" data-testid="sense-audio-seek"
       onChange={(e) => setDrag(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} style={{ flex: 1, minWidth: 0, margin: 0 }} />
     <MonoValue chars={13} testId="sense-audio-time">{`${mmss(pos)} / ${mmss(d)}`}</MonoValue>
@@ -33,14 +33,14 @@ function AudioHead() {
   return <>
     <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
       <strong style={{ flex: "0 0 5.5rem" }}>{tr("音", "Audio")}</strong>
-      <StatusButton variant="toggle" on={running} disabled={!ready} testId="sense-audio-on" labels={song ? ["Play", "Pause"] : ["On", "Off"]} title={song ? tr("再生／一時停止（止めた位置から続く）", "Play / pause (continues from where it stopped)") : tr("入力を入れる（ブラウザが許可を聞きます）", "Switch the input on (the browser asks for permission)")}
-        onClick={() => { if (song) { if (s.song.playing) pauseSong(); else playSong(); } else void switchInput("audio", !s.on); }}>{running ? (song ? "Pause" : "On") : (song ? "Play" : "Off")}</StatusButton>
+      <IconButton pressed={running} disabled={!ready} testId="sense-audio-on" icon={song ? (running ? "⏸" : "▶") : "🎤"} label={song ? (running ? tr("曲を一時停止（再生中）", "Pause the song (playing)") : tr("曲を再生（一時停止中。止めた位置から続く）", "Play the song (paused; continues from where it stopped)")) : (running ? tr("マイクを切る（入力中）", "Switch the microphone off (listening)") : tr("マイクを入れる（切れています。ブラウザが許可を聞きます）", "Switch the microphone on (off; the browser asks for permission)"))}
+        onClick={() => { if (song) { if (s.song.playing) pauseSong(); else playSong(); } else void switchInput("audio", !s.on); }} />
       <div style={{ minWidth: 0, flex: 1, overflow: "hidden" }}><ChoiceButton value={s.source} options={[{ value: "mic" as const, label: tr("マイク", "Microphone") }, { value: "song" as const, label: tr("曲ファイル", "Song file") }]} onChange={(v) => setAudioSource(v)} testId="sense-audio-source" /></div>
     </div>
     <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
       {song ? <>
         <input ref={file} type="file" accept="audio/*" data-testid="sense-audio-file" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void f.arrayBuffer().then((b) => loadSong(f.name, b)); }} />
-        <ActionButton testId="sense-audio-load" disabled={s.song.loading} onClick={() => file.current?.click()} title={tr("音楽ファイルを選ぶ", "Choose an audio file")}>{tr("読み込み…", "Load…")}</ActionButton>
+        <IconButton testId="sense-audio-load" icon="📂" disabled={s.song.loading} onClick={() => file.current?.click()} label={tr("音楽ファイルを読み込む（ファイルはこの端末から出ません）", "Load an audio file (it stays on this device)")} />
         <span data-testid="sense-audio-song" style={{ minWidth: 0, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--nb-muted)" }}>{info}</span></>
         : <div style={{ minWidth: 0, flex: 1, overflow: "hidden" }}><ChoiceButton value={s.deviceId} options={opts} onChange={(v) => setDevice("audio", v)} testId="sense-audio-device" /></div>}
     </div>
@@ -55,7 +55,7 @@ function Section({ kind, title, children }: { kind: "audio" | "camera"; title: s
   return <section data-testid={`sense-${kind}`} style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-1)" }}>
     {kind === "audio" ? <AudioHead /> : <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
       <strong style={{ flex: "0 0 5.5rem" }}>{title}</strong>
-      <StatusButton variant="toggle" on={s.on} testId={`sense-${kind}-on`} labels={["On", "Off"]} title={tr("入力を入れる（ブラウザが許可を聞きます）", "Switch the input on (the browser asks for permission)")} onClick={() => void switchInput(kind, !s.on)}>{s.on ? "On" : "Off"}</StatusButton>
+      <IconButton pressed={s.on} testId={`sense-${kind}-on`} icon="📷" label={s.on ? tr("カメラを止める（動作中）", "Stop the camera (running)") : tr("カメラを始める（停止中。ブラウザが許可を聞きます）", "Start the camera (stopped; the browser asks for permission)")} onClick={() => void switchInput(kind, !s.on)} />
       <div style={{ minWidth: 0, flex: 1, overflow: "hidden" }}><ChoiceButton value={s.deviceId} options={opts} onChange={(v) => setDevice(kind, v)} testId={`sense-${kind}-device`} /></div>
     </div>}
     {children}
