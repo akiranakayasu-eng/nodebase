@@ -31,6 +31,8 @@ export interface View3DOptions {
   distanceMin?: number; distanceMax?: number;
   /** Set cursor "grab" (default true). */
   cursor?: boolean;
+  /** The view's full screen control (`attachFullscreen` on its container). Shift + double-click toggles it (a plain double-click stays Home). */
+  fullscreen?: { toggle(): void };
 }
 export interface View3DControl {
   /** The user's camera, or null while the app's own camera applies. */
@@ -65,7 +67,7 @@ export function attachView3D(el: ViewElement, o: View3DOptions): View3DControl {
   const up = (e: PointerLike) => { pts.delete(e.pointerId); pinch = 0; try { el.releasePointerCapture?.(e.pointerId); } catch { /* released */ } };
   add("pointerup", up); add("pointercancel", up);
   add("wheel", (e) => { e.preventDefault?.(); const u = has(); if (u) user = zoomBy(u, e.deltaY ?? 0, dmin, dmax); }, { passive: false });
-  add("dblclick", () => { user = null; o.onHome?.(); });
+  add("dblclick", (e) => { if (e.shiftKey && o.fullscreen) { o.fullscreen.toggle(); return; } user = null; o.onHome?.(); });
   add("contextmenu", (e) => e.preventDefault?.());
   if (el.style) { el.style.touchAction = "none"; if (o.cursor !== false) el.style.cursor = "grab"; }
   return { user: () => user, reset: () => { user = null; }, consumeMoved: () => { const m = moved; moved = false; return m; }, dispose: () => { for (const [t, f] of on) el.removeEventListener?.(t, f); } };
