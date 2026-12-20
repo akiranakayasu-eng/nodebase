@@ -14,7 +14,7 @@ export function placeBeside(r: { left: number; right: number; top: number }, w: 
 function Menu({ items, left, top, title, subKey, onClose, onSub, level }: { items: ContextItem[]; left: number; top: number; title?: string; subKey: string; onClose(): void; onSub(id: string, rect: DOMRect | null, level: number): void; level: number }) {
   const H = Math.min(window.innerHeight - 8, items.length * ROW + 12 + (title ? 28 : 0));
   return (
-    <div role="menu" data-testid={level ? `context-submenu-${level}` : "context-menu"} data-ctx-level={level} style={{ position: "fixed", left, top, width: W, maxHeight: H, overflowY: "auto", zIndex: 50 + level, padding: 4, background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 8, boxShadow: "var(--nb-shadow)", fontSize: "var(--nb-font-body)" }}
+    <div role="menu" data-testid={level ? `context-submenu-${level}` : "context-menu"} data-ctx-level={level} style={{ position: "fixed", left, top, width: W, boxSizing: "border-box", maxHeight: H, overflowY: "auto", zIndex: 50 + level, padding: 4, background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 8, boxShadow: "var(--nb-shadow)", fontSize: "var(--nb-font-body)" }}
       onContextMenu={(e) => e.preventDefault()}>
       {title && <div data-testid="ctx-title" style={{ padding: "var(--nb-space-1) var(--nb-space-3) var(--nb-space-2)", color: "var(--nb-muted)", fontSize: "var(--nb-font-1)", borderBottom: "var(--nb-border-w) solid var(--nb-line)", marginBottom: "var(--nb-space-1)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div>}
       {items.map((it) => (

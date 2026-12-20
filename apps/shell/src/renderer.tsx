@@ -186,7 +186,7 @@ if (location.hash.startsWith("#hdr-keep=")) {
   if (location.search.includes("steps")) registerValueSteps("pan", [{ value: 0, ja: "左", en: "Left" }, { value: 5, ja: "中央", en: "Centre" }, { value: 10, ja: "右", en: "Right" }]);
   const player = new Player({ schemaVersion: 1, compositions: [comp], queue: { enabled: false, loop: false } });
   (window as unknown as { __tle: unknown }).__tle = { player, edits: [] as unknown[] };
-  const def = timelinePanel({ player, timeFormatToggle: !location.search.includes("noframes"), scenes: () => [{ id: "intro", name: "Intro" }, { id: "verse", name: "Verse" }, { id: "end", name: "End" }], onEdit: (_c, e) => { ((window as unknown as { __tle: { edits: unknown[] } }).__tle).edits.push(e); } });
+  const def = timelinePanel({ player, timeFormatToggle: !location.search.includes("noframes"), contextItems: location.search.includes("ctx") ? (tg) => [{ id: "appItem", label: `App item (${tg.kind})`, run: () => { (window as unknown as { __ctxRan: string }).__ctxRan = tg.kind; } }] : undefined, scenes: () => [{ id: "intro", name: "Intro" }, { id: "verse", name: "Verse" }, { id: "end", name: "End" }], onEdit: (_c, e) => { ((window as unknown as { __tle: { edits: unknown[] } }).__tle).edits.push(e); } });
   const box = document.createElement("div"); box.style.cssText = "width:1000px;height:420px;position:relative"; const host = document.createElement("div"); host.className = "nb-app"; Object.assign(host.style, tstyle, { colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)" }); host.appendChild(box); document.getElementById("root")!.appendChild(host);
   def.mount(box as never, { on: () => () => {} } as never);
 } else if (location.hash.startsWith("#timeline-demo")) {
