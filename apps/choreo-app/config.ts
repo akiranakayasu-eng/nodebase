@@ -8,6 +8,7 @@ import { sensePlugin, bodyPlugin, bodyFeaturesPlugin, linkPlugin, bodyPanel } fr
 import { makeLayout, loadUiCore, VersionLabel, createOneUndo } from "../../packages/app-kit/src";
 import { choreoPanel } from "../../packages/choreo/src";
 import { APP_ID, standard, registerModes } from "./modes";
+import { bindSettings } from "./settings";
 
 registerModes();
 const choreoPlugin: Plugin = { id: "app.choreo", version: "0.1.0", name: "Choreo Scope", description: "Space-relation traces of takes (wall, floor area, partner, height, reach).", requires: ["sense-body"], register(host) { host.registerPanel(choreoPanel()); host.registerPanel(bodyPanel()); } };
@@ -24,6 +25,7 @@ export function extend(graph: Graph): void {
 
 export async function makeHost(graph: Graph) {
   const core = await loadUiCore();
+  bindSettings(graph);
   const one = createOneUndo(core);
   return {
     layout: makeLayout(graph, core, { appId: APP_ID, standard }),

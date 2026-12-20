@@ -79,3 +79,14 @@ describe("take from a recording, and the store", () => {
     clearTakes(); addJsonlTake("empty", ""); expect(choreoState().error).toBe("Empty recording"); addSyntheticTake(); expect(choreoState().takes[0].origin).toBe("synthetic"); addSyntheticTake(); expect(choreoState().takes.map((t) => t.name)).toEqual(["synthetic walk 1", "synthetic walk 2"]);
   });
 });
+import { migrateSettings, currentSettings, applySettings, setCamera } from "../src";
+describe("saved settings (app.choreo-scope)", () => {
+  it("broken or empty input gives defaults: room unknown, camera at the origin", () => {
+    for (const bad of [undefined, null, 5, "x", [], {}, { room: { x: [3, 1], z: [0, 1] } }, { room: { x: [0, 6] } }]) { const s = migrateSettings(bad); expect(s.room).toBeNull(); expect(s.cam).toEqual({ pos: [0, 0, 0], yaw: 0, pitch: 0 }); }
+  });
+  it("round trip: settings -> JSON -> apply -> same settings; room height and camera kept", () => {
+    const want = { version: 1, room: { x: [0, 6.4] as [number, number], z: [0, 10] as [number, number], height: 3.6 }, cam: { pos: [3.2, 3.4, 0] as [number, number, number], yaw: 0.5, pitch: 0.7 } };
+    applySettings(JSON.parse(JSON.stringify(want))); expect(currentSettings()).toEqual(want);
+    setCamera({ ...want.cam, yaw: 0 }); expect(currentSettings().cam.yaw).toBe(0);
+  });
+});
