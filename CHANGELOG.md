@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.72.1 (2026-12-20) — Library filter field keeps its height when the list is long
+- 日本語: Library の絞り込み欄が、種類が増えて一覧が長くなると縦に縮んでいた（幅 900px で 22.4px。基準 SIZE2 が CI で赤）。縮まないようにした。
+- English: the Library filter field shrank vertically when the list got long (22.4 px at 900 px width; criterion SIZE2 red in CI). It no longer shrinks.
+
 ## ui 0.72.0 (2026-12-20) — music look-ahead for song files (`songLookahead`, `songTimeline`, node `sense.audio.ahead`)
 - 日本語: Bubble Display の依頼（泡は出てから見えるまで遅れるので、音を再生する前に先読みしたい）。曲ファイルは再生前に全体を解析済みなので、再生位置より先の値を取れる。`songLookahead(dt)` は再生位置 + dt 秒の時点の特徴量（beat・downbeat・section・buildup・drop・rest・包絡 ほか）を返す。シークや一時停止に追従し、再生中でないときとマイクのときは `null`。`songTimeline()` は解析済みの時系列全体（`MusicAnalysis`、読み取り専用）、`lookaheadAvailable()` と `senseState().audio.lookahead` で先読みの可否（曲が音源で解析済み = true、マイク = false）。ノード `sense.audio.ahead`（パラメータ `ahead` 秒、既定 0.3、出力は `available` と各特徴量）。マイクのときは `available` = 0 で、遅れを許すモード（通常の `sense.audio.*`）に切り替える。追加のみ。基準 SONG に追加。
 - English: Bubble Display request (bubbles take time to appear, so react ahead of the sound). A song is fully analysed before playing, so values ahead of the playing position are available. `songLookahead(dt)` returns the features at position + dt seconds (beat, downbeat, section, buildup, drop, rest, envelopes ...); it follows seeking and pausing and is `null` when the song is not playing or the source is the microphone. `songTimeline()` returns the whole analysed series (`MusicAnalysis`, read-only); `lookaheadAvailable()` and `senseState().audio.lookahead` tell whether look-ahead is possible (song source with analysis = true, microphone = false). Node `sense.audio.ahead` (parameter `ahead` in seconds, default 0.3; outputs `available` and the features): with the microphone `available` is 0, so the app switches to a delay-tolerant mode (the normal `sense.audio.*`). Additive. Criterion SONG extended.
