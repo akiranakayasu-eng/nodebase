@@ -3,6 +3,10 @@
 ## physics 0.2.0 (2026-12-20) — tendon (string) world: one-way strings over pulleys, winch lengths, rigid bones
 - 日本語: `@nodebase/physics` に `createTendonWorld`（糸の世界）を追加。質点・骨（距離を保つ棒）・糸（固定の滑車点を回って点を引くだけの一方向の距離拘束。押さない、たるむ）で構成し、`step(dt, lengths)` で糸長を毎ステップ指定（ウインチの巻き取り）、`get(id)` / `positions()` / `tension(id)` / `reset()`。XPBD、決定的、エンジン非依存（Rapier / Jolt のアダプターは不要）。Rapier の rope ジョイントは一方向の最大距離として使えるが、JS の `RopeImpulseJoint` に長さの変更口が無く（毎ステップ作り直しが要る）、滑車・巻き取りを素直に書けないため、スロットの標準は自前の XPBD にした。
 - English: `@nodebase/physics` gets `createTendonWorld`: mass points, bones (rods keeping their distance) and strings (one-sided distance constraints around a fixed pulley point: they pull, never push, and go slack). `step(dt, lengths)` takes the free length of each string every step (winch reel-in/out); `get(id)` / `positions()` / `tension(id)` / `reset()`. XPBD, deterministic, engine-independent (no Rapier / Jolt adapter needed). Rapier's rope joint works as a one-sided max distance, but the JS `RopeImpulseJoint` has no way to change its length (it would have to be recreated every step), so the slot's standard is the built-in XPBD.
+## ui 0.53.1 — hand camera: the detector read-out kept showing 0
+- 日本語: Bubble Display の依頼 21。`startHandCamera` が開始後に内部の目印を差し替えるため、検出の速度・手が見えた割合の更新が捨てられ、「検出 0 コマ/秒 · 手が見えた割合 0%」のまま表示されていた（検出自体は動いていた）。世代番号で見分けるよう直し、動作中は更新が届き、止めると 0 に戻ることを試験で確認。
+- English: Bubble Display request 21. `startHandCamera` swapped its internal marker after starting, so the read-out updates were dropped and the panel kept showing "Detector 0 fps · hand found 0%" (detection itself worked). Now told apart by a generation number; a test checks that updates arrive while running and return to 0 after Stop.
+
 ## app-kit 0.x — vendored ui-core 0.25.0
 - 日本語: ui-core 0.25.0 を丸ごと入れ替え（選択欄の文字を左・▾ を右端に。CSS のみ）。
 - English: vendored ui-core 0.25.0 as a whole (choice control: label at the start, ▾ at the end; CSS only).
