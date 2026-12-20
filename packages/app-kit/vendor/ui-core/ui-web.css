@@ -544,7 +544,7 @@
 .uw-ctl-toggle.uw-ctl-on, .uw-ctl-toggle.uw-ctl-on:hover:not(:disabled) { background: var(--uw-accent); border-color: var(--uw-accent); color: var(--uw-on-accent); }
 .uw-ctl-dot { inline-size: 0.5rem; block-size: 0.5rem; border-radius: 50%; box-sizing: border-box; border: 1px solid currentColor; background: transparent; flex: 0 0 auto; }
 .uw-ctl-on .uw-ctl-dot { background: currentColor; }
-.uw-ctl-choice { padding-inline-end: 0; }
+.uw-ctl-choice { padding-inline-end: 0; justify-content: space-between; text-align: start; } /* wider than its text: label at the start, ▾ at the end (never centred) */
 .uw-icon { flex: 0 0 auto; display: block; inline-size: var(--uw-icon); block-size: var(--uw-icon); }
 .uw-ctl-label { display: inline-flex; flex-direction: column; align-items: flex-start; }
 .uw-ctl-label::after { content: attr(data-widest); height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; }

@@ -3,6 +3,14 @@
 ## ui 0.61.0 (2026-12-19) — closed choice button: label on the left, ▾ at the right edge when it is wider than its text
 - 日本語: 閉じた選択欄（ChoiceButton）が横に広がったとき、文字が中央寄りになって左が大きく空いていた。文字は左端から、▾ は右端に置く（幅が文字ぎりぎりのときは今までどおり）。基準 CHOICELEFT。ui-core 側の同じ部品（.uw-ctl-choice）も別 PR で直す。
 - English: When a closed choice button (ChoiceButton) was wider than its text, the label drifted toward the middle and left a big gap on the left. The label now starts at the left and ▾ sits at the right edge (unchanged when the button is as wide as its text). Criterion CHOICELEFT. The same part in ui-core (.uw-ctl-choice) is fixed in its own PR.
+## ui 0.53.1 — hand camera: the detector read-out kept showing 0
+- 日本語: Bubble Display の依頼 21。`startHandCamera` が開始後に内部の目印を差し替えるため、検出の速度・手が見えた割合の更新が捨てられ、「検出 0 コマ/秒 · 手が見えた割合 0%」のまま表示されていた（検出自体は動いていた）。世代番号で見分けるよう直し、動作中は更新が届き、止めると 0 に戻ることを試験で確認。
+- English: Bubble Display request 21. `startHandCamera` swapped its internal marker after starting, so the read-out updates were dropped and the panel kept showing "Detector 0 fps · hand found 0%" (detection itself worked). Now told apart by a generation number; a test checks that updates arrive while running and return to 0 after Stop.
+
+## app-kit 0.x — vendored ui-core 0.25.0
+- 日本語: ui-core 0.25.0 を丸ごと入れ替え（選択欄の文字を左・▾ を右端に。CSS のみ）。
+- English: vendored ui-core 0.25.0 as a whole (choice control: label at the start, ▾ at the end; CSS only).
+
 ## ui 0.60.0 (2026-12-19) — song file: pause, seek bar, time display
 - 日本語: Bubble Display の依頼（Akira さん「音楽ファイルは再生位置を変更できるように」）。Inputs の「音」を曲ファイルにすると、再生ボタンが Play/Pause（止めた位置から続く）になり、下の行に 停止・シークバー（クリック・ドラッグ・矢印キーで移動）・「今 / 全体」の時間が出る。移動すると拍・bpm・オンセットなどは解析から同じ時刻の値に即追従する（再生中も一時停止中も）。行は常に確保され（マイクのときは無効）、操作で他の位置は動かない。API: `pauseSong()`、`seekSong(t)`、`playSong()` は一時停止・移動した位置から再生。`senseState().audio.song.paused` と、ノード `sense.audio.song` の `paused` 出力を追加（追加のみ）。基準 SONG を拡張。
 - English: Bubble Display's request (Akira: "let the song's playback position be changed"). With the Audio source set to Song file, the play button is Play/Pause (continues from where it stopped) and a new row shows Stop, a seek bar (click, drag or arrow keys) and "now / total" time. After a move the beat, bpm, onset etc. follow at once from the analysis at that time, while playing or paused. The row is always reserved (disabled for the microphone) and nothing else moves. API: `pauseSong()`, `seekSong(t)`; `playSong()` resumes from the paused / sought position. Adds `senseState().audio.song.paused` and a `paused` output on `sense.audio.song` (additive). Criterion SONG extended.
