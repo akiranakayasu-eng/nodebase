@@ -1,4 +1,5 @@
 import type { NodeTypeDef, Plugin, PluginHost } from "../../core/src";
+import { herdViewPanel } from "./view";
 import { createHerd, defaultHerdParams, stepHerd, type Herd, type HerdParams } from "./model";
 const bun = (name: string, def?: unknown) => ({ name, type: "bundle" as const, default: def });
 const asBundle = (v: unknown): Float32Array => (v instanceof Float32Array ? v : Float32Array.of((v as number) ?? 0));
@@ -24,5 +25,5 @@ export const brainNode: NodeTypeDef = {
 };
 export const herdPlugin: Plugin = {
   id: "herd", version: "0.1.0", name: "Herd brain", description: "Perception-mood-action brain for herds (anchored or free individuals).", requires: ["std"],
-  register(host: PluginHost) { host.registerNodeType({ ...brainNode, category: "Herd/Brain" }); },
+  register(host: PluginHost) { host.registerNodeType({ ...brainNode, category: "Herd/Brain" }); host.registerPanel(herdViewPanel); },
 };
