@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { analyzeMusic, musicFrameAt, LiveMusic, splitBands, NO_MUSIC } from "../src/music";
+import { Dynamics, analyzeMusic, musicFrameAt, LiveMusic, splitBands, NO_MUSIC } from "../src/music";
 
 const SR = 22050;
 /** kick-like clicks (60 Hz burst) every beat + a quiet hat; louder second half */
@@ -26,4 +26,24 @@ describe("LiveMusic", () => {
     const s = new LiveMusic(); let n = 0; for (let f = 0; f < 300; f++) if (s.push(spec(0.4, 20), SR, 0.3, f / 60).onset && f > 30) n++; expect(n).toBe(0);
   });
   it("intensity follows the loudness and splitBands covers 8 bands", () => { const l = new LiveMusic(); let r = NO_MUSIC; for (let f = 0; f < 600; f++) r = l.push(spec(0.3, 10), SR, f < 300 ? 0.2 : 0.8, f / 60); expect(r.intensity).toBeGreaterThan(0.7); expect(splitBands([0, 0, 1, 1, 1, 0, 0, 0]).mid).toBe(1); });
+});
+
+describe("accents, bar, envelopes, sections", () => {
+  // accent on every 4th beat (loud), others soft; a quiet intro, a loud peak, a silent gap
+  const bpm = 120, n = SR * 40, x = new Float32Array(n), per = SR * 0.5;
+  for (let b = 0; b * per < n; b++) { const s0 = Math.round(b * per), t = b * 0.5; if (t > 22 && t < 25) continue; const amp = t < 10 ? 0.12 : t < 20 ? 0.3 : 0.7, acc = b % 4 === 0 ? 1.6 : 1; for (let i = 0; i < 2000 && s0 + i < n; i++) x[s0 + i] += Math.min(0.95, amp * acc) * Math.sin((2 * Math.PI * 60 * i) / SR) * Math.exp(-i / 500); }
+  const a = analyzeMusic(x, SR), at = (t: number) => musicFrameAt(a, t);
+  it("finds the head of the bar and a stronger accent there", () => { let hd = 0, other = 0, nh = 0, no = 0; for (let t = 12; t < 20; t += 0.5) { const f = at(t + 0.02); if (f.beatInBar === 0) { hd += f.beatStrength; nh++; } else { other += f.beatStrength; no++; } } expect(nh).toBeGreaterThan(2); expect(hd / nh).toBeGreaterThan(other / no); const dbs = []; for (let t = 5; t < 35; t += 0.01) if (at(t).downbeat) dbs.push(t); expect(dbs.length).toBeGreaterThan(5); });
+  it("barPhase runs 0..1 over four beats", () => { const v = []; for (let t = 12; t < 14; t += 0.1) v.push(at(t).barPhase); expect(Math.max(...v)).toBeGreaterThan(0.6); expect(Math.min(...v)).toBeLessThan(0.4); });
+  it("envelopes follow quickly and the smooth level slowly; the silent gap is found", () => { expect(at(15.02).bassEnv).toBeGreaterThan(0.2); const g = at(24); expect(g.silent).toBe(1); expect(g.rest).toBe(1); expect(at(15.3).silent).toBe(0); expect(Math.abs(at(30.0).smooth - at(30.4).smooth)).toBeLessThan(0.15); });
+  it("quiet intro, peak later; a drop is flagged when the peak starts", () => { expect(at(4).section).toBeLessThan(2); expect(Math.max(...Array.from({ length: 40 }, (_, i) => at(28 + i * 0.2).section))).toBe(2); let drops = 0; for (let t = 0; t < 40; t += 0.02) drops += at(t).drop > 0 ? 1 : 0; expect(drops).toBeGreaterThan(0); });
+  it("Dynamics: peak needs the intensity to pass 0.7 and a build-up shows while rising", () => { const d = new Dynamics(); let o = d.step(0.05, { level: 0.1, bass: 0, mid: 0, high: 0, intensity: 0.1, onset: false }); for (let i = 0; i < 100; i++) o = d.step(0.05, { level: 0.1, bass: 0, mid: 0, high: 0, intensity: 0.1, onset: false }); expect(o.section).toBe(0); let bu = 0; for (let i = 0; i < 20; i++) { o = d.step(0.05, { level: 0.5, bass: 0, mid: 0, high: 0, intensity: 0.1 + i * 0.025, onset: i % 4 === 0 }); bu = Math.max(bu, o.buildup); } expect(bu).toBeGreaterThan(0.05); });
+});
+describe("LiveMusic dynamics", () => {
+  it("flags silence after quiet, keeps values in range, and has bar position after 4+ beats", () => {
+    const l = new LiveMusic(), m = new Float32Array(512); let r = NO_MUSIC; const SRl = 22050;
+    for (let f = 0; f < 600; f++) { const t = f / 60, hit = f % 30 === 0; m.fill(0); m[3] = hit ? 1 : 0.1; r = l.push(m, SRl, hit ? 0.8 : 0.2, t); for (const v of [r.beatStrength, r.barPhase, r.bassEnv, r.midEnv, r.highEnv, r.smooth, r.buildup]) expect(v >= 0 && v <= 1).toBe(true); expect(r.beatInBar >= 0 && r.beatInBar <= 3).toBe(true); }
+    for (let f = 600; f < 700; f++) r = l.push(new Float32Array(512), SRl, 0, f / 60);
+    expect(r.silent).toBe(1); expect(r.rest).toBe(1);
+  });
 });
