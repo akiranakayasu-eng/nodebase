@@ -7,7 +7,7 @@ export type Response = 0 | 1 | 2; // 0 ignore, 1 retreat (threat), 2 approach
 export interface HerdParams { count: number; seed: number; anchored: boolean; zor: number; zoo: number; zoa: number; blindDeg: number; speed: number; turnDegS: number; sensRange: number; sensSpread: number; attackS: number; releaseS: number; contagion: number; friendly: number; ignore: number; bodyLen: number }
 export const defaultHerdParams = (): HerdParams => ({ count: 100, seed: 1, anchored: false, bodyLen: 0.02, ...Object.fromEntries(PARAM_INFO.map((p) => [p.name, p.default])) } as unknown as HerdParams);
 
-export interface Herd { n: number; x: Float32Array; y: Float32Array; vx: Float32Array; vy: Float32Array; mood: Float32Array; sens: Float32Array; resp: Uint8Array; drive: Float32Array; away: Float32Array; hx: Float32Array; hy: Float32Array }
+export interface Herd { n: number; x: Float32Array; y: Float32Array; vx: Float32Array; vy: Float32Array; mood: Float32Array; sens: Float32Array; resp: Uint8Array; drive: Float32Array; away: Float32Array; hx: Float32Array; hy: Float32Array }  // hx,hy: unit vector from the individual to its nearest perceived viewer
 
 export function rng(seed: number): () => number { let s = (seed * 2654435761) >>> 0 || 1; return () => { s += 0x6d2b79f5; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
