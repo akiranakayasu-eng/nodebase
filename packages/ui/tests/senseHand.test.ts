@@ -37,3 +37,14 @@ describe("shared hand camera: status and device choice", () => {
     stopHandCamera(); expect(handStatus()).toBe("stopped"); setHandDevice(""); off();
   });
 });
+
+describe("shared hand camera: detector read-out keeps coming after start", () => {
+  it("stats reach the shared state while running, and stop after Stop", async () => {
+    let tick = 0, q: (() => void) | null = null; const mod: VisionModule = { FilesetResolver: { forVisionTasks: async () => ({}) }, HandLandmarker: { createFromOptions: async () => ({ detectForVideo: () => ({ landmarks: [handLm()] }) }) } };
+    const deps = { getStream: async () => stream(), loadModule: async () => mod, schedule: (cb: () => void) => { q = cb; return () => { q = null; }; }, now: () => (tick += 400) };
+    await startHandCamera(video(), { moduleUrl: "m", wasmBase: "w", modelUrl: "x" }, deps);
+    for (let i = 0; i < 8; i++) q?.();
+    expect(handCameraState().stats.fps).toBeGreaterThan(0); expect(handCameraState().stats.seen).toBe(1);
+    stopHandCamera(); expect(handCameraState().stats.fps).toBe(0);
+  });
+});

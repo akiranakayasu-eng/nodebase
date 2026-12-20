@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.53.1 — hand camera: the detector read-out kept showing 0
+- 日本語: Bubble Display の依頼 21。`startHandCamera` が開始後に内部の目印を差し替えるため、検出の速度・手が見えた割合の更新が捨てられ、「検出 0 コマ/秒 · 手が見えた割合 0%」のまま表示されていた（検出自体は動いていた）。世代番号で見分けるよう直し、動作中は更新が届き、止めると 0 に戻ることを試験で確認。
+- English: Bubble Display request 21. `startHandCamera` swapped its internal marker after starting, so the read-out updates were dropped and the panel kept showing "Detector 0 fps · hand found 0%" (detection itself worked). Now told apart by a generation number; a test checks that updates arrive while running and return to 0 after Stop.
+
 ## app-kit 0.x — vendored ui-core 0.25.0
 - 日本語: ui-core 0.25.0 を丸ごと入れ替え（選択欄の文字を左・▾ を右端に。CSS のみ）。
 - English: vendored ui-core 0.25.0 as a whole (choice control: label at the start, ▾ at the end; CSS only).
