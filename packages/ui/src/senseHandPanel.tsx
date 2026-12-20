@@ -5,7 +5,7 @@ import type { Plugin } from "../../core/src";
 import { ActionButton, ChoiceButton } from "./Controls";
 import { registerInputSection } from "./SensePanel";
 import { listDevices } from "./senseInputs";
-import { createHandNode, handAssets, handCameraState, handCameraVersion, handCameraVideo, handSource, setHandDevice, startHandCamera, stopHandCamera, subscribeHandCamera, type HandAssets, type HandStatus } from "./senseHand";
+import { createHandNode, handAssets, handCameraState, handCameraVersion, handCameraVideo, handSource, setHandDevice, setHandVideo, startHandCamera, stopHandCamera, subscribeHandCamera, type HandAssets, type HandStatus } from "./senseHand";
 import { tr } from "./i18n";
 import { ResizableFrame } from "./ResizableFrame";
 
@@ -19,7 +19,7 @@ function HandCamera({ assets }: { assets: () => HandAssets }) {
   const s = handCameraState(), video = useRef<HTMLVideoElement>(null), [devs, setDevs] = useState<{ id: string; label: string }[]>([]);
   useEffect(() => { let dead = false; const load = () => void listDevices("camera").then((d) => { if (!dead) setDevs(d); }); load(); navigator.mediaDevices?.addEventListener?.("devicechange", load); return () => { dead = true; navigator.mediaDevices?.removeEventListener?.("devicechange", load); }; }, [s.status]);
   // The camera keeps running when this section is hidden (its state is `handStatus()`); showing it again attaches the same picture.
-  useEffect(() => { const v = handCameraVideo(); if (v && video.current && v.srcObject && video.current.srcObject !== v.srcObject) { video.current.srcObject = v.srcObject as MediaStream; void video.current.play?.(); } }, []);
+  useEffect(() => { const v = handCameraVideo(); if (v && video.current && v !== (video.current as unknown)) { if (v.srcObject && video.current.srcObject !== v.srcObject) video.current.srcObject = v.srcObject as MediaStream; void video.current.play?.(); setHandVideo(video.current as never); } }, []);
   const on = s.status === "starting" || s.status === "running";
   const opts = [{ value: "", label: tr("既定の機器", "Default device") }, ...devs.map((d) => ({ value: d.id, label: d.label }))];
   const [ja, en] = MSG[s.status];

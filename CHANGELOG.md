@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.64.0 (2026-12-20) — hand camera: "0 frames/s" no longer silent; the detector follows the on-screen video
+- 日本語: 手の検出が「検出 0 コマ/秒」のままになる件への対策。(1) 映像が来ていない間も 1 秒ごとに数値を更新し、3 秒続いたら理由（readyState・paused・映像サイズ）をログに出して play() をやり直す。(2) Inputs の節を開き直して映像の要素が作り直されたとき、検出は外れた古い要素でなく画面に出ている要素を読む（`setHandVideo`）。単体試験 1 件追加。実機で 0 のままなら、ログ（Debug）に理由が出る。
+- English: Fix for the hand detector sticking at "0 frames/s". (1) While no video frames arrive the read-out still updates every second; after 3 s the reason (readyState, paused, video size) is logged and play() is tried again. (2) When the Inputs section is shown again and its video element was recreated, the detector reads the element on screen, not the detached old one (`setHandVideo`). One unit test added. If a real machine still shows 0, the log (Debug) now says why.
+
 ## ui 0.53.1 — hand camera: the detector read-out kept showing 0
 - 日本語: Bubble Display の依頼 21。`startHandCamera` が開始後に内部の目印を差し替えるため、検出の速度・手が見えた割合の更新が捨てられ、「検出 0 コマ/秒 · 手が見えた割合 0%」のまま表示されていた（検出自体は動いていた）。世代番号で見分けるよう直し、動作中は更新が届き、止めると 0 に戻ることを試験で確認。
 - English: Bubble Display request 21. `startHandCamera` swapped its internal marker after starting, so the read-out updates were dropped and the panel kept showing "Detector 0 fps · hand found 0%" (detection itself worked). Now told apart by a generation number; a test checks that updates arrive while running and return to 0 after Stop.

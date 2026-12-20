@@ -48,3 +48,19 @@ describe("shared hand camera: detector read-out keeps coming after start", () =>
     stopHandCamera(); expect(handCameraState().stats.fps).toBe(0);
   });
 });
+
+import { setHandVideo } from "../src/senseHand";
+describe("shared hand camera: no video frames, and the video element is replaced", () => {
+  it("a video that never delivers frames still reports 0 fps every second (and asks play() again); a replaced video is the one read", async () => {
+    let tick = 0, q: (() => void) | null = null, plays = 0; const calls: unknown[] = [];
+    const mod: VisionModule = { FilesetResolver: { forVisionTasks: async () => ({}) }, HandLandmarker: { createFromOptions: async () => ({ detectForVideo: (v: unknown) => { calls.push(v); return { landmarks: [handLm()] }; } }) } };
+    const deps = { getStream: async () => stream(), loadModule: async () => mod, schedule: (cb: () => void) => { q = cb; return () => { q = null; }; }, now: () => (tick += 400) };
+    const dead = { srcObject: null as unknown, readyState: 0, play: async () => { plays++; } }, live = video();
+    await startHandCamera(dead, { moduleUrl: "m", wasmBase: "w", modelUrl: "x" }, deps);
+    for (let i = 0; i < 12; i++) q?.();
+    expect(calls.length).toBe(0); expect(handCameraState().stats.fps).toBe(0); expect(handCameraState().stats.frames).toBe(0); expect(plays).toBeGreaterThan(1);
+    setHandVideo(live); for (let i = 0; i < 8; i++) q?.();
+    expect(calls.length).toBeGreaterThan(0); expect(calls.every((c) => c === live)).toBe(true); expect(handCameraState().stats.fps).toBeGreaterThan(0);
+    stopHandCamera();
+  });
+});
