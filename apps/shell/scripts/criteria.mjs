@@ -727,6 +727,8 @@ await check("CTXEXT", "右クリックメニューの拡張: アプリが contex
   await p.mouse.click(cb.x + cb.width / 2, cb.y + cb.height / 2, { button: "right" }); await p.waitForTimeout(200);
   if (!(await p.getByTestId("ctx-appItem").count())) bad.push("アプリの項目が場面のメニューに出ない");
   { const m = await p.getByTestId("context-menu").boundingBox(); if (m.x + m.width > 900 || m.x < 0) bad.push("メニューが画面外: " + JSON.stringify(m)); }
+  { const st = await p.getByTestId("context-menu").evaluate((e) => { const cs = getComputedStyle(e); return { bg: cs.backgroundColor, fg: cs.color }; }); if (st.bg === "rgba(0, 0, 0, 0)" || st.bg === "transparent") bad.push("メニューに背景色が届かない（テーマ変数）: " + JSON.stringify(st)); if (st.fg === "rgb(0, 0, 0)") bad.push("メニューの文字が黒（テーマ変数が届かない）"); }
+  await p.getByTestId("ctx-moveGroup").hover(); await p.waitForTimeout(150); { const st = await p.getByTestId("context-submenu-1").evaluate((e) => getComputedStyle(e).backgroundColor); if (st === "rgba(0, 0, 0, 0)") bad.push("サブメニューに背景色が届かない"); } await p.keyboard.press("Escape"); await p.mouse.click(cb.x + cb.width / 2, cb.y + cb.height / 2, { button: "right" }); await p.waitForTimeout(200);
   await p.getByTestId("ctx-appItem").click(); await p.waitForTimeout(100); if ((await p.evaluate(() => window.__ctxRan)) !== "scene") bad.push("押しても動かない");
   await p.mouse.click(895, cb.y + cb.height + 24, { button: "right" }); await p.waitForTimeout(200);
   { const m = await p.getByTestId("context-menu").boundingBox(); if (m.x + m.width > 900) bad.push("右端でメニューがはみ出す: " + (m.x + m.width)); if (!(await p.getByTestId("ctx-appItem").count())) bad.push("空きのメニューに無い"); }
