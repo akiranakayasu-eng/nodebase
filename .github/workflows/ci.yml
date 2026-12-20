@@ -38,6 +38,10 @@ jobs:
       - run: node packages/lighting/tests/browser/stage-check.mjs   # 3D ステージ（配置の一覧形）: 光・色・視点ボタン・ヘイズ
       - run: node apps/actuator-app/demo/check.mjs
       - run: npm run build:shell:lighting   # 照明アプリがビルドできること（他の確認のあとに実行）
+      - run: npm run build:shell:choreo   # Choreo Scope がビルドできること、自動デモを深さ 1〜3・英日で再生（これが最後のビルド）
+      - run: node scripts/demo-check.mjs
+        env: { DEMO_ROUTES: "#demo" }
+        working-directory: apps/shell
       - uses: actions/upload-artifact@v4
         if: always()
         with:
