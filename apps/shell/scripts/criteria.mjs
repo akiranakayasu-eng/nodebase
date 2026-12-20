@@ -670,6 +670,22 @@ await check("RESTOREMODE", "ファイルを開く・控えを戻したあとの�
   await p.evaluate(() => window.nodebaseWorkspaces.select("watch")); await p.waitForTimeout(500); const tw = await tabs(); if (te === tw) bad.push("モードで配置が違わず試験にならない");
   for (const m of ["watch", "edit"]) { await p.evaluate((x) => window.nodebaseWorkspaces.select(x), m); await p.waitForTimeout(500); const want = await tabs(); await p.evaluate(() => window.dispatchEvent(new Event("nodebase:graph-replaced"))); await p.waitForTimeout(600); const got = await tabs(); if (got !== want) bad.push(`${m}: 開いた直後が選び直しと違う ${want} → ${got}`); }
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "開く・戻す直後の配置がモードと一致 OK" }; });
+await check("VALSTEPS", "Cues の値トラックの名前つきの段: アプリが registerValueSteps で段（名前と値）を登録すると、キーの値を名前で表示・選択でき、選ぶと数値が入る／登録の無いトラックは従来どおり数値／操作で編集帯の位置が動かない", async () => {
+  const p = await b.newPage({ viewport: { width: 1100, height: 700 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "index.html?steps#timeline-edit-demo"); await p.waitForSelector("[data-testid=timeline-player-edit]"); await p.waitForTimeout(400);
+  const comp = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__tle.player.project.compositions[0])));
+  const snap = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=timeline-player-add], [data-testid=timeline-player-tracks]")].map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid"), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(","); }).join("|"));
+  const s0 = await snap(); await p.getByTestId("timeline-player-tracks").click(); await p.waitForTimeout(150);
+  await p.getByTestId("timeline-player-trackpick").click(); await p.getByTestId("timeline-player-trackpick-opt-pn").click(); await p.waitForTimeout(150);
+  const t1 = await p.getByTestId("timeline-player-keyvalue").innerText(); if (!/Centre/.test(t1)) bad.push("キーの値が名前で出ない: " + t1);
+  const pk = await p.getByTestId("timeline-player-keypick").innerText(); if (!/Centre/.test(pk)) bad.push("キー選択の表示に名前が無い: " + pk);
+  await p.getByTestId("timeline-player-keyvalue").click(); await p.getByTestId("timeline-player-keyvalue-opt-10").click(); await p.waitForTimeout(200);
+  if ((await comp()).tracks[1].keys[0].v !== 10) bad.push("名前を選んでも値が入らない: " + JSON.stringify((await comp()).tracks[1].keys));
+  const t2 = await p.getByTestId("timeline-player-keyvalue").innerText(); if (!/Right/.test(t2)) bad.push("選んだあとの名前表示が違う: " + t2);
+  await p.getByTestId("timeline-player-trackpick").click(); await p.getByTestId("timeline-player-trackpick-opt-lv").click(); await p.waitForTimeout(150);
+  if ((await p.getByTestId("timeline-player-keyvalue").evaluate((e) => e.tagName)) === "BUTTON") bad.push("段の無いトラックまで名前の選択になっている");
+  if ((await snap()) !== s0) bad.push("操作で編集帯の位置が動く");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "名前表示・選択・段の無いトラックは数値・位置不変 OK" }; });
 await check("APPDEMO", "アプリのデモの正式な口: アプリが installAppDemo(config) を呼ぶだけで、#demo で操作バーつきの自動デモが始まり、実際に画面を操作して最後まで再生される／window.__demoCheck が CI 用に返る／device の道具は呼ばれない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 600 } }); p.setDefaultTimeout(8000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#app-demo"); await p.waitForSelector("[data-testid=ad-count]"); await p.waitForTimeout(500);
   if (await p.getByTestId("demo-bar").count()) bad.push("デモを始める前から操作バーが出ている");

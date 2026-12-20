@@ -1,4 +1,5 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { stepsFor, stepAt, stepLabel, subscribeValueSteps, valueStepsVersion } from "./valueSteps";
 import { reactPanel } from "./reactPanel";
 import { TimelinePanel } from "./TimelinePanel";
 import { resolve, isSeqCue, sampleValue, type Clip, type Player, type TimelineEdit } from "../../timeline-core/src";
@@ -101,7 +102,7 @@ function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
     else { const tt = tg.t; showContextMenu(e, [{ id: "addMarkerHere", label: tr("ここにマーカーを足す", "Add marker here"), run: () => R.current.addMarkerAt(tt), disabled: !showMarkers }, ...commandItems([...sceneAddIds, null, "timeline.go", "timeline.loop"]).map((x, i) => (i === 0 ? { ...x, sep: true } : x))], tr("タイムライン", "Timeline")); }
   };
   const moreItems = commandItems(["timeline.addMarker", ...sceneAddIds, null, "timeline.go", "timeline.loop"]);
-  const srcComp = p.project.compositions.find((c) => c.id === id)!; const track = srcComp.tracks.find((x) => x.id === selTrack) ?? undefined; const keys = track?.kind === "value" ? [...track.keys].sort((a, b) => a.t - b.t) : []; const key = keys[Math.min(selKey, keys.length - 1)]; const ki = key ? keys.indexOf(key) : -1; const lr = srcComp.loopRange;
+  const srcComp = p.project.compositions.find((c) => c.id === id)!; const track = srcComp.tracks.find((x) => x.id === selTrack) ?? undefined; useSyncExternalStore(subscribeValueSteps, valueStepsVersion, valueStepsVersion); const steps = stepsFor(track); const keys = track?.kind === "value" ? [...track.keys].sort((a, b) => a.t - b.t) : []; const key = keys[Math.min(selKey, keys.length - 1)]; const ki = key ? keys.indexOf(key) : -1; const lr = srcComp.loopRange;
   return <div data-testid={t} style={{ position: "relative", height: "100%", minHeight: 0, display: "flex", flexDirection: "column", gap: "var(--nb-space-1)" }}>
     {editable && <div data-testid={`${t}-edit`} style={{ flex: "0 0 auto", display: "flex", flexDirection: "column", gap: "var(--nb-space-1)" }}>
       {(showScenes || showMarkers) && <div data-testid={`${t}-selrow`} style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-1)", minHeight: "var(--nb-ctl-h)" }}>
@@ -140,11 +141,12 @@ function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
         <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-1)", minHeight: "var(--nb-ctl-h)" }}>
           <span style={{ color: "var(--nb-muted)", width: "4.5em", flex: "0 0 auto", fontSize: "var(--nb-font-1)" }}>{tr("キーフレーム", "Keys")}</span>
           <ActionButton testId={`${t}-addkey`} disabled={track?.kind !== "value"} title={tr("いまの位置にキーを足す（値はいまの値）", "Add a key at the playhead (value as it is now)")} onClick={() => { if (track?.kind === "value") { const tt = st?.time ?? 0; doEdit({ type: "addKey", track: track.id, t: tt, v: sampleValue(track, tt) ?? 0 }); const i = [...track.keys].concat([{ t: tt, v: 0 }]).sort((a, b) => a.t - b.t).findIndex((k) => Math.abs(k.t - tt) < 1e-9); setSelKey(Math.max(0, i)); } }}>+</ActionButton>
-          <ChoiceButton value={ki >= 0 ? ki : -1} options={[{ value: -1, label: keys.length ? tr("選ぶ…", "Pick…") : tr("なし", "None") }, ...keys.map((k, i) => ({ value: i, label: `${fmt(k.t)} s = ${fmt(k.v)}` }))]} onChange={(v) => setSelKey(Number(v))} testId={`${t}-keypick`} width="11em" />
+          <ChoiceButton value={ki >= 0 ? ki : -1} options={[{ value: -1, label: keys.length ? tr("選ぶ…", "Pick…") : tr("なし", "None") }, ...keys.map((k, i) => ({ value: i, label: `${fmt(k.t)} s = ${stepLabel(steps, k.v, fmt)}` }))]} onChange={(v) => setSelKey(Number(v))} testId={`${t}-keypick`} width="11em" />
           <TextField mono key={`kt${track?.id}${ki}${key?.t}`} value={key ? fmt(key.t) : ""} placeholder="s" width={6} disabled={!key} testId={`${t}-keytime`} ariaLabel="key time s" title={tr("時刻（秒）", "Time (s)")}
             onCommit={(v) => { const x = Number(v.trim()); if (key && track && v.trim() !== "" && Number.isFinite(x) && x >= 0) doEdit({ type: "key", track: track.id, index: ki, t: x }); }} />
-          <TextField mono key={`kv${track?.id}${ki}${key?.v}`} value={key ? fmt(key.v) : ""} placeholder="value" width={7} disabled={!key} testId={`${t}-keyvalue`} ariaLabel="key value" title={tr("値", "Value")}
-            onCommit={(v) => { const x = Number(v.trim()); if (key && track && v.trim() !== "" && Number.isFinite(x)) doEdit({ type: "key", track: track.id, index: ki, v: x }); }} />
+          {steps ? <ChoiceButton value={key ? (stepAt(steps, key.v)?.value ?? -1e9) : -1e9} disabled={!key} testId={`${t}-keyvalue`} width="7em" options={[...(key && !stepAt(steps, key.v) ? [{ value: -1e9, label: fmt(key.v) }] : []), ...(!key ? [{ value: -1e9, label: "—" }] : []), ...steps.map((x) => ({ value: x.value, label: tr(x.ja, x.en) }))]} onChange={(v) => { const x = Number(v); if (key && track && Number.isFinite(x) && x > -1e8) doEdit({ type: "key", track: track.id, index: ki, v: x }); }} />
+          : <TextField mono key={`kv${track?.id}${ki}${key?.v}`} value={key ? fmt(key.v) : ""} placeholder="value" width={7} disabled={!key} testId={`${t}-keyvalue`} ariaLabel="key value" title={tr("値", "Value")}
+            onCommit={(v) => { const x = Number(v.trim()); if (key && track && v.trim() !== "" && Number.isFinite(x)) doEdit({ type: "key", track: track.id, index: ki, v: x }); }} />}
           <StatusButton variant="toggle" on={key?.interp === "step"} testId={`${t}-keystep`} disabled={!key} title={tr("階段（次のキーまで値を保つ）", "Step (hold the value until the next key)")} onClick={() => key && track && doEdit({ type: "key", track: track.id, index: ki, interp: key.interp === "step" ? "linear" : "step" })}>Step</StatusButton>
           <ActionButton testId={`${t}-keyremove`} disabled={!key} title={tr("このキーを消す", "Remove this key")} onClick={() => { if (key && track) { doEdit({ type: "removeKey", track: track.id, index: ki }); setSelKey(0); } }}>−</ActionButton>
         </div>

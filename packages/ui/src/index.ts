@@ -60,4 +60,5 @@ export { registerCommand, commandList, getCommand, commandItems, showContextMenu
 export * from "./cameraStream";
 export * from "./handLayer";
 export * from "./HandLayerButton";
+export * from "./valueSteps";
 export * from "./fullscreen";
