@@ -2,12 +2,9 @@
 // The picture area keeps the same height whether the camera runs or not, and the status line is always there, so nothing moves.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Plugin } from "../../core/src";
-import { ChoiceButton, IconButton } from "./Controls";
-import { registerInputSection } from "./SensePanel";
-import { listDevices } from "./senseInputs";
-import { createHandNode, HAND_BONES, handAssets, handCameraState, handCameraVersion, handCameraVideo, handSource, setHandDevice, startHandCamera, stopHandCamera, subscribeHandCamera, type HandAssets, type HandStatus } from "./senseHand";
+import { registerCameraAnalysis } from "./SensePanel";
+import { createHandNode, HAND_BONES, handAssets, handCameraState, handCameraVersion, handSource, startHandCamera, stopHandCamera, subscribeHandCamera, type HandAssets, type HandStatus } from "./senseHand";
 import { tr } from "./i18n";
-import { ResizableFrame } from "./ResizableFrame";
 
 const MSG: Record<HandStatus, [string, string]> = {
   idle: ["カメラは切れています。", "Camera off."], starting: ["起動中…", "Starting…"], running: ["手を 1 つ追っています。映像はこの端末の外に出ません。", "Tracking one hand. The picture stays on this device."],
@@ -39,32 +36,21 @@ function HandNumbers() {
     {h.present ? `x ${f2(h.x)}  y ${f2(h.y)}  ${tr("開き", "open")} ${f2(h.openness)}  ${tr("つまみ", "pinch")} ${f2(h.pinch)}` : tr("手が見えません（x y 開き つまみ はここに出ます）", "No hand seen (x, y, open, pinch show here)")}
   </div>;
 }
-function HandCamera({ assets }: { assets: () => HandAssets }) {
+const handOn = () => { const t = handCameraState().status; return t === "starting" || t === "running"; };
+/** The detector read-out and the numbers, shown under the Hand row while it is on. */
+function HandDetail() {
   useSyncExternalStore(subscribeHandCamera, handCameraVersion, handCameraVersion);
-  const s = handCameraState(), video = useRef<HTMLVideoElement>(null), [devs, setDevs] = useState<{ id: string; label: string }[]>([]);
-  useEffect(() => { let dead = false; const load = () => void listDevices("camera").then((d) => { if (!dead) setDevs(d); }); load(); navigator.mediaDevices?.addEventListener?.("devicechange", load); return () => { dead = true; navigator.mediaDevices?.removeEventListener?.("devicechange", load); }; }, [s.status]);
-  // The detector reads its own picture element that lives outside this section, so it keeps running when another tab is shown (its state is `handStatus()`).
-  // This section only shows the same picture: attach it whenever the camera is running.
-  useEffect(() => { const v = handCameraVideo(); if (v && video.current && v.srcObject && video.current.srcObject !== v.srcObject) { video.current.srcObject = v.srcObject as MediaStream; void video.current.play?.(); } }, [s.status]);
-  const on = s.status === "starting" || s.status === "running";
-  const opts = [{ value: "", label: tr("既定の機器", "Default device") }, ...devs.map((d) => ({ value: d.id, label: d.label }))];
-  const [ja, en] = MSG[s.status];
-  return <div style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-1)" }}>
-    <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
-      <IconButton pressed={on} testId="hand-toggle" icon="📷" label={on ? tr("カメラを止める（動作中）", "Stop the camera (running)") : tr("カメラを始める（停止中。映像はこの端末の外に出ません）", "Start the camera (stopped; the picture never leaves this device)")} onClick={() => { if (on) stopHandCamera(); else void startHandCamera(null, assets()); }} />
-      <div style={{ minWidth: 0, flex: 1, overflow: "hidden" }}><ChoiceButton value={s.deviceId} options={opts} onChange={(v) => setHandDevice(v)} testId="hand-device" /></div>
-    </div>
-    <div style={{ minHeight: "var(--nb-ctl-h)", color: "var(--nb-muted)" }} data-testid="hand-status">{tr(ja, en)}</div>
+  const s = handCameraState();
+  return <>
     <div style={{ minHeight: "var(--nb-ctl-h)", color: "var(--nb-muted)", fontVariantNumeric: "tabular-nums", whiteSpace: "pre", overflow: "hidden" }} data-testid="hand-stats">{s.status === "running" ? tr(`検出 ${String(s.stats.fps).padStart(2, " ")} コマ/秒 · ${String(s.stats.ms).padStart(3, " ")} ms · 手が見えた割合 ${String(Math.round(s.stats.seen * 100)).padStart(3, " ")}%`, `Detector ${String(s.stats.fps).padStart(2, " ")} fps · ${String(s.stats.ms).padStart(3, " ")} ms · hand found ${String(Math.round(s.stats.seen * 100)).padStart(3, " ")}%`) : ""}</div>
-    <ResizableFrame id="hand" testId="hand-preview" defaultRem={16}>
-      <video ref={video} muted playsInline style={{ width: "100%", height: "100%", transform: "scaleX(-1)", objectFit: "contain", display: "block", visibility: on ? "visible" : "hidden" }} />
-      <HandOverlay />
-    </ResizableFrame>
     <HandNumbers />
-  </div>;
+  </>;
 }
-/** The plugin: adds the node `sense.hand` and the Inputs-panel section "Hand camera" (start / stop and the camera choice). `assets` gives the MediaPipe file URLs (default: next to the page). */
+/** The plugin: adds the node `sense.hand` and the row "Hand" of the Inputs Camera tab (On/Off, state, detector numbers, the skeleton over the shared picture). `assets` gives the MediaPipe file URLs (default: next to the page). */
 export function handPlugin(assets: () => HandAssets = () => handAssets(document.baseURI)): Plugin {
   return { id: "sense-hand", version: "0.2.0", name: "Hand input", description: "Webcam hand position, openness and pinch (MediaPipe) as the node sense.hand.",
-    register(host) { host.registerNodeType(createHandNode(handSource)); registerInputSection({ id: "hand", ja: "手のカメラ", en: "Hand camera", order: 20, render: () => <HandCamera assets={assets} /> }); } };
+    register(host) { host.registerNodeType(createHandNode(handSource)); registerCameraAnalysis({ id: "hand", onTestId: "hand-toggle", ja: "手", en: "Hand", order: 20, on: handOn,
+      setOn: (on) => { if (on) void startHandCamera(null, assets()); else stopHandCamera(); },
+      status: () => { const [ja, en] = MSG[handCameraState().status]; return tr(ja, en); }, render: () => <HandDetail />, overlay: () => <HandOverlay />, active: () => handSource.get().present > 0.5 });
+    } };
 }
