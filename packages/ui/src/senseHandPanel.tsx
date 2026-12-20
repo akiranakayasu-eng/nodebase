@@ -25,7 +25,7 @@ function HandOverlay() {
         g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 2;
         for (const [a, b] of HAND_BONES) { g.beginPath(); g.moveTo(X(a), Y(a)); g.lineTo(X(b), Y(b)); g.stroke(); }
         for (let i = 0; i < 21; i++) { g.beginPath(); g.arc(X(i), Y(i), i % 4 === 0 && i > 0 ? 4 : 2.5, 0, Math.PI * 2); g.fill(); }
-        g.font = "12px sans-serif"; g.fillText(`${h.slot}${h.side === "left" ? " L" : h.side === "right" ? " R" : ""}`, X(0) + 6, Y(0) + 14);
+        g.font = `${cs.fontSize} sans-serif`; g.fillText(`${h.slot}${h.side === "left" ? " L" : h.side === "right" ? " R" : ""}`, X(0) + 6, Y(0) + 14);
       }
     }, 50);
     return () => clearInterval(t);
