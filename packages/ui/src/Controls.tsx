@@ -47,7 +47,7 @@ export function ChoiceButton<T extends string | number>({ value, options, onChan
       title={`${title ?? ""}${title ? " — " : ""}${tr("クリックで一覧を開いて選ぶ", "click to open the list and pick")}`}
       onClick={() => setOpen(!open)}
       onKeyDown={(e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setOpen(true); } }}
-      style={{ ...frame, background: "transparent", fontWeight: 500, paddingRight: "var(--nb-space-1)", opacity: disabled ? 0.5 : 1, cursor: disabled ? "default" : "pointer", ...(width ? { width, minWidth: width, maxWidth: width, boxSizing: "border-box", overflow: "hidden", justifyContent: "space-between" } : {}) }}>
+      style={{ ...frame, justifyContent: "space-between", textAlign: "left", background: "transparent", fontWeight: 500, paddingRight: "var(--nb-space-1)", opacity: disabled ? 0.5 : 1, cursor: disabled ? "default" : "pointer", ...(width ? { width, minWidth: width, maxWidth: width, boxSizing: "border-box", overflow: "hidden", justifyContent: "space-between" } : {}) }}>
       {leading}<span style={{ display: "inline-grid" }}>{options.map((o) => <span key={String(o.value)} aria-hidden={o === cur ? undefined : true} style={{ gridArea: "1 / 1", visibility: o === cur ? "visible" : "hidden", whiteSpace: "nowrap" }}>{o.label}</span>)}</span>
       <span aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", marginLeft: "var(--nb-space-1)", color: "var(--nb-muted)" }}>▾</span>
     </button>
