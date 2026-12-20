@@ -2,3 +2,4 @@ export * from "./venue"; export * from "./features"; export * from "./take"; exp
 export * from "./coco17";
 export * from "./store"; export * from "./panel";
 export * from "./settings";
+export * from "./scene"; export * from "./view3d";

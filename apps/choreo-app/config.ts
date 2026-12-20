@@ -4,14 +4,15 @@ import type { Graph, Plugin } from "../../packages/core/src";
 import { createHistory } from "../../packages/core/src";
 import { createElement, Fragment } from "react";
 import { stdPlugin } from "../../packages/std/src";
-import { sensePlugin, bodyPlugin, bodyFeaturesPlugin, linkPlugin, bodyPanel } from "../../packages/ui/src";
+import { sensePlugin, bodyPlugin, bodyFeaturesPlugin, linkPlugin, bodyPanel, registerFullscreenCommand } from "../../packages/ui/src";
 import { makeLayout, loadUiCore, VersionLabel, createOneUndo } from "../../packages/app-kit/src";
-import { choreoPanel } from "../../packages/choreo/src";
+import { choreoPanel, choreoView3dPanel } from "../../packages/choreo/src";
 import { APP_ID, standard, registerModes } from "./modes";
 import { bindSettings } from "./settings";
 
 registerModes();
-const choreoPlugin: Plugin = { id: "app.choreo", version: "0.1.0", name: "Choreo Scope", description: "Space-relation traces of takes (wall, floor area, partner, height, reach).", requires: ["sense-body"], register(host) { host.registerPanel(choreoPanel()); host.registerPanel(bodyPanel()); } };
+if (typeof document !== "undefined") registerFullscreenCommand(); // View ▸ Full screen (F over a 3D view)
+const choreoPlugin: Plugin = { id: "app.choreo", version: "0.1.0", name: "Choreo Scope", description: "Space-relation traces of takes (wall, floor area, partner, height, reach).", requires: ["sense-body"], register(host) { host.registerPanel(choreoPanel()); host.registerPanel(choreoView3dPanel()); host.registerPanel(bodyPanel()); } };
 export const plugins: Plugin[] = [stdPlugin, sensePlugin, bodyPlugin, bodyFeaturesPlugin, linkPlugin, choreoPlugin];
 export const jobIds: string[] = [];
 export const spawnWorker = (): Worker => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
