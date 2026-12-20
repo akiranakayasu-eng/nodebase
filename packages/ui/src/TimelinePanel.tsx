@@ -5,7 +5,7 @@ import { seriesPalette, timelineLayout } from "./theme";
 import { ActionButton, IconButton, StatusButton, ToggleButton } from "./Controls";
 import { showContextMenu } from "./commands";
 import type { ContextItem } from "./ContextMenu";
-import { clock, fit, ppsToSlider, rulerGrid, sliderToPps, timecode, timeToX, xToTime, zoomAt, type TimeView } from "./timelineGeometry";
+import { parseTime, clock, fit, ppsToSlider, rulerGrid, sliderToPps, timecode, timeToX, xToTime, zoomAt, type TimeView } from "./timelineGeometry";
 import { resolve, sampleValue, type Clip, type Composition, type Cue, type ValueTrack } from "../../timeline-core/src";
 
 /**
@@ -22,6 +22,8 @@ export interface TimelinePanelProps {
   time: number;
   playing: boolean;
   onSeek(t: number): void;
+  /** Make the time readouts editable: click the length or the frame rate, type, Enter to set (Esc undoes). The position is always editable through `onSeek`. `lengthLocked` (a reason) keeps the length read-only, e.g. when scenes decide it. */
+  onSetLength?(s: number): void; onSetFps?(fps: number): void; lengthLocked?: string;
   onJumpToCue(cueId: string): void;
   onTogglePlay(): void;
   onSelectClip?(clipId: string | null): void;
@@ -51,7 +53,7 @@ const line = "var(--nb-border-w) solid var(--nb-line)", softLine = "var(--nb-bor
 const num: React.CSSProperties = { fontVariantNumeric: "tabular-nums" };
 const cell: React.CSSProperties = { position: "absolute", left: 0, top: 0, width: LABEL_W, boxSizing: "border-box", zIndex: 1, background: "var(--nb-panel)", borderRight: line, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 var(--nb-space-2) 0 var(--nb-space-3)", overflow: "hidden", color: "var(--nb-muted)" };
 
-export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue, onTogglePlay, onSelectClip, selectedClip, clipText, timeFormat = "sec", onTimeFormat, go, loop, locked = false, onContext, moreItems, onReorder, testId = "timeline-panel" }: TimelinePanelProps) {
+export function TimelinePanel({ composition, time, playing, onSeek, onSetLength, onSetFps, lengthLocked, onJumpToCue, onTogglePlay, onSelectClip, selectedClip, clipText, timeFormat = "sec", onTimeFormat, go, loop, locked = false, onContext, moreItems, onReorder, testId = "timeline-panel" }: TimelinePanelProps) {
   const r = useMemo(() => resolve(composition), [composition]);
   const body = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
@@ -99,9 +101,16 @@ export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue,
       <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", padding: "var(--nb-space-1) var(--nb-space-2)", flex: "none", minHeight: "var(--nb-ctl-h)" }}>
         <IconButton onClick={() => onSeek(0)} disabled={locked} label={tr("先頭へ", "Go to start")} testId={`${testId}-rewind`} icon="⏮" />
         <IconButton onClick={onTogglePlay} disabled={locked} label={playing ? tr("一時停止", "Pause") : tr("再生", "Play")} testId={`${testId}-play`} pressed={playing} icon={playing ? "⏸" : "▶"} />
-        <span data-testid={`${testId}-clock`} title={timeFormat === "frames" ? tr("タイムコード 分:秒:フレーム", "Timecode min:sec:frame") : tr("時刻 分:秒.1/100", "Time min:sec.1/100")} style={{ ...num, display: "inline-block", minWidth: "8ch", textAlign: "right", fontSize: "calc(var(--nb-font-body) * 1.35)", fontWeight: 600, letterSpacing: "0.02em" }}>{stamp(time)}</span>
-        <span style={{ ...num, color: "var(--nb-muted)", display: "inline-block", minWidth: "9ch" }}>/ {stamp(r.duration)}</span>
-        <span style={{ ...num, color: "var(--nb-muted)", display: "inline-block", minWidth: "6ch" }}>{Math.round(fps)} fps</span>
+        <InlineValue testId={`${testId}-clock`} text={stamp(time)} width="8ch" align="right" big disabled={locked}
+          title={tr("クリックして位置を入力（秒 18.35 / 0:18.35 / タイムコード 0:18:10 / 550f）。Enter で確定、Esc で戻す", "Click to type the position (seconds 18.35, 0:18.35, timecode 0:18:10, or 550f). Enter sets, Esc undoes")}
+          onCommit={(v) => { const x = parseTime(v, fps); if (x === null) return false; onSeek(Math.min(r.duration, Math.max(0, x))); return true; }} />
+        <span style={{ ...num, color: "var(--nb-muted)" }}>/</span>
+        <InlineValue testId={`${testId}-length`} text={stamp(r.duration)} width="9ch" muted disabled={locked || !onSetLength || !!lengthLocked}
+          title={lengthLocked ?? tr("クリックして全体の長さを入力。Enter で確定、Esc で戻す", "Click to type the total length. Enter sets, Esc undoes")}
+          onCommit={(v) => { const x = parseTime(v, fps); if (x === null || x <= 0) return false; onSetLength?.(x); return true; }} />
+        <InlineValue testId={`${testId}-fps`} text={`${Math.round(fps)} fps`} edit={String(Math.round(fps))} width="6ch" muted disabled={locked || !onSetFps}
+          title={tr("クリックしてフレームレートを入力（1〜240）。Enter で確定、Esc で戻す", "Click to type the frame rate (1–240). Enter sets, Esc undoes")}
+          onCommit={(v) => { const x = Number(v.replace(/fps/i, "").trim()); if (!Number.isFinite(x) || x < 1 || x > 240) return false; onSetFps?.(x); return true; }} />
         {loop && <ToggleButton on={loop.on} onToggle={loop.onToggle} disabled={loop.disabled} testId={`${testId}-loop`} title={tr("範囲を繰り返す", "Repeat the range")}>Loop</ToggleButton>}
         {go && <ActionButton onClick={go.onGo} disabled={go.disabled} testId={`${testId}-go`} title={tr("次の場面へ進む／待ちを進める（Go）", "Go: next scene / continue after a wait")}>Go</ActionButton>}
         <span style={{ flex: 1 }} />
@@ -144,7 +153,7 @@ export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue,
             <div key={lane} style={{ position: "relative", height: ROW, borderBottom: softLine }}>
               <span style={{ ...cell, height: ROW, fontSize: "var(--nb-font-small)", borderLeft: `calc(var(--nb-border-w) * 3) solid ${laneColors[lane % laneColors.length]}` }}>{lane === 0 ? tr("シーン", "Scenes") : `${tr("重ね", "Layer")} ${lane}`}</span>
               {r.clips.filter((c) => c.lane === lane).map((c) => {
-                const sel = selectedClip === c.id, col = laneColors[lane % laneColors.length], x0 = xT(c.start), w = Math.max(2, c.duration * view.pxPerSec - 1);
+                const sel = selectedClip === c.id, col = c.color !== undefined ? laneColors[c.color % laneColors.length] : laneColors[lane % laneColors.length], x0 = xT(c.start), w = Math.max(2, c.duration * view.pxPerSec - 1);
                 return (
                   <button key={c.id} data-hit data-testid={`${testId}-clip-${c.id}`} data-selected={sel ? "1" : undefined} title={`${text(c)} · ${clock(c.start, 2)}–${clock(c.start + c.duration, 2)}`}
                     onClick={() => { if (suppressClick.current) return; onSelectClip?.(c.id); }} onDoubleClick={() => onSeek(c.start)} onContextMenu={onContext && c.lane === 0 ? (e) => onContext(e, { kind: "clip", id: c.id }) : undefined} onPointerDown={lane === 0 ? (e) => startDrag(e, c.id) : undefined}
@@ -214,7 +223,7 @@ function CueMark({ cue, extra = [], x, x1, maxW, min, onJump, onContext, testId 
     {looping && <span aria-hidden="true" style={{ position: "absolute", left: Math.max(min, x), width: Math.max(0, x1 - Math.max(min, x)), top: CUE_ROW - 4, height: 3, borderRadius: 2, background: "var(--nb-accent)", opacity: 0.6 }} />}
     <button data-hit data-testid={testId} data-cue-type={cue.type} onContextMenu={onContext} title={`${tip} — ${stop ? tr("停止キュー", "Stop cue") : tr("マーカー", "Marker")}`} onClick={onJump}
       style={{ position: "absolute", left, top: 2, height: CUE_ROW - 6, maxWidth: maxW, padding: "0 var(--nb-space-2)", font: "inherit", fontSize: "var(--nb-font-small)", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)", boxSizing: "border-box",
-        border: `var(--nb-border-w) solid ${stop ? "var(--nb-accent)" : "var(--nb-line)"}`, borderRadius: "var(--nb-radius-sm)", background: stop ? "color-mix(in srgb, var(--nb-accent) 22%, var(--nb-panel))" : "var(--nb-panel)", color: stop ? "var(--nb-accent)" : "var(--nb-muted)", whiteSpace: "nowrap" }}>
+        border: `var(--nb-border-w) solid ${cue.color !== undefined ? laneColors[cue.color % laneColors.length] : stop ? "var(--nb-accent)" : "var(--nb-line)"}`, borderRadius: "var(--nb-radius-sm)", background: stop ? "color-mix(in srgb, var(--nb-accent) 22%, var(--nb-panel))" : "var(--nb-panel)", color: cue.color !== undefined ? laneColors[cue.color % laneColors.length] : stop ? "var(--nb-accent)" : "var(--nb-muted)", whiteSpace: "nowrap" }}>
       <span aria-hidden="true">{stop ? "■" : "◆"}</span><span style={{ color: "var(--nb-fg)", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
     </button>
   </>;
@@ -245,4 +254,17 @@ function valuePoints(tr_: ValueTrack, v: TimeView, width: number, dur: number): 
   const out: [number, number][] = [];
   for (const t of [...ts].sort((a, b) => a - b)) { const s = sampleValue(tr_, t); if (s !== undefined) out.push([t, (s - lo) / span]); }
   return out;
+}
+
+/** A value that reads as text and becomes a field of the SAME size when clicked, so nothing around it moves. Enter sets, Esc undoes; a value that cannot be read keeps the field open and marked. */
+function InlineValue({ text, edit, width, align, big, muted, disabled, title, testId, onCommit }: { text: string; edit?: string; width: string; align?: "right"; big?: boolean; muted?: boolean; disabled?: boolean; title: string; testId: string; onCommit(v: string): boolean }) {
+  const [on, setOn] = useState(false); const [v, setV] = useState(""); const [bad, setBad] = useState(false); const ref = useRef<HTMLInputElement>(null);
+  const font: React.CSSProperties = { ...num, fontSize: big ? "calc(var(--nb-font-body) * 1.35)" : "var(--nb-font-body)", fontWeight: big ? 600 : undefined, letterSpacing: big ? "0.02em" : undefined, width, boxSizing: "border-box", textAlign: align ?? "left", display: "inline-flex", alignItems: "center", justifyContent: align === "right" ? "flex-end" : "flex-start", height: "var(--nb-ctl-h)", minHeight: 24, padding: 0, margin: 0, border: 0, background: "transparent", };
+  useEffect(() => { if (on) { ref.current?.focus(); ref.current?.select(); } }, [on]);
+  const done = (ok: boolean) => { if (ok) { setOn(false); setBad(false); } else setBad(true); };
+  if (on) return <input ref={ref} data-testid={testId} value={v} aria-label={title} aria-invalid={bad || undefined} onChange={(e) => { setV(e.target.value); setBad(false); }} onBlur={() => { if (!bad) done(onCommit(v)); setOn(false); setBad(false); }}
+    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); done(onCommit(v)); } else if (e.key === "Escape") { e.preventDefault(); setOn(false); setBad(false); } e.stopPropagation(); }}
+    style={{ ...font, color: "var(--nb-fg)", background: "var(--nb-panel)", outline: `calc(var(--nb-border-w) * 2) solid ${bad ? "var(--nb-warn)" : "var(--nb-accent)"}`, borderRadius: "var(--nb-radius-sm)", fontFamily: "inherit" }} />;
+  return <button type="button" data-testid={testId} disabled={disabled} title={title} onClick={() => { setV(edit ?? text); setOn(true); }}
+    style={{ ...font, color: muted ? "var(--nb-muted)" : "var(--nb-fg)", cursor: disabled ? "default" : "text", fontFamily: "inherit", textDecoration: "none" }}>{text}</button>;
 }

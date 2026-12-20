@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "r
 import { stepsFor, stepAt, stepLabel, subscribeValueSteps, valueStepsVersion } from "./valueSteps";
 import { reactPanel } from "./reactPanel";
 import { TimelinePanel } from "./TimelinePanel";
-import { resolve, isSeqCue, sampleValue, type Clip, type Player, type TimelineEdit } from "../../timeline-core/src";
+import { resolve, isSeqCue, SEQ_PREFIX, sampleValue, type Clip, type Player, type TimelineEdit } from "../../timeline-core/src";
 import { ActionButton, ChoiceButton, MonoValue, Section, StatusButton, TextField } from "./Controls";
 import { commandItems, notifyCommands, registerCommand, showContextMenu } from "./commands";
 import { tr } from "./i18n";
@@ -43,7 +43,8 @@ export interface TimelinePlayerPanelOptions {
 export function timelinePanel(o: TimelinePlayerPanelOptions) {
   return reactPanel({ id: o.id ?? "timeline", title: o.title ?? "Timeline", icon: "⏱", minSize: { w: 360, h: 200 } }, () => <PlayerView o={o} />);
 }
-interface Act { seg: { id: string; hold?: boolean } | undefined; segIdx: number; nSeg: number; cue: { id: string; type: string } | undefined; kind: "scene" | "marker" | null; showScenes: boolean; showMarkers: boolean; editable: boolean; hasSeq: boolean; scenes: { id: string; name: string }[]; add(v: string): void; addMarkerAt(t: number): void; move(d: number): void; toggleWait(): void; toggleStop(): void; remove(): void; go(): void; toggleLoop(): void; isLoop(): boolean }
+interface Act { seg: { id: string; hold?: boolean } | undefined; segIdx: number; nSeg: number; cue: { id: string; type: string } | undefined; kind: "scene" | "marker" | null; showScenes: boolean; showMarkers: boolean; editable: boolean; hasSeq: boolean; scenes: { id: string; name: string }[]; add(v: string): void; addMarkerAt(t: number): void; move(d: number): void; toggleWait(): void; toggleStop(): void; remove(): void; go(): void; toggleLoop(): void; isLoop(): boolean ; moveTo(first: boolean): void; duplicate(): void; focusField(f: "name" | "length"): void; setColor(c: number | null): void; playHere(t?: number): void; startOf(): number | undefined; color(): number | undefined }
+const SERIES_NAMES: [string, string][] = [["青", "Blue"], ["琥珀", "Amber"], ["紫", "Purple"], ["赤", "Red"], ["青緑", "Teal"], ["緑", "Green"]];
 const fmt = (v: number) => String(Number(v.toFixed(3)));
 function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
   const [, bump] = useReducer((x: number) => x + 1, 0); const [tf, setTf] = useState<"sec" | "frames">(o.timeFormat ?? "sec"); const p = o.player; const [selClip, setSelClip] = useState<string | null>(null); const [selCue, setSelCue] = useState<string>(""); const [selTrack, setSelTrack] = useState<string>(""); const [selKey, setSelKey] = useState(0);
@@ -73,6 +74,16 @@ function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
     go: () => { if (st?.at) { p.play(id); o.onTransport?.("play", id); } else { p.nextCue(id); o.onTransport?.("cue", id); } bump(); },
     toggleLoop: () => { const sc = p.project.compositions.find((c) => c.id === id)!; doEdit({ type: "loop", range: sc.loopRange ? null : [0, comp.duration] }); },
     isLoop: () => !!p.project.compositions.find((c) => c.id === id)?.loopRange,
+    moveTo: (first) => { if (seg) doEdit({ type: "moveSegment", id: seg.id, to: first ? 0 : nSeg - 1 }); },
+    duplicate: () => {
+      if (kind === "scene" && seg) { const sg = p.project.compositions.find((c) => c.id === id)!.sequence!.find((x) => x.id === seg.id)!; const nid = newId(sg.ref + "-"); doEdit({ type: "addSegment", id: nid, ref: sg.ref, duration: sg.duration, label: sg.label, hold: sg.hold, color: sg.color, index: segIdx + 1 }); setSelClip(nid); }
+      else if (kind === "marker" && cue) { const nid = newId("m"); doEdit({ type: "addCue", id: nid, t: cue.t + 1, name: `${cue.name} copy`, kind: cue.type, color: (cue as { color?: number }).color }); setSelCue(nid); }
+    },
+    focusField: (f) => { const tid = kind === "scene" ? (f === "name" ? `${t}-label` : `${t}-duration`) : `${t}-cuename`; setTimeout(() => { const el = document.querySelector<HTMLInputElement>(`[data-testid="${tid}"]`); el?.focus(); el?.select?.(); }, 0); },
+    setColor: (c) => { if (kind === "scene" && seg) doEdit({ type: "segment", id: seg.id, color: c }); else if (kind === "marker" && cue) doEdit({ type: "cue", id: cue.id, color: c }); },
+    playHere: (tt) => { const at = tt ?? (kind === "scene" && seg ? r.clips.find((x) => x.id === seg.id)?.start : kind === "marker" ? cue?.t : undefined); if (at === undefined) return; p.goto(at, id); p.play(id); o.onTransport?.("seek", id); o.onTransport?.("play", id); bump(); },
+    startOf: () => (seg ? r.clips.find((x) => x.id === seg.id)?.start : undefined),
+    color: () => (kind === "scene" ? r.clips.find((x) => x.id === seg?.id)?.color : (cue as { color?: number } | undefined)?.color),
   };
   const selKey2 = `${kind}|${selClip}|${selCue}|${editable}`;
   useEffect(() => { notifyCommands(); }, [selKey2, nSeg, own.length]);
@@ -85,6 +96,14 @@ function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
       registerCommand({ id: "timeline.toggleWait", menu: "Timeline", group: 1, ja: "Go を待つ（場面）", en: "Wait for Go (scene)", enabled: () => sceneOn() && A().kind === "scene" && !!A().seg, checked: () => !!A().seg?.hold, run: () => A().toggleWait() }),
       registerCommand({ id: "timeline.toggleStop", menu: "Timeline", group: 1, ja: "停止キューにする（マーカー）", en: "Stop cue (marker)", enabled: () => markOn() && A().kind === "marker" && !!A().cue, checked: () => A().cue?.type === "stop", run: () => A().toggleStop() }),
       registerCommand({ id: "timeline.remove", menu: "Timeline", group: 1, ja: "選んだ場面・マーカーを消す", en: "Remove selected scene / marker", accelerator: "CmdOrCtrl+Backspace", enabled: () => !!A().editable && ((A().kind === "scene" && !!A().seg) || (A().kind === "marker" && !!A().cue)), run: () => A().remove() }),
+      registerCommand({ id: "timeline.moveFirst", menu: "Timeline", group: 1, ja: "場面を先頭へ", en: "Move scene to first", enabled: () => sceneOn() && A().kind === "scene" && A().segIdx > 0, run: () => A().moveTo(true) }),
+      registerCommand({ id: "timeline.moveLast", menu: "Timeline", group: 1, ja: "場面を最後へ", en: "Move scene to last", enabled: () => sceneOn() && A().kind === "scene" && A().segIdx >= 0 && A().segIdx < A().nSeg - 1, run: () => A().moveTo(false) }),
+      registerCommand({ id: "timeline.duplicate", menu: "Timeline", group: 1, ja: "複製", en: "Duplicate", accelerator: "CmdOrCtrl+D", enabled: () => !!A().editable && ((A().kind === "scene" && !!A().seg && A().showScenes) || (A().kind === "marker" && !!A().cue && A().showMarkers)), run: () => A().duplicate() }),
+      registerCommand({ id: "timeline.rename", menu: "Timeline", group: 1, ja: "名前を変える", en: "Rename", enabled: () => !!A().editable && ((A().kind === "scene" && !!A().seg) || (A().kind === "marker" && !!A().cue)), run: () => A().focusField("name") }),
+      registerCommand({ id: "timeline.length", menu: "Timeline", group: 1, ja: "長さを変える（場面）", en: "Set length (scene)", enabled: () => sceneOn() && A().kind === "scene" && !!A().seg, run: () => A().focusField("length") }),
+      ...SERIES_NAMES.map((nm, i) => registerCommand({ id: `timeline.color.${i}`, menu: "Timeline", group: 1, ja: `色: ${nm[0]}`, en: `Colour: ${nm[1]}`, enabled: () => !!A().editable && ((A().kind === "scene" && !!A().seg) || (A().kind === "marker" && !!A().cue)), checked: () => A().color() === i, run: () => A().setColor(i) })),
+      registerCommand({ id: "timeline.color.none", menu: "Timeline", group: 1, ja: "色: 既定", en: "Colour: default", enabled: () => !!A().editable && ((A().kind === "scene" && !!A().seg) || (A().kind === "marker" && !!A().cue)), checked: () => A().color() === undefined, run: () => A().setColor(null) }),
+      registerCommand({ id: "timeline.playHere", menu: "Timeline", group: 2, ja: "ここから再生", en: "Play from here", enabled: () => (A().kind === "scene" && !!A().seg) || (A().kind === "marker" && !!A().cue), run: () => A().playHere() }),
       registerCommand({ id: "timeline.go", menu: "Timeline", group: 2, ja: "Go（次の場面へ）", en: "Go (next scene)", run: () => A().go() }),
       registerCommand({ id: "timeline.loop", menu: "Timeline", group: 2, ja: "ループ", en: "Loop", checked: () => A().isLoop(), run: () => A().toggleLoop() }),
     ];
@@ -97,9 +116,24 @@ function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
   }, [sceneAddIds.join("|")]);
   const onContext = (e: React.MouseEvent, tg: { kind: "clip"; id: string } | { kind: "cue"; id: string } | { kind: "empty"; t: number }) => {
     if (!editable || live) return;
-    if (tg.kind === "clip") { setSelClip(tg.id); o.onSelectClip?.(tg.id); setKind("scene"); R.current = { ...R.current, kind: "scene", seg: p.project.compositions.find((c) => c.id === id)?.sequence?.find((x) => x.id === tg.id), segIdx: (p.project.compositions.find((c) => c.id === id)?.sequence ?? []).findIndex((x) => x.id === tg.id) }; notifyCommands(); showContextMenu(e, commandItems(["timeline.moveEarlier", "timeline.moveLater", "timeline.toggleWait", null, "timeline.remove"]), tr("場面", "Scene")); }
-    else if (tg.kind === "cue") { if (isSeqCue({ id: tg.id } as never)) return; setSelCue(tg.id); setKind("marker"); R.current = { ...R.current, kind: "marker", cue: own.find((q) => q.id === tg.id) }; notifyCommands(); showContextMenu(e, commandItems(["timeline.toggleStop", null, "timeline.remove"]), tr("マーカー", "Marker")); }
-    else { const tt = tg.t; showContextMenu(e, [{ id: "addMarkerHere", label: tr("ここにマーカーを足す", "Add marker here"), run: () => R.current.addMarkerAt(tt), disabled: !showMarkers }, ...commandItems([...sceneAddIds, null, "timeline.go", "timeline.loop"]).map((x, i) => (i === 0 ? { ...x, sep: true } : x))], tr("タイムライン", "Timeline")); }
+    const grp = (idp: string, label: string, ids: (string | null)[]) => ({ id: idp, label, run() {}, children: commandItems(ids), disabled: !commandItems(ids).some((x) => !x.disabled) });
+    const colors = (idp: string) => grp(idp, tr("色", "Colour"), [...SERIES_NAMES.map((_, i) => `timeline.color.${i}`), null, "timeline.color.none"]);
+    const sceneId = tg.kind === "cue" && isSeqCue({ id: tg.id } as never) ? tg.id.slice(SEQ_PREFIX.length) : tg.kind === "clip" ? tg.id : null;
+    if (sceneId) { const sq = p.project.compositions.find((c) => c.id === id)?.sequence ?? []; setSelClip(sceneId); o.onSelectClip?.(sceneId); setKind("scene"); R.current = { ...R.current, kind: "scene", seg: sq.find((x) => x.id === sceneId), segIdx: sq.findIndex((x) => x.id === sceneId) }; notifyCommands();
+      showContextMenu(e, [
+        ...commandItems(["timeline.playHere", "timeline.toggleWait", "timeline.rename", "timeline.length", "timeline.duplicate"]),
+        grp("moveGroup", tr("移動", "Move"), ["timeline.moveEarlier", "timeline.moveLater", "timeline.moveFirst", "timeline.moveLast"]), colors("colorGroup"),
+        { id: "addMarkerHere", label: tr("ここにマーカーを足す", "Add marker here"), run: () => R.current.addMarkerAt(R.current.startOf() ?? 0), disabled: !showMarkers, sep: true },
+        ...(scenes.length ? [{ id: "addSceneGroup", label: tr("場面を足す", "Add scene"), run() {}, disabled: !showScenes, children: commandItems(sceneAddIds) }] : []),
+        ...commandItems(["timeline.remove"]).map((x) => ({ ...x, sep: true, danger: true }))], tr("場面", "Scene")); }
+    else if (tg.kind === "cue") { setSelCue(tg.id); setKind("marker"); R.current = { ...R.current, kind: "marker", cue: own.find((q) => q.id === tg.id) }; notifyCommands();
+      showContextMenu(e, [
+        ...commandItems(["timeline.playHere", "timeline.toggleStop", "timeline.rename", "timeline.duplicate"]), colors("colorGroup"),
+        { id: "addMarkerHere", label: tr("ここにマーカーを足す", "Add marker here"), run: () => R.current.addMarkerAt((R.current.cue as { t?: number } | undefined)?.t ?? 0), disabled: !showMarkers, sep: true },
+        ...commandItems(["timeline.remove"]).map((x) => ({ ...x, sep: true, danger: true }))], tr("マーカー", "Marker")); }
+    else { const tt = (tg as { t: number }).t; showContextMenu(e, [{ id: "playFromHere", label: tr("ここから再生", "Play from here"), run: () => R.current.playHere(tt) }, { id: "addMarkerHere", label: tr("ここにマーカーを足す", "Add marker here"), run: () => R.current.addMarkerAt(tt), disabled: !showMarkers },
+      ...(scenes.length ? [{ id: "addSceneGroup", label: tr("場面を足す", "Add scene"), run() {}, disabled: !showScenes, children: commandItems(sceneAddIds) }] : []),
+      ...commandItems(["timeline.go", "timeline.loop"]).map((x, i) => (i === 0 ? { ...x, sep: true } : x))], tr("タイムライン", "Timeline")); }
   };
   const moreItems = commandItems(["timeline.addMarker", ...sceneAddIds, null, "timeline.go", "timeline.loop"]);
   const srcComp = p.project.compositions.find((c) => c.id === id)!; const track = srcComp.tracks.find((x) => x.id === selTrack) ?? undefined; useSyncExternalStore(subscribeValueSteps, valueStepsVersion, valueStepsVersion); const steps = stepsFor(track); const keys = track?.kind === "value" ? [...track.keys].sort((a, b) => a.t - b.t) : []; const key = keys[Math.min(selKey, keys.length - 1)]; const ki = key ? keys.indexOf(key) : -1; const lr = srcComp.loopRange;
@@ -161,6 +195,7 @@ function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
       go={o.transport === false ? undefined : { onGo: () => { if (st?.at) { p.play(id); o.onTransport?.("play", id); } else { p.nextCue(id); o.onTransport?.("cue", id); } bump(); } }}
       loop={o.transport === false || live ? undefined : { on: !!srcComp.loopRange, onToggle: () => doEdit({ type: "loop", range: srcComp.loopRange ? null : [0, comp.duration] }) }} onSelectClip={(c) => { setSelClip(c); if (c) setKind("scene"); o.onSelectClip?.(c); }} onContext={editable && !live ? onContext : undefined} moreItems={moreItems}
       onReorder={editable ? (cid, to) => { const sq = p.project.compositions.find((c) => c.id === id)!.sequence ?? []; if (sq.some((x) => x.id === cid)) doEdit({ type: "moveSegment", id: cid, to }); } : undefined}
+      onSetLength={editable ? (len) => doEdit({ type: "comp", duration: len }) : undefined} onSetFps={editable ? (f) => doEdit({ type: "comp", fps: f }) : undefined} lengthLocked={srcComp.sequence?.length ? tr("全体の長さは場面の合計で決まります（場面の長さを変えてください）", "The total length is the sum of the scenes (change a scene length)") : undefined}
       onSeek={(tt) => { p.goto(tt, id); o.onTransport?.("seek", id); bump(); }}
       onTogglePlay={() => { if (st?.playing) { p.pause(id); o.onTransport?.("pause", id); } else { p.play(id); o.onTransport?.("play", id); } bump(); }}
       onJumpToCue={(cueId) => { const cues = [...comp.cues].sort((a, b) => a.t - b.t); const i = cues.findIndex((c) => c.id === cueId); if (i >= 0) { p.jumpToCue({ index: i + 1 }, id); o.onTransport?.("cue", id); } if (!isSeqCue({ id: cueId } as never)) { setSelCue(cueId); setKind("marker"); } bump(); }} /></div>

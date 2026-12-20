@@ -663,6 +663,40 @@ await check("CAMTAB", "Inputs の Camera タブ（カメラ統合）: カメラ�
   const p1 = await pos(); if (p0.split("|").slice(0, 3).join("|") !== p1.split("|").slice(0, 3).join("|")) bad.push(`On にすると上の部品が動いた ${p0} → ${p1}`);
   await p.getByTestId("cam-analysis-fake-on").click(); await p.waitForTimeout(200); if (await p.getByTestId("cam-fake-detail").count()) bad.push("Off にしても詳細が消えない");
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "選択 1 つ・解析ごとの On/Off と詳細・位置不変・点が変わる OK" }; });
+await check("CUEMENU", "Cue の右クリックメニュー: 場面・マーカー・空きにできることが全部あり、サブメニュー（移動・色・場面を足す）が画面内に開く（右が狭ければ左）／複製・移動・色・名前・ここから再生が動く／時間表示（位置・fps）をクリックで入力でき、全体の長さは場面があると固定／操作で周りが動かない", async () => {
+  const p = await b.newPage({ viewport: { width: 1000, height: 700 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "index.html#timeline-edit-demo"); await p.waitForSelector("[data-testid=timeline-panel-clip-a]"); await p.waitForTimeout(400);
+  const comp = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__tle.player.project.compositions[0])));
+  const snap = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=timeline-player-add], [data-testid=timeline-panel-rewind], [data-testid=timeline-panel-play]")].map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid"), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(","); }).join("|"));
+  const inside = async (id) => { const bb = await p.getByTestId(id).boundingBox(); return !!bb && bb.x >= 0 && bb.y >= 0 && bb.x + bb.width <= 1000 && bb.y + bb.height <= 700; };
+  const cb = await p.getByTestId("timeline-panel-clip-b").boundingBox();
+  // scene menu: every command present
+  await p.mouse.click(cb.x + cb.width / 2, cb.y + cb.height / 2, { button: "right" }); await p.waitForTimeout(200);
+  { const t = await p.locator("[data-testid=context-menu]").innerText(); for (const w of ["Play from here", "Wait for Go", "Rename", "Set length", "Duplicate", "Move", "Colour", "Add marker here", "Add scene", "Remove"]) if (!t.includes(w)) bad.push("場面メニューに無い: " + w); }
+  await p.getByTestId("ctx-moveGroup").hover(); await p.waitForTimeout(200);
+  if (!(await p.getByTestId("context-submenu-1").isVisible())) bad.push("移動のサブメニューが出ない"); else if (!(await inside("context-submenu-1"))) bad.push("サブメニューが画面外");
+  await p.getByTestId("ctx-timeline.moveLast").click(); await p.waitForTimeout(200); if ((await comp()).sequence.at(-1).id !== "b") bad.push("最後へが効かない: " + (await comp()).sequence.map((x) => x.id));
+  // colour
+  { const nb = await p.getByTestId("timeline-panel-clip-b").boundingBox(); await p.mouse.click(nb.x + nb.width / 2, nb.y + nb.height / 2, { button: "right" }); await p.waitForTimeout(200); await p.getByTestId("ctx-colorGroup").hover(); await p.waitForTimeout(200); await p.getByTestId("ctx-timeline.color.3").click(); await p.waitForTimeout(200); if ((await comp()).sequence.find((x) => x.id === "b").color !== 3) bad.push("色が入らない"); }
+  // duplicate
+  { const nb = await p.getByTestId("timeline-panel-clip-b").boundingBox(); await p.mouse.click(nb.x + nb.width / 2, nb.y + nb.height / 2, { button: "right" }); await p.waitForTimeout(200); await p.getByTestId("ctx-timeline.duplicate").click(); await p.waitForTimeout(200); const sq = (await comp()).sequence; if (sq.length !== 4 || sq[3].ref !== "verse" || sq[3].color !== 3) bad.push("複製が効かない: " + JSON.stringify(sq)); }
+  // submenu opens to the left at the right edge
+  await p.setViewportSize({ width: 560, height: 700 }); await p.waitForTimeout(300);
+  { const nb = await p.getByTestId("timeline-panel-clip-c").boundingBox(); await p.mouse.click(Math.min(nb.x + nb.width / 2, 540), nb.y + nb.height / 2, { button: "right" }); await p.waitForTimeout(200); await p.getByTestId("ctx-moveGroup").hover(); await p.waitForTimeout(200); const m = await p.getByTestId("context-menu").boundingBox(), sm = await p.getByTestId("context-submenu-1").boundingBox(); if (!sm || sm.x < 0 || sm.x + sm.width > 560) bad.push("狭い幅でサブメニューが画面外: " + JSON.stringify(sm)); if (sm && m && sm.x < m.x + m.width && sm.x + sm.width > m.x + 6 && sm.y < m.y + m.height && sm.y + sm.height > m.y) { /* overlap allowed only slightly */ } await p.keyboard.press("Escape"); }
+  await p.setViewportSize({ width: 1000, height: 700 }); await p.waitForTimeout(300);
+  // marker + empty space
+  await p.getByTestId("timeline-player-add").click(); await p.getByTestId("timeline-player-add-opt-marker").click(); await p.waitForTimeout(200);
+  { const mk = p.locator("[data-cue-type]").first(); const bb = await mk.boundingBox(); await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2, { button: "right" }); await p.waitForTimeout(200); const t = await p.locator("[data-testid=context-menu]").innerText(); for (const w of ["Play from here", "Rename", "Duplicate", "Colour", "Remove"]) if (!t.includes(w)) bad.push("マーカーメニューに無い: " + w); await p.keyboard.press("Escape"); }
+  { const tb = await p.getByTestId("timeline-panel-track-lv").boundingBox().catch(() => null); const cb2 = await p.getByTestId("timeline-panel-clip-a").boundingBox(); await p.mouse.click(cb2.x + 20, cb2.y + cb2.height + 24, { button: "right" }); await p.waitForTimeout(200); const t = await p.locator("[data-testid=context-menu]").innerText(); for (const w of ["Play from here", "Add marker here"]) if (!t.includes(w)) bad.push("空きのメニューに無い: " + w); await p.keyboard.press("Escape"); }
+  // time editing
+  const s0 = await snap();
+  await p.getByTestId("timeline-panel-clock").click(); await p.getByTestId("timeline-panel-clock").fill("0:05.5"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
+  { const tm = await p.evaluate(() => window.__tle.player.state.comps.show.time); if (Math.abs(tm - 5.5) > 0.02) bad.push("位置の入力が効かない: " + tm); }
+  await p.getByTestId("timeline-panel-clock").click(); await p.getByTestId("timeline-panel-clock").fill("abc"); await p.keyboard.press("Enter"); await p.waitForTimeout(100); if ((await p.getByTestId("timeline-panel-clock").getAttribute("aria-invalid")) !== "true") bad.push("読めない値が印されない"); await p.keyboard.press("Escape"); await p.waitForTimeout(100);
+  if (!(await p.getByTestId("timeline-panel-length").isDisabled())) bad.push("場面があるのに全体の長さが編集できる");
+  await p.getByTestId("timeline-panel-fps").click(); await p.getByTestId("timeline-panel-fps").fill("24"); await p.keyboard.press("Enter"); await p.waitForTimeout(200); if ((await comp()).fps !== 24) bad.push("fps が入らない");
+  if ((await snap()) !== s0) bad.push("操作で周りの位置が動く: " + s0 + " → " + (await snap()));
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "場面・マーカー・空きのメニュー、サブメニュー位置、移動・色・複製、時間の入力・位置不変 OK" }; });
 await check("RESTOREMODE", "ファイルを開く・控えを戻したあとの配置: 作業モードがあるときは、そのモードを選び直したときと同じ配置になる（別モードの配置にならない）", async () => { const p = await open(1400, 800); const bad = [];
   const tabs = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=uicore-root] .uw-tab")].map((t) => t.textContent.trim()).filter(Boolean).sort().join(","));
   await p.evaluate(() => window.nodebaseWorkspaces.register("ws-rm", [{ id: "edit", ja: "編集", en: "Edit", areas: { main: ["canvas"], left: ["library"], right: ["inspector"], bottom: ["scope"] } }, { id: "watch", ja: "監視", en: "Watch", areas: { main: ["canvas"], bottom: ["scope"], bottomRatio: 0.4 } }])); await p.waitForTimeout(400);
@@ -882,7 +916,7 @@ await check("TLCOMPACT", "Cues 帯の整理（共通）: 再生はアイコン�
   await p.evaluate(() => window.__tle.player.goto(3)); await p.waitForTimeout(150); await p.getByTestId("timeline-player-add").click(); await p.getByTestId("timeline-player-add-opt-marker").click(); await p.waitForTimeout(200); if (!/@3/.test(await cuesT())) bad.push("＋メニューでマーカーが足せない: " + (await cuesT()));
   if (!(await p.getByTestId("timeline-player-cuename").count())) bad.push("足したマーカーが選ばれて編集欄に出ない");
   // right-click on a scene clip
-  await p.getByTestId("timeline-panel-clip-b").click({ button: "right" }); await p.waitForTimeout(150); { const menu = await p.locator("[data-testid=context-menu] [role=menuitem]").allInnerTexts(); const j = menu.join("|"); if (!/earlier/i.test(j) || !/later/i.test(j) || !/Wait/i.test(j) || !/Remove/i.test(j)) bad.push("場面の右クリックメニューが足りない: " + j); }
+  await p.getByTestId("timeline-panel-clip-b").click({ button: "right" }); await p.waitForTimeout(150); { await p.getByTestId("ctx-moveGroup").hover(); await p.waitForTimeout(150); const menu = await p.locator("[data-ctx-level] [role=menuitem]").allInnerTexts(); const j = menu.join("|"); if (!/earlier/i.test(j) || !/later/i.test(j) || !/Wait/i.test(j) || !/Remove/i.test(j)) bad.push("場面の右クリックメニューが足りない: " + j); }
   const idxB = async () => (await seq()).split("|").indexOf("b"); const before = await idxB(); await p.locator("[data-nb-context-host] :text('Move scene later')").first().click(); await p.waitForTimeout(200); if ((await idxB()) !== before + 1 && before !== (await seq()).split("|").length - 1) bad.push("右クリックの「後ろへ」で動かない: " + (await seq()));
   await p.keyboard.press("Escape");
   // right-click on empty lane
