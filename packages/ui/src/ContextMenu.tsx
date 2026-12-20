@@ -1,6 +1,6 @@
 // Right-click menu: shows common items (base) + items an app adds through `contextItems` (plugin point). No app names here.
 // 右クリックメニュー: 共通の項目（基盤）と、アプリが contextItems で足す項目。
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export interface ContextTarget { kind: "node" | "edge" | "pane"; id?: string }
 export interface ContextItem { id: string; label: string; run(): void; disabled?: boolean; reason?: string; danger?: boolean; sep?: boolean; /** A submenu: opens beside this item (right, or left when there is no room) and stays inside the window. */ children?: ContextItem[] }
@@ -13,8 +13,11 @@ export function placeBeside(r: { left: number; right: number; top: number }, w: 
 }
 function Menu({ items, left, top, title, subKey, onClose, onSub, level }: { items: ContextItem[]; left: number; top: number; title?: string; subKey: string; onClose(): void; onSub(id: string, rect: DOMRect | null, level: number): void; level: number }) {
   const H = Math.min(window.innerHeight - 8, items.length * ROW + 12 + (title ? 28 : 0));
+  const box = useRef<HTMLDivElement>(null);
+  // The real height is measured after drawing (items may wrap to two lines): the menu is moved up just enough to fit, and scrolls only when it is taller than the window.
+  useLayoutEffect(() => { const el = box.current; if (!el) return; el.style.maxHeight = `${window.innerHeight - 8}px`; const h = el.getBoundingClientRect().height; el.style.top = `${Math.max(4, Math.min(top, window.innerHeight - h - 4))}px`; });
   return (
-    <div role="menu" data-testid={level ? `context-submenu-${level}` : "context-menu"} data-ctx-level={level} style={{ position: "fixed", left, top, width: W, boxSizing: "border-box", maxHeight: H, overflowY: "auto", zIndex: 50 + level, padding: 4, background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 8, boxShadow: "var(--nb-shadow)", fontSize: "var(--nb-font-body)" }}
+    <div ref={box} role="menu" data-testid={level ? `context-submenu-${level}` : "context-menu"} data-ctx-level={level} style={{ position: "fixed", left, top, width: W, boxSizing: "border-box", maxHeight: H, overflowY: "auto", zIndex: 50 + level, padding: 4, background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 8, boxShadow: "var(--nb-shadow)", fontSize: "var(--nb-font-body)" }}
       onContextMenu={(e) => e.preventDefault()}>
       {title && <div data-testid="ctx-title" style={{ padding: "var(--nb-space-1) var(--nb-space-3) var(--nb-space-2)", color: "var(--nb-muted)", fontSize: "var(--nb-font-1)", borderBottom: "var(--nb-border-w) solid var(--nb-line)", marginBottom: "var(--nb-space-1)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div>}
       {items.map((it) => (

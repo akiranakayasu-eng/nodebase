@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.79.0 — Right-click menu: height measured after drawing (no needless scrolling); the app's font
+- 日本語: (a) メニューの高さを項目数から見積もっていたため、2 行に折り返す項目があると足りず、画面に入るのにスクロールになっていた。描画後に実際の高さを測り、入る限りスクロールなしで、入るだけ上へずらして出す（窓より高いときだけスクロール）。(b) メニューの置き場にアプリのフォント（font-family・size・line-height）も引き継ぐ（ウェブ版で明朝になっていた）。基準 CTXEXT（ちょうど入る高さでスクロールにならない、フォントが同じ）。
+- English: (a) The menu height was estimated from the item count, so an item wrapping to two lines made it too short and it scrolled even though it fitted. The real height is now measured after drawing: no scrolling whenever it fits, shifted up just enough (it scrolls only when taller than the window). (b) The menu host also takes the app's font (family, size, line height), so the web version no longer falls back to a serif. Criterion CTXEXT (no scroll at exactly the needed height; same font).
+
 ## lighting — rig / stage types no longer pull in the GDTF package
 - 日本語: `BeamState` を GDTF に依存しない `beamTypes.ts` に移し（`beam.ts` は再エクスポート）、`rig.ts`・`stage.ts`・`stageScene.ts` が GDTF（とその依存 fflate など）を型でも参照しないようにした。rig だけ使うアプリは `@nodebase/lighting/src/rig` を取り込めば、gdtf 用の型宣言を足さずに型検査が通る。試験 `rigDeps` が取り込みの鎖に gdtf が入らないことを守る。
 - English: `BeamState` moved to `beamTypes.ts`, which has no GDTF dependency (`beam.ts` re-exports it), so `rig.ts`, `stage.ts` and `stageScene.ts` no longer reach the GDTF package (or its dependencies such as fflate), even for types. An app that only uses the rig imports `@nodebase/lighting/src/rig` and type-checks without declaring the gdtf dependencies. The test `rigDeps` keeps gdtf out of their import chain.
