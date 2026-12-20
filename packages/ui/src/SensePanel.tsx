@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { BANDS, cameraVideo, listDevices, loadSong, playSong, senseState, senseVersion, setAudioSource, setDevice, setSensitivity, stopSong, subscribeSense, switchInput } from "./senseInputs";
+import { BANDS, cameraVideo, listDevices, loadSong, pauseSong, playSong, seekSong, senseState, senseVersion, setAudioSource, setDevice, setSensitivity, stopSong, subscribeSense, switchInput } from "./senseInputs";
 import { reactPanel } from "./reactPanel";
 import { ChoiceButton, IconButton, MonoValue, TextField } from "./Controls";
 import { tr } from "./i18n";
@@ -12,18 +12,29 @@ const track: React.CSSProperties = { height: "var(--nb-space-2)", background: "v
 const row: React.CSSProperties = { display: "grid", gridTemplateColumns: "5.5rem minmax(4rem,1fr) 4.5em", gap: "var(--nb-space-2)", alignItems: "center", minHeight: "var(--nb-ctl-h)" };
 
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+/** Seek bar of the song: Stop, the bar (click or drag to move; the tempo and beats follow at once) and "now / total". Always drawn (disabled for the microphone) so the section never changes height. */
+function SeekRow() {
+  const s = useSense().audio, d = s.song.duration, on = s.source === "song" && !!s.song.name && !s.song.loading; const [drag, setDrag] = useState<number | null>(null); const pos = drag ?? s.song.position;
+  const commit = () => { if (drag !== null) { seekSong(drag); setDrag(null); } };
+  return <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
+    <IconButton testId="sense-audio-stop" icon="⏹" disabled={!on || (!s.song.playing && !s.song.paused && s.song.position === 0)} onClick={() => stopSong()} label={tr("止めて頭に戻す", "Stop and return to the start")} />
+    <input type="range" min={0} max={Math.max(0.01, d)} step={0.01} value={Math.min(pos, Math.max(0.01, d))} disabled={!on} aria-label="position" data-testid="sense-audio-seek"
+      onChange={(e) => setDrag(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} style={{ flex: 1, minWidth: 0, margin: 0 }} />
+    <MonoValue chars={13} testId="sense-audio-time">{`${mmss(pos)} / ${mmss(d)}`}</MonoValue>
+  </div>;
+}
 /** The two top rows of the Audio section: row 1 = title, On/Play toggle, source (Microphone / Song file); row 2 = the device (microphone) or Load + the song's name, length and tempo (song). Same height either way, so switching the source moves nothing. */
 function AudioHead() {
   const s = useSense().audio; const [devs, setDevs] = useState<{ id: string; label: string }[]>([]); const file = useRef<HTMLInputElement>(null); const song = s.source === "song";
   useEffect(() => { let dead = false; const load = () => void listDevices("audio").then((d) => { if (!dead) setDevs(d); }); load(); navigator.mediaDevices?.addEventListener?.("devicechange", load); return () => { dead = true; navigator.mediaDevices?.removeEventListener?.("devicechange", load); }; }, [s.on]);
   const opts = [{ value: "", label: tr("既定の機器", "Default device") }, ...devs.map((d) => ({ value: d.id, label: d.label }))];
   const running = song ? s.song.playing : s.on, ready = !song || (!!s.song.name && !s.song.loading);
-  const info = s.song.loading ? tr("解析中…", "Analysing…") : s.song.name ? `${s.song.name} · ${mmss(s.song.playing ? s.song.position : s.song.duration)} · ${s.song.bpm ? `${s.song.bpm} bpm` : tr("拍が不明", "no clear beat")}` : tr("曲が読み込まれていません。ファイルはこの端末から出ません。", "No song loaded. The file stays on this device.");
+  const info = s.song.loading ? tr("解析中…", "Analysing…") : s.song.name ? `${s.song.name} · ${s.song.bpm ? `${s.song.bpm} bpm` : tr("拍が不明", "no clear beat")}` : tr("曲が読み込まれていません。ファイルはこの端末から出ません。", "No song loaded. The file stays on this device.");
   return <>
     <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
       <strong style={{ flex: "0 0 5.5rem" }}>{tr("音", "Audio")}</strong>
-      <IconButton pressed={running} disabled={!ready} testId="sense-audio-on" icon={song ? (running ? "⏸" : "▶") : "🎤"} label={song ? (running ? tr("曲を止める（再生中）", "Stop the song (playing)") : tr("曲を頭から再生（停止中）", "Play the song from the start (stopped)")) : (running ? tr("マイクを切る（入力中）", "Switch the microphone off (listening)") : tr("マイクを入れる（切れています。ブラウザが許可を聞きます）", "Switch the microphone on (off; the browser asks for permission)"))}
-        onClick={() => { if (song) { if (s.song.playing) stopSong(); else playSong(); } else void switchInput("audio", !s.on); }} />
+      <IconButton pressed={running} disabled={!ready} testId="sense-audio-on" icon={song ? (running ? "⏸" : "▶") : "🎤"} label={song ? (running ? tr("曲を一時停止（再生中）", "Pause the song (playing)") : tr("曲を再生（一時停止中。止めた位置から続く）", "Play the song (paused; continues from where it stopped)")) : (running ? tr("マイクを切る（入力中）", "Switch the microphone off (listening)") : tr("マイクを入れる（切れています。ブラウザが許可を聞きます）", "Switch the microphone on (off; the browser asks for permission)"))}
+        onClick={() => { if (song) { if (s.song.playing) pauseSong(); else playSong(); } else void switchInput("audio", !s.on); }} />
       <div style={{ minWidth: 0, flex: 1, overflow: "hidden" }}><ChoiceButton value={s.source} options={[{ value: "mic" as const, label: tr("マイク", "Microphone") }, { value: "song" as const, label: tr("曲ファイル", "Song file") }]} onChange={(v) => setAudioSource(v)} testId="sense-audio-source" /></div>
     </div>
     <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
@@ -33,6 +44,7 @@ function AudioHead() {
         <span data-testid="sense-audio-song" style={{ minWidth: 0, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--nb-muted)" }}>{info}</span></>
         : <div style={{ minWidth: 0, flex: 1, overflow: "hidden" }}><ChoiceButton value={s.deviceId} options={opts} onChange={(v) => setDevice("audio", v)} testId="sense-audio-device" /></div>}
     </div>
+    <SeekRow />
   </>;
 }
 
