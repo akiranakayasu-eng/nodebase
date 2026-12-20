@@ -8,10 +8,11 @@
   ],
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/ui/tsconfig.json && tsc --noEmit -p apps/shell/tsconfig.json && tsc --noEmit -p packages/output/tsconfig.json && tsc --noEmit -p packages/app-kit/tsconfig.json && tsc --noEmit -p apps/lighting-app/tsconfig.json && tsc --noEmit -p apps/herd-app/tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/ui/tsconfig.json && tsc --noEmit -p apps/shell/tsconfig.json && tsc --noEmit -p packages/output/tsconfig.json && tsc --noEmit -p packages/app-kit/tsconfig.json && tsc --noEmit -p apps/lighting-app/tsconfig.json && tsc --noEmit -p apps/choreo-app/tsconfig.json && tsc --noEmit -p apps/herd-app/tsconfig.json",
     "build:demo": "vite build -c apps/actuator-app/demo/vite.config.ts",
     "build:shell": "npm run build -w @nodebase/shell",
     "build:shell:herd": "NODEBASE_APP=../herd-app/config.ts npm run build -w @nodebase/shell",
+    "build:shell:choreo": "NODEBASE_APP=../choreo-app/config.ts npm run build -w @nodebase/shell",
     "build:shell:lighting": "NODEBASE_APP=../lighting-app/config.ts NODEBASE_APP_MAIN=../lighting-app/main-io.ts npm run build -w @nodebase/shell"
   },
   "devDependencies": {
