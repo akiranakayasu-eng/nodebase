@@ -528,6 +528,11 @@ await check("SECTION", "閉じられる節（Section / domSection）: 見出し�
     await p.getByTestId(head).click(); await p.waitForTimeout(80);
   }
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "見出しは枠なし・左端、中身は字下げ、閉じても見出し不動（React と DOM の 2 つ）" }; });
+await check("CHOICELEFT", "選択欄（閉じた状態）: 横に広がっても文字は左から始まり、▾ は右端。左が空かない", async () => { const p = await b.newPage({ viewport: { width: 500, height: 400 } }); p.setDefaultTimeout(5000); const bad = [];
+  await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#choice-demo"); await p.waitForSelector("[data-testid=choice-wide]");
+  const r = await p.evaluate(() => { const bt = document.querySelector("[data-testid=choice-wide]"); const br = bt.getBoundingClientRect(); const sp = [...bt.querySelectorAll("span")].find((x) => !x.getAttribute("aria-hidden") && x.textContent.includes("Show")); const rg = document.createRange(); rg.selectNodeContents(sp); const t = rg.getBoundingClientRect(); const ar = [...bt.querySelectorAll("span[aria-hidden=true]")].pop().getBoundingClientRect(); return { w: br.width, lead: t.left - br.left, trail: br.right - ar.right }; });
+  if (r.w < 300) bad.push("ボタンが広がっていない " + r.w); if (r.lead > 16) bad.push(`文字が左から ${Math.round(r.lead)}px 離れている`); if (r.trail > 16) bad.push(`▾ が右端から ${Math.round(r.trail)}px 離れている`);
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || `幅 ${Math.round(r.w)}・文字は左 ${Math.round(r.lead)}px・▾ は右 ${Math.round(r.trail)}px` }; });
 await check("CHOICETICK", "選択肢の一覧（pull-down）は全行の左に空き列を作らない: 各行の文字は同じ左位置から始まり、✓ は選ばれた行の右にだけ出る。開閉で他の部品が動かない", async () => { const p = await b.newPage({ viewport: { width: 600, height: 500 } }); p.setDefaultTimeout(6000); const bad = [];
   await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#choice-demo"); await p.waitForSelector("[data-testid=choice-demo]");
   const before = await p.evaluate(() => JSON.stringify(document.querySelector("[data-testid=choice-demo]").getBoundingClientRect()));

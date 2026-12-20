@@ -114,7 +114,8 @@ if (location.hash.startsWith("#hdr-keep=")) {
   document.getElementById("root")!.innerHTML = '<div class="nb-app" id="wrap" style="position:relative;width:400px;height:300px;background:var(--nb-bg);color:var(--nb-fg);font-family:system-ui,sans-serif;padding:20px"><div id="ch"></div></div>';
   const wrap = document.getElementById("wrap")!; Object.entries(tstyle).forEach(([k, v]) => wrap.style.setProperty(k, v));
   const ChoiceDemo = () => { const [v, setV] = useState("a"); return <ChoiceButton testId="choice-demo" value={v} onChange={(x) => setV(String(x))} options={[{ value: "a", label: "Show order" }, { value: "b", label: "Vortex" }, { value: "c", label: "Wave" }]} />; };
-  createRoot(document.getElementById("ch")!).render(<ChoiceDemo />);
+  const WideDemo = () => <div className="wd" style={{ display: "flex", flexDirection: "column", width: 360, marginTop: 12 }}><style>{".wd>span{display:flex;width:100%}.wd button{width:100%}"}</style><ChoiceButton testId="choice-wide" value="a" onChange={() => {}} options={[{ value: "a", label: "Show order" }, { value: "b", label: "Vortex" }]} /></div>;
+  createRoot(document.getElementById("ch")!).render(<><ChoiceDemo /><WideDemo /></>);
 } else if (location.hash === "#section-demo") {
   // Demo for the SECTION criterion: a closable section (React) and one built from plain DOM, each with two toggles inside, under a fixed row.
   const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
