@@ -3,7 +3,8 @@
 import type { Graph, Plugin } from "../../packages/core/src";
 import { stdPlugin } from "../../packages/std/src";
 import { herdPlugin } from "../../packages/herd/src";
-import { createHistory } from "../../packages/core/src";
+import { createHistory, saveGraph, loadGraph } from "../../packages/core/src";
+import { herdScenario } from "./demo-scenario";
 import { createElement, Fragment } from "react";
 import { makeLayout, loadUiCore, VersionLabel, createOneUndo } from "../../packages/app-kit/src";
 import { APP_ID, modes, registerModes } from "./modes";
@@ -29,5 +30,17 @@ export async function makeHost(graph: Graph) {
     toolbarExtra: createElement(Fragment, null, createElement(VersionLabel)),
     historyFor: (g: Graph, owner: string) => { const h = createHistory(g, { max: Infinity, onStep: one.onStep(owner) }); one.detach(owner); one.attach(owner, h); return h; },
     undoRedo: (redo: boolean) => { if (redo) one.redo(); else one.undo(); },
+  };
+}
+
+/** The auto demo (nodebase.demo/1): points and reads only, on a copy it can restore. This app has no device output, so there are no device tools. */
+export function makeDemo(ctx: { graph: Graph }) {
+  return {
+    scenarios: [{ id: "herd-tour", scenario: herdScenario }],
+    deviceTools: [] as string[],
+    async callTool(_id: string) { return { ok: false as const, reason: "no tools" }; },
+    async snapshot() { return saveGraph(ctx.graph); },
+    async restore(token: unknown) { const g = loadGraph(String(token)); ctx.graph.nodes.splice(0, ctx.graph.nodes.length, ...g.nodes); ctx.graph.edges.splice(0, ctx.graph.edges.length, ...g.edges); },
+    catalog: { tools: [] as string[], testids: [] as string[] },
   };
 }

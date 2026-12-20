@@ -526,7 +526,7 @@ await guard("language-default-english-and-switch", async () => {
   await setLangPref(p, "ja"); await p.waitForTimeout(300);
   const after = await jaIn(); if (after.length < 3) fail("switching to Japanese changed almost nothing");
   await p.reload(); await p.waitForTimeout(800); if ((await jaIn()).length < 3) fail("the chosen language (Japanese) was not kept after reload");
-  await setLangPref(p, "en"); await p.waitForTimeout(300); if ((await jaIn()).length) fail("switching back to English left Japanese text");
+  await setLangPref(p, "en"); await p.waitForTimeout(300); { const left = await jaIn(); if (left.length) fail(`switching back to English left Japanese text: ${left.slice(0, 6).join(" | ")}`); }
 });
 
 await guard("canvas-fits-after-panel-change", async () => {

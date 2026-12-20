@@ -16,7 +16,9 @@ import { HEADER_H, NODE_WIDTH, PORT_GAP, PORT_R, PARAM_ROW_H } from "../../ui-mo
 import { pinnedParams } from "./nodeParams";
 import { ScrubLabel } from "./Inspector";
 import { portColor, layoutPx } from "./theme";
-import { commandItems, registerCommand, showContextMenu } from "./commands";
+import { commandItems, registerCommand, showContextMenu, notifyCommands } from "./commands";
+import type { ContextItem } from "./ContextMenu";
+import { FrameBox, NoteBox, containedIds, frameZ, COLOR_NAMES, TITLE_H, type Box, type FrameData as BoxFrameData, type NoteData } from "./canvasNotes";
 import { IconButton } from "./Controls";
 import { useViewPrefs, getViewPrefs, setViewPrefs, visibleGap } from "./viewPrefs";
 import { autoLayout } from "./autolayout";
@@ -46,7 +48,6 @@ interface PinV { name: string; value: number | boolean; min?: number; max?: numb
 interface PortV { name: string; color: string }
 interface NbData extends Record<string, unknown> { type: string; label?: string; ins: PortV[]; outs: PortV[]; headerColor?: string; family?: { name: string; icon: string }; group?: { count: number }; pins?: PinV[]; onParam?(id: string, name: string, v: number | boolean): void; missing: boolean; muted?: boolean }
 interface FrameData extends Record<string, unknown> { label: string; color?: string }
-interface UserFrameData extends Record<string, unknown> { label: string; onResize(id: string, w: number, h: number): void }
 
 const nodeH = (d: { ins: unknown[]; outs: unknown[]; pins?: unknown[] }) => HEADER_H + Math.max(d.ins.length, d.outs.length, 1) * PORT_GAP + 8 + (d.pins?.length ? d.pins.length * PARAM_ROW_H + 4 : 0);
 
@@ -77,14 +78,7 @@ const FrameNode = memo(function FrameNode({ data }: NodeProps) {
   return <div className="nb-frame" style={{ width: "100%", height: "100%", border: `calc(var(--nb-border-w) * 2) dashed ${d.color ?? "var(--nb-muted)"}`, borderRadius: 10, background: "rgba(128,128,128,.08)", pointerEvents: "none", boxSizing: "border-box" }}>
     <span style={{ position: "absolute", left: 10, top: 4, fontSize: "var(--nb-font-body)", color: d.color ?? "var(--nb-muted)" }}>{d.label}</span></div>;
 });
-/** A Frame node the user adds from the add menu: a labelled box drawn behind other nodes. Drag by its label bar, resize with the handles when selected. */
-const UserFrame = memo(function UserFrame({ id, data, selected }: NodeProps) {
-  const d = data as UserFrameData;
-  return <div className="nb-userframe" data-node={id} style={{ width: "100%", height: "100%", border: `calc(var(--nb-border-w) * 2) dashed ${selected ? "var(--nb-accent)" : "var(--nb-muted)"}`, borderRadius: 10, background: "rgba(128,128,128,.08)", boxSizing: "border-box", pointerEvents: "none" }}>
-    <NodeResizer isVisible={!!selected} minWidth={120} minHeight={80} onResizeEnd={(_, s) => d.onResize(id, Math.round(s.width), Math.round(s.height))} />
-    <div style={{ position: "absolute", left: 0, top: 0, right: 0, height: 26, lineHeight: 26 + "px", padding: "0 var(--nb-space-3)", fontSize: "var(--nb-font-body)", color: "var(--nb-muted)", cursor: "grab", pointerEvents: "all", whiteSpace: "nowrap", overflow: "hidden" }}>{d.label}</div></div>;
-});
-const nodeTypes = { nb: NbNode, frame: FrameNode, userframe: UserFrame };
+const nodeTypes = { nb: NbNode, frame: FrameNode, userframe: FrameBox, note: NoteBox };
 const edgeStyle = { stroke: "var(--nb-accent)", strokeWidth: 2 };
 const FRAME_PAD = 24;
 /** Fit with room at the top for the "fit" button so it never covers a node. */
@@ -136,10 +130,14 @@ export function RfCanvas(p: RfCanvasProps) {
       const pins: PinV[] = pinnedParams(def, n.params).map((pd) => ({ name: pd.name, value: (n.params[pd.name] ?? pd.default) as number | boolean, min: pd.min, max: pd.max, def: pd.default as number | boolean }));
       const sigP = sig + "|P" + JSON.stringify(pins);
       const hit = c.get(n.id); seen.add(n.id);
-      if (n.type === "std.frame") {
-        const w = Number(n.params.width ?? 320), h = Number(n.params.height ?? 200);
-        const fsig = sig + `|F${w}x${h}${String(n.params.label ?? "")}`; if (hit && hit.sig === fsig && hit.x === n.pos[0] && hit.y === n.pos[1] && hit.sel === sel) { out.push(hit.node); continue; }
-        const fnode: Node = { id: n.id, type: "userframe", position: { x: n.pos[0], y: n.pos[1] }, selected: sel, zIndex: -1, style: { width: w, height: h }, data: { label: String(n.params.label ?? "Frame"), onResize: (id: string, nw: number, nh: number) => { const { history, onChange } = pr.current; history.batch("resizeFrame", () => { history.setParam(id, "width", nw); history.setParam(id, "height", nh); }); onChange(); } } as UserFrameData };
+      if (n.type === "std.frame" || n.type === "std.note") {
+        const isNote = n.type === "std.note"; const w = Number(n.params.width ?? (isNote ? 280 : 320)); const collapsed = isNote && n.params.collapsed === true; const h = collapsed ? TITLE_H : Number(n.params.height ?? (isNote ? 160 : 200));
+        const fsig = sig + `|F${w}x${h}${JSON.stringify([n.params.label, n.params.title, n.params.text, n.params.textEn, n.params.color, collapsed])}`; if (hit && hit.sig === fsig && hit.x === n.pos[0] && hit.y === n.pos[1] && hit.sel === sel) { out.push(hit.node); continue; }
+        const onSet = (id: string, patch: Record<string, unknown>) => { const { history, onChange } = pr.current; history.batch("editBox", () => { for (const [k, v] of Object.entries(patch)) history.setParam(id, k, v); }); onChange(); };
+        const onMenu = (e: React.MouseEvent, id: string) => { e.preventDefault(); e.stopPropagation(); pr.current.onSelection(new Set([id])); showContextMenu(e, boxMenu([id]), tr("枠・説明", "Frame / Note")); };
+        const fnode: Node = isNote
+          ? { id: n.id, type: "note", position: { x: n.pos[0], y: n.pos[1] }, selected: sel, style: { width: w, height: h }, data: { title: String(n.params.title ?? "Note"), text: String(n.params.text ?? ""), textEn: String(n.params.textEn ?? ""), collapsed, color: Number(n.params.color ?? 5), onSet, onMenu } as NoteData }
+          : { id: n.id, type: "userframe", position: { x: n.pos[0], y: n.pos[1] }, selected: sel, zIndex: frameZ(w, h), style: { width: w, height: h }, data: { label: String(n.params.label ?? "Frame"), color: Number(n.params.color ?? 5), onSet, onMenu } as BoxFrameData };
         c.set(n.id, { x: n.pos[0], y: n.pos[1], sel, sig: fsig, node: fnode }); out.push(fnode); continue;
       }
       if (hit && hit.x === n.pos[0] && hit.y === n.pos[1] && hit.sel === sel && hit.sig === sigP) { out.push(hit.node); continue; }
@@ -170,6 +168,26 @@ export function RfCanvas(p: RfCanvasProps) {
   }, [prefs.focus, p.selection, p.graph, p.rev ?? {}]);
   const shownNodes = useMemo(() => (near ? nodes.map((n) => (n.type === "nb" && !near.has(n.id) ? { ...n, hidden: true } : n)) : nodes), [nodes, near]);
   nodesRef.current = nodes;
+  const altRef = useRef(false); altRef.current = altDown;
+  const boxIds = (): string[] => [...pr.current.selection].filter((id) => { const t = pr.current.graph.nodes.find((x) => x.id === id)?.type; return t === "std.frame" || t === "std.note"; });
+  const setColor = (ids: string[], i: number) => { const { history, onChange } = pr.current; history.batch("boxColor", () => { for (const id of ids) history.setParam(id, "color", i); }); onChange(); };
+  /** Fit a Frame around what it holds (nodes whose centre is inside it): the box becomes their bounding box plus room, one Undo step. */
+  const fitFrame = (id: string) => { const { history, graph, onChange } = pr.current; const boxes = boxesOf(); const me = boxes.find((b) => b.id === id); if (!me || graph.nodes.find((x) => x.id === id)?.type !== "std.frame") return; const inside = containedIds(me, boxes).map((k) => boxes.find((b) => b.id === k)!); if (!inside.length) return;
+    const x0 = Math.min(...inside.map((b) => b.x)) - FRAME_PAD, y0 = Math.min(...inside.map((b) => b.y)) - FRAME_PAD - TITLE_H, x1 = Math.max(...inside.map((b) => b.x + b.w)) + FRAME_PAD, y1 = Math.max(...inside.map((b) => b.y + b.h)) + FRAME_PAD;
+    history.batch("fitFrame", () => { history.moveNode(id, [x0, y0]); history.setParam(id, "width", Math.round(x1 - x0)); history.setParam(id, "height", Math.round(y1 - y0)); }); onChange(); };
+  const boxMenu = (ids: string[]): ContextItem[] => [...COLOR_NAMES.map((c, i) => ({ id: `box.color.${i}`, label: tr(c.ja, c.en), run: () => setColor(ids, i), sep: false })), { id: "box.fit", label: tr("中のノードに合わせて枠を広げる・縮める", "Fit the frame to its nodes"), run: () => fitFrame(ids[0]), sep: true, disabled: pr.current.graph.nodes.find((x) => x.id === ids[0])?.type !== "std.frame" }];
+  const boxAct = useRef({ boxIds, setColor, fitFrame }); boxAct.current = { boxIds, setColor, fitFrame };
+  useEffect(() => {
+    const A = () => boxAct.current;
+    const off = [
+      ...COLOR_NAMES.map((c, i) => registerCommand({ id: `box.color.${i}`, menu: "Edit", group: 4, ja: `枠・説明の色: ${c.ja}`, en: `Frame / Note colour: ${c.en}`, enabled: () => A().boxIds().length > 0, run: () => A().setColor(A().boxIds(), i) })),
+      registerCommand({ id: "box.fit", menu: "Edit", group: 4, ja: "枠を中のノードに合わせる", en: "Fit frame to its nodes", enabled: () => A().boxIds().length === 1, run: () => A().fitFrame(A().boxIds()[0]) }),
+    ];
+    return () => off.forEach((f) => f());
+  }, []);
+  useEffect(() => { notifyCommands(); }, [p.selection]);
+  /** Every node's box in graph coordinates (size from what React Flow measured, else what we gave it). */
+  const boxesOf = (): Box[] => { const { graph } = pr.current; return graph.nodes.map((g) => { const rn = nodesRef.current.find((x) => x.id === g.id); const w = Number(rn?.measured?.width ?? rn?.initialWidth ?? (rn?.style as { width?: number } | undefined)?.width ?? NODE_WIDTH), h = Number(rn?.measured?.height ?? rn?.initialHeight ?? (rn?.style as { height?: number } | undefined)?.height ?? 60); return { id: g.id, x: g.pos[0], y: g.pos[1], w, h, frame: g.type === "std.frame" }; }); };
   // a connected input's line picked up by the pointer (see startPick)
   const [pick, setPick] = useState<{ id: string; from: [string, string]; x: number; y: number } | null>(null);
   const [hoverEdge, setHoverEdge] = useState<string | null>(null);
@@ -189,7 +207,12 @@ export function RfCanvas(p: RfCanvasProps) {
 
   const onNodesChange = useCallback((changes: NodeChange[]) => {
     const { history, graph, onChange, onSelection, selection } = pr.current; let moved = false; let sel: Set<string> | null = null;
-    history.batch("moveNodes", () => { for (const c of changes) if (c.type === "position" && c.position) { history.moveNode(c.id, [c.position.x, c.position.y]); moved = true; } });
+    // a Frame carries the nodes inside it (Alt = the box alone); nodes that move by themselves in the same drag (a multi-selection) are not moved twice. Every tick records the same set (even a zero move), so the whole drag stays ONE Undo step.
+    const own = new Set<string>(); for (const c of changes) if (c.type === "position" && c.position) own.add(c.id);
+    history.batch("moveNodes", () => { for (const c of changes) if (c.type === "position" && c.position) {
+      const gn = graph.nodes.find((x) => x.id === c.id);
+      if (gn?.type === "std.frame" && !altRef.current) { const dx = c.position.x - gn.pos[0], dy = c.position.y - gn.pos[1]; { const boxes = boxesOf(); const me = boxes.find((b) => b.id === c.id); if (me) for (const id of containedIds(me, boxes)) if (!own.has(id)) { const o = graph.nodes.find((x) => x.id === id); if (o) history.moveNode(id, [o.pos[0] + dx, o.pos[1] + dy]); } } }
+      history.moveNode(c.id, [c.position.x, c.position.y]); moved = true; } });
     for (const c of changes) {
       if (c.type === "select" && !c.id.startsWith("frame:")) { sel ??= new Set(selection); if (c.selected) sel.add(c.id); else sel.delete(c.id); }
     }
