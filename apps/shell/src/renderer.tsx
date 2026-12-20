@@ -15,7 +15,7 @@ import { ChoiceButton, Section, ToggleButton } from "../../../packages/ui/src/Co
 import { domSection } from "../../../packages/ui/src/domWidgets";
 import { NumberBox } from "../../../packages/ui/src/NumberBox";
 import { themes, tokens, colourAliases } from "../../../packages/ui/src/theme";
-import { registerInputSection, notifyInputSections, sensePanel, senseNodeTypes, senseState, bodyPanel, bodyNodeTypes, bodyState } from "../../../packages/ui/src";
+import { registerInputSection, notifyInputSections, registerCameraAnalysis, notifyCameraAnalyses, sensePanel, senseNodeTypes, senseState, bodyPanel, bodyNodeTypes, bodyState } from "../../../packages/ui/src";
 import { ColorPicker } from "../../../packages/ui/src/ColorPicker";
 import { WorkspaceBar, registerWorkspaces, StatusButton as SB } from "../../../packages/ui/src";
 import { TopBar, installAppDemo, type AppDemoConfig, DemoOverlay, createDomDemoHost, timelinePanel, cueListPanel, CueStatus, assistantPanel, SliderNumber, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
@@ -90,6 +90,8 @@ if (location.hash.startsWith("#hdr-keep=")) {
   const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
   // A plugin's own section in the Inputs panel (INPUTSEC criterion): a value that changes, and one that can be hidden.
   { const w = window as unknown as { __secval: number; __sechide: boolean; __secadd: () => void }; w.__secval = 0; w.__sechide = false; (w as unknown as { __secnotify: () => void }).__secnotify = notifyInputSections; w.__secadd = () => { registerInputSection({ id: "extra", ja: "追加", en: "Extra", order: 10, visible: () => !w.__sechide, status: () => (w.__secval > 5 ? "active" : "on"), render: () => <div style={{ display: "grid", gridTemplateColumns: "5.5rem 1fr", alignItems: "center", minHeight: "var(--nb-ctl-h)" }}><span>Value</span><MonoValue chars={8} testId="sec-value">{String(w.__secval)}</MonoValue></div> }); }; if (location.search.includes("sec")) w.__secadd(); setInterval(() => { w.__secval++; }, 100); }
+  // A plugin's own analysis row in the Camera tab (CAMTAB criterion): its own On/Off and a one-line state, no camera of its own.
+  if (location.search.includes("cam")) { const w = window as unknown as { __camon: boolean; __camnotify: () => void }; w.__camon = false; w.__camnotify = notifyCameraAnalyses; registerCameraAnalysis({ id: "fake", ja: "試験", en: "Test", order: 10, on: () => w.__camon, setOn: (on) => { w.__camon = on; notifyCameraAnalyses(); }, status: () => (w.__camon ? "running" : "stopped"), render: () => <MonoValue chars={8} testId="cam-fake-detail">detail</MonoValue>, active: () => w.__camon }); }
   const def = sensePanel({ tabs: location.hash.endsWith("-tabs") }); document.getElementById("root")!.innerHTML = '<div class="nb-app" id="wrap" style="position:relative;width:420px;height:640px;background:var(--nb-bg);color:var(--nb-fg);font-family:system-ui,sans-serif"><div id="box" data-testid="demo-box" style="position:absolute;inset:0"></div></div>';
   const wrap = document.getElementById("wrap")!; Object.entries(tstyle).forEach(([k, v]) => wrap.style.setProperty(k, v)); wrap.style.colorScheme = th;
   def.mount(document.getElementById("box"), { getGraph: () => ({}), getOutput: () => undefined, send: () => {}, on: () => () => {} } as never);
