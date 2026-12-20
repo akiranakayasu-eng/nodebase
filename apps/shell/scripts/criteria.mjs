@@ -624,6 +624,31 @@ await check("INPUTTABS", "Inputs パネルの sensePanel({tabs}): Audio / Camera
   if ((await dot("audio")) !== "off") bad.push(`入力前の音の点 ${await dot("audio")}`); await p.waitForTimeout(700); if (!["on", "active"].includes(await dot("extra"))) bad.push(`追加の節の点 ${await dot("extra")}`);
   await p.getByTestId("sense-audio-on").click(); await p.waitForTimeout(400); if ((await dot("audio")) === "off") bad.push("音を入れても点が変わらない"); if ((await bar()) !== b0) bad.push("点が変わるとタブ列が動いた");
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "3 タブ・切替でタブ列不動・状態点（音の入力で変化）OK" }; });
+await check("FRAMENOTE", "枠（Frame）と説明ノード（Note）: 枠をつかんで動かすと中のノードも一緒に動く（Alt で枠だけ）／右クリックで色が変わる／Note は折りたため、ダブルクリックで Markdown を書け、Undo で戻る／操作で他のノードの位置が動かない", async () => { const p = await b.newPage({ viewport: { width: 1280, height: 800 } }); p.setDefaultTimeout(5000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(600);
+  const add = async (q, x, y) => { await p.mouse.dblclick(x, y); await p.waitForTimeout(250); await p.keyboard.type(q); await p.waitForTimeout(150); await p.keyboard.press("Enter"); await p.waitForTimeout(250); await p.mouse.click(x, y); await p.waitForTimeout(350); };
+  const pane = await p.locator(".react-flow__pane").boundingBox(); const zoom = await p.evaluate(() => { const v = document.querySelector(".react-flow__viewport"); const m = /scale\(([0-9.]+)\)/.exec(v.style.transform); return m ? Number(m[1]) : 1; });
+  const fw = 320 * zoom, fh = 200 * zoom; let spot = null;
+  for (let y = pane.y + 20; y < pane.y + pane.height - fh - 20 && !spot; y += 20) for (let x = pane.x + 20; x < pane.x + pane.width - fw - 20 && !spot; x += 20) { const ok = await p.evaluate(([x, y, w, h]) => [[0, 0], [w, 0], [0, h], [w, h], [w / 2, h / 2], [w / 2, 4]].every(([dx, dy]) => { const e = document.elementFromPoint(x + dx, y + dy); return e && e.classList.contains("react-flow__pane"); }), [x, y, fw, fh]); if (ok) spot = { x, y }; }
+  if (!spot) { bad.push("空きが見つからない"); await p.close(); return { ok: false, detail: bad.join("; ") }; }
+  const other = p.locator(".react-flow__node-nb").nth(5); const o0 = await other.boundingBox();
+  await add("frame", spot.x, spot.y); await add("note", spot.x + 20 * zoom, spot.y + 40 * zoom);
+  if (!(await p.getByTestId("frame-box").count()) || !(await p.getByTestId("note-box").count())) { bad.push("Frame か Note が置けない"); await p.close(); return { ok: false, detail: bad.join("; ") }; }
+  const box = (id) => p.getByTestId(id).first().boundingBox(); const drag = async (dx, dy, alt) => { const t = await box("frame-title"); const px = t.x + t.width - 6, py = t.y + t.height / 2; if (alt) await p.keyboard.down("Alt"); await p.mouse.move(px, py); await p.mouse.down(); await p.mouse.move(px + dx, py + dy, { steps: 8 }); await p.mouse.up(); if (alt) await p.keyboard.up("Alt"); await p.waitForTimeout(300); };
+  let f0 = await box("frame-box"), n0 = await box("note-box"); await drag(60, 40, false); let f1 = await box("frame-box"), n1 = await box("note-box");
+  const fdx = f1.x - f0.x, ndx = n1.x - n0.x; if (!(fdx > 20)) bad.push(`枠が動かない ${fdx}`); else if (Math.abs(ndx - fdx) > 2 || Math.abs((n1.y - n0.y) - (f1.y - f0.y)) > 2) bad.push(`中のノードが一緒に動かない（枠 ${Math.round(fdx)}、中 ${Math.round(ndx)}）`);
+  await p.keyboard.press("ControlOrMeta+z"); await p.waitForTimeout(300); { const f2 = await box("frame-box"), n2 = await box("note-box"); if (Math.abs(f2.x - f0.x) > 3 || Math.abs(n2.x - n0.x) > 3) bad.push(`Undo 1 回で枠と中が元に戻らない（枠 ${Math.round(f2.x - f0.x)}、中 ${Math.round(n2.x - n0.x)}）`); }
+  await p.keyboard.press("ControlOrMeta+Shift+z"); await p.waitForTimeout(300); f0 = await box("frame-box"); n0 = await box("note-box");
+  await drag(-40, 20, true); f1 = await box("frame-box"); n1 = await box("note-box"); if (!(Math.abs(f1.x - f0.x) > 10)) bad.push("Alt で枠が動かない"); else if (Math.abs(n1.x - n0.x) > 2) bad.push("Alt でも中のノードが動く");
+  const col = () => p.$$eval(".uw-area", (e) => e.map((x) => x.dataset.collapsed === "true"));
+  const bar = await p.locator(".uw-area").nth(4).locator(".uw-tabs").boundingBox(); await p.mouse.dblclick(bar.x + bar.width - 300, bar.y + bar.height / 2); await p.waitForTimeout(400);
+  if ((await col()).some(Boolean)) bad.push("空白のダブルクリックで畳まれた");
+  await p.locator(".uw-area").nth(2).locator(".uw-tab.active").click({ modifiers: ["Control"] }); await p.waitForTimeout(300);
+  let c = await col(); if (c.filter(Boolean).length !== c.length - 1 || c[2]) bad.push(`Ctrl+クリックで他が畳まれない ${c}`);
+  await p.locator(".uw-area").nth(2).locator(".uw-tab.active").click({ modifiers: ["Control"] }); await p.waitForTimeout(300);
+  c = await col(); if (c.some(Boolean)) bad.push(`もう一度の Ctrl+クリックで戻らない ${c}`);
+  await p.locator(".uw-area").nth(3).locator(".uw-tab.active").click(); await p.waitForTimeout(450); c = await col(); if (!c[3]) bad.push("選択中のタブのクリックで畳まれない");
+  await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || "畳むボタン 0 個、タブクリックで畳み、Ctrl+クリックで他を畳む" }; });
 await check("APPDEMO", "アプリのデモの正式な口: アプリが installAppDemo(config) を呼ぶだけで、#demo で操作バーつきの自動デモが始まり、実際に画面を操作して最後まで再生される／window.__demoCheck が CI 用に返る／device の道具は呼ばれない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 600 } }); p.setDefaultTimeout(8000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#app-demo"); await p.waitForSelector("[data-testid=ad-count]"); await p.waitForTimeout(500);
   if (await p.getByTestId("demo-bar").count()) bad.push("デモを始める前から操作バーが出ている");

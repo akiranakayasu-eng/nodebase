@@ -10,12 +10,12 @@ import { catalog, matches, buildTree, countEntries, favorites, toggleFavorite, r
 
 /** Left panel: the node types as a tree of categories (folders fold), with favourites, recent, tags and a search that narrows the tree. Drag onto the canvas to add (no click-to-add). */
 export function Library({ graph, registry, history, onChange, selection, onSelect, onNotice }: { graph: Graph; registry: Registry; history?: History; onChange?(): void; selection?: Iterable<string>; onSelect?(ids: string[]): void; onNotice?(t: string): void }) {
-  useLang();
+  const lang = useLang();
   const [q, setQ] = useState(""); const [tag, setTag] = useState<string | null>(null); const [fam, setFam] = useState<string | null>(null);
   const showFav = usePanelPref("library", "favorites"), showRecent = usePanelPref("library", "recent");
   const mine = patches.use(); const [pname, setPname] = useState<string>(""); const [pnote, setPnote] = useState<string>(""); const [renaming, setRenaming] = useState<string | null>(null); const [view, setView] = useState<"nodes" | "patches">("nodes");
   const favs = favorites.use(); const recent = recentStore.use(); const closed = closedFolders.use();
-  const all = useMemo(() => catalog(graph, registry), [registry, graph.groups.length]);
+  const all = useMemo(() => catalog(graph, registry), [registry, graph.groups.length, lang]);
   const tags = useMemo(() => [...new Set(all.flatMap((e) => e.tags))].sort(), [all]);
   const famOf = (e: CatalogEntry) => familyId(registry.nodeTypes.get(e.type), e.type);
   const families = useMemo(() => { const ids: string[] = []; for (const e of all) { const f = famOf(e); if (!ids.includes(f)) ids.push(f); } return ids.map((id) => familyLook(registry, id)); }, [all, registry]);
