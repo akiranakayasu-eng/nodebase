@@ -18,7 +18,7 @@ nodebase と ui-core は、今後つくる各アプリに**パッケージとし
 - 作業前にこの節を読み返し、他のスレッドや Codex に指示するときはこの節を引用する。
 - 仕様: `docs/integration-spec-v0.md`。
 
-- パッケージの区分（2026-12-14 宣言）: 基盤 = core / ui-model / ui / std / app-kit（`tools/check-base-neutral.sh` が禁止語とアプリ側への import を検査）。アプリ側（照明・アクチュエータ領域）= `actuator`・`lighting`・`gdtf`・`output`・`patch` と `apps/*-app`。sACN・DMX・GDTF などの語を含んでよく、禁止語の検査の**対象外**だが、基盤から import してはならない（検査する）。`analysis` と `testlab` は汎用の部品で、アプリ名を入れない。
+- パッケージの区分（2026-12-14 宣言）: 基盤 = core / ui-model / ui / std / app-kit（`tools/check-base-neutral.sh` が禁止語とアプリ側への import を検査）。アプリ側（照明・アクチュエータ領域）= `actuator`・`lighting`・`gdtf`・`output`・`patch`・`choreo` と `apps/*-app`。sACN・DMX・GDTF などの語を含んでよく、禁止語の検査の**対象外**だが、基盤から import してはならない（検査する）。`analysis` と `testlab` は汎用の部品で、アプリ名を入れない。
 
 ### UI の欄とボタンの規則（2026-12-14 Akira さん決定）
 - パラメータ欄は「左にラベル、同じ行の右に操作」、ラベルは短く、ラベル列の幅をそろえる。ボタンは一目でボタンと分かる見た目（地が周囲より明るい・枠・ホバー・押下・無効は薄く・主操作は強調色）。詳細と試験: `docs/ui-layout-rules.md`（LAB1・BTN1・BTN2）。
@@ -41,7 +41,7 @@ nodebase and ui-core are bases that every future app **embeds as a package**.
 5. Never evade the check by renaming, obfuscating, or deleting the check or words. `tools/base-neutral-known.txt` lists known debts and may only shrink.
 - Re-read this section before working, and quote it when instructing other threads or Codex.
 - Spec: `docs/integration-spec-v0.md`.
-6. **Package classes (declared 2026-12-14)**: *base* = core / ui-model / ui / std / app-kit (checked by `tools/check-base-neutral.sh`: no app words, no imports of app packages). *App-side (lighting / actuator domain) packages* = `actuator`, `lighting`, `gdtf`, `output`, `patch` and `apps/*-app`: they may contain domain words such as sACN, DMX, GDTF and are deliberately **outside the word check**, but the base must never import them (checked). `analysis` and `testlab` are generic helpers: no app words (`analysis` has none; `testlab` is listed in the known-debts file and may only shrink).
+6. **Package classes (declared 2026-12-14)**: *base* = core / ui-model / ui / std / app-kit (checked by `tools/check-base-neutral.sh`: no app words, no imports of app packages). *App-side (lighting / actuator domain) packages* = `actuator`, `lighting`, `gdtf`, `output`, `patch`, `choreo` and `apps/*-app`: they may contain domain words such as sACN, DMX, GDTF and are deliberately **outside the word check**, but the base must never import them (checked). `analysis` and `testlab` are generic helpers: no app words (`analysis` has none; `testlab` is listed in the known-debts file and may only shrink).
 
 ### UI field and button rules (Akira, 2026-12-14)
 - A parameter field is "label left, control on the right of the same row"; labels short; label column aligned. Buttons must look like buttons (lighter fill than the surroundings, border, hover, pressed, faded when disabled, accent for the main action). Details and tests: `docs/ui-layout-rules.md` (LAB1, BTN1, BTN2).
