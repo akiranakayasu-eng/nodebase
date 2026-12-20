@@ -30,3 +30,12 @@ export function oscFloat(address: string, value: number): Uint8Array {
 export function oscFrame(take: Take, n: number, prefix = "/choreo"): Uint8Array[] {
   return Object.keys(take.traces).sort().filter((k) => Number.isFinite(take.traces[k][n])).map((k) => { const [p, f] = k.split("."); return oscFloat(`${prefix}/${p}/${f}`, take.traces[k][n]); });
 }
+
+import { parseBodyFrame } from "../../analysis/src";
+import { toVenue, type CameraPose } from "./venue";
+/** A recording (one JSON body frame per line, the depth-camera bridge's form) -> a take. `cam` places the sensor in the venue; nothing is assumed about it. */
+export function takeFromJsonl(name: string, text: string, cam: CameraPose, room: Room | undefined): Take {
+  const frames: VenueFrame[] = [];
+  for (const line of text.split(/\r?\n/)) { if (!line.trim()) continue; const f = parseBodyFrame(line); frames.push(toVenue(f, cam)); }
+  return makeTake(name, frames, room, "recorded");
+}
