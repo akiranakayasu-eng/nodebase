@@ -2,7 +2,7 @@
 // The picture area keeps the same height whether the camera runs or not, and the status line is always there, so nothing moves.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Plugin } from "../../core/src";
-import { ActionButton, ChoiceButton } from "./Controls";
+import { ChoiceButton, IconButton } from "./Controls";
 import { registerInputSection } from "./SensePanel";
 import { listDevices } from "./senseInputs";
 import { createHandNode, handAssets, handCameraState, handCameraVersion, handCameraVideo, handSource, setHandDevice, startHandCamera, stopHandCamera, subscribeHandCamera, type HandAssets, type HandStatus } from "./senseHand";
@@ -25,7 +25,7 @@ function HandCamera({ assets }: { assets: () => HandAssets }) {
   const [ja, en] = MSG[s.status];
   return <div style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-1)" }}>
     <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
-      <ActionButton onClick={() => { if (on) stopHandCamera(); else void startHandCamera(video.current!, assets()); }} testId="hand-toggle">{on ? tr("カメラを止める", "Stop camera") : tr("カメラを始める", "Start camera")}</ActionButton>
+      <IconButton pressed={on} testId="hand-toggle" icon="📷" label={on ? tr("カメラを止める（動作中）", "Stop the camera (running)") : tr("カメラを始める（停止中。映像はこの端末の外に出ません）", "Start the camera (stopped; the picture never leaves this device)")} onClick={() => { if (on) stopHandCamera(); else void startHandCamera(video.current!, assets()); }} />
       <div style={{ minWidth: 0, flex: 1, overflow: "hidden" }}><ChoiceButton value={s.deviceId} options={opts} onChange={(v) => setHandDevice(v)} testId="hand-device" /></div>
     </div>
     <div style={{ minHeight: "var(--nb-ctl-h)", color: "var(--nb-muted)" }} data-testid="hand-status">{tr(ja, en)}</div>
