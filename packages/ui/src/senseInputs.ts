@@ -3,6 +3,7 @@
 // when an input is switched on; nothing starts by itself and no picture or sound is ever stored or sent anywhere.
 import { LiveMusic, analyzeMusic, musicFrameAt, motionBetween, type MusicAnalysis } from "../../analysis/src";
 import type { NodeTypeDef, Plugin, PortDef } from "../../core/src";
+import { acquireCamera } from "./cameraStream";
 
 export const BANDS = 8;
 /** Where the audio features come from: the microphone, or a song file loaded and played here (the same nodes read both). */
@@ -111,14 +112,14 @@ async function startAudio(): Promise<() => void> {
 }
 
 async function startCamera(): Promise<() => void> {
-  const c = state.camera; const stream = await navigator.mediaDevices.getUserMedia({ video: { ...(c.deviceId ? { deviceId: { exact: c.deviceId } } : {}), width: 320, height: 240 } });
+  const c = state.camera; const lease = await acquireCamera(c.deviceId); const stream = lease.stream;
   const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.srcObject = stream; await v.play(); video = v;
   const W = 64, H = 48, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d", { willReadFrequently: true })!; let prev: Uint8Array | null = null;
   const timer = setInterval(() => {
     g.drawImage(v, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data; const grey = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) grey[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8;
     const m = motionBetween(prev, grey, W, H, { gain: 4 * c.sensitivity }); prev = grey; Object.assign(c, { amount: m.amount, x: m.x, y: m.y, grid: m.grid }); emit();
   }, 66);
-  return () => { clearInterval(timer); stream.getTracks().forEach((t) => t.stop()); v.srcObject = null; video = null; };
+  return () => { clearInterval(timer); lease.release(); v.srcObject = null; video = null; };
 }
 
 // ---- nodes (a plugin any app can switch on; the values are read when the engine ticks) ----
