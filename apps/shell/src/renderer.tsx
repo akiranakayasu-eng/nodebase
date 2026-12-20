@@ -7,7 +7,7 @@ import { createToolRegistry, type AssistantTransport, type Block } from "../../.
 import { OutputView, createOutputController, registerStopHook, runStopHooks } from "../../../packages/ui/src";
 import { createDemoRunner, DEMO_SCHEMA } from "../../../packages/demo/src";
 import { CueListPlayer, Player, createPlayerClock, timelineValuePlugin, type Composition } from "../../../packages/timeline-core/src";
-import { TimelinePanel } from "../../../packages/ui/src";
+import { TimelinePanel, registerValueSteps } from "../../../packages/ui/src";
 import { HeatChart } from "../../../packages/ui/src/HeatChart";
 import { registerCommand, runCommand, notifyCommands, commandItems, showContextMenu } from "../../../packages/ui/src/commands";
 import { IconButton } from "../../../packages/ui/src/Controls";
@@ -183,6 +183,7 @@ if (location.hash.startsWith("#hdr-keep=")) {
   document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
   const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
   const comp: Composition = { id: "show", name: "show", duration: 0, fps: 30, cues: [], tracks: [{ id: "lv", kind: "value", name: "Level", enabled: true, target: "level", keys: [{ t: 0, v: 0 }, { t: 10, v: 10 }] }, { id: "pn", kind: "value", name: "Pan", enabled: true, target: "pan", keys: [{ t: 0, v: 5 }] }], sequence: [{ id: "a", ref: "intro", duration: 4, label: "Intro" }, { id: "b", ref: "verse", duration: 6 }, { id: "c", ref: "end", duration: 3, hold: true }] };
+  if (location.search.includes("steps")) registerValueSteps("pan", [{ value: 0, ja: "左", en: "Left" }, { value: 5, ja: "中央", en: "Centre" }, { value: 10, ja: "右", en: "Right" }]);
   const player = new Player({ schemaVersion: 1, compositions: [comp], queue: { enabled: false, loop: false } });
   (window as unknown as { __tle: unknown }).__tle = { player, edits: [] as unknown[] };
   const def = timelinePanel({ player, timeFormatToggle: !location.search.includes("noframes"), scenes: () => [{ id: "intro", name: "Intro" }, { id: "verse", name: "Verse" }, { id: "end", name: "End" }], onEdit: (_c, e) => { ((window as unknown as { __tle: { edits: unknown[] } }).__tle).edits.push(e); } });
