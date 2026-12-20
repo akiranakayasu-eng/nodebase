@@ -3,11 +3,16 @@ import { stepsFor, stepAt, stepLabel, subscribeValueSteps, valueStepsVersion } f
 import { reactPanel } from "./reactPanel";
 import { TimelinePanel } from "./TimelinePanel";
 import { resolve, isSeqCue, SEQ_PREFIX, sampleValue, type Clip, type Player, type TimelineEdit } from "../../timeline-core/src";
+import type { ContextItem } from "./ContextMenu";
 import { ActionButton, ChoiceButton, MonoValue, Section, StatusButton, TextField } from "./Controls";
 import { commandItems, notifyCommands, registerCommand, showContextMenu } from "./commands";
 import { tr } from "./i18n";
 
+/** What was right-clicked in the Cues band: a scene (`id` = its id), a marker (`id`), or empty space (`t` = the time there). */
+export type TimelineContextTarget = { kind: "scene"; id: string } | { kind: "marker"; id: string } | { kind: "empty"; t: number };
 export interface TimelinePlayerPanelOptions {
+  /** Items the APP adds to the right-click menu (after the built-in ones, below a separator): e.g. a per-scene setting. May have `children` (a submenu). Called each time the menu opens. */
+  contextItems?(target: TimelineContextTarget): ContextItem[];
   /** The player that runs the show. Its project holds the compositions (the app saves them, e.g. in `app.<appId>`). Something else advances it (see createPlayerClock). */
   player: Player;
   /** Which composition to show (default: the player's current one). */
@@ -116,6 +121,7 @@ function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
   }, [sceneAddIds.join("|")]);
   const onContext = (e: React.MouseEvent, tg: { kind: "clip"; id: string } | { kind: "cue"; id: string } | { kind: "empty"; t: number }) => {
     if (!editable || live) return;
+    const appItems = (tgt: TimelineContextTarget): ContextItem[] => { const a = o.contextItems?.(tgt) ?? []; return a.map((x, i) => (i === 0 ? { ...x, sep: true } : x)); };
     const grp = (idp: string, label: string, ids: (string | null)[]) => ({ id: idp, label, run() {}, children: commandItems(ids), disabled: !commandItems(ids).some((x) => !x.disabled) });
     const colors = (idp: string) => grp(idp, tr("色", "Colour"), [...SERIES_NAMES.map((_, i) => `timeline.color.${i}`), null, "timeline.color.none"]);
     const sceneId = tg.kind === "cue" && isSeqCue({ id: tg.id } as never) ? tg.id.slice(SEQ_PREFIX.length) : tg.kind === "clip" ? tg.id : null;
@@ -125,15 +131,15 @@ function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
         grp("moveGroup", tr("移動", "Move"), ["timeline.moveEarlier", "timeline.moveLater", "timeline.moveFirst", "timeline.moveLast"]), colors("colorGroup"),
         { id: "addMarkerHere", label: tr("ここにマーカーを足す", "Add marker here"), run: () => R.current.addMarkerAt(R.current.startOf() ?? 0), disabled: !showMarkers, sep: true },
         ...(scenes.length ? [{ id: "addSceneGroup", label: tr("場面を足す", "Add scene"), run() {}, disabled: !showScenes, children: commandItems(sceneAddIds) }] : []),
-        ...commandItems(["timeline.remove"]).map((x) => ({ ...x, sep: true, danger: true }))], tr("場面", "Scene")); }
+        ...commandItems(["timeline.remove"]).map((x) => ({ ...x, sep: true, danger: true })), ...appItems({ kind: "scene", id: sceneId })], tr("場面", "Scene")); }
     else if (tg.kind === "cue") { setSelCue(tg.id); setKind("marker"); R.current = { ...R.current, kind: "marker", cue: own.find((q) => q.id === tg.id) }; notifyCommands();
       showContextMenu(e, [
         ...commandItems(["timeline.playHere", "timeline.toggleStop", "timeline.rename", "timeline.duplicate"]), colors("colorGroup"),
         { id: "addMarkerHere", label: tr("ここにマーカーを足す", "Add marker here"), run: () => R.current.addMarkerAt((R.current.cue as { t?: number } | undefined)?.t ?? 0), disabled: !showMarkers, sep: true },
-        ...commandItems(["timeline.remove"]).map((x) => ({ ...x, sep: true, danger: true }))], tr("マーカー", "Marker")); }
+        ...commandItems(["timeline.remove"]).map((x) => ({ ...x, sep: true, danger: true })), ...appItems({ kind: "marker", id: tg.id })], tr("マーカー", "Marker")); }
     else { const tt = (tg as { t: number }).t; showContextMenu(e, [{ id: "playFromHere", label: tr("ここから再生", "Play from here"), run: () => R.current.playHere(tt) }, { id: "addMarkerHere", label: tr("ここにマーカーを足す", "Add marker here"), run: () => R.current.addMarkerAt(tt), disabled: !showMarkers },
       ...(scenes.length ? [{ id: "addSceneGroup", label: tr("場面を足す", "Add scene"), run() {}, disabled: !showScenes, children: commandItems(sceneAddIds) }] : []),
-      ...commandItems(["timeline.go", "timeline.loop"]).map((x, i) => (i === 0 ? { ...x, sep: true } : x))], tr("タイムライン", "Timeline")); }
+      ...commandItems(["timeline.go", "timeline.loop"]).map((x, i) => (i === 0 ? { ...x, sep: true } : x)), ...appItems({ kind: "empty", t: tt })], tr("タイムライン", "Timeline")); }
   };
   const moreItems = commandItems(["timeline.addMarker", ...sceneAddIds, null, "timeline.go", "timeline.loop"]);
   const srcComp = p.project.compositions.find((c) => c.id === id)!; const track = srcComp.tracks.find((x) => x.id === selTrack) ?? undefined; useSyncExternalStore(subscribeValueSteps, valueStepsVersion, valueStepsVersion); const steps = stepsFor(track); const keys = track?.kind === "value" ? [...track.keys].sort((a, b) => a.t - b.t) : []; const key = keys[Math.min(selKey, keys.length - 1)]; const ki = key ? keys.indexOf(key) : -1; const lr = srcComp.loopRange;

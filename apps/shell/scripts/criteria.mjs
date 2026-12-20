@@ -720,6 +720,17 @@ await check("VALSTEPS", "Cues の値トラックの名前つきの段: アプリ
   if ((await p.getByTestId("timeline-player-keyvalue").evaluate((e) => e.tagName)) === "BUTTON") bad.push("段の無いトラックまで名前の選択になっている");
   if ((await snap()) !== s0) bad.push("操作で編集帯の位置が動く");
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "名前表示・選択・段の無いトラックは数値・位置不変 OK" }; });
+await check("CTXEXT", "右クリックメニューの拡張: アプリが contextItems で足した項目が場面・マーカー・空きのメニューの末尾に出て押せる／右端（幅 900）でもメニューが画面からはみ出さない", async () => {
+  const p = await b.newPage({ viewport: { width: 900, height: 700 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "index.html?ctx#timeline-edit-demo"); await p.waitForSelector("[data-testid=timeline-panel-clip-a]"); await p.waitForTimeout(400);
+  const cb = await p.getByTestId("timeline-panel-clip-c").boundingBox();
+  await p.mouse.click(cb.x + cb.width / 2, cb.y + cb.height / 2, { button: "right" }); await p.waitForTimeout(200);
+  if (!(await p.getByTestId("ctx-appItem").count())) bad.push("アプリの項目が場面のメニューに出ない");
+  { const m = await p.getByTestId("context-menu").boundingBox(); if (m.x + m.width > 900 || m.x < 0) bad.push("メニューが画面外: " + JSON.stringify(m)); }
+  await p.getByTestId("ctx-appItem").click(); await p.waitForTimeout(100); if ((await p.evaluate(() => window.__ctxRan)) !== "scene") bad.push("押しても動かない");
+  await p.mouse.click(895, cb.y + cb.height + 24, { button: "right" }); await p.waitForTimeout(200);
+  { const m = await p.getByTestId("context-menu").boundingBox(); if (m.x + m.width > 900) bad.push("右端でメニューがはみ出す: " + (m.x + m.width)); if (!(await p.getByTestId("ctx-appItem").count())) bad.push("空きのメニューに無い"); }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "アプリ項目・右端でも画面内 OK" }; });
 await check("APPDEMO", "アプリのデモの正式な口: アプリが installAppDemo(config) を呼ぶだけで、#demo で操作バーつきの自動デモが始まり、実際に画面を操作して最後まで再生される／window.__demoCheck が CI 用に返る／device の道具は呼ばれない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 600 } }); p.setDefaultTimeout(8000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#app-demo"); await p.waitForSelector("[data-testid=ad-count]"); await p.waitForTimeout(500);
   if (await p.getByTestId("demo-bar").count()) bad.push("デモを始める前から操作バーが出ている");
