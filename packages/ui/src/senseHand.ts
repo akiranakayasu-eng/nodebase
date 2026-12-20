@@ -7,20 +7,50 @@ import type { NodeTypeDef, Plugin, PortDef } from "../../core/src";
 import { acquireCamera } from "./cameraStream";
 
 export type HandStatus = "idle" | "starting" | "running" | "no-camera" | "unavailable" | "no-model" | "stopped";
-export interface HandSource { set(f: HandFeatures | null, world?: Landmark[] | null, image?: Landmark[] | null): void; get(): HandFeatures; /** the 21 hand points in the picture, as x,y,x,y,… in 0..1 (not mirrored, y down); length 0 when no hand */ points(): Float32Array; /** MediaPipe worldLandmarks of the latest hand: 21 points x (x, y, z) in metres, flattened; length 0 when no hand */ joints(): Float32Array }
-/** Holds the latest hand between the camera loop (writes) and the node (reads). A sample older than `staleSec` counts as "no hand". */
-export function createHandSource(now: () => number = () => performance.now() / 1000, staleSec = 0.5): HandSource {
-  let last: (HandFeatures & { t: number }) | null = null, world = new Float32Array(0), pts = new Float32Array(0);
-  const fresh = () => !!last && now() - last.t <= staleSec;
+/** Which hand a reader wants: the person's `side`, or the stable slot number `index` (1 = the first hand seen; a hand keeps its slot while it stays in view). Nothing given: slot 1. */
+export interface HandSel { side?: "left" | "right"; index?: number }
+/** One hand found in a frame, as the tracker gives it. `side` is the person's own hand ("left" / "right") when the model says it. */
+export interface HandSample { f: HandFeatures; world?: Landmark[] | null; image?: Landmark[] | null; side?: "left" | "right" }
+/** One hand now in view: its stable slot (1-based), the side, the numbers, the 21 points in the picture (x,y,x,y,… not mirrored, y down) and the 21 world points (x,y,z in metres). */
+export interface HandView { slot: number; side: "left" | "right" | ""; f: HandFeatures; points: Float32Array; joints: Float32Array }
+export interface HandSource {
+  /** One hand (the older form): the same as `setAll` with one sample, or none for null. */
+  set(f: HandFeatures | null, world?: Landmark[] | null, image?: Landmark[] | null): void;
+  /** All hands of the latest frame. Each keeps its slot by nearest-neighbour tracking. */
+  setAll(hands: HandSample[]): void;
+  /** The selected hand's numbers (NO_HAND while it is not in view). Default: slot 1. */
+  get(sel?: HandSel): HandFeatures;
+  /** the 21 hand points in the picture, as x,y,x,y,… in 0..1 (not mirrored, y down); length 0 when no hand */ points(sel?: HandSel): Float32Array;
+  /** MediaPipe worldLandmarks of the selected hand: 21 points x (x, y, z) in metres, flattened; length 0 when no hand */ joints(sel?: HandSel): Float32Array;
+  /** Every hand in view now, in slot order. */ hands(): HandView[];
+  /** How many hands are in view now. */ count(): number;
+}
+const flat = (lm: Landmark[] | null | undefined, n: number, pick: (p: Landmark) => number[]): Float32Array => lm && lm.length >= 21 ? Float32Array.from({ length: 21 * n }, (_, i) => pick(lm[(i / n) | 0])[i % n]) : new Float32Array(0);
+/** Holds the latest hands between the camera loop (writes) and the nodes (read). A hand not refreshed for `staleSec` counts as gone. */
+export function createHandSource(now: () => number = () => performance.now() / 1000, staleSec = 0.5, maxSlots = 8): HandSource {
+  type Slot = { f: HandFeatures; t: number; side: "left" | "right" | ""; pts: Float32Array; world: Float32Array };
+  const slots: (Slot | null)[] = Array.from({ length: maxSlots }, () => null);
+  const fresh = (): { slot: number; s: Slot }[] => { const t = now(), r: { slot: number; s: Slot }[] = []; slots.forEach((s, i) => { if (s && t - s.t <= staleSec) r.push({ slot: i + 1, s }); else slots[i] = null; }); return r; };
+  const pick = (sel?: HandSel) => { const l = fresh(); return sel?.side ? l.find((h) => h.s.side === sel.side) : l.find((h) => h.slot === (sel?.index ?? 1)); };
+  const setAll = (hands: HandSample[]) => {
+    const t = now(), live = fresh(), taken = new Set<number>(), used = new Set<number>(), pairs: { d: number; si: number; hi: number }[] = [];
+    hands.forEach((h, hi) => live.forEach(({ slot, s }) => pairs.push({ d: Math.hypot(h.f.x - s.f.x, h.f.y - s.f.y), si: slot - 1, hi })));
+    pairs.sort((x, y) => x.d - y.d); const assign = new Map<number, number>();
+    for (const q of pairs) if (!taken.has(q.si) && !used.has(q.hi)) { taken.add(q.si); used.add(q.hi); assign.set(q.hi, q.si); }
+    hands.forEach((h, hi) => { let si = assign.get(hi); if (si === undefined) { si = slots.findIndex((x, i) => !x && !taken.has(i)); if (si < 0) return; taken.add(si); }
+      slots[si] = { f: h.f, t, side: h.side ?? "", pts: flat(h.image, 2, (p) => [p.x, p.y]), world: flat(h.world, 3, (p) => [p.x, p.y, p.z ?? 0]) }; });
+    slots.forEach((x, i) => { if (x && !taken.has(i)) slots[i] = null; });
+  };
   return {
-    set(f, w, im) { last = f && f.present ? { ...f, t: now() } : null; pts = last && im && im.length >= 21 ? Float32Array.from({ length: 42 }, (_, i) => (i % 2 ? im[(i / 2) | 0].y : im[(i / 2) | 0].x)) : new Float32Array(0); world = last && w && w.length >= 21 ? Float32Array.from({ length: 63 }, (_, i) => { const p = w[(i / 3) | 0]; return [p.x, p.y, p.z ?? 0][i % 3]; }) : new Float32Array(0); },
-    get() { return last && fresh() ? last : NO_HAND; }, joints() { return fresh() ? world : new Float32Array(0); }, points() { return fresh() ? pts : new Float32Array(0); },
+    setAll, set(f, w, im) { setAll(f && f.present ? [{ f, world: w, image: im }] : []); },
+    get(sel) { return pick(sel)?.s.f ?? NO_HAND; }, joints(sel) { return pick(sel)?.s.world ?? new Float32Array(0); }, points(sel) { return pick(sel)?.s.pts ?? new Float32Array(0); },
+    hands() { return fresh().map(({ slot, s }) => ({ slot, side: s.side, f: s.f, points: s.pts, joints: s.world })); }, count() { return fresh().length; },
   };
 }
 export const handSource: HandSource = createHandSource();
 
 export interface VideoLike { srcObject: unknown; readyState: number; play(): Promise<void> | void }
-export interface LandmarkerLike { detectForVideo(video: unknown, timeMs: number): { landmarks?: Landmark[][]; worldLandmarks?: Landmark[][] }; close?(): void }
+export interface LandmarkerLike { detectForVideo(video: unknown, timeMs: number): { landmarks?: Landmark[][]; worldLandmarks?: Landmark[][]; handedness?: { categoryName?: string }[][] }; close?(): void }
 export interface VisionModule { FilesetResolver: { forVisionTasks(wasmBase: string): Promise<unknown> }; HandLandmarker: { createFromOptions(fileset: unknown, o: unknown): Promise<LandmarkerLike> } }
 /** A camera stream; `release` (when given) lets go of the shared camera instead of stopping the tracks one by one. */
 export type HandStream = { getTracks(): { stop(): void }[]; release?(): void };
@@ -38,7 +68,7 @@ export const browserHandDeps = (deviceId = ""): HandDeps => ({
 /** One line per stage in the console ("[hand] …"), so a failure on a real machine can be read from the developer tools or the log. */
 export const handLog = (m: string, e?: unknown): void => { try { (e === undefined ? console.info : console.warn)(`[hand] ${m}${e === undefined ? "" : ": " + String((e as Error)?.message ?? e)}`); } catch { /* ignore */ } };
 export interface HandStats { /** frames given to the detector per second */ fps: number; /** detector time per frame, ms */ ms: number; /** share of the last frames in which a hand was found, 0..1 */ seen: number; frames: number }
-export interface HandTrackerOpts extends HandAssets { video: VideoLike; /** camera to use ("" = the browser's default) */ deviceId?: string; source?: HandSource; mirror?: boolean; onStatus?(s: HandStatus, detail?: string): void; onStats?(st: HandStats): void; deps?: Partial<HandDeps> }
+export interface HandTrackerOpts extends HandAssets { video: VideoLike; /** camera to use ("" = the browser's default) */ deviceId?: string; source?: HandSource; mirror?: boolean; /** most hands to look for at once (1..8, default 1) */ maxHands?: number; onStatus?(s: HandStatus, detail?: string): void; onStats?(st: HandStats): void; deps?: Partial<HandDeps> }
 
 /** Start the webcam and the hand tracker. Never throws; the result's `stop()` releases the camera. */
 export async function startHandTracker(o: HandTrackerOpts): Promise<{ stop(): void; status(): HandStatus }> {
@@ -53,7 +83,7 @@ export async function startHandTracker(o: HandTrackerOpts): Promise<{ stop(): vo
   lease = stream; tracks = stream.getTracks(); handLog(`camera open (${tracks.length} track)`);
   try {
     const mod = await d.loadModule(o.moduleUrl); handLog("MediaPipe module loaded"); const fileset = await mod.FilesetResolver.forVisionTasks(o.wasmBase); handLog(`wasm ready (${o.wasmBase})`);
-    try { lm = await mod.HandLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: o.modelUrl }, runningMode: "VIDEO", numHands: 1 }); }
+    try { lm = await mod.HandLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: o.modelUrl }, runningMode: "VIDEO", numHands: Math.min(8, Math.max(1, Math.round(o.maxHands ?? 1))) }); }
     catch (e) { handLog(`model failed (${o.modelUrl})`, e); release(); set("no-model", String(e)); return { stop, status: () => status }; }
   } catch (e) { handLog(`module or wasm failed (${o.moduleUrl})`, e); release(); set("unavailable", String(e)); return { stop, status: () => status }; }
   o.video.srcObject = stream; try { await o.video.play(); } catch { /* autoplay refused: frames just do not arrive */ }
@@ -66,7 +96,8 @@ export async function startHandTracker(o: HandTrackerOpts): Promise<{ stop(): vo
         if (!firstFrame) { firstFrame = true; handLog("first video frame reaches the detector"); }
         const a = d.now(), r = lm.detectForVideo(o.video, a), hit = !!r.landmarks?.[0]; ms = ms * 0.8 + (d.now() - a) * 0.2; frames++; win.push(hit ? 1 : 0); if (win.length > 30) win.shift(); seen = win.reduce((x, y) => x + y, 0) / win.length;
         if (hit && !firstHand) { firstHand = true; handLog("first hand found"); }
-        src.set(hit ? handFeatures(r.landmarks![0], o.mirror ?? true) : null, r.worldLandmarks?.[0] ?? null, hit ? r.landmarks![0] : null);
+        // MediaPipe names the side as if the picture were mirrored; the camera picture here is not, so the person's own hand is the other name.
+        src.setAll((r.landmarks ?? []).map((lm, i): HandSample => { const n = r.handedness?.[i]?.[0]?.categoryName; return { f: handFeatures(lm, o.mirror ?? true), world: r.worldLandmarks?.[i] ?? null, image: lm, ...(n === "Left" ? { side: "right" as const } : n === "Right" ? { side: "left" as const } : {}) }; }).filter((h) => h.f.present));
         const t = d.now(); if (t - t0 >= 1000) { o.onStats?.({ fps: Math.round((frames * 1000) / (t - t0)), ms: Math.round(ms), seen, frames }); frames = 0; t0 = t; }
       }
     } catch (e) { src.set(null); const m = String((e as Error)?.message ?? e); if (m !== lastErr) { lastErr = m; handLog("detection error", e); } }
@@ -79,27 +110,29 @@ export async function startHandTracker(o: HandTrackerOpts): Promise<{ stop(): vo
 const out = (name: string): PortDef => ({ name, type: "bundle", default: new Float32Array(0) });
 const one = (v: number) => Float32Array.of(v);
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-/** Node `sense.hand`: the latest hand (x, y in 0..1, y down; openness, pinch 0..1; present 0/1). `smooth` 0..0.95 low-passes x / y / openness / pinch (0 = raw). No hand: present = 0 and the others hold their last value. */
+/** Node `sense.hand`: one hand picked by `side` (0 any, 1 the person's left, 2 right) or, with side 0, by `index` (slot 1, 2, …; a hand keeps its slot while in view). Use one node per hand for two hands. `count` = hands in view. Output: (x, y in 0..1, y down; openness, pinch 0..1; present 0/1). `smooth` 0..0.95 low-passes x / y / openness / pinch (0 = raw). No hand: present = 0 and the others hold their last value. */
 export function createHandNode(src: HandSource = handSource): NodeTypeDef {
   return {
     type: "sense.hand", category: "Input/Camera", tags: ["input", "camera", "hand"], timeDependent: true,
-    params: [{ name: "smooth", default: 0.5, min: 0, max: 0.95, group: "Input" }],
-    inputs: () => [], outputs: () => [out("x"), out("y"), out("openness"), out("pinch"), out("present"), out("joints")],
-    help: { summary: "Where the hand is in the webcam picture (x, y in 0..1, y down), how open it is, the thumb-index pinch, and whether a hand is seen.", ports: { x: "0..1, left to right (mirrored: like a mirror)", y: "0..1, top to bottom", openness: "0 fist .. 1 open hand", pinch: "0 apart .. 1 touching", present: "1 while a hand is seen", joints: "21 hand points (MediaPipe worldLandmarks, metres, hand-centred) as x,y,z,x,y,z,…; empty while no hand" } },
+    params: [{ name: "smooth", default: 0.5, min: 0, max: 0.95, group: "Input" }, { name: "side", default: 0, min: 0, max: 2, group: "Hand" }, { name: "index", default: 1, min: 1, max: 8, group: "Hand" }],
+    inputs: () => [], outputs: () => [out("x"), out("y"), out("openness"), out("pinch"), out("present"), out("joints"), out("count")],
+    help: { summary: "Where the hand is in the webcam picture (x, y in 0..1, y down), how open it is, the thumb-index pinch, and whether a hand is seen.", ports: { x: "0..1, left to right (mirrored: like a mirror)", y: "0..1, top to bottom", openness: "0 fist .. 1 open hand", pinch: "0 apart .. 1 touching", present: "1 while a hand is seen", count: "how many hands are in view now (the camera looks for as many as its Hands setting)", joints: "21 hand points (MediaPipe worldLandmarks, metres, hand-centred) as x,y,z,x,y,z,…; empty while no hand" } },
     evaluate(c) {
-      const h = src.get(), s = clamp01(Number(c.params.smooth ?? 0.5)), st = c.state as { x?: number; y?: number; o?: number; p?: number };
+      const side = Math.round(Number(c.params.side ?? 0)), sel: HandSel = side === 1 ? { side: "left" } : side === 2 ? { side: "right" } : { index: Math.max(1, Math.round(Number(c.params.index ?? 1))) };
+      const h = src.get(sel), s = clamp01(Number(c.params.smooth ?? 0.5)), st = c.state as { x?: number; y?: number; o?: number; p?: number };
       if (h.present) { const mix = (prev: number | undefined, v: number) => (prev === undefined ? v : prev + (v - prev) * (1 - s)); st.x = mix(st.x, h.x); st.y = mix(st.y, h.y); st.o = mix(st.o, h.openness); st.p = mix(st.p, h.pinch); }
-      c.outputs.x = one(st.x ?? 0.5); c.outputs.y = one(st.y ?? 0.5); c.outputs.openness = one(st.o ?? 0); c.outputs.pinch = one(st.p ?? 0); c.outputs.present = one(h.present); c.outputs.joints = src.joints();
+      c.outputs.x = one(st.x ?? 0.5); c.outputs.y = one(st.y ?? 0.5); c.outputs.openness = one(st.o ?? 0); c.outputs.pinch = one(st.p ?? 0); c.outputs.present = one(h.present); c.outputs.joints = src.joints(sel); c.outputs.count = one(src.count());
     },
   };
 }
 
 // ---- the shared hand camera: one state for the panel, the app's status display and the device choice ----
-export interface HandCameraState { status: HandStatus; detail: string; /** detector speed and hit rate, refreshed about once a second while running */ stats: HandStats; /** chosen camera ("" = default); kept across restarts of the app */ deviceId: string }
+export interface HandCameraState { status: HandStatus; detail: string; /** detector speed and hit rate, refreshed about once a second while running */ stats: HandStats; /** chosen camera ("" = default); kept across restarts of the app */ deviceId: string; /** most hands to look for at once, 1..8; kept across restarts */ maxHands: number }
 const hkey = "nodebase.sense.hand";
-const savedHand = (): string => { try { return typeof window === "undefined" ? "" : String(JSON.parse(window.localStorage.getItem(hkey) ?? "{}").deviceId ?? ""); } catch { return ""; } };
+const savedRaw = (): { deviceId?: string; maxHands?: number } => { try { return typeof window === "undefined" ? {} : JSON.parse(window.localStorage.getItem(hkey) ?? "{}"); } catch { return {}; } };
+const saveHand = () => { try { window.localStorage.setItem(hkey, JSON.stringify({ deviceId: hs.deviceId, maxHands: hs.maxHands })); } catch { /* ignore */ } };
 const NO_STATS: HandStats = { fps: 0, ms: 0, seen: 0, frames: 0 };
-const hs: HandCameraState = { status: "idle", detail: "", stats: NO_STATS, deviceId: savedHand() };
+const hs: HandCameraState = { status: "idle", detail: "", stats: NO_STATS, deviceId: String(savedRaw().deviceId ?? ""), maxHands: Math.min(8, Math.max(1, Math.round(Number(savedRaw().maxHands ?? 2)))) };
 let hver = 0; const hsubs = new Set<() => void>(); const hemit = () => { hver++; hsubs.forEach((f) => f()); };
 let liveGen = 0, live: { stop(): void } | null = null, liveArgs: { video: VideoLike; assets: HandAssets; deps?: Partial<HandDeps> } | null = null;
 /** The video element the running hand camera reads (null while off). */
@@ -120,16 +153,23 @@ function keeperVideo(): HTMLVideoElement {
 export async function startHandCamera(video: VideoLike | null, assets: HandAssets, deps?: Partial<HandDeps>): Promise<void> {
   video = video ?? keeperVideo(); stopHandCamera(); liveArgs = { video, assets, deps };
   const mine = { stop() { /* set below */ } }; live = mine; const gen = ++liveGen; const current = () => gen === liveGen;
-  const t = await startHandTracker({ video, ...assets, deviceId: hs.deviceId, deps, onStatus: (st, detail) => { if (current()) { hs.status = st; hs.detail = detail ?? ""; if (st !== "running") hs.stats = NO_STATS; hemit(); } }, onStats: (x) => { if (current()) { hs.stats = x; hemit(); } } });
+  const t = await startHandTracker({ video, ...assets, deviceId: hs.deviceId, maxHands: hs.maxHands, deps, onStatus: (st, detail) => { if (current()) { hs.status = st; hs.detail = detail ?? ""; if (st !== "running") hs.stats = NO_STATS; hemit(); } }, onStats: (x) => { if (current()) { hs.stats = x; hemit(); } } });
   if (current() && live === mine) live = t; else t.stop();
 }
 export function stopHandCamera(): void { liveGen++; const l = live; live = null; l?.stop(); hs.stats = NO_STATS; if (hs.status === "running" || hs.status === "starting") { hs.status = "stopped"; hemit(); } }
 /** Choose the camera ("" = default). The choice is kept; a running hand camera restarts on the new one without leaving the page. */
 export function setHandDevice(id: string): void {
-  hs.deviceId = id; try { window.localStorage.setItem(hkey, JSON.stringify({ deviceId: id })); } catch { /* ignore */ }
+  hs.deviceId = id; saveHand();
   const a = liveArgs, running = hs.status === "running" || hs.status === "starting"; hemit();
   if (a && running) void startHandCamera(a.video, a.assets, a.deps);
 }
 
 /** The bones of the hand model (MediaPipe's 21 points), pairs of point numbers, for drawing the hand over the picture. */
 export const HAND_BONES: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
+
+/** How many hands to look for at once (1..8; kept). More hands cost more time per frame. A running hand camera restarts with the new number. */
+export function setHandMax(n: number): void {
+  hs.maxHands = Math.min(8, Math.max(1, Math.round(n))); saveHand();
+  const a = liveArgs, running = hs.status === "running" || hs.status === "starting"; hemit();
+  if (a && running) void startHandCamera(a.video, a.assets, a.deps);
+}
