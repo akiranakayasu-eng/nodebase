@@ -52,5 +52,7 @@ export { registerLiveShortcuts, type LiveShortcutOptions, type KeyEvent } from "
 export { registerLiveCheck, isLive, type CloseState } from "./closeGuard";
 export * from "./senseHand";
 export * from "./senseHandPanel";
+export * from "./ResizableFrame";
+
 
 export { registerCommand, commandList, getCommand, commandItems, showContextMenu, runCommand, notifyCommands, osMenuModel, subscribeCommands, commandVersion, type Command, type OsMenuEntry } from "./commands";
