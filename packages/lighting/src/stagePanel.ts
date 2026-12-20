@@ -1,4 +1,4 @@
-import { attachView3D, type View3DControl, type ViewElement } from "@nodebase/ui-model";
+import { attachFullscreen, attachView3D, type FullscreenControl, type View3DControl, type ViewElement } from "@nodebase/ui-model";
 import type { PanelApi, PanelDef } from "../../core/src";
 import { beamState } from "./beam";
 import { fixtureModes, decodeSlots } from "./modes";
@@ -67,6 +67,8 @@ export interface StagePanelOptions {
   clearOnEmptyClick?: boolean;
   /** Show the view buttons (Home / Top / Front / Side) over the picture (default true). */
   viewBar?: boolean;
+  /** Full screen of the picture (default true): a button at the top right, the key F over the picture, Shift + double-click, and the menu command of the UI base. Esc leaves. */
+  fullscreen?: boolean;
   /** Camera control on the picture (default true): drag = orbit (down to looking up from below), wheel / pinch = zoom, Shift-drag / middle button / two fingers = pan, double-click = back to Home. A view button also returns to its fixed view. */
   orbit?: boolean;
 }
@@ -85,6 +87,16 @@ export function createStagePanel(o: StagePanelOptions = {}): PanelDef {
       const wrap = doc.createElement("div"); Object.assign(wrap.style, { position: "relative", width: "100%", height: "100%", overflow: "hidden" }); wrap.setAttribute("data-testid", "stage3d");
       const canvas = doc.createElement("canvas") as unknown as CanvasEl & Styled; Object.assign(canvas.style, { width: "100%", height: "100%", display: "block" }); canvas.setAttribute("data-testid", "stage-canvas");
       wrap.appendChild(canvas); host.appendChild(wrap);
+      let fs: FullscreenControl | null = null;
+      if (o.fullscreen !== false) {
+        fs = attachFullscreen(wrap as never, { onChange: (on) => { fsBtn?.setAttribute("aria-pressed", on ? "true" : "false"); } }); let fsBtn: Styled | null = null;
+        if (fs.supported()) {
+          const b = doc.createElement("button") as unknown as Styled; fsBtn = b; b.textContent = "\u26F6"; b.setAttribute("type", "button"); b.setAttribute("data-testid", "stage-fullscreen"); b.setAttribute("aria-pressed", "false");
+          b.setAttribute("aria-label", "Full screen (F; Esc leaves)"); b.setAttribute("title", "Full screen (F; Esc leaves)");
+          Object.assign(b.style, { position: "absolute", top: "0.25rem", right: "0.25rem", width: "var(--nb-ctl-h, 1.5rem)", height: "var(--nb-ctl-h, 1.5rem)", font: "inherit", padding: "0", cursor: "pointer", color: "var(--nb-fg, #ddd)", background: "var(--nb-panel, #1a1d21)", border: "var(--nb-border-w, 1px) solid var(--nb-line, #333a44)", borderRadius: "var(--nb-radius-sm, 3px)" });
+          b.addEventListener?.("click", () => fs!.toggle()); wrap.appendChild(b);
+        }
+      }
       let view: StageView = o.view ?? "home";
       const btns = new Map<StageView, Styled>(); let markAll = () => {};
       if (o.viewBar !== false) {
@@ -109,12 +121,12 @@ export function createStagePanel(o: StagePanelOptions = {}): PanelDef {
       }
       let ctl: View3DControl | null = null;
       if (o.orbit !== false) {
-        ctl = attachView3D(canvas as unknown as ViewElement, { base: () => (cam ? { yawDeg: cam.yawDeg, pitchDeg: cam.pitchDeg, distance: cam.distance, target: [...(cam.target ?? [0, 0, 0])] as [number, number, number] } : null), size: () => (cam ? Math.min(cam.width, cam.height) : 300), onHome: () => { view = "home"; markAll(); }, cursor: !o.onSelect });
+        ctl = attachView3D(canvas as unknown as ViewElement, { base: () => (cam ? { yawDeg: cam.yawDeg, pitchDeg: cam.pitchDeg, distance: cam.distance, target: [...(cam.target ?? [0, 0, 0])] as [number, number, number] } : null), size: () => (cam ? Math.min(cam.width, cam.height) : 300), onHome: () => { view = "home"; markAll(); }, cursor: !o.onSelect, fullscreen: fs ?? undefined });
       }
       const frame = () => {
         if (dead) return;
         try {
-        const w = Math.max(2, Math.floor(host.clientWidth ?? 320)), h = Math.max(2, Math.floor(host.clientHeight ?? 240)); // the bitmap keeps the box's own aspect (no minimum that would stretch it)
+        const wr = wrap as unknown as { clientWidth?: number; clientHeight?: number }; const w = Math.max(2, Math.floor(wr.clientWidth ?? host.clientWidth ?? 320)), h = Math.max(2, Math.floor(wr.clientHeight ?? host.clientHeight ?? 240)); // the bitmap keeps the box's own aspect (no minimum that would stretch it); the wrap is what goes full screen
           // Sharp on a Retina screen: the canvas has devicePixelRatio times the pixels; drawing stays in CSS pixels (the context is scaled).
           const dpr = Math.min(3, Math.max(1, (globalThis as { devicePixelRatio?: number }).devicePixelRatio ?? 1)), pw = Math.round(w * dpr), ph = Math.round(h * dpr);
           if (canvas.width !== pw) canvas.width = pw; if (canvas.height !== ph) canvas.height = ph;
@@ -134,7 +146,7 @@ export function createStagePanel(o: StagePanelOptions = {}): PanelDef {
         handle = g.requestAnimationFrame ? g.requestAnimationFrame(frame) : 0;
       };
       frame();
-      return () => { dead = true; ctl?.dispose(); if (handle && g.cancelAnimationFrame) g.cancelAnimationFrame(handle); };
+      return () => { dead = true; ctl?.dispose(); fs?.dispose(); if (handle && g.cancelAnimationFrame) g.cancelAnimationFrame(handle); };
     },
   };
 }
