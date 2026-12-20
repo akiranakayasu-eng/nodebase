@@ -3,6 +3,9 @@
 ## physics 0.2.0 (2026-12-20) — tendon (string) world: one-way strings over pulleys, winch lengths, rigid bones
 - 日本語: `@nodebase/physics` に `createTendonWorld`（糸の世界）を追加。質点・骨（距離を保つ棒）・糸（固定の滑車点を回って点を引くだけの一方向の距離拘束。押さない、たるむ）で構成し、`step(dt, lengths)` で糸長を毎ステップ指定（ウインチの巻き取り）、`get(id)` / `positions()` / `tension(id)` / `reset()`。XPBD、決定的、エンジン非依存（Rapier / Jolt のアダプターは不要）。Rapier の rope ジョイントは一方向の最大距離として使えるが、JS の `RopeImpulseJoint` に長さの変更口が無く（毎ステップ作り直しが要る）、滑車・巻き取りを素直に書けないため、スロットの標準は自前の XPBD にした。
 - English: `@nodebase/physics` gets `createTendonWorld`: mass points, bones (rods keeping their distance) and strings (one-sided distance constraints around a fixed pulley point: they pull, never push, and go slack). `step(dt, lengths)` takes the free length of each string every step (winch reel-in/out); `get(id)` / `positions()` / `tension(id)` / `reset()`. XPBD, deterministic, engine-independent (no Rapier / Jolt adapter needed). Rapier's rope joint works as a one-sided max distance, but the JS `RopeImpulseJoint` has no way to change its length (it would have to be recreated every step), so the slot's standard is the built-in XPBD.
+## app-kit 0.x — vendored ui-core 0.25.0
+- 日本語: ui-core 0.25.0 を丸ごと入れ替え（選択欄の文字を左・▾ を右端に。CSS のみ）。
+- English: vendored ui-core 0.25.0 as a whole (choice control: label at the start, ▾ at the end; CSS only).
 
 ## ui 0.60.0 (2026-12-19) — song file: pause, seek bar, time display
 - 日本語: Bubble Display の依頼（Akira さん「音楽ファイルは再生位置を変更できるように」）。Inputs の「音」を曲ファイルにすると、再生ボタンが Play/Pause（止めた位置から続く）になり、下の行に 停止・シークバー（クリック・ドラッグ・矢印キーで移動）・「今 / 全体」の時間が出る。移動すると拍・bpm・オンセットなどは解析から同じ時刻の値に即追従する（再生中も一時停止中も）。行は常に確保され（マイクのときは無効）、操作で他の位置は動かない。API: `pauseSong()`、`seekSong(t)`、`playSong()` は一時停止・移動した位置から再生。`senseState().audio.song.paused` と、ノード `sense.audio.song` の `paused` 出力を追加（追加のみ）。基準 SONG を拡張。
