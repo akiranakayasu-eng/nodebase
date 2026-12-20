@@ -1,6 +1,6 @@
 import type { PanelApi, PanelDef } from "../../core/src";
 import { domWidgets } from "./widgets";
-import { attachView2D, attachView3D, type OrbitState, type View2D, type ViewElement } from "@nodebase/ui-model";
+import { attachFullscreen, attachView2D, attachView3D, type FullscreenControl, type OrbitState, type View2D, type ViewElement } from "@nodebase/ui-model";
 
 // 数千本の見える化（Install／Show）。根元から先端まで 1 本の線で描く。ドラッグで回し、ホイールで拡大。
 // Shows thousands of tentacles as one line each (root to tip). Drag to turn, wheel to zoom. Reads the outputs of an `actuator.swarm` node.
@@ -75,7 +75,7 @@ export function driverMismatch(api: { getOutput(n: string, p: string): unknown }
   const drv = api.getOutput(driverId, "drive") as Float32Array | undefined, pos = api.getOutput(swarmId, "posX") as Float32Array | undefined;
   return !!drv && !!pos && drv.length > 0 && pos.length > 0 && drv.length % (pos.length * 4) !== 0;
 }
-let singleMode = false, redraw: (() => void) | null = null;
+let singleMode = false, redraw: (() => void) | null = null, fsCtl: FullscreenControl | null = null;
 /** The app tells which view each mode opens with (Unit: the single unit large; Install/Show: the swarm). Read each time the panel is mounted. */
 let initialSingle: (() => boolean) | null = null;
 export const setViewInitial = (fn: (() => boolean) | null): void => { initialSingle = fn; };
@@ -86,7 +86,7 @@ export const swarmViewPanel: PanelDef = {
   slot: "own",
   minSize: { w: 240, h: 200 },
   maxInstances: 1,
-  actions() { return [{ id: "single", icon: "│", ja: "単体", en: "Single", pressed: singleMode, run() { singleMode = !singleMode; redraw?.(); } }]; },
+  actions() { return [{ id: "single", icon: "│", ja: "単体", en: "Single", pressed: singleMode, run() { singleMode = !singleMode; redraw?.(); } }, ...(fsCtl?.supported() ? [{ id: "fullscreen", icon: "⛶", ja: "フルスクリーン（F、Esc で戻る）", en: "Full screen (F; Esc leaves)", pressed: fsCtl.on(), run() { fsCtl?.toggle(); } }] : [])]; },
   mount(container, api) {
     const host = container as unknown as Host;
     if (initialSingle) singleMode = initialSingle();
@@ -95,7 +95,8 @@ export const swarmViewPanel: PanelDef = {
     // The standard camera of the base (ui-model): the 3D controller works in the Swarm view, the 2D one in the single-unit view. Each ignores events of the other mode.
     const gate = (want: boolean): ViewElement => ({ style: cv.style as unknown as Record<string, string>, addEventListener: (t, f, o) => cv.addEventListener(t, ((e: never) => { if (singleMode === want) f(e); }) as never, o), setPointerCapture: () => {}, releasePointerCapture: () => {}, ...(({ getBoundingClientRect: () => (cv as unknown as { getBoundingClientRect(): { left: number; top: number } }).getBoundingClientRect() }) as object) });
     const size = () => Math.min(cv.width, cv.height) || 400;
-    const ctl = attachView3D(gate(false), { base: () => ({ ...HOME_CAM, target: [...HOME_CAM.target] }), size, onHome: () => draw() });
+    const fs = attachFullscreen(host as never, { onChange: () => draw() }); fsCtl = fs;
+    const ctl = attachView3D(gate(false), { base: () => ({ ...HOME_CAM, target: [...HOME_CAM.target] }), size, onHome: () => draw(), fullscreen: fs });
     attachView2D(gate(true) as never, { get: () => v2, set: (v) => { v2 = v; draw(); }, home: () => ({ ...HOME_2D }), minZoom: 0.3, maxZoom: 8 });
     for (const t of ["pointermove", "pointerup", "wheel"]) cv.addEventListener(t, (() => draw()) as never, { passive: true });
     const stopResize = domWidgets().onPanelResize(host, () => draw());
@@ -118,6 +119,6 @@ export const swarmViewPanel: PanelDef = {
     redraw = draw;
     const off = api.on((e) => { if (e.type === "tick") { draw(); return; } if (e.type === "graphChanged" && !pending) { pending = true; (globalThis as unknown as { requestAnimationFrame(f: () => void): void }).requestAnimationFrame(() => { pending = false; draw(); }); } }, { tick: true });
     draw();
-    return () => { off(); stopResize(); ctl.dispose(); if (redraw === draw) redraw = null; };
+    return () => { off(); stopResize(); ctl.dispose(); fs.dispose(); if (fsCtl === fs) fsCtl = null; if (redraw === draw) redraw = null; };
   },
 };

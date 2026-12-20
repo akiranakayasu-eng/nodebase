@@ -34,5 +34,23 @@ if (process.env.SHOT_DIR) { await p.locator("[data-testid=stage-view-front]").cl
 { await p.locator("[data-testid=stage-view-home]").click(); await p.waitForTimeout(200); const before = await px(p); await p.evaluate(() => { window.__throw = true; }); await p.waitForTimeout(300); await p.locator("[data-testid=stage-view-top]").click(); await p.waitForTimeout(300); const after = await px(p); if (after.sum === before.sum) bad.push("1 度の例外のあと描画が止まった"); await p.locator("[data-testid=stage-view-home]").click(); await p.waitForTimeout(200); }
 const hi = (await px(p)).sum; const p2 = await b.newPage({ viewport: { width: 700, height: 600 } }); await p2.goto(url + "#stage-demo-nohaze"); await p2.waitForSelector("[data-testid=stage-canvas]"); await p2.waitForTimeout(400); const lo = (await px(p2)).sum;
 if (!(hi > lo * 1.01)) bad.push(`ヘイズで光が濃くならない ${lo}→${hi}`);
+// full screen (UI base): the button / the F key go in and out; the picture fills the screen and keeps working (orbit); the view buttons keep their place inside the picture; leaving restores the box exactly
+{ await p.locator("[data-testid=stage-view-home]").click(); await p.waitForTimeout(200);
+  const rect = () => p.evaluate(() => { const r = document.querySelector("[data-testid=stage3d]").getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); });
+  const rel = () => p.evaluate(() => { const w = document.querySelector("[data-testid=stage3d]").getBoundingClientRect(); return [...document.querySelectorAll("[data-testid^=stage-view-]:not([data-testid=stage-view-bar])")].map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.x - w.x), Math.round(r.y - w.y), Math.round(r.width)].join(","); }).join("|"); });
+  const r0 = await rect(), rel0 = await rel(), c0 = await p.evaluate(() => { const c = document.querySelector("[data-testid=stage-canvas]"); return [c.width, c.height]; });
+  if (!(await p.locator("[data-testid=stage-fullscreen]").count())) bad.push("フルスクリーンのボタンが無い");
+  await p.locator("[data-testid=stage-fullscreen]").click(); await p.waitForTimeout(400);
+  const isFs = await p.evaluate(() => document.fullscreenElement && document.fullscreenElement.getAttribute("data-testid")); if (isFs !== "stage3d") bad.push(`ボタンでフルスクリーンにならない（${isFs}）`);
+  const rf = await rect(); if (!(rf[2] >= 690 && rf[3] >= 590)) bad.push(`フルスクリーンで画面いっぱいにならない ${rf}`); const cf = await p.evaluate(() => { const c = document.querySelector("[data-testid=stage-canvas]"); return [c.width, c.height]; }); if (cf[0] <= c0[0]) bad.push(`絵の大きさが追従しない ${c0}→${cf}`);
+  if ((await rel()) !== rel0) bad.push("フルスクリーンでボタンの位置（絵の中）が動いた");
+  if (!(await p.evaluate(() => !!document.querySelector("[data-fullscreen-placeholder]")))) bad.push("場所取りが無い（周りが動く）");
+  const sf = () => p.evaluate(() => { const c = document.querySelector("[data-testid=stage-canvas]"); return c.toDataURL().length + ":" + c.toDataURL().slice(-60); });
+  const f0 = await sf(); await p.mouse.move(350, 300); await p.mouse.down(); await p.mouse.move(470, 310, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(200); if ((await sf()) === f0) bad.push("フルスクリーン中にドラッグしても絵が変わらない");
+  await p.keyboard.press("f"); await p.waitForTimeout(400); const out = await p.evaluate(() => !document.fullscreenElement); if (!out) bad.push("F キーでフルスクリーンから戻らない");
+  const r1 = await rect(); if (JSON.stringify(r1) !== JSON.stringify(r0)) bad.push(`戻したあと箱が元と違う ${r0} → ${r1}`); if (await p.evaluate(() => !!document.querySelector("[data-fullscreen-placeholder]"))) bad.push("戻したあとも場所取りが残る");
+  await p.mouse.move(350, 300); await p.keyboard.press("f"); await p.waitForTimeout(400); const inn = await p.evaluate(() => !!document.fullscreenElement); if (!inn) bad.push("F キー（絵の上）でフルスクリーンにならない");
+  await p.mouse.move(350, 300); await p.keyboard.down("Shift"); await p.mouse.dblclick(350, 300); await p.keyboard.up("Shift"); await p.waitForTimeout(400); if (await p.evaluate(() => !!document.fullscreenElement)) bad.push("Shift+ダブルクリックで戻らない");
+  await p.locator("[data-testid=stage-view-home]").click(); await p.waitForTimeout(200); }
 await b.close(); srv.close(); fs.rmSync(out, { recursive: true, force: true });
-if (bad.length) { console.log("✗ STAGE3D", bad.join("; ")); process.exit(1); } console.log(`✓ STAGE3D 灯 3・色 3・視点 ${names.join(" ")}・カメラ操作（回転・見上げ・ズーム・移動・Home）・ボタン不動・ヘイズ ${lo}→${hi}`);
+if (bad.length) { console.log("✗ STAGE3D", bad.join("; ")); process.exit(1); } console.log(`✓ STAGE3D 灯 3・色 3・視点 ${names.join(" ")}・カメラ操作（回転・見上げ・ズーム・移動・Home）・ボタン不動・フルスクリーン（ボタン・F・Shift+ダブルクリック、操作・位置・戻り）・ヘイズ ${lo}→${hi}`);
