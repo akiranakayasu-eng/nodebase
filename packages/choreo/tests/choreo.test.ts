@@ -76,6 +76,6 @@ describe("take from a recording, and the store", () => {
     expect(valueAt(choreoState().takes[0], "p0.height", -1)).toBeNaN(); clearTakes(); expect(choreoState().takes.length).toBe(0);
   });
   it("bad input gives a message, not a crash; synthetic take is marked", () => {
-    clearTakes(); addJsonlTake("empty", ""); expect(choreoState().error).toBe("Empty recording"); addSyntheticTake(); expect(choreoState().takes[0].origin).toBe("synthetic");
+    clearTakes(); addJsonlTake("empty", ""); expect(choreoState().error).toBe("Empty recording"); addSyntheticTake(); expect(choreoState().takes[0].origin).toBe("synthetic"); addSyntheticTake(); expect(choreoState().takes.map((t) => t.name)).toEqual(["synthetic walk 1", "synthetic walk 2"]);
   });
 });

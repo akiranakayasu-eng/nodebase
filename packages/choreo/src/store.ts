@@ -24,7 +24,8 @@ export function addJsonlTake(name: string, text: string): void {
 /** A synthetic walking take for trying the screen. Always marked "synthetic". */
 export function addSyntheticTake(): void {
   const room = state.room ?? { x: [0, 6] as [number, number], z: [0, 10] as [number, number], height: 3.6 };
-  const t = makeTake("synthetic walk", walkingTake(1, 2, 5, 8, 6, 30, [3, 5]), room, "synthetic"); state.takes = [...state.takes.filter((x) => x.name !== t.name), t]; state.error = ""; emit();
+  const k = state.takes.filter((x) => x.origin === "synthetic").length % 4; // up to 4 different synthetic paths, to try the overlay
+  const t = makeTake(`synthetic walk ${k + 1}`, walkingTake(1 + k, 2, 5 - k, 8 - k, 6 + k, 30, [3, 5]), room, "synthetic"); state.takes = [...state.takes.filter((x) => x.name !== t.name), t]; state.error = ""; emit();
 }
 export function clearTakes(): void { state.takes = []; sources.clear(); state.cursor = 0; state.error = ""; emit(); }
 export const duration = (): number => state.takes.reduce((m, t) => Math.max(m, t.t[t.t.length - 1] ?? 0), 0);

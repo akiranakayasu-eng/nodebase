@@ -33,14 +33,17 @@ function ChoreoView() {
     <div data-testid="choreo-note" role="status" style={{ minHeight: "1.5em", fontSize: "var(--nb-font-1)", color: s.error ? "var(--nb-warn)" : "var(--nb-muted)" }}>
       {s.error || (anySynthetic ? tr("合成データ: 試験用で、実際の人の動きではありません", "Synthetic data: for testing, not real motion") : s.takes.length ? "" : tr("録画を読み込むか、合成データで試せます", "Load a recording, or try the synthetic data"))}
     </div>
-    {FEATURES.map((f) => <div key={f.id} data-testid={`choreo-row-${f.id}`} style={{ display: "grid", gridTemplateColumns: "9rem 1fr 12em", gap: "var(--nb-space-2)", alignItems: "center", height: ROW }}>
+    <div data-testid="choreo-legend" style={{ display: "flex", gap: "var(--nb-space-3, 12px)", minHeight: "1.5em", overflow: "hidden", whiteSpace: "nowrap", fontSize: "var(--nb-font-1)" }}>
+      {s.takes.map((t, ti) => <span key={t.name} title={t.origin} style={{ overflow: "hidden", textOverflow: "ellipsis" }}><span style={{ color: COLORS[(ti * 2) % COLORS.length] }}>●</span> {t.name} <span style={{ color: "var(--nb-muted)" }}>({t.origin})</span></span>)}
+    </div>
+    {FEATURES.map((f) => <div key={f.id} data-testid={`choreo-row-${f.id}`} style={{ display: "grid", gridTemplateColumns: "11rem minmax(0,1fr) 11em", gap: "var(--nb-space-2)", alignItems: "center", height: ROW }}>
       <span title={f.basis} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tr(f.ja, f.en)} <span style={{ color: "var(--nb-muted)" }}>({f.unit})</span></span>
       {(() => { const ks = keys(f.id); const all = ks.flatMap(({ t, k }) => t.traces[k].filter(Number.isFinite)); const lo = all.length ? Math.min(0, ...all) : 0, hi = all.length ? Math.max(...all) : 1;
         return <svg viewBox={`0 0 ${W} ${ROW}`} preserveAspectRatio="none" width="100%" height={ROW} onClick={click} style={{ background: "var(--nb-panel-2, transparent)", border: "1px solid var(--nb-line, #444)", cursor: "crosshair" }}>
           {ks.map(({ t, k, ti }, i) => <path key={t.name + k} d={path(t, k, lo, hi, dur)} fill="none" stroke={COLORS[(ti * 2 + i) % COLORS.length]} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
           <line x1={(s.cursor / dur) * W} x2={(s.cursor / dur) * W} y1={0} y2={ROW} stroke="var(--nb-accent, #fff)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
         </svg>; })()}
-      <MonoValue chars={22} testId={`choreo-val-${f.id}`}>{(() => { const ks = keys(f.id); return ks.length ? ks.map(({ t, k }) => { const v = valueAt(t, k, s.cursor); return Number.isFinite(v) ? v.toFixed(2) : "—"; }).join(" ") : "—"; })()}</MonoValue>
+      <MonoValue chars={14} testId={`choreo-val-${f.id}`}>{(() => { const ks = keys(f.id); return ks.length ? ks.map(({ t, k }) => { const v = valueAt(t, k, s.cursor); return Number.isFinite(v) ? v.toFixed(2) : "—"; }).join(" ") : "—"; })()}</MonoValue>
     </div>)}
   </div>;
 }
