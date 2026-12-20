@@ -32,3 +32,5 @@ export async function makeHost(graph: Graph) {
     undoRedo: (redo: boolean) => { if (redo) one.redo(); else one.undo(); },
   };
 }
+
+export { makeDemo } from "./demo";
