@@ -29,3 +29,7 @@
 - Pure functions: `analyzeMusic` / `musicFrameAt` (song) and `LiveMusic` (live) in `@nodebase/analysis`. Apps do not write their own FFT or beat detection.
 - Relation to existing analysers: app-side song analysis (e.g. an `input.music` node) is replaced by these nodes and deleted. LLM-oriented summaries (per-bar tables, key, sections) have a different purpose and may stay in the app (they can reuse `analyzeMusic` for bands and beats).
 - Not yet: key and sections (intro/build/peak/break), look-ahead (future beats are known for a file), real-microphone check on macOS (permission prompt).
+
+## 先読み / Look-ahead (ui 0.72.0)
+- 日本語: 曲ファイルは再生前に全体を解析済みなので、再生位置より先の値を取れる。`songLookahead(dt)`（再生位置 + dt 秒の特徴量。再生中でない・マイクでは `null`）、`songTimeline()`（解析済みの時系列全体）、ノード `sense.audio.ahead`（`ahead` 秒、出力 `available` = 0 のときは先読み不可）。マイクは先読みできないので、アプリは `available` を見て、遅れを許すモード（通常の `sense.audio.*`）に切り替える。
+- English: a song is analysed before playing, so values ahead of the position are available: `songLookahead(dt)` (features at position + dt s; `null` when not playing or for the microphone), `songTimeline()` (the whole analysed series) and node `sense.audio.ahead` (`ahead` seconds; `available` = 0 means no look-ahead). The microphone cannot look ahead, so apps read `available` and switch to a delay-tolerant mode (the normal `sense.audio.*`).
