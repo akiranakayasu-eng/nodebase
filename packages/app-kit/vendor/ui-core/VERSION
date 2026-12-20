@@ -1,1 +1,1 @@
-ui-core 94123b1 (main) 0.24.0 (選択の ✓ は選んだ行だけ・wasm 据え置き)。改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading
+ui-core 300a225 (main) 0.25.0 (選択欄は文字を左・▾ を右端に・wasm 据え置き)。改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading

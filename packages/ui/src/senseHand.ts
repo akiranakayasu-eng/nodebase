@@ -98,7 +98,7 @@ const savedHand = (): string => { try { return typeof window === "undefined" ? "
 const NO_STATS: HandStats = { fps: 0, ms: 0, seen: 0, frames: 0 };
 const hs: HandCameraState = { status: "idle", detail: "", stats: NO_STATS, deviceId: savedHand() };
 let hver = 0; const hsubs = new Set<() => void>(); const hemit = () => { hver++; hsubs.forEach((f) => f()); };
-let live: { stop(): void } | null = null, liveArgs: { video: VideoLike; assets: HandAssets; deps?: Partial<HandDeps> } | null = null;
+let liveGen = 0, live: { stop(): void } | null = null, liveArgs: { video: VideoLike; assets: HandAssets; deps?: Partial<HandDeps> } | null = null;
 /** The video element the running hand camera reads (null while off). */
 export const handCameraVideo = (): VideoLike | null => (live && liveArgs ? liveArgs.video : null);
 export const handCameraState = (): HandCameraState => hs;
@@ -109,11 +109,11 @@ export const subscribeHandCamera = (f: () => void): (() => void) => { hsubs.add(
 /** Start the hand camera on `video` (a person pressed Start). Calling it while running restarts it. */
 export async function startHandCamera(video: VideoLike, assets: HandAssets, deps?: Partial<HandDeps>): Promise<void> {
   stopHandCamera(); liveArgs = { video, assets, deps };
-  const mine = { stop() { /* set below */ } }; live = mine;
-  const t = await startHandTracker({ video, ...assets, deviceId: hs.deviceId, deps, onStatus: (st, detail) => { if (live === mine) { hs.status = st; hs.detail = detail ?? ""; if (st !== "running") hs.stats = NO_STATS; hemit(); } }, onStats: (x) => { if (live === mine) { hs.stats = x; hemit(); } } });
-  if (live === mine) live = t; else t.stop();
+  const mine = { stop() { /* set below */ } }; live = mine; const gen = ++liveGen; const current = () => gen === liveGen;
+  const t = await startHandTracker({ video, ...assets, deviceId: hs.deviceId, deps, onStatus: (st, detail) => { if (current()) { hs.status = st; hs.detail = detail ?? ""; if (st !== "running") hs.stats = NO_STATS; hemit(); } }, onStats: (x) => { if (current()) { hs.stats = x; hemit(); } } });
+  if (current() && live === mine) live = t; else t.stop();
 }
-export function stopHandCamera(): void { const l = live; live = null; l?.stop(); if (hs.status === "running" || hs.status === "starting") { hs.status = "stopped"; hemit(); } }
+export function stopHandCamera(): void { liveGen++; const l = live; live = null; l?.stop(); hs.stats = NO_STATS; if (hs.status === "running" || hs.status === "starting") { hs.status = "stopped"; hemit(); } }
 /** Choose the camera ("" = default). The choice is kept; a running hand camera restarts on the new one without leaving the page. */
 export function setHandDevice(id: string): void {
   hs.deviceId = id; try { window.localStorage.setItem(hkey, JSON.stringify({ deviceId: id })); } catch { /* ignore */ }
