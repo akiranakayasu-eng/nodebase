@@ -48,3 +48,24 @@ describe("shared hand camera: detector read-out keeps coming after start", () =>
     stopHandCamera(); expect(handCameraState().stats.fps).toBe(0);
   });
 });
+
+describe("many hands", () => {
+  const hand = (x: number, y: number) => ({ x, y, openness: 0.5, pinch: 0.2, present: 1 as const });
+  const lm = Array.from({ length: 21 }, (_, i) => ({ x: i / 40, y: i / 40, z: 0 }));
+  it("keeps each hand in its slot while both stay in view, and frees the slot when one leaves", () => {
+    let t = 0; const src = createHandSource(() => t, 0.5);
+    src.setAll([{ f: hand(0.2, 0.5), image: lm, side: "left" }, { f: hand(0.8, 0.5), image: lm, side: "right" }]);
+    expect(src.count()).toBe(2); expect(src.get({ index: 1 }).x).toBe(0.2); expect(src.get({ index: 2 }).x).toBe(0.8);
+    t = 0.1; src.setAll([{ f: hand(0.82, 0.5), image: lm, side: "right" }, { f: hand(0.21, 0.5), image: lm, side: "left" }]); // order swapped by the detector
+    expect(src.get({ index: 1 }).x).toBe(0.21); expect(src.get({ index: 2 }).x).toBe(0.82);
+    expect(src.get({ side: "right" }).x).toBe(0.82); expect(src.get({ side: "left" }).x).toBe(0.21);
+    t = 0.2; src.setAll([{ f: hand(0.83, 0.5), image: lm, side: "right" }]);
+    expect(src.count()).toBe(1); expect(src.get({ index: 1 }).present).toBe(0); expect(src.get({ index: 2 }).x).toBe(0.83); expect(src.points({ index: 2 }).length).toBe(42);
+    t = 0.9; expect(src.count()).toBe(0);
+  });
+  it("sense.hand picks a hand by side or index and reports the count", () => {
+    const src = createHandSource(() => 0, 0.5); src.setAll([{ f: hand(0.2, 0.5), side: "left" }, { f: hand(0.8, 0.5), side: "right" }]);
+    const node = createHandNode(src), run = (params: object) => { const c: any = { params: { smooth: 0, ...params }, state: {}, outputs: {}, inputs: {} }; node.evaluate(c); return c.outputs; };
+    expect(run({}).x[0]).toBeCloseTo(0.2); expect(run({ index: 2 }).x[0]).toBeCloseTo(0.8); expect(run({ side: 2 }).x[0]).toBeCloseTo(0.8); expect(run({ side: 1 }).count[0]).toBe(2);
+  });
+});
