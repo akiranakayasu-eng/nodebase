@@ -1,5 +1,8 @@
 # Changelog
 
+## physics 0.2.0 (2026-12-20) — tendon (string) world: one-way strings over pulleys, winch lengths, rigid bones
+- 日本語: `@nodebase/physics` に `createTendonWorld`（糸の世界）を追加。質点・骨（距離を保つ棒）・糸（固定の滑車点を回って点を引くだけの一方向の距離拘束。押さない、たるむ）で構成し、`step(dt, lengths)` で糸長を毎ステップ指定（ウインチの巻き取り）、`get(id)` / `positions()` / `tension(id)` / `reset()`。XPBD、決定的、エンジン非依存（Rapier / Jolt のアダプターは不要）。Rapier の rope ジョイントは一方向の最大距離として使えるが、JS の `RopeImpulseJoint` に長さの変更口が無く（毎ステップ作り直しが要る）、滑車・巻き取りを素直に書けないため、スロットの標準は自前の XPBD にした。
+- English: `@nodebase/physics` gets `createTendonWorld`: mass points, bones (rods keeping their distance) and strings (one-sided distance constraints around a fixed pulley point: they pull, never push, and go slack). `step(dt, lengths)` takes the free length of each string every step (winch reel-in/out); `get(id)` / `positions()` / `tension(id)` / `reset()`. XPBD, deterministic, engine-independent (no Rapier / Jolt adapter needed). Rapier's rope joint works as a one-sided max distance, but the JS `RopeImpulseJoint` has no way to change its length (it would have to be recreated every step), so the slot's standard is the built-in XPBD.
 ## ui 0.61.0 (2026-12-19) — closed choice button: label on the left, ▾ at the right edge when it is wider than its text
 - 日本語: 閉じた選択欄（ChoiceButton）が横に広がったとき、文字が中央寄りになって左が大きく空いていた。文字は左端から、▾ は右端に置く（幅が文字ぎりぎりのときは今までどおり）。基準 CHOICELEFT。ui-core 側の同じ部品（.uw-ctl-choice）も別 PR で直す。
 - English: When a closed choice button (ChoiceButton) was wider than its text, the label drifted toward the middle and left a big gap on the left. The label now starts at the left and ▾ sits at the right edge (unchanged when the button is as wide as its text). Criterion CHOICELEFT. The same part in ui-core (.uw-ctl-choice) is fixed in its own PR.
