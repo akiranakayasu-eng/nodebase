@@ -1,5 +1,8 @@
 # Changelog
 
+## shell 0.2.0 — Closing the window quits the app (macOS too) / 窓を閉じるとアプリが終了する
+- 日本語: 左上の ✗ で窓を閉じても macOS ではアプリが起動したまま残っていた。全アプリ共通のシェルで、最後の窓を閉じたら終了するように変更（未保存・出力中の確認と停止処理は今までどおり先に動く）。アプリ側の変更は不要で、基盤の版を上げて取り込むだけ。
+- English: On macOS, closing the window with the top-left ✗ left the app running. The shared shell now quits when the last window closes (the unsaved/live close guard and the stop hooks still run first). Apps need no change beyond bumping the base version.
 ## ui 0.89.0 — Assistant panel shows the whole model name / Assistant パネルのモデル名が切れない
 - 日本語: 幅 330px でモデル名が「claude-son」と切れていた。接続欄の幅を 22 文字に広げ、はみ出す長い名前は「…」で省略（MonoValue に textOverflow）。
 - English: At 330 px the model name was cut to "claude-son". The Connection field is now 22 characters wide and longer names end with an ellipsis (MonoValue textOverflow).
