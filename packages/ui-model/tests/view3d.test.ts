@@ -54,3 +54,38 @@ describe("createViewportSync: both axes and the pixel ratio refresh the buffer",
     expect(s(700, 600, 2).changed).toBe(true);
   });
 });
+
+import { isTrackpadWheel, viewTo, DEFAULT_VIEWS } from "../src/view3d";
+describe("attachView3D scheme blender (Blender 3D Viewport navigation)", () => {
+  const mk = (extra = {}) => { const el = fakeEl(); let n = 0; const c = attachView3D(el, { base: () => base, size: () => 600, scheme: "blender", onChange: () => n++, ...extra }); return { el, c, count: () => n }; };
+  it("middle drag orbits, Shift+middle pans, Ctrl+middle zooms, right button does nothing", () => {
+    const { el, c, count } = mk();
+    el.fire("pointerdown", { button: 1 }); el.fire("pointermove", { clientX: 50 }); el.fire("pointerup", {}); expect(c.user()!.yawDeg).toBeCloseTo(0); expect(count()).toBe(1);
+    const t0 = [...c.user()!.target]; el.fire("pointerdown", { button: 1, shiftKey: true }); el.fire("pointermove", { clientX: 40 }); el.fire("pointerup", {}); expect(c.user()!.target).not.toEqual(t0);
+    const d0 = c.user()!.distance; el.fire("pointerdown", { button: 1, ctrlKey: true }); el.fire("pointermove", { clientY: -30 }); el.fire("pointerup", {}); expect(c.user()!.distance).toBeLessThan(d0);
+    const s = JSON.stringify(c.user()); el.fire("pointerdown", { button: 2 }); el.fire("pointermove", { clientX: 80 }); el.fire("pointerup", {}); expect(JSON.stringify(c.user())).toBe(s);
+  });
+  it("trackpad two fingers orbit, Shift pans, pinch (Ctrl+wheel) zooms; a mouse wheel zooms", () => {
+    const { el, c } = mk();
+    el.fire("wheel", { deltaX: 10, deltaY: 0.5 }); expect(c.user()!.yawDeg).not.toBe(base.yawDeg); expect(c.user()!.distance).toBe(base.distance);
+    const t0 = [...c.user()!.target]; el.fire("wheel", { deltaX: 0, deltaY: 6, shiftKey: true }); expect(c.user()!.target).not.toEqual(t0);
+    const d0 = c.user()!.distance; el.fire("wheel", { deltaY: -5, ctrlKey: true }); expect(c.user()!.distance).toBeLessThan(d0);
+    const y0 = c.user()!.yawDeg, d1 = c.user()!.distance; el.fire("wheel", { deltaY: 100 }); expect(c.user()!.distance).toBeGreaterThan(d1); expect(c.user()!.yawDeg).toBe(y0);
+    expect(isTrackpadWheel({ pointerId: 1, clientX: 0, clientY: 0, deltaY: 100 })).toBe(false); expect(isTrackpadWheel({ pointerId: 1, clientX: 0, clientY: 0, deltaY: 3.5 })).toBe(true);
+  });
+  it("numpad / digit 1, 3, 7 set front / right / top in orthographic; Ctrl the opposite; 5 toggles; orbiting returns to perspective", () => {
+    const { el, c } = mk({ views: { right: { yawDeg: 77, pitchDeg: 0 } } });
+    el.fire("keydown", { code: "Numpad1" }); expect(c.user()).toMatchObject({ yawDeg: 0, pitchDeg: 0, ortho: true });
+    el.fire("keydown", { code: "Digit3" }); expect(c.user()!.yawDeg).toBe(77);
+    el.fire("keydown", { code: "Numpad7", ctrlKey: true }); expect(c.user()!.pitchDeg).toBe(DEFAULT_VIEWS.bottom.pitchDeg);
+    el.fire("pointerdown", {}); el.fire("pointermove", { clientX: 20 }); el.fire("pointerup", {}); expect(c.user()!.ortho).toBeUndefined();
+    el.fire("keydown", { code: "Numpad5" }); expect(c.user()!.ortho).toBe(true);
+    el.fire("pointerdown", {}); el.fire("pointermove", { clientX: 40 }); el.fire("pointerup", {}); expect(c.user()!.ortho).toBe(true); // set by 5: stays
+    el.fire("keydown", { code: "Home" }); expect(c.user()).toBeNull();
+    expect(viewTo(base, "top").pitchDeg).toBeLessThanOrEqual(89);
+  });
+  it("the standard scheme ignores keys and keeps right-button pan", () => {
+    const el = fakeEl(); const c = attachView3D(el, { base: () => base, size: () => 600 }); expect(el.has("keydown")).toBe(false);
+    el.fire("pointerdown", { button: 2 }); el.fire("pointermove", { clientX: 40 }); expect(c.user()!.target).not.toEqual(base.target);
+  });
+});
