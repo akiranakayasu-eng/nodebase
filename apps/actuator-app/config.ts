@@ -9,6 +9,9 @@ import { portColor } from "../../packages/ui/src/theme";
 import { testlabPlugin } from "../../packages/testlab/src";
 import { domActionButton, domToggleButton, onPanelResize, sensePlugin, sensePanel, bodyPanel, bodyPlugin, bodyFeaturesPlugin, linkPlugin } from "../../packages/ui/src";
 import { registerModes } from "./modes";
+import { activeWorkspace } from "../../packages/ui/src";
+import { sessionArm } from "../../packages/actuator/src";
+import type { Registry } from "../../packages/core/src";
 import { nagiScenario } from "./demo-scenario";
 import { saveGraph, loadGraph } from "../../packages/core/src";
 import { showTimelinePlugins, startShowClock } from "./show";
@@ -90,3 +93,28 @@ export function makeDemo(ctx: { graph: Graph }) {
 
 /** Test hook for the shell criterion VIEWASPECT: the two shared 3D views (Swarm, Stage) mounted in resizable boxes. */
 export const viewAspectPanels = () => [swarmViewPanel, createStagePanel()];
+
+/** The LLM panel (shared, from the base): this app only gives its tools, a state summary and a description. Nothing here reaches hardware: no tool arms the output, releases E-STOP or switches Dry run. */
+export const assistant = (ctx: { graph(): Graph; history(): ReturnType<typeof createHistory>; registry: Registry }) => {
+  const node = (id: string) => ctx.graph().nodes.find((n) => n.id === id);
+  const WIRES: Record<string, string> = { E: "bench.a", N: "bench.b", W: "bench.c", S: "bench.d" };
+  return {
+    help: { en: "nagi: a simulator and controller for thousands of SMA soft-actuator tentacles. A unit has 4 wires (E, N, W, S) and the real board drives ONE wire at a time. Modes: Unit (one tentacle), Install (placement), Show (scenes, music), Live (output; off by default). Output to hardware is never started from here.", ja: "nagi: SMA ソフトアクチュエータの触手（数千本）のシミュレータ兼コントローラ。実機へは送りません。" },
+    describe: () => ({ mode: activeWorkspace(), armed: sessionArm.on, estop: (node("show.dmx")?.params as Record<string, number> | undefined)?.estop ?? 0, swarmCount: (node("swarm")?.params as Record<string, number> | undefined)?.count ?? 0 }),
+    getDryRun: () => true,
+    tools: [
+      { id: "nagi.bench.setWire", ja: "Bench の 1 本を動かす", en: "Drive one Bench wire", description: "Set one wire (E, N, W or S) of the Bench unit to a level 0..1. The others go to 0 (the real board drives one wire at a time). Simulation only.",
+        schema: { type: "object", properties: { wire: { type: "string", enum: ["E", "N", "W", "S"] }, level: { type: "number", minimum: 0, maximum: 1 } }, required: ["wire", "level"] }, risk: "edit" as const,
+        run(a: Record<string, unknown>) { const id = WIRES[String(a.wire)], lv = Number(a.level); if (!id || !Number.isFinite(lv)) return { ok: false as const, reason: "wire must be E, N, W or S, level 0..1" };
+          const h = ctx.history(); for (const [w, nid] of Object.entries(WIRES)) if (node(nid)) h.setParam(nid, "value", w === a.wire ? Math.max(0, Math.min(1, lv)) : 0); return { ok: true as const, result: `${a.wire}=${lv}` }; } },
+      { id: "nagi.unit.setDesign", ja: "ユニットの構造を決める", en: "Set the unit design", description: "Set the structure of the unit (segment length mm, diameter mm, wire count, bend per segment mm). All tentacles of the show follow. Values are provisional until measured.",
+        schema: { type: "object", properties: { segLenMm: { type: "number", minimum: 5, maximum: 300 }, diaMm: { type: "number", minimum: 1, maximum: 30 }, wireCount: { type: "integer", minimum: 2, maximum: 8 }, maxMm: { type: "number", minimum: 0, maximum: 100 } } }, risk: "edit" as const,
+        run(a: Record<string, unknown>) { const h = ctx.history(), ids = ctx.graph().nodes.filter((n) => n.type === "actuator.swarm").map((n) => n.id); let k = 0;
+          for (const key of ["segLenMm", "diaMm", "wireCount", "maxMm"]) if (typeof a[key] === "number") { for (const id of ids) h.setParam(id, key, a[key]); k++; }
+          return k ? { ok: true as const, result: `${k} value(s) set on ${ids.length} node(s)` } : { ok: false as const, reason: "give at least one of segLenMm, diaMm, wireCount, maxMm" }; } },
+      { id: "nagi.output.estop", ja: "E-STOP をかける", en: "Engage E-STOP", description: "Engage E-STOP: every unit goes to 0. This only STOPS output; releasing E-STOP is done by a person.",
+        schema: { type: "object", properties: {} }, risk: "edit" as const,
+        run() { if (!node("show.dmx")) return { ok: false as const, reason: "no output node" }; ctx.history().setParam("show.dmx", "estop", 1); return { ok: true as const, result: "E-STOP engaged" }; } },
+    ],
+  };
+};
