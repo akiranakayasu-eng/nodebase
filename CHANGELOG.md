@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.90.0 — App `assistant` prop: the LLM panel from the app's config / config から LLM パネル
+- 日本語: `App` に `assistant` プロップ。アプリの config が `assistant(ctx)`（道具・状態の要約・説明を返す関数）を export するだけで、App が生きているグラフ・履歴・登録表を渡して `installAssistant` を呼び、パネルを登録する。基盤シェルは config の `assistant` をそのまま渡す。起動時に履歴へ届かないアプリ（nagi など）向け。docs/assistant-spec-v0.md に手順（コピーして使える形）。試験 ASSISTAPP。
+- English: `App` gets an `assistant` prop. The app's config just exports `assistant(ctx)` (a function returning its tools, state summary and description); the App calls `installAssistant` with the live graph, history and registry and registers the panel. The base shell passes the config's `assistant` straight through. For apps that cannot reach the history at start-up (such as nagi). Copy-and-use steps in docs/assistant-spec-v0.md. Criterion ASSISTAPP.
+
 ## ui 0.88.0 — Panels can select nodes; scientific names on nodes / パネルからのノード選択・ノードの学術名
 - 日本語: `PanelApi` に `select(ids, { reveal })` と `getSelection()` を追加（Canvas でクリックしたのと同じ選択。`reveal` で最初のノードを Canvas の中央へ、ズームはそのまま）。選択が変わると `HostEvent` の `{ type: "selection", nodes }` が届く。`createHost` の 4 番目の引数（任意）で選択を渡す。`NodeTypeDef.term`（和英の学術名など）を追加: ノードの見出しに表示し、見出し右の「和／EN」アイコンで UI の言語とは別に切り替える（全ノード共通、保存される。`getTermLang`・`setTermLang`）。term の無いノードは今までどおり。
 - English: `PanelApi` gains `select(ids, { reveal })` and `getSelection()` (the same selection as a click in the Canvas; `reveal` centres the first node in the Canvas, keeping the zoom), and panels hear `{ type: "selection", nodes }` when the selection changes. `createHost` takes the selection as an optional 4th argument. `NodeTypeDef.term` (a scientific name in both languages) is shown in the node heading with a 和/EN icon that switches its language apart from the UI language (all nodes, kept; `getTermLang`, `setTermLang`). Nodes without a term are unchanged.
