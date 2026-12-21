@@ -819,6 +819,24 @@ await check("HDRLAYOUT", "Header の並びとまとまり: アプリが layout.o
   if (!bad.length) { for (let i = 1; i < ids.length; i++) if (!(xs[ids[i]][0] >= xs[ids[i - 1]][1])) bad.push(`並びが違う: ${ids[i - 1]} → ${ids[i]} ${JSON.stringify(xs)}`);
     const gap = (a, c) => xs[c][0] - xs[a][1]; if (!(gap("header-stop", "header-run") < gap("header-step", "header-undo") && gap("header-stop", "header-run") < gap("header-mode-sim", "header-stop"))) bad.push("まとまりの前の間が広くない: " + JSON.stringify(xs)); }
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "order と groups が効く OK" }; });
+await check("ASSISTINST", "installAssistant: アプリが何も書かなくても標準のグラフの道具が付く／アプリ自身の道具・状態の要約・説明が Claude に渡る／秘密の名前の値は Claude に出ず変えられない／1 指示＝取り消し 1 回／鍵は画面に出ない", async () => {
+  const p = await b.newPage({ viewport: { width: 520, height: 640 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "index.html#assistant-install-demo"); await p.waitForSelector("[data-testid=assistant]"); await p.waitForTimeout(300);
+  const inp = p.getByTestId("assistant-input"); if (!(await inp.isDisabled())) bad.push("鍵が無いのに入力できる");
+  const KEY = "sk-ant-demo123456789"; await p.getByTestId("assistant-key").fill(KEY); await p.keyboard.press("Enter"); await p.waitForTimeout(300);
+  if ((await p.evaluate((k) => document.documentElement.outerHTML.includes(k) || JSON.stringify(localStorage).includes(k), KEY))) bad.push("鍵が画面か保存に出た");
+  await inp.fill("list the nodes"); await p.keyboard.press("Enter"); await p.waitForTimeout(500);
+  let reqs = await p.evaluate(() => window.__reqs); const names = reqs[0]?.tools ?? [];
+  for (const n of ["graph_list", "graph_get", "graph_setParam", "graph_addNode", "graph_connect", "graph_disconnect", "graph_remove", "app_describe", "demo_ping"]) if (!names.includes(n)) bad.push(`道具 ${n} が Claude に渡らない`);
+  if (!/demo app: gain is the level/.test(reqs[0]?.system ?? "")) bad.push("アプリの説明が Claude に渡らない");
+  const listed = reqs.flatMap((r) => r.results).join(""); if (!listed.includes("gain")) bad.push("一覧が返らない"); if (listed.includes("sk-hidden-value")) bad.push("秘密の値が Claude に渡った"); if (!listed.includes("(hidden)")) bad.push("秘密の値が隠れていない");
+  await inp.fill("describe state"); await p.keyboard.press("Enter"); await p.waitForTimeout(500); reqs = await p.evaluate(() => window.__reqs); const st = reqs.flatMap((r) => r.results).join(""); if (!st.includes("demo") || st.includes("pw1234")) bad.push("状態の要約: " + st.slice(-200));
+  await inp.fill("ping it"); await p.keyboard.press("Enter"); await p.waitForTimeout(500); if (!(await p.getByTestId("assistant-log").innerText()).includes("demo.ping")) bad.push("アプリの道具が動かない");
+  await inp.fill("set gain"); await p.keyboard.press("Enter"); await p.waitForTimeout(600);
+  if ((await p.getByTestId("demo-gain").textContent()) !== "gain=9") bad.push("値が変わらない " + (await p.getByTestId("demo-gain").textContent()));
+  await p.getByTestId("assistant-reject").click(); await p.waitForTimeout(250); if ((await p.getByTestId("demo-gain").textContent()) !== "gain=1") bad.push("取り消しで戻らない");
+  await inp.fill("change secret"); await p.keyboard.press("Enter"); await p.waitForTimeout(500); if (!/cannot be changed/.test(await p.getByTestId("assistant-log").innerText())) bad.push("秘密の名前の変更が止まらない");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "標準の道具・アプリの道具・状態・説明・秘密の保護・取り消し OK" }; });
 await check("APPDEMO", "アプリのデモの正式な口: アプリが installAppDemo(config) を呼ぶだけで、#demo で操作バーつきの自動デモが始まり、実際に画面を操作して最後まで再生される／window.__demoCheck が CI 用に返る／device の道具は呼ばれない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 600 } }); p.setDefaultTimeout(8000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#app-demo"); await p.waitForSelector("[data-testid=ad-count]"); await p.waitForTimeout(500);
   if (await p.getByTestId("demo-bar").count()) bad.push("デモを始める前から操作バーが出ている");

@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.87.0 / assistant 0.2.0 — installAssistant: the LLM panel in one call / LLM 連携パネルを 1 行で
+- 日本語: 全アプリの LLM 連携。`installAssistant({ graph, history, registry, getDryRun, tools?, describe?, help? })`（ui）が、標準のグラフの道具・`app.describe`・1 日の上限（`withDailyLimit`）・1 指示＝取り消し 1 回・実機の確認つきのパネルを返す。assistant 0.2.0: `registerStandardTools`・`registerDescribeTool`・`scrub`・`SECRET_NAME`・`withDailyLimit`・`DEFAULT_SYSTEM`。秘密らしい名前の値は Claude に渡さず変えさせない。シェル: API キーは main で OS キーチェーン（safeStorage）に保管、通信も main（preload `nodebaseAssistant`）。仕様に追記（docs/assistant-spec-v0.md）。試験 ASSISTINST、vitest 追加。
+- English: The LLM panel for every app. `installAssistant({ graph, history, registry, getDryRun, tools?, describe?, help? })` (ui) returns a panel with the standard graph tools, `app.describe`, a daily limit (`withDailyLimit`), one undo step per instruction and the equipment confirmation. assistant 0.2.0: `registerStandardTools`, `registerDescribeTool`, `scrub`, `SECRET_NAME`, `withDailyLimit`, `DEFAULT_SYSTEM`. Values under secret-looking names are not given to Claude and cannot be changed by it. Shell: the API key is kept in the main process in the OS keychain (safeStorage) and requests are made there too (preload `nodebaseAssistant`). Spec addendum in docs/assistant-spec-v0.md. Criterion ASSISTINST, vitest added.
+
 ## ui 0.84.0 — Blender-like 3D viewport, Overlays menu, navigation gizmo / Blender 風のビュー操作
 - 日本語: `ui-model` に `attachViewport3D`（中ボタン／左ドラッグで回転、Shift でパン、Ctrl でズーム、トラックパッド 2 本指で回転、1・3・7・9・4・6・8・2・5・Home のキー、平行／透視投影）を追加。`ui` に `domOverlayMenu` と `domViewGizmo` を追加。使う View だけに効く（`attachView3D` は変更なし）。
 - English: `ui-model` adds `attachViewport3D` (middle / left drag orbits, Shift pans, Ctrl zooms, two-finger trackpad orbits, keys 1 3 7 9 4 6 8 2 5 Home, orthographic / perspective). `ui` adds `domOverlayMenu` and `domViewGizmo`. Opt-in: `attachView3D` is unchanged.

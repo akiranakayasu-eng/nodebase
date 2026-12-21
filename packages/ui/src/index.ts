@@ -65,3 +65,4 @@ export * from "./HandLayerButton";
 export * from "./valueSteps";
 export * from "./fullscreen";
 export { domOverlayMenu, domViewGizmo, type OverlayItem, type DomOverlayMenuOptions } from "./domViewport";
+export { installAssistant, type InstallAssistantOptions, type AssistantBridge } from "./installAssistant";
