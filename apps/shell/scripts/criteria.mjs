@@ -852,6 +852,14 @@ await check("PARAMUNDO", "host.send setParam（パネルのスライダー等）
     await run("edit.redo"); if ((await val()) !== 3) bad.push("やり直しで進まない: " + (await val()));
   }
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "setParam が履歴に入る・まとまる・戻る・進む・record:false OK" }; });
+await check("ASSISTAPP", "アプリの config が assistant を渡すだけで、App が installAssistant を呼んで LLM パネルを登録する（graph・history・registry は App が渡す）", async () => {
+  const p = await b.newPage({ viewport: { width: 1400, height: 800 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); localStorage.setItem("nodebase-guide-done", "1"); window.__reqs = []; let key = null; window.nodebaseAssistant = { hasKey: async () => key !== null, setKey: async (k) => { key = k; }, clearKey: async () => { key = null; }, send: async (req) => { window.__reqs.push(req.tools.map((t) => t.name)); return { content: [{ type: "text", text: "ok" }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } }; } }; });
+  await p.goto(url + "index.html?assistant"); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(600);
+  const found = await p.evaluate(() => [...document.querySelectorAll("*")].filter((e) => /assistant/i.test(e.getAttribute("data-testid") ?? "") || /^Assistant$/.test(e.textContent?.trim() ?? "")).slice(0, 5).map((e) => e.tagName + ":" + (e.getAttribute("data-testid") ?? e.textContent.slice(0, 20))));
+  if (!found.length) bad.push("パネルが画面に見つからない（登録されていない）: " + found);
+  { const q = await b.newPage({ viewport: { width: 1400, height: 800 } }); await q.addInitScript(() => { localStorage.setItem("nodebase-guide-done", "1"); }); await q.goto(url + "index.html"); await q.waitForSelector("[data-testid=node-canvas]"); await q.waitForTimeout(500); if (await q.evaluate(() => /(^|\s)Assistant$/m.test(document.body.innerText) || !!document.querySelector("option")&&[...document.querySelectorAll("option")].some((o)=>o.textContent==="Assistant"))) bad.push("assistant を渡さないアプリにパネルが出ている"); await q.close(); }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "パネル登録 OK " + found.join(",") }; });
 await check("APPDEMO", "アプリのデモの正式な口: アプリが installAppDemo(config) を呼ぶだけで、#demo で操作バーつきの自動デモが始まり、実際に画面を操作して最後まで再生される／window.__demoCheck が CI 用に返る／device の道具は呼ばれない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 600 } }); p.setDefaultTimeout(8000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#app-demo"); await p.waitForSelector("[data-testid=ad-count]"); await p.waitForTimeout(500);
   if (await p.getByTestId("demo-bar").count()) bad.push("デモを始める前から操作バーが出ている");
@@ -1289,6 +1297,28 @@ await check("ADJ1", "UI 調整モード（Ctrl+Shift+E）: 入っても何も動
   await p.keyboard.press("ControlOrMeta+Shift+E"); await p.waitForTimeout(200); await p.getByTestId("adjust-reset").click(); await p.waitForTimeout(250); await p.getByTestId("adjust-done").click(); await p.waitForTimeout(200); const back = await pos(["timeline-mode", "timeline-pause", "chart-robust"]); if (back["chart-robust"] === null || !(Number(back["timeline-mode"].split(",")[0]) < Number(back["timeline-pause"].split(",")[0]))) bad.push("既定に戻らない");
   await p.close(); return { ok: bad.length === 0, detail: bad.length ? bad.join(" / ") : "入っても動かない・クリック無効・並べ替え・非表示・再読み込みで残る・Esc・既定に戻す を確認" }; });
 await check("MID1", "Canvas: マウスの真ん中ボタンのドラッグで移動できる（空き・ノードの上・左ボタンの離し損ねのあとでも）", async () => { const p = await open(); const tf = () => p.$eval(".react-flow__viewport", (e) => e.style.transform); const sp = await paneSpot(p); const mid = async (x, y) => { const t0 = await tf(); await p.mouse.move(x, y); await p.mouse.down({ button: "middle" }); await p.mouse.move(x + 60, y + 30, { steps: 6 }); await p.mouse.up({ button: "middle" }); await p.waitForTimeout(80); return (await tf()) !== t0; }; const a = await mid(sp.x, sp.y); await p.evaluate(() => { const pn = document.querySelector(".react-flow__pane"); const r = pn.getBoundingClientRect(); pn.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, buttons: 1, clientX: r.left + 40, clientY: r.top + 40, pointerId: 77, pointerType: "mouse" })); }); const c = await mid(sp.x, sp.y); const nb = await p.locator(".react-flow__node").nth(1).boundingBox(); const bnode = await mid(nb.x + nb.width / 2, nb.y + nb.height / 2); await p.close(); return { ok: a && c && bnode, detail: `空き ${a}、左ボタン離し損ねのあと ${c}、ノードの上 ${bnode}` }; });
+await check("STAGE3D1", "舞台 3D ビュー ①: 床に明かりの溜まりが出る（中心が周りより十分明るい）／灯体を消すと暗くなる／影で絵が変わる／物理は EV を上げると暗くなる／見やすさは自動露出で暗い場面でも読める", async () => {
+  const p = await b.newPage({ viewport: { width: 700, height: 460 } }); p.setDefaultTimeout(20000); const bad = [];
+  p.on("pageerror", (e) => bad.push("pageerror " + String(e).slice(0, 120)));
+  await p.goto(url + "index.html#stage3d-demo"); await p.waitForFunction(() => window.__ready === true, null, { timeout: 30000 });
+  const stat = () => p.evaluate(() => { const c = document.getElementById("c"), t = document.createElement("canvas"); t.width = c.width; t.height = c.height; const g = t.getContext("2d"); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, t.width, t.height).data; const ys = []; let sum = 0; for (let i = 0; i < d.length; i += 4) { const y = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; ys.push(y); sum += y; } ys.sort((a, b) => a - b); return { mean: sum / ys.length, p50: ys[Math.floor(ys.length * 0.5)], p99: ys[Math.floor(ys.length * 0.99)], hash: ys.filter((_, i) => i % 97 === 0).join(",") }; });
+  const v = () => p.evaluate((a) => { const x = window.__stage3d; return a ? (x[a[0]](a[1]), x.render(), x.info()) : x.info(); });
+  const info = await v(); const lit = await stat(); await p.screenshot({ path: "criteria-stage3d.png" });
+  if (!(info.lights === 2)) bad.push("灯体が 2 つ入っていない " + JSON.stringify(info)); if (!(info.shadowLights >= 1)) bad.push("影つきの灯体が無い");
+  if (!(lit.p99 > lit.p50 * 2.5 && lit.p99 > 60)) bad.push(`明かりの溜まりが出ない（p99=${lit.p99.toFixed(0)}, 中央値=${lit.p50.toFixed(0)}）`);
+  await p.evaluate(() => { const x = window.__stage3d; x.setLooks({ a: { intensity: 0, color: [1, 1, 1] }, b: { intensity: 0, color: [1, 1, 1] } }); x.render(); }); const off = await stat();
+  if (!(off.mean < lit.mean * 0.5)) bad.push(`消しても暗くならない（点灯 ${lit.mean.toFixed(1)} → 消灯 ${off.mean.toFixed(1)}）`);
+  await p.evaluate(() => { const x = window.__stage3d; x.setLooks({ a: { intensity: 1, color: [1, 0.8, 0.6] }, b: { intensity: 1, color: [0.5, 0.7, 1] } }); x.setDisplay({ mode: "physical", ev: 7 }); x.render(); }); const e7 = await stat(); const i7 = await v();
+  await p.evaluate(() => { const x = window.__stage3d; x.setDisplay({ mode: "physical", ev: 11 }); x.render(); }); const e11 = await stat();
+  if (!(i7.ev === 7)) bad.push("物理の EV が効いていない " + JSON.stringify(i7)); if (!(e11.mean < e7.mean * 0.5)) bad.push(`EV を 4 段上げても暗くならない（${e7.mean.toFixed(1)} → ${e11.mean.toFixed(1)}）`);
+  await p.evaluate(() => { const x = window.__stage3d; x.setDisplay({ mode: "physical", ev: 7, shadows: false }); x.render(); }); const ns = await stat();
+  await p.evaluate(() => { const x = window.__stage3d; x.setDisplay({ mode: "physical", ev: 7, shadows: true }); x.render(); }); const ws = await stat();
+  if (ns.hash === ws.hash) bad.push("影を切り替えても絵が変わらない");
+  await p.evaluate(() => { const x = window.__stage3d; x.setLooks({ a: { intensity: 0.002, color: [1, 1, 1] }, b: { intensity: 0.002, color: [1, 1, 1] } }); x.setDisplay({ mode: "readable" }); x.render(); }); const dimR = await stat();
+  await p.evaluate(() => { const x = window.__stage3d; x.setDisplay({ mode: "physical", ev: 8 }); x.render(); }); const dimP = await stat();
+  if (!(dimR.mean > dimP.mean * 1.5)) bad.push(`見やすさが暗い場面を持ち上げない（見やすさ ${dimR.mean.toFixed(1)} / 物理 ${dimP.mean.toFixed(1)}）`);
+  await p.close();
+  return { ok: !bad.length, detail: bad.join("; ") || `点灯 p99=${lit.p99.toFixed(0)}/p50=${lit.p50.toFixed(0)}、EV7→11 ${e7.mean.toFixed(0)}→${e11.mean.toFixed(0)}、暗い場面 見やすさ ${dimR.mean.toFixed(0)} / 物理 ${dimP.mean.toFixed(0)} OK` }; });
 const pass = rows.filter((r) => r.ok).length;
 const md = `# 基準表の確認結果 / Criteria check\n\n| ID | 項目 | 結果 | 詳細 |\n|---|---|---|---|\n${rows.map((r) => `| ${r.id} | ${r.name} | ${r.ok ? "✓" : r.soft ? "△" : "✗"} | ${r.detail} |`).join("\n")}\n\n${pass}/${rows.length} ✓\n`;
 await writeFile("criteria-results.md", md); console.log(`\n${pass}/${rows.length} ✓ (results: criteria-results.md)`);
