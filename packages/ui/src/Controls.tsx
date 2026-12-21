@@ -150,5 +150,5 @@ export function TextField({ value, onCommit, live, mono, width, invalid, placeho
 
 /** MonoValue: a number or short text that changes often (counts, rates, times): monospaced, tabular and a fixed width of `chars` characters, so it never moves its neighbours. */
 export function MonoValue({ children, chars, testId, align = "right" }: { children: React.ReactNode; chars: number; testId?: string; align?: "left" | "right" }) {
-  return <span data-testid={testId} style={{ display: "inline-block", boxSizing: "content-box", width: `${chars}ch`, textAlign: align, whiteSpace: "nowrap", overflow: "hidden", fontVariantNumeric: "tabular-nums", fontFamily: "var(--nb-mono, ui-monospace, SFMono-Regular, Menlo, monospace)" }}>{children}</span>;
+  return <span data-testid={testId} style={{ display: "inline-block", boxSizing: "content-box", width: `${chars}ch`, textAlign: align, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontVariantNumeric: "tabular-nums", fontFamily: "var(--nb-mono, ui-monospace, SFMono-Regular, Menlo, monospace)" }}>{children}</span>;
 }

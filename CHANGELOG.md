@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.89.0 — Assistant panel shows the whole model name / Assistant パネルのモデル名が切れない
+- 日本語: 幅 330px でモデル名が「claude-son」と切れていた。接続欄の幅を 22 文字に広げ、はみ出す長い名前は「…」で省略（MonoValue に textOverflow）。
+- English: At 330 px the model name was cut to "claude-son". The Connection field is now 22 characters wide and longer names end with an ellipsis (MonoValue textOverflow).
+
 ## stage3d 0.1.0 (new package, stage 1 of the 3D stage view)
 - 日本語: 新パッケージ `@nodebase/stage3d`: three.js（WebGL2）の物理ベース 3D 舞台ビュー。① 床の明かり溜まり（配光を photometry から）、影、AgX、カメラ EV、表示「見やすさ」（既定・自動露出）と「物理」（EV 固定）。アプリ名なし。基準 STAGE3D1。`@types/three` は 0.187（0.188 は未公開）。
 - English: New package `@nodebase/stage3d`: physically based 3D stage view on three.js (WebGL2). Stage 1: floor pools of light (distribution from photometry), shadows, AgX, camera EV, display "readable" (default, auto exposure) and "physical" (fixed EV). App-neutral. Criterion STAGE3D1. `@types/three` is 0.187 (0.188 is not published).
