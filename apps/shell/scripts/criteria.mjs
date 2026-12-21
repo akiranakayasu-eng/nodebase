@@ -837,6 +837,21 @@ await check("ASSISTINST", "installAssistant: アプリが何も書かなくて�
   await p.getByTestId("assistant-reject").click(); await p.waitForTimeout(250); if ((await p.getByTestId("demo-gain").textContent()) !== "gain=1") bad.push("取り消しで戻らない");
   await inp.fill("change secret"); await p.keyboard.press("Enter"); await p.waitForTimeout(500); if (!/cannot be changed/.test(await p.getByTestId("assistant-log").innerText())) bad.push("秘密の名前の変更が止まらない");
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "標準の道具・アプリの道具・状態・説明・秘密の保護・取り消し OK" }; });
+await check("PARAMUNDO", "host.send setParam（パネルのスライダー等）が操作履歴に入る: 連続した変更は 1 回分／Edit の取り消し・やり直しで戻る・進む／record:false は履歴に入らない", async () => {
+  const p = await b.newPage({ viewport: { width: 1400, height: 800 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); localStorage.setItem("nodebase-guide-done", "1"); localStorage.setItem("nodebase-side-tab", "panel:apitest"); localStorage.setItem("nodebase-side-tool", "panel:apitest"); window.nodebaseMenu = { set: (m) => { window.__osm = m; }, onRun: (cb) => { window.__run = cb; } }; });
+  await p.goto(url + "index.html?apitest"); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForFunction(() => window.__api, null, { timeout: 5000 }).catch(() => bad.push("試験用のパネルが付かない")); await p.waitForTimeout(500);
+  if (!bad.length) {
+    const node = await p.evaluate(() => window.__api.getGraph().nodes[0]?.id); if (!node) bad.push("ノードが無い");
+    const val = () => p.evaluate((n) => window.__api.getGraph().nodes.find((x) => x.id === n).params.zz, node), run = async (id) => { await p.evaluate((i) => window.__run(i), id); await p.waitForTimeout(300); };
+    const send = (v, rec) => p.evaluate(([n, v, rec]) => window.__api.send({ type: "setParam", node: n, key: "zz", value: v, ...(rec === false ? { record: false } : {}) }), [node, v, rec]);
+    await send(1); await send(2); await send(3); await p.waitForTimeout(700); if ((await val()) !== 3) bad.push("値が入らない " + (await val()));
+    await send(10); await p.waitForTimeout(700); await send(11, false); await p.waitForTimeout(100);
+    await run("edit.undo"); if ((await val()) !== 3) bad.push("取り消しで直前の値に戻らない（record:false の分は履歴に入らないはず）: " + (await val()));
+    await run("edit.undo"); if ((await val()) !== undefined) bad.push("連続した変更が 1 回分でない: " + (await val()));
+    await run("edit.redo"); if ((await val()) !== 3) bad.push("やり直しで進まない: " + (await val()));
+  }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "setParam が履歴に入る・まとまる・戻る・進む・record:false OK" }; });
 await check("APPDEMO", "アプリのデモの正式な口: アプリが installAppDemo(config) を呼ぶだけで、#demo で操作バーつきの自動デモが始まり、実際に画面を操作して最後まで再生される／window.__demoCheck が CI 用に返る／device の道具は呼ばれない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 600 } }); p.setDefaultTimeout(8000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#app-demo"); await p.waitForSelector("[data-testid=ad-count]"); await p.waitForTimeout(500);
   if (await p.getByTestId("demo-bar").count()) bad.push("デモを始める前から操作バーが出ている");
