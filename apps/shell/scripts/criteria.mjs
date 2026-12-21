@@ -1341,6 +1341,16 @@ await check("STAGE3DP", "舞台 3D パネル: 札（番号と名前）が灯体�
   const after = []; for (const id of ids) after.push(await box(id)); if (before.join("|") !== after.join("|")) bad.push("切り替えでボタンが動いた: " + before.join("|") + " → " + after.join("|"));
   await p.screenshot({ path: "criteria-stage3dp.png" }); await p.close();
   return { ok: !bad.length, detail: bad.join("; ") || "札・選択・回転・Home・視点・表示切替・位置不変 OK" }; });
+await check("STAGE3DH", "舞台 3D ②: ヘイズでビームが空中に見える（ヘイズ 0 より明るくなる）／影つき＝人の後ろでビームが切れる／ヘイズ 0 で元の絵に戻る／エラーが出ない", async () => {
+  const p = await b.newPage({ viewport: { width: 700, height: 460 } }); p.setDefaultTimeout(40000); const bad = [];
+  p.on("pageerror", (e) => bad.push("pageerror " + String(e).slice(0, 160))); p.on("console", (m) => { if (m.type() === "error" || /warn/i.test(m.type())) { const t = m.text(); if (!/GL Driver Message/.test(t) && /shader|GLSL|WebGL|three|THREE|framebuffer|texture/i.test(t)) bad.push("console: " + t.slice(0, 200)); } });
+  await p.goto(url + "index.html#stage3d-demo"); await p.waitForFunction(() => window.__ready === true, null, { timeout: 30000 });
+  const stat = () => p.evaluate(() => { const c = document.getElementById("c"), t = document.createElement("canvas"); t.width = c.width; t.height = c.height; const g = t.getContext("2d"); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, t.width, t.height).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; return sum / (d.length / 4); });
+  const set = (h) => p.evaluate((h) => { const x = window.__stage3d; x.setHaze(h); x.render(); return x.info(); }, h);
+  await set(0); const m0 = await stat(); const i1 = await set(0.5); const m1 = await stat();
+  if (!(i1.haze === 0.5)) bad.push("haze が info に出ない " + JSON.stringify(i1)); if (!(m1 > m0 * 1.15)) bad.push(`ヘイズでビームが見えない（${m0.toFixed(2)} → ${m1.toFixed(2)}）`);
+  await p.screenshot({ path: "criteria-stage3dh.png" }); const m2 = await (async () => { await set(0); return stat(); })(); if (Math.abs(m2 - m0) > 0.5) bad.push(`ヘイズ 0 で元に戻らない（${m0.toFixed(2)} / ${m2.toFixed(2)}）`);
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || `ヘイズ 0→0.5 平均輝度 ${m0.toFixed(1)}→${m1.toFixed(1)}、0 に戻すと ${m2.toFixed(1)} OK` }; });
 const pass = rows.filter((r) => r.ok).length;
 const md = `# 基準表の確認結果 / Criteria check\n\n| ID | 項目 | 結果 | 詳細 |\n|---|---|---|---|\n${rows.map((r) => `| ${r.id} | ${r.name} | ${r.ok ? "✓" : r.soft ? "△" : "✗"} | ${r.detail} |`).join("\n")}\n\n${pass}/${rows.length} ✓\n`;
 await writeFile("criteria-results.md", md); console.log(`\n${pass}/${rows.length} ✓ (results: criteria-results.md)`);

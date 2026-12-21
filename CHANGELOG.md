@@ -1,5 +1,9 @@
 # Changelog
 
+## stage3d 0.3.0 — Haze: beams visible in the air, cut by shadows / ヘイズ: ビームが空中に見え、影で切れる
+- 日本語: 舞台 3D ビュー ②。影つきの灯体ごとに、ビームの円錐（配光の map）と影（shadow map）を使った単散乱のヘイズを全画面パスで描く。人や物の後ろでビームが切れる。`scene.haze`（0..1、既定 0.3、0 でパス自体を省略）と `setHaze()`。影つきでない灯体（`maxShadowLights` 超過）はヘイズに参加しない。three の PCFSoftShadowMap は r188 で廃止のため PCFShadowMap に変更。基準 STAGE3DH。
+- English: 3D stage view stage 2. For every shadow-casting fixture a single-scattering haze is marched in a full-screen pass using its beam map (cone brightness) and shadow map (occlusion), so beams are cut behind people and objects. `scene.haze` (0..1, default 0.3, 0 skips the pass) and `setHaze()`. Fixtures without a shadow map (beyond `maxShadowLights`) do not take part. PCFSoftShadowMap was removed in three r188, so PCFShadowMap is used. Criterion STAGE3DH.
+
 ## stage3d 0.2.0 — `stage3dPanel`: the 3D stage as a ready panel / 舞台 3D をそのままパネルで
 - 日本語: `stage3dPanel({ scene, looks, selected, onSelect })` を追加。canvas の大きさ追従（devicePixelRatio 対応）、ドラッグ回転・ホイール・Shift ドラッグでパン・ダブルクリックで Home、Home/Top/Front/Side ボタン、灯体の番号と名前の札、灯体クリックで選択（ドラッグ後は無視、Esc で解除）、見やすさ⇄物理ボタン（既定は見やすさ）、全画面。ボタンは固定位置・固定幅で、切り替えても動かない。アプリは scene()（部屋・灯体・人・ビーム角・カンデラ）と looks() を渡すだけ。基準 STAGE3DP。`createStageView3D` に `setFov` と `resize(w,h,pixelRatio)` を追加。
 - English: Adds `stage3dPanel({ scene, looks, selected, onSelect })`: canvas that follows its box (devicePixelRatio aware), drag orbit / wheel / Shift-drag pan / double-click Home, Home/Top/Front/Side buttons, fixture number+name labels, click-to-select (ignored after a drag, Esc clears), Readable⇄Physical button (default Readable), full screen. Buttons have fixed positions and widths and never move. The app only passes scene() and looks(). Criterion STAGE3DP. `createStageView3D` gains `setFov` and `resize(w,h,pixelRatio)`.
