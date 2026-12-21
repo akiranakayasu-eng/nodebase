@@ -852,6 +852,13 @@ await check("PARAMUNDO", "host.send setParam（パネルのスライダー等）
     await run("edit.redo"); if ((await val()) !== 3) bad.push("やり直しで進まない: " + (await val()));
   }
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "setParam が履歴に入る・まとまる・戻る・進む・record:false OK" }; });
+await check("ASSISTAPP", "アプリの config が assistant を渡すだけで、App が installAssistant を呼んで LLM パネルを登録する（graph・history・registry は App が渡す）", async () => {
+  const p = await b.newPage({ viewport: { width: 1400, height: 800 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); localStorage.setItem("nodebase-guide-done", "1"); window.__reqs = []; let key = null; window.nodebaseAssistant = { hasKey: async () => key !== null, setKey: async (k) => { key = k; }, clearKey: async () => { key = null; }, send: async (req) => { window.__reqs.push(req.tools.map((t) => t.name)); return { content: [{ type: "text", text: "ok" }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } }; } }; });
+  await p.goto(url + "index.html?assistant"); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(600);
+  const found = await p.evaluate(() => [...document.querySelectorAll("*")].filter((e) => /assistant/i.test(e.getAttribute("data-testid") ?? "") || /^Assistant$/.test(e.textContent?.trim() ?? "")).slice(0, 5).map((e) => e.tagName + ":" + (e.getAttribute("data-testid") ?? e.textContent.slice(0, 20))));
+  if (!found.length) bad.push("パネルが画面に見つからない（登録されていない）: " + found);
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "パネル登録 OK " + found.join(",") }; });
 await check("APPDEMO", "アプリのデモの正式な口: アプリが installAppDemo(config) を呼ぶだけで、#demo で操作バーつきの自動デモが始まり、実際に画面を操作して最後まで再生される／window.__demoCheck が CI 用に返る／device の道具は呼ばれない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 600 } }); p.setDefaultTimeout(8000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#app-demo"); await p.waitForSelector("[data-testid=ad-count]"); await p.waitForTimeout(500);
   if (await p.getByTestId("demo-bar").count()) bad.push("デモを始める前から操作バーが出ている");

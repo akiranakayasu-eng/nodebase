@@ -25,6 +25,7 @@ import type { HeaderOptions } from "./TopBar";
 import { replaceGraph, openDocument, saveDocument, canOpenPath, type DocFile } from "./fileio";
 import { getRecent, addRecent, removeRecent, clearRecent, type DocumentOptions } from "./documents";
 import { registerCommand } from "./commands";
+import { installAssistant, type InstallAssistantOptions } from "./installAssistant";
 import { isLive } from "./closeGuard";
 import { themes, tokens, colourAliases, type ThemeName } from "./theme";
 import { useWorkspaces } from "./workspaces";
@@ -49,6 +50,8 @@ export interface AppProps {
   unsavedState?: () => unknown;
   /** File / Edit menu behaviour: when a document may be replaced (e.g. not while connected), the recent list, what New creates. See `DocumentOptions`. */
   documents?: DocumentOptions;
+  /** The LLM panel for this app. The app (its config) gives a function that returns its tools / state summary / description; the App calls `installAssistant` with the live graph, history and registry and registers the panel. See docs/assistant-spec-v0.md. Omit = no LLM panel. */
+  assistant?: (ctx: { graph(): Graph; history(): ReturnType<typeof createHistory>; registry: Registry }) => Pick<InstallAssistantOptions, "tools" | "describe" | "help" | "getDryRun" | "mode" | "standardTools" | "dailyTokens" | "id">;
   /** Optional: while this returns true the nodes, lines and parameters in the Canvas and Inspector cannot be changed (every edit, undo and redo is refused with a one-line notice). For "connected to a device: look but do not edit". */
   readOnly?: () => boolean;
   /** With `readOnly`: parameter edits this returns true for stay allowed (an On/Off switch while the rest is look-only). */
@@ -61,7 +64,7 @@ export interface OwnPanelSlot { id: string; title: string; icon?: string; minSiz
 export interface AppSlots { library: ReactNode; canvas: ReactNode; inspector: ReactNode; scope: ReactNode; /** The top bar as a panel (only given to a layout that has a header panel). */ header?: ReactNode; own?: OwnPanelSlot[] }
 
 /** Whole editor: top bar, node canvas, inspector, and the registered panels (slot "side" or "bottom": both are listed under the inspector, so a plugin panel is always reachable). */
-export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo, undoState, unsavedState, documents, readOnly, readOnlyAllow, headerOptions }: AppProps) {
+export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo, undoState, unsavedState, documents, assistant, readOnly, readOnlyAllow, headerOptions }: AppProps) {
   useLang(); useEffect(() => { startDomTranslation(); }, []);
   const [theme, setTheme] = useState<ThemeName>(themeProp);
   // Tell the desktop shell (if any) so the window title bar matches.
@@ -192,6 +195,9 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
     off.push(registerCommand({ id: "edit.redo", menu: "Edit", group: 0, ja: "やり直し", en: "Redo", accelerator: "Shift+CmdOrCtrl+Z", run: () => { if (typing()) document.execCommand("redo"); else acts.current.doUndo(true); } }));
     return () => off.forEach((f) => f());
   }, [sig2, lang, documents?.recentKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The LLM panel: built once from the app's description, reading the live graph and history through refs; registered like any panel.
+  const graphRef = useRef(graph); graphRef.current = graph; const histRef2 = useRef(history); histRef2.current = history;
+  useMemo(() => { if (!assistant) return; const a = assistant({ graph: () => graphRef.current, history: () => histRef2.current, registry }); const { panel } = installAssistant({ graph: () => graphRef.current, history: () => histRef2.current, registry, ...a, getDryRun: a.getDryRun ?? (() => true) }); registry.panels.set(panel.id, panel); }, [registry]); // eslint-disable-line react-hooks/exhaustive-deps
   const [guide, setGuide] = useState(() => { try { return localStorage.getItem("nodebase-guide-done") !== "1"; } catch { return true; } });
   const closeGuide = () => { setGuide(false); try { localStorage.setItem("nodebase-guide-done", "1"); } catch { /* private mode */ } };
   useEffect(() => {
