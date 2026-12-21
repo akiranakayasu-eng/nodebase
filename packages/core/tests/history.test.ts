@@ -139,3 +139,13 @@ describe("history read-only", () => {
     expect(gr.nodes[0].params.v).toBe(1); expect(gr.nodes[0].pos).toEqual([0, 0]); expect(gr.nodes[0].params.on).toBe(true); expect(refused).toBe(3);
   });
 });
+
+describe("linked parameters (ui 0.89.0)", () => {
+  it("sets the linked parameters in the same undo step", () => {
+    const gr = g(); gr.nodes[0].params = { x: 1, y: 2 };
+    const h = createHistory(gr, { linked: (_n, key, v) => (key === "x" ? { y: (v as number) * 2 } : undefined) });
+    h.setParam("a", "x", 5); expect(gr.nodes[0].params).toEqual({ x: 5, y: 10 });
+    h.undo(); expect(gr.nodes[0].params).toEqual({ x: 1, y: 2 });
+    h.redo(); expect(gr.nodes[0].params).toEqual({ x: 5, y: 10 });
+  });
+});

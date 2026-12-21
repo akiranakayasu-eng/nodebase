@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.89.0 — Parameters that follow one another / 連動するパラメータ
+- 日本語: `NodeTypeDef.linkParams(key, value, params)` を追加。あるパラメータを変えたとき、連動する他のパラメータを返すと、同じ取り消し 1 回の中で一緒に変わる（同じ値の 2 つの表し方など）。`createHistory` の `linked` 引数と、それを登録済みのノード型から作る `linkedParams(registry)` を追加（アプリが自分で履歴を作るときに渡す）。`App` は自動で使う。host.send の setParam でも連動先がエンジンに届く。基盤は中身を知らない。vitest 追加。
+- English: `NodeTypeDef.linkParams(key, value, params)`: when a parameter changes, the other parameters it returns change in the same undo step (e.g. two ways of giving one value). `createHistory` gains a `linked` option, and `linkedParams(registry)` builds it from the node types (pass it when an app makes its own histories); `App` uses it automatically, and a host `setParam` also sends the linked values to the engine. The base does not know what they mean. vitest added.
+
 ## ui 0.88.0 — Panels can select nodes; scientific names on nodes / パネルからのノード選択・ノードの学術名
 - 日本語: `PanelApi` に `select(ids, { reveal })` と `getSelection()` を追加（Canvas でクリックしたのと同じ選択。`reveal` で最初のノードを Canvas の中央へ、ズームはそのまま）。選択が変わると `HostEvent` の `{ type: "selection", nodes }` が届く。`createHost` の 4 番目の引数（任意）で選択を渡す。`NodeTypeDef.term`（和英の学術名など）を追加: ノードの見出しに表示し、見出し右の「和／EN」アイコンで UI の言語とは別に切り替える（全ノード共通、保存される。`getTermLang`・`setTermLang`）。term の無いノードは今までどおり。
 - English: `PanelApi` gains `select(ids, { reveal })` and `getSelection()` (the same selection as a click in the Canvas; `reveal` centres the first node in the Canvas, keeping the zoom), and panels hear `{ type: "selection", nodes }` when the selection changes. `createHost` takes the selection as an optional 4th argument. `NodeTypeDef.term` (a scientific name in both languages) is shown in the node heading with a 和/EN icon that switches its language apart from the UI language (all nodes, kept; `getTermLang`, `setTermLang`). Nodes without a term are unchanged.

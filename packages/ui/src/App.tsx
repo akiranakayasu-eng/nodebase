@@ -4,7 +4,7 @@ import { PanelSettings } from "./PanelSettings";
 import { setViewPrefs, getViewPrefs } from "./viewPrefs";
 import { tr, useLang, startDomTranslation } from "./i18n";
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { GROUP_PREFIX, runIOTick, runIOStop, createEngine, createHistory, createHost, saveGraph, loadGraph, expandGroups, expandGroupsEx, groupPorts, type Graph, type GroupDef, type HelpExample, type Registry, type HostEvent, type JobFn } from "../../core/src";
+import { GROUP_PREFIX, runIOTick, runIOStop, createEngine, createHistory, linkedParams, createHost, saveGraph, loadGraph, expandGroups, expandGroupsEx, groupPorts, type Graph, type GroupDef, type HelpExample, type Registry, type HostEvent, type JobFn } from "../../core/src";
 import { DebugPanel, type DebugInfo } from "./DebugPanel";
 import { clear, type Selection } from "../../ui-model/src";
 import { HelpSection, insertExample } from "./HelpSection";
@@ -70,7 +70,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   const [selection, setSelection] = useState<Selection>(clear());
   const [mode, setMode] = useState<"sim" | "device" | "both">("sim");
   const [rev, setRev] = useState(0);
-  const roOpts = useMemo(() => (readOnly ? { readOnly, readOnlyAllow, onRefused: () => say(tr("接続中は編集できません", "Read-only while connected")) } : {}), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const roOpts = useMemo(() => ({ linked: linkedParams(registry), ...(readOnly ? { readOnly, readOnlyAllow, onRefused: () => say(tr("接続中は編集できません", "Read-only while connected")) } : {}) }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const rootHistory = useMemo(() => (historyFor ? historyFor(rootGraph, "main") : createHistory(rootGraph, roOpts)), [rootGraph, rev]);
   // Live engine: rebuilt when the graph structure or parameters change; ticks at 44 Hz while running.
   // Parameter edits of plain nodes do NOT rebuild the engine (that would reset time and every node's state); they just re-evaluate that node.
@@ -156,7 +156,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   // A value changed through the host (api.send setParam: a panel slider, a field) goes into the undo history, a drag of one value being ONE step; not while read-only, and not when the sender says `record: false`.
   const historyRef = useRef(history); historyRef.current = history; const roRef = useRef(readOnly); roRef.current = readOnly;
   const host = useMemo(() => { const base = engine ?? { setParam: (id: string, k: string, v: unknown) => { const n = rootGraph.nodes.find((x) => x.id === id); if (n) n.params[k] = v; force(); }, output: (id: string, port: string) => engRef.current?.output(id, port) };
-    const withHistory = { ...base, setParam: (id: string, k: string, v: unknown, o?: { record?: boolean }) => { if (o?.record !== false && !roRef.current?.() && JSON.stringify(rootGraph.nodes.find((x) => x.id === id)?.params[k]) !== JSON.stringify(v)) historyRef.current.setParam(id, k, v); base.setParam(id, k, v); } };
+    const withHistory = { ...base, setParam: (id: string, k: string, v: unknown, o?: { record?: boolean }) => { if (o?.record !== false && !roRef.current?.() && JSON.stringify(rootGraph.nodes.find((x) => x.id === id)?.params[k]) !== JSON.stringify(v)) historyRef.current.setParam(id, k, v); base.setParam(id, k, v); const n = rootGraph.nodes.find((x) => x.id === id); const extra = n ? linkedParams(registry)(n, k, v) : undefined; if (extra) for (const [k2, v2] of Object.entries(extra)) base.setParam(id, k2, v2); } };
     return createHost(rootGraph, withHistory, jobs, {
       select: (ids, o) => { const ok = ids.filter((id) => rootGraph.nodes.some((n) => n.id === id)); setSelection(new Set(ok) as Selection); if (o?.reveal && ok.length) window.dispatchEvent(new CustomEvent("nodebase:reveal", { detail: ok })); },
       get: () => [...selRef.current],
