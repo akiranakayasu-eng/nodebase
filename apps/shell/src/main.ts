@@ -138,4 +138,4 @@ function loadAppMain() {
 ipcMain.on("nb:io", (_e, id: unknown, payload: unknown) => { if (typeof id !== "string") return; const h = Object.prototype.hasOwnProperty.call(ioHandlers, id) ? ioHandlers[id] : undefined; if (!h) return; try { h(payload); } catch (e) { console.error(`nodebase: IO handler ${id} failed:`, e); } });
 app.on("before-quit", () => { wantQuit = true; });
 app.whenReady().then(() => { for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, onSignal); loadAppMain(); createWindow(); try { startMain?.({ push }); } catch (e) { console.error("nodebase: the app's startMain failed:", e); } app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); });
-app.on("window-all-closed", () => { if (process.platform !== "darwin" || wantQuit || forceQuit) app.quit(); }); // on macOS a quit that the close guard held up is finished once the windows are gone
+app.on("window-all-closed", () => { app.quit(); }); // closing the (last) window quits the app on every OS, macOS too (Akira 2026-12-21). The close guard above still asks about unsaved / live work first; the renderer's pagehide stop runs on the way out.
