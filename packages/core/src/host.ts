@@ -5,7 +5,7 @@ const defer = (f: () => void) => (globalThis as unknown as { setTimeout(f: () =>
 
 export type JobFn = (args: unknown, emit: (progress: number, metrics?: Record<string, number>) => void, cancelled: () => boolean) => unknown | Promise<unknown>;
 
-export interface HostEngine { setParam(id: string, key: string, v: unknown): void; output(id: string, port: string): unknown }
+export interface HostEngine { setParam(id: string, key: string, v: unknown, o?: { record?: boolean }): void; output(id: string, port: string): unknown }
 
 /**
  * Host: gives panels a PanelApi, applies EngineMessages and runs jobs.
@@ -22,7 +22,7 @@ export function createHost(graph: Graph, engine: HostEngine, jobs: Record<string
 
   function send(msg: EngineMessage) {
     switch (msg.type) {
-      case "setParam": engine.setParam(msg.node, msg.key, msg.value); emit({ type: "graphChanged" }); break;
+      case "setParam": if (msg.record === false) engine.setParam(msg.node, msg.key, msg.value, { record: false }); else engine.setParam(msg.node, msg.key, msg.value); emit({ type: "graphChanged" }); break;
       case "setMode": { const changed = mode !== msg.mode; mode = msg.mode; emit({ type: "mode", mode }); if (changed) emit({ type: "stop", reason: "mode" }); break; }
       case "stopAll": stopped = true; for (const k of cancelFlags.keys()) cancelFlags.set(k, true); emit({ type: "stop", reason: "stopAll" }); break;
       case "stopOutputs": emit({ type: "stop", reason: msg.reason ?? "output-off" }); break;
