@@ -33,3 +33,10 @@ contextBridge.exposeInMainWorld("nodebaseMenu", {
   set: (model: unknown): void => ipcRenderer.send("nb:menu-model", model),
   onRun: (cb: (id: string) => void): void => { ipcRenderer.on("nb:menu-run", (_e, id: unknown) => { if (typeof id === "string") cb(id); }); },
 });
+// LLM assistant bridge: the key stays in the main process (OS keychain); the page can only set, clear, ask whether one exists, and send a request.
+contextBridge.exposeInMainWorld("nodebaseAssistant", {
+  send: (req: unknown): Promise<unknown> => ipcRenderer.invoke("nb:assist-send", req),
+  hasKey: (): Promise<boolean> => ipcRenderer.invoke("nb:assist-has"),
+  setKey: (k: string): Promise<void> => ipcRenderer.invoke("nb:assist-set", k),
+  clearKey: (): Promise<void> => ipcRenderer.invoke("nb:assist-clear"),
+});

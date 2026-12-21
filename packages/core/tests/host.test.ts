@@ -43,7 +43,7 @@ describe("host", () => {
   });
 });
 
-describe("panel selection (ui 0.87.0)", () => {
+describe("panel selection (ui 0.88.0)", () => {
   it("passes select / getSelection to the host's selection and is a no-op without one", () => {
     const g = { schemaVersion: 1, plugins: [], nodes: [], edges: [], groups: [], assets: [] } as never;
     const eng = { setParam() {}, output() { return undefined; } };

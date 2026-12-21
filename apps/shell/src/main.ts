@@ -1,4 +1,5 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, safeStorage } from "electron";
+import { createAnthropicTransport } from "../../../packages/assistant/src/anthropicTransport";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -86,6 +87,18 @@ ipcMain.handle("nb:autosave", async (_e, text: string) => { if (typeof text !== 
 ipcMain.handle("nb:autosave-read", async () => { try { const p = autosavePath(); const [text, st] = await Promise.all([fs.readFile(p, "utf8"), fs.stat(p)]); return { text, at: st.mtimeMs }; } catch { return null; } });
 ipcMain.handle("nb:autosave-clear", async () => { try { await fs.unlink(autosavePath()); } catch { /* none */ } });
 ipcMain.handle("nb:autosave-ask", async (e, at: number) => { const w = BrowserWindow.fromWebContents(e.sender); const opt = { type: "question" as const, buttons: ["Restore", "Discard"], defaultId: 0, cancelId: 1, title: "nodebase", message: "Restore the autosaved work?", detail: `Autosaved ${new Date(at).toLocaleString()}.` }; const r = w ? await dialog.showMessageBox(w, opt) : await dialog.showMessageBox(opt); return r.response === 0; });
+// LLM assistant: the API key lives only here, encrypted with the OS keychain (safeStorage) in the user-data folder; the page can set / clear / ask "is there one" but never read it.
+// The request to the Claude API is made here too. Without OS encryption the key is refused (nothing is stored in plain text).
+const keyPath = () => path.join(app.getPath("userData"), "assistant-key.bin");
+const readKey = async (): Promise<string | null> => { try { if (!safeStorage.isEncryptionAvailable()) return null; return safeStorage.decryptString(await fs.readFile(keyPath())); } catch { return null; } };
+const assistantTransport = createAnthropicTransport({ getKey: readKey });
+ipcMain.handle("nb:assist-has", async () => (await readKey()) !== null);
+ipcMain.handle("nb:assist-set", async (_e, k: unknown) => { if (typeof k !== "string" || k.trim().length < 8 || k.length > 400) throw new Error("That does not look like an API key"); if (!safeStorage.isEncryptionAvailable()) throw new Error("The OS keychain is not available, so the key cannot be stored safely"); await fs.writeFile(keyPath(), safeStorage.encryptString(k.trim()), { mode: 0o600 }); });
+ipcMain.handle("nb:assist-clear", async () => { try { await fs.unlink(keyPath()); } catch { /* none */ } });
+ipcMain.handle("nb:assist-send", async (_e, req: { system?: unknown; messages?: unknown; tools?: unknown }) => {
+  if (typeof req?.system !== "string" || !Array.isArray(req.messages) || !Array.isArray(req.tools) || JSON.stringify(req).length > 4 * 1024 * 1024) throw new Error("Bad assistant request");
+  return assistantTransport.send(req as never);
+});
 ipcMain.on("nb:theme", (_e, theme: string) => { nativeTheme.themeSource = theme === "light" ? "light" : "dark"; });
 ipcMain.handle("nb:save", async (_e, text: string) => {
   const r = await dialog.showSaveDialog({ defaultPath: "graph.nodebase.json", filters });
