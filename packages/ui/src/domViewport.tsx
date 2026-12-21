@@ -5,11 +5,13 @@ import { ActionButton, ToggleButton } from "./Controls";
 import { useLang } from "./i18n";
 import { AXIS_VIEWS, viewCamera, type AxisView, type Viewport3DControl } from "../../ui-model/src/viewport3d";
 
-export interface OverlayItem { id: string; en: string; ja: string; on: boolean }
-export interface DomOverlayMenuOptions { items: OverlayItem[]; testId?: string; onChange(id: string, on: boolean): void }
+/** One row of the Overlays menu: an on/off toggle, or, with `value`, a 0–100 slider (e.g. a layer's opacity, as Blender's overlay popover). */
+export interface OverlayItem { id: string; en: string; ja: string; on: boolean; /** Makes the row a slider from 0 to 100 (`onValue` gets the value). */ value?: number }
+export interface DomOverlayMenuOptions { items: OverlayItem[]; testId?: string; onChange(id: string, on: boolean): void; /** For slider rows. */ onValue?(id: string, value: number): void }
 
 function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
   const lang = useLang(), [open, setOpen] = useState(false), [on, setOn] = useState(() => Object.fromEntries(o.items.map((i) => [i.id, i.on]))), box = useRef<HTMLDivElement>(null);
+  const [val, setVal] = useState(() => Object.fromEntries(o.items.filter((i) => i.value !== undefined).map((i) => [i.id, i.value as number])));
   useEffect(() => {
     if (!open) return;
     const out = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); }, esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
@@ -20,7 +22,13 @@ function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
   return <div ref={box} style={{ position: "relative" }}>
     <ActionButton testId={tid} onClick={() => setOpen(!open)}>{lang === "ja" ? "オーバーレイ ▾" : "Overlays ▾"}</ActionButton>
     {open && <div data-testid={`${tid}-menu`} style={{ position: "absolute", right: 0, top: "100%", marginTop: "var(--nb-space-1)", display: "flex", flexDirection: "column", gap: "var(--nb-space-1)", padding: "var(--nb-space-2)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)", whiteSpace: "nowrap", alignItems: "stretch" }}>
-      {o.items.map((i) => <ToggleButton key={i.id} testId={`${tid}-${i.id}`} on={on[i.id]} onToggle={() => { const v = !on[i.id]; setOn({ ...on, [i.id]: v }); o.onChange(i.id, v); }}>{lang === "ja" ? i.ja : i.en}</ToggleButton>)}
+      {o.items.map((i) => i.value !== undefined
+        ? <label key={i.id} style={{ display: "grid", gridTemplateColumns: "1fr 3.2em", alignItems: "center", gap: "var(--nb-space-1)", padding: "0 var(--nb-space-2)", font: "inherit", fontSize: "var(--nb-font-small)", color: "var(--nb-fg)" }}>
+            <span>{lang === "ja" ? i.ja : i.en}</span><span style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--nb-muted)" }}>{Math.round(val[i.id])}%</span>
+            <input type="range" min={0} max={100} step={1} value={val[i.id]} data-testid={`${tid}-${i.id}`} style={{ gridColumn: "1 / span 2", width: "100%", accentColor: "var(--nb-accent)" }}
+              onChange={(e) => { const v = Number(e.currentTarget.value); setVal({ ...val, [i.id]: v }); o.onValue?.(i.id, v); }} />
+          </label>
+        : <ToggleButton key={i.id} testId={`${tid}-${i.id}`} on={on[i.id]} onToggle={() => { const v = !on[i.id]; setOn({ ...on, [i.id]: v }); o.onChange(i.id, v); }}>{lang === "ja" ? i.ja : i.en}</ToggleButton>)}
     </div>}
   </div>;
 }

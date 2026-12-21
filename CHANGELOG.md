@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.92.0 — Sliders in the Overlays menu / オーバーレイのメニューにスライダー
+- 日本語: `domOverlayMenu` の項目に `value`（0〜100）を付けると、切り替えボタンの代わりにスライダーの行になる（Blender のオーバーレイの「不透明度」と同じ）。値は `onValue(id, value)` で受ける。値の数字は固定幅で、動かしても行の位置は変わらない。既存の項目はそのまま。
+- English: An Overlays menu item with `value` (0–100) is a slider row instead of a toggle (like the opacity sliders in Blender's overlay popover); the app gets `onValue(id, value)`. The number has a fixed width, so nothing moves while dragging. Existing items are unchanged.
+
 ## shell 0.2.1 / stage3d 0.3.1 — Apps without three build again; panel fixes / three の無いアプリもビルドできる・パネルの修正
 - 日本語: (shell) 3D 舞台ビューの試験画面を shell の renderer から切り離し、`apps/shell/demos`（`npm run build:shell:demos`、CI で実行）に移した。three を持たないアプリでもシェルがビルドできる（依頼 41）。config に無い任意の export（viewAspectPanels・demo など）は変数キーで読み、ビルドの警告を出さない。(stage3d) 「見やすさ」の自動露出を最も明るい灯体でなく中央値の灯体に合わせ、環境光を 3% に下げた（一つの近い灯体で他の溜まりが暗くなり、輪郭がぼやけるのを防ぐ）。影なしの灯体は縁をビーム角〜フィールド角で滑らかにする。ドラッグで回している間は視点ボタンを押された表示にしない。ボタンの文字は日英切替の対象。
 - English: (shell) The 3D stage view's test pages moved out of the shell renderer into `apps/shell/demos` (`npm run build:shell:demos`, run in CI), so apps without three build again (request 41). Optional config exports (viewAspectPanels, demo, ...) are read by a variable key, so the bundler no longer warns. (stage3d) Readable auto exposure follows the median fixture instead of the brightest, and ambient drops to 3 %, so one close fixture no longer dims the other pools and softens their outlines. Fixtures without a shadow map get an edge that eases from the field angle to the beam angle. View buttons are not shown pressed while the user's own camera is active. Button labels follow the UI language.
