@@ -63,7 +63,7 @@ function buildAppMenu(): void {
   const label = `nodebase ${rev} · ui-core ${core}`; const dirty = rev.endsWith("+") || rev === "dev"; const cm = commandMenus(); const add = (m: string): Electron.MenuItemConstructorOptions[] => (cm.into[m] ? [{ type: "separator" }, ...cm.into[m]] : []);
   const tpl: Electron.MenuItemConstructorOptions[] = [
     ...(process.platform === "darwin" ? [{ role: "appMenu" } as Electron.MenuItemConstructorOptions] : []),
-    { label: "File", submenu: [{ label: "Preferences…", click: () => BrowserWindow.getFocusedWindow()?.webContents.send("nb:prefs") }, ...add("File"), { type: "separator" }, { role: "close" }] },
+    { label: "File", submenu: [{ label: "Preferences…", accelerator: "CmdOrCtrl+,", click: () => BrowserWindow.getFocusedWindow()?.webContents.send("nb:prefs") }, ...add("File"), { type: "separator" }, { role: "close" }] },
     { label: "Edit", submenu: [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }, ...add("Edit")] },
     ...cm.before,
     (() => { const v = viewMenu(); return { ...v, submenu: [...(v.submenu as Electron.MenuItemConstructorOptions[]), ...add("View")] }; })(),
