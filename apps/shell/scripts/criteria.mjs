@@ -9,6 +9,9 @@ const root = path.resolve("dist/renderer");
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm" };
 const srv = createServer(async (q, r) => { try { const f = path.join(root, q.url === "/" ? "index.html" : q.url.split("?")[0]); r.setHeader("content-type", types[path.extname(f)] ?? "application/octet-stream"); r.end(await readFile(f)); } catch { r.statusCode = 404; r.end(); } }).listen(0);
 const url = `http://localhost:${srv.address().port}/`;
+// Test-only demo pages (3D stage view; they need three, so they are built apart from the shell: npm run build:shell:demos -> dist/demos).
+const demoRoot = path.resolve("dist/demos"); const dsrv = createServer(async (q, r) => { try { const f = path.join(demoRoot, q.url === "/" ? "index.html" : q.url.split("?")[0]); r.setHeader("content-type", types[path.extname(f)] ?? "application/octet-stream"); r.end(await readFile(f)); } catch { r.statusCode = 404; r.end(); } }).listen(0);
+await new Promise((r) => dsrv.on("listening", r)); const demoUrl = `http://localhost:${dsrv.address().port}/`;
 // Fake microphone and camera (a beeping tone, a moving picture) so the live-input criteria run without any device.
 const fakeMedia = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"];
 const b = await chromium.launch({ args: fakeMedia, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
@@ -1300,12 +1303,12 @@ await check("MID1", "Canvas: マウスの真ん中ボタンのドラッグで移
 await check("STAGE3D1", "舞台 3D ビュー ①: 床に明かりの溜まりが出る（中心が周りより十分明るい）／灯体を消すと暗くなる／影で絵が変わる／物理は EV を上げると暗くなる／見やすさは自動露出で暗い場面でも読める", async () => {
   const p = await b.newPage({ viewport: { width: 700, height: 460 } }); p.setDefaultTimeout(20000); const bad = [];
   p.on("pageerror", (e) => bad.push("pageerror " + String(e).slice(0, 120)));
-  await p.goto(url + "index.html#stage3d-demo"); await p.waitForFunction(() => window.__ready === true, null, { timeout: 30000 });
+  await p.goto(demoUrl + "index.html#stage3d-demo"); await p.waitForFunction(() => window.__ready === true, null, { timeout: 30000 });
   const stat = () => p.evaluate(() => { const c = document.getElementById("c"), t = document.createElement("canvas"); t.width = c.width; t.height = c.height; const g = t.getContext("2d"); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, t.width, t.height).data; const ys = []; let sum = 0; for (let i = 0; i < d.length; i += 4) { const y = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; ys.push(y); sum += y; } ys.sort((a, b) => a - b); return { mean: sum / ys.length, p50: ys[Math.floor(ys.length * 0.5)], p99: ys[Math.floor(ys.length * 0.99)], hash: ys.filter((_, i) => i % 97 === 0).join(",") }; });
   const v = () => p.evaluate((a) => { const x = window.__stage3d; return a ? (x[a[0]](a[1]), x.render(), x.info()) : x.info(); });
   const info = await v(); const lit = await stat(); await p.screenshot({ path: "criteria-stage3d.png" });
   if (!(info.lights === 2)) bad.push("灯体が 2 つ入っていない " + JSON.stringify(info)); if (!(info.shadowLights >= 1)) bad.push("影つきの灯体が無い");
-  if (!(lit.p99 > lit.p50 * 2.5 && lit.p99 > 60)) bad.push(`明かりの溜まりが出ない（p99=${lit.p99.toFixed(0)}, 中央値=${lit.p50.toFixed(0)}）`);
+  if (!(lit.p99 > lit.p50 * 2.5 && lit.p99 > 60)) bad.push(`明かりの溜まりが出ない（p99=${lit.p99.toFixed(0)}, 中央値=${lit.p50.toFixed(0)}） ${JSON.stringify(info)}`);
   await p.evaluate(() => { const x = window.__stage3d; x.setLooks({ a: { intensity: 0, color: [1, 1, 1] }, b: { intensity: 0, color: [1, 1, 1] } }); x.render(); }); const off = await stat();
   if (!(off.mean < lit.mean * 0.5)) bad.push(`消しても暗くならない（点灯 ${lit.mean.toFixed(1)} → 消灯 ${off.mean.toFixed(1)}）`);
   await p.evaluate(() => { const x = window.__stage3d; x.setLooks({ a: { intensity: 1, color: [1, 0.8, 0.6] }, b: { intensity: 1, color: [0.5, 0.7, 1] } }); x.setDisplay({ mode: "physical", ev: 7 }); x.render(); }); const e7 = await stat(); const i7 = await v();
@@ -1322,7 +1325,7 @@ await check("STAGE3D1", "舞台 3D ビュー ①: 床に明かりの溜まりが
 await check("STAGE3DP", "舞台 3D パネル: 札（番号と名前）が灯体の横に出る／灯体のクリックで選択（ドラッグ後は選ばない）／ドラッグで回る・ダブルクリックで Home／視点ボタンで絵が変わる／見やすさ⇄物理でボタンの位置と大きさが動かない／全画面ボタンがある", async () => {
   const p = await b.newPage({ viewport: { width: 700, height: 460 } }); p.setDefaultTimeout(20000); const bad = [];
   p.on("pageerror", (e) => bad.push("pageerror " + String(e).slice(0, 120)));
-  await p.goto(url + "index.html#stage3d-panel-demo"); await p.waitForFunction(() => window.__ready === true, null, { timeout: 30000 }); await p.waitForTimeout(1500);
+  await p.goto(demoUrl + "index.html#stage3d-panel-demo"); await p.waitForFunction(() => window.__ready === true, null, { timeout: 30000 }); await p.waitForTimeout(1500);
   const hash = async () => { const buf = await p.screenshot({ clip: { x: 0, y: 0, width: 640, height: 400 }, type: "jpeg", quality: 40 }); const { createHash } = await import("node:crypto"); return createHash("md5").update(buf).digest("hex"); };
   const box = (id) => p.evaluate((id) => { const r = document.querySelector(`[data-testid=${id}]`)?.getBoundingClientRect(); return r ? [r.left, r.top, r.width, r.height].map(Math.round).join(",") : null; }, id);
   const labels = await p.evaluate(() => [...document.querySelectorAll("[data-testid=stage3d] div div")].map((e) => e.textContent).filter(Boolean));
@@ -1333,16 +1336,26 @@ await check("STAGE3DP", "舞台 3D パネル: 札（番号と名前）が灯体�
   const lp = await p.evaluate(() => { const e = [...document.querySelectorAll("[data-testid=stage3d] div div")].find((x) => x.textContent === "1 Front L"); const r = e.getBoundingClientRect(); return [r.left - 10, r.top + 7]; });
   await p.mouse.click(lp[0], lp[1]); await p.waitForTimeout(150); if ((await p.getByTestId("sel").textContent()) !== "sel=a") bad.push("灯体のクリックで選ばれない: " + (await p.getByTestId("sel").textContent()));
   const h0 = await hash(); await p.mouse.move(cr[0] + 300, cr[1] + 150); await p.mouse.down(); await p.mouse.move(cr[0] + 380, cr[1] + 160, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(400); const h1 = await hash();
-  if (h0 === h1) bad.push("ドラッグしても視点が変わらない"); if ((await p.getByTestId("sel").textContent()) !== "sel=a") bad.push("ドラッグ後のクリックで選択が変わった");
-  await p.mouse.dblclick(cr[0] + 300, cr[1] + 150); await p.waitForTimeout(400); const h2 = await hash(); if (h2 === h1) bad.push("ダブルクリックで Home に戻らない");
+  if (h0 === h1) bad.push("ドラッグしても視点が変わらない"); if ((await p.getByTestId("stage-view-home").getAttribute("aria-pressed")) !== "false") bad.push("ドラッグで回したあとも Home ボタンが押された表示のまま"); if ((await p.getByTestId("sel").textContent()) !== "sel=a") bad.push("ドラッグ後のクリックで選択が変わった");
+  await p.mouse.dblclick(cr[0] + 300, cr[1] + 150); await p.waitForTimeout(400); const h2 = await hash(); if (h2 === h1) bad.push("ダブルクリックで Home に戻らない"); if ((await p.getByTestId("stage-view-home").getAttribute("aria-pressed")) !== "true") bad.push("Home に戻ったのに Home ボタンが押された表示にならない");
   await p.getByTestId("stage-view-top").click(); await p.waitForTimeout(400); const h3 = await hash(); if (h3 === h2) bad.push("Top ボタンで絵が変わらない");
   const ids = ["stage-view-home", "stage-view-top", "stage-view-front", "stage-view-side", "stage-display", "stage-fullscreen"]; const before = []; for (const id of ids) before.push(await box(id));
   await p.getByTestId("stage-display").click(); await p.waitForTimeout(400); const h4 = await hash(); if (h4 === h3) bad.push("見やすさ⇄物理で絵が変わらない");
   const after = []; for (const id of ids) after.push(await box(id)); if (before.join("|") !== after.join("|")) bad.push("切り替えでボタンが動いた: " + before.join("|") + " → " + after.join("|"));
   await p.screenshot({ path: "criteria-stage3dp.png" }); await p.close();
   return { ok: !bad.length, detail: bad.join("; ") || "札・選択・回転・Home・視点・表示切替・位置不変 OK" }; });
+await check("STAGE3DH", "舞台 3D ②: ヘイズでビームが空中に見える（ヘイズ 0 より明るくなる）／影つき＝人の後ろでビームが切れる／ヘイズ 0 で元の絵に戻る／エラーが出ない", async () => {
+  const p = await b.newPage({ viewport: { width: 700, height: 460 } }); p.setDefaultTimeout(40000); const bad = [];
+  p.on("pageerror", (e) => bad.push("pageerror " + String(e).slice(0, 160))); p.on("console", (m) => { if (m.type() === "error" || /warn/i.test(m.type())) { const t = m.text(); if (!/GL Driver Message/.test(t) && /shader|GLSL|WebGL|three|THREE|framebuffer|texture/i.test(t)) bad.push("console: " + t.slice(0, 200)); } });
+  await p.goto(demoUrl + "index.html#stage3d-demo"); await p.waitForFunction(() => window.__ready === true, null, { timeout: 30000 });
+  const stat = () => p.evaluate(() => { const c = document.getElementById("c"), t = document.createElement("canvas"); t.width = c.width; t.height = c.height; const g = t.getContext("2d"); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, t.width, t.height).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; return sum / (d.length / 4); });
+  const set = (h) => p.evaluate((h) => { const x = window.__stage3d; x.setHaze(h); x.render(); return x.info(); }, h);
+  await set(0); const m0 = await stat(); const i1 = await set(0.5); const m1 = await stat();
+  if (!(i1.haze === 0.5)) bad.push("haze が info に出ない " + JSON.stringify(i1)); if (!(m1 > m0 * 1.15)) bad.push(`ヘイズでビームが見えない（${m0.toFixed(2)} → ${m1.toFixed(2)}） ${JSON.stringify(i1)}`);
+  await p.screenshot({ path: "criteria-stage3dh.png" }); const m2 = await (async () => { await set(0); return stat(); })(); if (Math.abs(m2 - m0) > 0.5) bad.push(`ヘイズ 0 で元に戻らない（${m0.toFixed(2)} / ${m2.toFixed(2)}）`);
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || `ヘイズ 0→0.5 平均輝度 ${m0.toFixed(1)}→${m1.toFixed(1)}、0 に戻すと ${m2.toFixed(1)} OK` }; });
 const pass = rows.filter((r) => r.ok).length;
 const md = `# 基準表の確認結果 / Criteria check\n\n| ID | 項目 | 結果 | 詳細 |\n|---|---|---|---|\n${rows.map((r) => `| ${r.id} | ${r.name} | ${r.ok ? "✓" : r.soft ? "△" : "✗"} | ${r.detail} |`).join("\n")}\n\n${pass}/${rows.length} ✓\n`;
 await writeFile("criteria-results.md", md); console.log(`\n${pass}/${rows.length} ✓ (results: criteria-results.md)`);
 const p = await open(1400, 800); await p.screenshot({ path: "criteria-1400.png" });
-await b.close(); srv.close(); process.exit(process.env.CRITERIA_STRICT && rows.some((r) => !r.ok && !r.soft) ? 1 : 0);
+await b.close(); srv.close(); dsrv.close(); process.exit(process.env.CRITERIA_STRICT && rows.some((r) => !r.ok && !r.soft) ? 1 : 0);

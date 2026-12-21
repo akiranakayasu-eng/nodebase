@@ -17,6 +17,7 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run build:shell
+      - run: npm run build:shell:demos   # 3D 舞台ビューの試験用ページ（three が要るので、シェルのビルドとは別）/ test pages for the 3D stage view (needs three; separate from the shell build)
       - run: npm run build:demo
       - run: npx playwright install --with-deps chromium
       - run: node scripts/smoke.mjs

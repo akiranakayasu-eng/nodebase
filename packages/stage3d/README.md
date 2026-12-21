@@ -6,7 +6,7 @@
 物理ベースの 3D 舞台ビュー（three.js、WebGL2）。アプリ名は入れず、アプリは場面（部屋・灯体・人）と、毎フレームの灯体の見た目（明るさ・色）を渡すだけ。配光は `@nodebase/photometry`（ビーム角・フィールド角、または IES の表）から。段階 ①: 床の明かり溜まり、影、AgX、カメラ EV、表示「見やすさ」（既定、自動露出）／「物理」（EV 固定）。②影つきヘイズとビーム、③ゴボ・面光源・ブルーム、④GDTF の値、⑤WebGPU は今後。
 
 ## English
-Physically based 3D stage view (three.js, WebGL2). App-neutral: the app hands over a scene (room, fixtures, people) and each fixture's look per frame. Distribution comes from `@nodebase/photometry` (beam/field angle or an IES table). Stage 1: floor pools of light, shadows, AgX, camera EV, display "readable" (default, auto exposure) / "physical" (fixed EV). Next: haze + beam cones, gobo/area light/bloom, GDTF values, WebGPU.
+Physically based 3D stage view (three.js, WebGL2). App-neutral: the app hands over a scene (room, fixtures, people) and each fixture's look per frame. Distribution comes from `@nodebase/photometry` (beam/field angle or an IES table). Stage 1: floor pools of light, shadows, AgX, camera EV, display "readable" (default, auto exposure) / "physical" (fixed EV). Stage 2 (0.3.0): haze with beam cones cut by shadows (`scene.haze`, `setHaze`). Next: gobo/area light/bloom, GDTF values, WebGPU.
 
 ```ts
 import { createStageView3D } from "@nodebase/stage3d";
