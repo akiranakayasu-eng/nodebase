@@ -66,7 +66,7 @@ function buildAppMenu(): void {
   const label = `nodebase ${rev} · ui-core ${core}`; const dirty = rev.endsWith("+") || rev === "dev"; const cm = commandMenus(); const add = (m: string): Electron.MenuItemConstructorOptions[] => (cm.into[m] ? [{ type: "separator" }, ...cm.into[m]] : []);
   const tpl: Electron.MenuItemConstructorOptions[] = [
     ...(process.platform === "darwin" ? [{ role: "appMenu" } as Electron.MenuItemConstructorOptions] : []),
-    { label: "File", submenu: [{ label: "Preferences…", click: () => BrowserWindow.getFocusedWindow()?.webContents.send("nb:prefs") }, ...add("File"), { type: "separator" }, { role: "close" }] },
+    { label: "File", submenu: [...(cm.into.File ? [...cm.into.File, { type: "separator" } as Electron.MenuItemConstructorOptions] : []), { label: "Preferences…", accelerator: "CmdOrCtrl+,", click: () => BrowserWindow.getFocusedWindow()?.webContents.send("nb:prefs") }, { type: "separator" }, { role: "close" }] },
     { label: "Edit", submenu: cmdModel.some((c) => c.id === "edit.undo") ? [...(cm.into.Edit ?? []), { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }] : [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }, ...add("Edit")] },
     ...cm.before,
     (() => { const v = viewMenu(); return { ...v, submenu: [...(v.submenu as Electron.MenuItemConstructorOptions[]), ...add("View")] }; })(),

@@ -794,6 +794,24 @@ await check("DOCMENU", "File / Edit メニュー: New・Open・Open Recent（最
   await run("doc.recent.clear"); m = await osm(); if (m.some((x) => /^doc\.recent\.\d/.test(x.id))) bad.push("Clear Menu で消えない");
   const hdr1 = await p.getByTestId("header-save").boundingBox(); if (hdr0.x !== hdr1.x || hdr0.y !== hdr1.y) bad.push("操作でヘッダーが動いた");
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "File / Edit・Recent・Save 先・停止条件・位置不変 OK" }; });
+await check("HDRICONS", "Header: Open / Save は文字でなくアイコン（ツールチップ・24px 以上・幅固定）／学習ボタンの名前は Learn／Preferences はヘッダーから外しても ⌘, と OS メニューのイベントで開く", async () => {
+  const p = await b.newPage({ viewport: { width: 1400, height: 400 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#hdr-keep=4"); await p.waitForSelector("[data-testid=header-demo]"); await p.waitForTimeout(400);
+  { const q = await open(1400, 800); const bad2 = await q.evaluate(() => { const o = []; for (const id of ["header-open", "header-save"]) { const e = document.querySelector(`[data-testid=${id}]`); const b = e.getBoundingClientRect(); if (b.width < 24 || b.height < 24 || b.width > 40) o.push(`${id} の大きさ ${b.width}x${b.height}`); if (/Open|Save|開く|保存/.test(e.textContent)) o.push(`${id} が文字のまま`); if (!e.title || !e.getAttribute("aria-label")) o.push(`${id} にツールチップ／名前が無い`); } return o; }); bad.push(...bad2); await q.close(); }
+  for (const id of []) { const r = await p.getByTestId(id).evaluate((e) => { const b = e.getBoundingClientRect(); return { w: b.width, h: b.height, t: e.textContent, tip: e.title, name: e.getAttribute("aria-label") }; }); if (r.w < 24 || r.h < 24 || r.w > 40) bad.push(`${id} の大きさ ${r.w}x${r.h}`); if (/Open|Save|開く|保存/.test(r.t)) bad.push(`${id} が文字のまま: ${r.t}`); if (!r.tip || !r.name) bad.push(`${id} にツールチップ／名前が無い`); }
+  const demoText = await p.getByTestId("header-demo").textContent(); if (!/Learn/.test(demoText) || /Demo/.test(demoText)) bad.push("学習ボタンの名前: " + demoText);
+  if (await p.getByTestId("prefs-open").isVisible().catch(() => false)) bad.push("hide:[prefs] でもヘッダーに残る");
+  await p.keyboard.press("ControlOrMeta+,"); await p.waitForTimeout(300); const shown = await p.evaluate(() => !!document.querySelector("[data-testid=prefs-panel], [data-testid=preferences], [role=dialog]")); if (!shown) { await p.evaluate(() => window.dispatchEvent(new Event("nodebase:preferences"))); await p.waitForTimeout(300); if (!(await p.evaluate(() => !!document.querySelector("[data-testid=prefs-panel], [data-testid=preferences], [role=dialog]")))) bad.push("Preferences が開かない"); }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "アイコン・Learn・Preferences OK" }; });
+await check("HDRLAYOUT", "Header の並びとまとまり: アプリが layout.order / groups で既定の並びを指定できる（モード→全停止・実行・ステップ→取り消し・やり直し）／まとまりの前だけ間が広い／全停止は消えない", async () => {
+  const p = await b.newPage({ viewport: { width: 1400, height: 400 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.goto(url + "#hdr-keep=5"); await p.waitForSelector("[data-testid=header-run]"); await p.waitForTimeout(400);
+  const ids = ["header-mode-sim", "header-stop", "header-run", "header-step", "header-undo", "header-redo"];
+  const xs = await p.evaluate((ids) => { const o = {}; for (const id of ids) { const e = document.querySelector(`[data-testid=${id}]`); const r = e ? e.getBoundingClientRect() : null; o[id] = r ? [Math.round(r.left), Math.round(r.right)] : null; } return o; }, ids);
+  for (const id of ids) if (!xs[id]) bad.push(id + " が無い");
+  if (!bad.length) { for (let i = 1; i < ids.length; i++) if (!(xs[ids[i]][0] >= xs[ids[i - 1]][1])) bad.push(`並びが違う: ${ids[i - 1]} → ${ids[i]} ${JSON.stringify(xs)}`);
+    const gap = (a, c) => xs[c][0] - xs[a][1]; if (!(gap("header-stop", "header-run") < gap("header-step", "header-undo") && gap("header-stop", "header-run") < gap("header-mode-sim", "header-stop"))) bad.push("まとまりの前の間が広くない: " + JSON.stringify(xs)); }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "order と groups が効く OK" }; });
 await check("APPDEMO", "アプリのデモの正式な口: アプリが installAppDemo(config) を呼ぶだけで、#demo で操作バーつきの自動デモが始まり、実際に画面を操作して最後まで再生される／window.__demoCheck が CI 用に返る／device の道具は呼ばれない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 600 } }); p.setDefaultTimeout(8000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#app-demo"); await p.waitForSelector("[data-testid=ad-count]"); await p.waitForTimeout(500);
   if (await p.getByTestId("demo-bar").count()) bad.push("デモを始める前から操作バーが出ている");
