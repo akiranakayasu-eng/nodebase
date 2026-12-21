@@ -28,7 +28,7 @@ export interface StageView3D {
   /** draw one frame now */
   render(): void;
   /** what the last render used */
-  info(): { ev: number; ambientLux: number; peakLux: number; shadowLights: number; lights: number; haze: number };
+  info(): { ev: number; ambientLux: number; peakLux: number; shadowLights: number; lights: number; haze: number; /** false = this machine cannot make the off-screen target the haze needs */ hazeOk: boolean };
   dispose(): void;
 }
 
@@ -130,10 +130,19 @@ ${march}
 }` });
     quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), hazeMat); quad.frustumCulled = false; quadScene.add(quad);
   }
-  function ensureTarget(): THREE.WebGLRenderTarget {
+  /** The off-screen target for the haze pass. Checked for completeness (some drivers cannot do multisampled half-float targets with a depth texture): 4x MSAA first, then none; null = no haze on this machine (the picture is drawn without it). */
+  let rtBroken = false;
+  function ensureTarget(): THREE.WebGLRenderTarget | null {
+    if (rtBroken) return null;
     const sz = renderer.getDrawingBufferSize(new THREE.Vector2());
-    if (!rt || rt.width !== sz.x || rt.height !== sz.y) { rt?.depthTexture?.dispose(); rt?.dispose(); rt = new THREE.WebGLRenderTarget(sz.x, sz.y, { type: THREE.HalfFloatType, samples: 4 }); rt.depthTexture = new THREE.DepthTexture(sz.x, sz.y); }
-    return rt;
+    if (rt && rt.width === sz.x && rt.height === sz.y) return rt;
+    rt?.depthTexture?.dispose(); rt?.dispose(); rt = null; const gl = renderer.getContext();
+    for (const samples of [4, 0]) {
+      const t = new THREE.WebGLRenderTarget(sz.x, sz.y, { type: THREE.HalfFloatType, samples }); t.depthTexture = new THREE.DepthTexture(sz.x, sz.y);
+      renderer.setRenderTarget(t); const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; renderer.setRenderTarget(null);
+      if (ok) { rt = t; return t; } t.depthTexture.dispose(); t.dispose();
+    }
+    rtBroken = true; return null;
   }
   function applyLooks(): void {
     const plan = planDisplay(scene, looks, display); last = { ...last, ev: plan.ev, ambientLux: plan.ambientLux, peakLux: plan.peakLux };
@@ -161,14 +170,15 @@ ${march}
     setHaze(h) { haze = Math.min(1, Math.max(0, h)); last.haze = haze; },
     render() {
       applyLooks(); cam.updateMatrixWorld();
-      if (haze > 0.001 && hazeMat && quad) {
-        const t = ensureTarget(); renderer.setRenderTarget(t); renderer.render(scene3, cam); renderer.setRenderTarget(null);
+      const t = haze > 0.001 && hazeMat && quad ? ensureTarget() : null;
+      if (t && hazeMat) {
+        renderer.setRenderTarget(t); renderer.render(scene3, cam); renderer.setRenderTarget(null);
         const u = hazeMat.uniforms; u.tColor.value = t.texture; u.tDepth.value = t.depthTexture; u.sigma.value = haze * 0.1;
         hazeLights.forEach((sp, k) => { const c = sp.color; (u["lCol" + k].value as THREE.Vector3).set(c.r * sp.intensity, c.g * sp.intensity, c.b * sp.intensity); u["lSh" + k].value = sp.shadow.map?.depthTexture ?? null; });
         renderer.render(quadScene, quadCam);
       } else renderer.render(scene3, cam);
     },
-    info: () => ({ ...last }),
+    info: () => ({ ...last, hazeOk: !rtBroken }),
     dispose() { clear(); renderer.dispose(); },
   };
 }

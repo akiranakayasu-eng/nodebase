@@ -1308,7 +1308,7 @@ await check("STAGE3D1", "舞台 3D ビュー ①: 床に明かりの溜まりが
   const v = () => p.evaluate((a) => { const x = window.__stage3d; return a ? (x[a[0]](a[1]), x.render(), x.info()) : x.info(); });
   const info = await v(); const lit = await stat(); await p.screenshot({ path: "criteria-stage3d.png" });
   if (!(info.lights === 2)) bad.push("灯体が 2 つ入っていない " + JSON.stringify(info)); if (!(info.shadowLights >= 1)) bad.push("影つきの灯体が無い");
-  if (!(lit.p99 > lit.p50 * 2.5 && lit.p99 > 60)) bad.push(`明かりの溜まりが出ない（p99=${lit.p99.toFixed(0)}, 中央値=${lit.p50.toFixed(0)}）`);
+  if (!(lit.p99 > lit.p50 * 2.5 && lit.p99 > 60)) bad.push(`明かりの溜まりが出ない（p99=${lit.p99.toFixed(0)}, 中央値=${lit.p50.toFixed(0)}） ${JSON.stringify(info)}`);
   await p.evaluate(() => { const x = window.__stage3d; x.setLooks({ a: { intensity: 0, color: [1, 1, 1] }, b: { intensity: 0, color: [1, 1, 1] } }); x.render(); }); const off = await stat();
   if (!(off.mean < lit.mean * 0.5)) bad.push(`消しても暗くならない（点灯 ${lit.mean.toFixed(1)} → 消灯 ${off.mean.toFixed(1)}）`);
   await p.evaluate(() => { const x = window.__stage3d; x.setLooks({ a: { intensity: 1, color: [1, 0.8, 0.6] }, b: { intensity: 1, color: [0.5, 0.7, 1] } }); x.setDisplay({ mode: "physical", ev: 7 }); x.render(); }); const e7 = await stat(); const i7 = await v();
@@ -1351,7 +1351,7 @@ await check("STAGE3DH", "舞台 3D ②: ヘイズでビームが空中に見え�
   const stat = () => p.evaluate(() => { const c = document.getElementById("c"), t = document.createElement("canvas"); t.width = c.width; t.height = c.height; const g = t.getContext("2d"); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, t.width, t.height).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; return sum / (d.length / 4); });
   const set = (h) => p.evaluate((h) => { const x = window.__stage3d; x.setHaze(h); x.render(); return x.info(); }, h);
   await set(0); const m0 = await stat(); const i1 = await set(0.5); const m1 = await stat();
-  if (!(i1.haze === 0.5)) bad.push("haze が info に出ない " + JSON.stringify(i1)); if (!(m1 > m0 * 1.15)) bad.push(`ヘイズでビームが見えない（${m0.toFixed(2)} → ${m1.toFixed(2)}）`);
+  if (!(i1.haze === 0.5)) bad.push("haze が info に出ない " + JSON.stringify(i1)); if (!(m1 > m0 * 1.15)) bad.push(`ヘイズでビームが見えない（${m0.toFixed(2)} → ${m1.toFixed(2)}） ${JSON.stringify(i1)}`);
   await p.screenshot({ path: "criteria-stage3dh.png" }); const m2 = await (async () => { await set(0); return stat(); })(); if (Math.abs(m2 - m0) > 0.5) bad.push(`ヘイズ 0 で元に戻らない（${m0.toFixed(2)} / ${m2.toFixed(2)}）`);
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || `ヘイズ 0→0.5 平均輝度 ${m0.toFixed(1)}→${m1.toFixed(1)}、0 に戻すと ${m2.toFixed(1)} OK` }; });
 const pass = rows.filter((r) => r.ok).length;
