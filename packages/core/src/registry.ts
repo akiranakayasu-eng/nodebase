@@ -39,6 +39,9 @@ export interface NodeTypeDef {
   /** Description and example graphs shown in the Inspector. */
   help?: NodeHelp;
   evaluate(ctx: EvalCtx): void;
+  /** Parameters that follow one another (e.g. the same pose given two ways): called when `key` is set to `value` through the undo history;
+   *  returns the other parameters to set in the same undo step. Keep it pure; the base does not know what they mean. */
+  linkParams?(key: string, value: unknown, params: Record<string, unknown>): Record<string, unknown> | void;
 }
 export interface PortTypeDef { name: string }
 /** A family of nodes (e.g. "Math", "Time"). The app's plugin decides the names, colours and icons; the base only keeps a table of default colours. */

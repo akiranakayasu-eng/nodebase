@@ -1,5 +1,6 @@
 import type { EdgeData, Graph, NodeData } from "./graph";
 import type { GroupDef } from "./groups";
+import type { Registry } from "./registry";
 import { GROUP_PREFIX } from "./groups";
 import { withKey, type Key } from "./tracks";
 
@@ -7,9 +8,11 @@ interface Cmd { label: string; key?: string; t: number; /** what the edit touche
 
 const same = (a: EdgeData, b: EdgeData) => a.from[0] === b.from[0] && a.from[1] === b.from[1] && a.to[0] === b.to[0] && a.to[1] === b.to[1];
 
+/** The `linked` option of createHistory from the node types' `linkParams` (pass it when an app builds its own histories). */
+export const linkedParams = (registry: Registry) => (n: NodeData, key: string, value: unknown): Record<string, unknown> | void => registry.nodeTypes.get(n.type)?.linkParams?.(key, value, n.params);
 /** A step as seen by a host that keeps ONE undo sequence for the whole app (ui-core): `merged` steps do not add a new entry. */
 export interface HistoryStep { label: string; /** grouping key (e.g. a slider being dragged) */ key?: string }
-export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?: number; max?: number; onStep?: (s: HistoryStep) => void; /** While it returns true every edit, undo and redo is refused (nothing changes, nothing is recorded) and `onRefused` is called. For "connected: look but do not edit". */ readOnly?: () => boolean; /** With `readOnly`: parameter edits this returns true for are still allowed (e.g. an On/Off switch while everything else is look-only). Structure edits, undo and redo stay refused. */ readOnlyAllow?: (op: { type: "param"; id: string; key: string }) => boolean; onRefused?: () => void } = {}) {
+export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?: number; max?: number; onStep?: (s: HistoryStep) => void; /** While it returns true every edit, undo and redo is refused (nothing changes, nothing is recorded) and `onRefused` is called. For "connected: look but do not edit". */ readOnly?: () => boolean; /** With `readOnly`: parameter edits this returns true for are still allowed (e.g. an On/Off switch while everything else is look-only). Structure edits, undo and redo stay refused. */ readOnlyAllow?: (op: { type: "param"; id: string; key: string }) => boolean; onRefused?: () => void; /** Parameters that follow a changed one (e.g. two views of the same value): returns the other parameters to set in the SAME undo step. */ linked?: (node: NodeData, key: string, value: unknown) => Record<string, unknown> | void } = {}) {
   const now = opts.now ?? (() => Date.now());
   const mergeMs = opts.mergeMs ?? 500;
   const max = opts.max ?? 200;
@@ -114,10 +117,11 @@ export function createHistory(graph: Graph, opts: { now?: () => number; mergeMs?
     },
     setParam(id: string, key: string, value: unknown) {
       const n = node(id); if (!n) return;
-      const had = key in n.params; const old = n.params[key];
+      const patch: Record<string, unknown> = { ...(opts.linked?.(n, key, value) ?? {}), [key]: value };
+      const before = Object.keys(patch).map((k) => [k, k in n.params, n.params[k]] as const);
       push({ label: "setParam", key: `p:${id}:${key}`, op: { type: "param", id, key }, t: now(),
-        do: () => { n.params[key] = value; },
-        undo: () => { if (had) n.params[key] = old; else delete n.params[key]; } });
+        do: () => { Object.assign(n.params, patch); },
+        undo: () => { for (const [k, had, old] of before) { if (had) n.params[k] = old; else delete n.params[k]; } } });
     },
     /** Put a key on a parameter track (replaces a key at the same time). */
     setKey(id: string, param: string, k: Key) {

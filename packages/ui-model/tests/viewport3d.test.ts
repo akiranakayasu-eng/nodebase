@@ -41,4 +41,12 @@ describe("Blender-like viewport", () => {
     keys.fire("keydown", { ...key("Numpad7"), target: { tagName: "INPUT" } }); expect(axisNameOf(c.state())).toBe("front");
     c.dispose(); keys.fire("keydown", key("Numpad7")); expect(axisNameOf(c.state())).toBe("front");
   });
+  it("leftButton select: the left mouse button does not turn the view, the middle one does, touch still does, no double-click reset", () => {
+    const el = fake(); const c = attachViewport3D(el, { home, leftButton: "select", onChange: () => {} });
+    const drag = (button: number, pointerType = "mouse") => { el.fire("pointerdown", { button, pointerType, clientX: 0, clientY: 0 }); el.fire("pointermove", { clientX: 20, clientY: 0 }); el.fire("pointerup"); };
+    drag(0); expect(c.state().yawDeg).toBe(home.yawDeg);
+    drag(1); expect(c.state().yawDeg).not.toBe(home.yawDeg);
+    const y = c.state().yawDeg; drag(0, "touch"); expect(c.state().yawDeg).not.toBe(y);
+    el.fire("dblclick"); expect(c.state().yawDeg).not.toBe(home.yawDeg);
+  });
 });
