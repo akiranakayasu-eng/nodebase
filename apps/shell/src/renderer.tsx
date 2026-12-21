@@ -255,6 +255,16 @@ if (location.hash.startsWith("#hdr-keep=")) {
     v.setCamera({ yawDeg: 28, pitchDeg: 30, distance: 9, target: [0, 0.8, 0] }); v.setLooks({ a: { intensity: 1, color: [1, 0.8, 0.6] }, b: { intensity: 1, color: [0.5, 0.7, 1] } }); v.render();
     (window as unknown as { __stage3d: unknown }).__stage3d = v; (window as unknown as { __ready: boolean }).__ready = true;
   });
+} else if (location.hash === "#stage3d-panel-demo") {
+  // Demo for the STAGE3DP criterion: the stage3dPanel (canvas, view buttons, labels, orbit, click-to-select, display switch) in a 640x400 box.
+  document.body.style.margin = "0"; const host = document.getElementById("root")!; host.innerHTML = '<div id="box" style="position:relative;width:640px;height:400px"></div><div id="sel" data-testid="sel"></div>';
+  void import("../../../packages/stage3d/src").then(({ stage3dPanel }) => {
+    let selected: string | null = null; const scene = { room: { width: 6, depth: 8, height: 3.5 }, people: [{ x: 0, z: 0.3 }],
+      lights: [{ id: "a", number: 1, name: "Front L", position: [-1.2, 3.2, 1.8], direction: [0.35, -1, -0.2], beamDeg: 30, fieldDeg: 60, candela: 30000 }, { id: "b", number: 2, name: "Back R", position: [1.8, 3.2, -2.2], direction: [-0.3, -1, 0.35], beamDeg: 24, candela: 30000 }] };
+    const looks = { a: { intensity: 1, color: [1, 0.8, 0.6] as [number, number, number] }, b: { intensity: 1, color: [0.5, 0.7, 1] as [number, number, number] } };
+    stage3dPanel({ scene: () => scene as never, looks: () => looks, selected: () => selected, onSelect: (id) => { selected = id; document.getElementById("sel")!.textContent = `sel=${id}`; } }).mount(document.getElementById("box") as never, {} as never);
+    (window as unknown as { __ready: boolean }).__ready = true;
+  });
 } else if (location.hash === "#fields-demo") {
   // Demo for the FieldRow / TextField / MonoValue / StatusButton criteria: a connection form whose values change without moving anything.
   const Demo = () => { const [ip, setIp] = useState("192.168.0.10"), [n, setN] = useState(0), [ok, setOk] = useState(false);

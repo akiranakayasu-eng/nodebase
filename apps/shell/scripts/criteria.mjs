@@ -1319,6 +1319,28 @@ await check("STAGE3D1", "舞台 3D ビュー ①: 床に明かりの溜まりが
   if (!(dimR.mean > dimP.mean * 1.5)) bad.push(`見やすさが暗い場面を持ち上げない（見やすさ ${dimR.mean.toFixed(1)} / 物理 ${dimP.mean.toFixed(1)}）`);
   await p.close();
   return { ok: !bad.length, detail: bad.join("; ") || `点灯 p99=${lit.p99.toFixed(0)}/p50=${lit.p50.toFixed(0)}、EV7→11 ${e7.mean.toFixed(0)}→${e11.mean.toFixed(0)}、暗い場面 見やすさ ${dimR.mean.toFixed(0)} / 物理 ${dimP.mean.toFixed(0)} OK` }; });
+await check("STAGE3DP", "舞台 3D パネル: 札（番号と名前）が灯体の横に出る／灯体のクリックで選択（ドラッグ後は選ばない）／ドラッグで回る・ダブルクリックで Home／視点ボタンで絵が変わる／見やすさ⇄物理でボタンの位置と大きさが動かない／全画面ボタンがある", async () => {
+  const p = await b.newPage({ viewport: { width: 700, height: 460 } }); p.setDefaultTimeout(20000); const bad = [];
+  p.on("pageerror", (e) => bad.push("pageerror " + String(e).slice(0, 120)));
+  await p.goto(url + "index.html#stage3d-panel-demo"); await p.waitForFunction(() => window.__ready === true, null, { timeout: 30000 }); await p.waitForTimeout(1500);
+  const hash = async () => { const buf = await p.screenshot({ clip: { x: 0, y: 0, width: 640, height: 400 }, type: "jpeg", quality: 40 }); const { createHash } = await import("node:crypto"); return createHash("md5").update(buf).digest("hex"); };
+  const box = (id) => p.evaluate((id) => { const r = document.querySelector(`[data-testid=${id}]`)?.getBoundingClientRect(); return r ? [r.left, r.top, r.width, r.height].map(Math.round).join(",") : null; }, id);
+  const labels = await p.evaluate(() => [...document.querySelectorAll("[data-testid=stage3d] div div")].map((e) => e.textContent).filter(Boolean));
+  if (!labels.includes("1 Front L") || !labels.includes("2 Back R")) bad.push("札が出ない: " + JSON.stringify(labels));
+  for (const id of ["stage-view-home", "stage-view-top", "stage-view-front", "stage-view-side", "stage-display", "stage-fullscreen"]) if (!(await box(id))) bad.push(id + " が無い");
+  const cr = await p.evaluate(() => { const r = document.querySelector("[data-testid=stage-canvas]").getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
+  // click on a fixture label position: find its projected spot via the label element
+  const lp = await p.evaluate(() => { const e = [...document.querySelectorAll("[data-testid=stage3d] div div")].find((x) => x.textContent === "1 Front L"); const r = e.getBoundingClientRect(); return [r.left - 10, r.top + 7]; });
+  await p.mouse.click(lp[0], lp[1]); await p.waitForTimeout(150); if ((await p.getByTestId("sel").textContent()) !== "sel=a") bad.push("灯体のクリックで選ばれない: " + (await p.getByTestId("sel").textContent()));
+  const h0 = await hash(); await p.mouse.move(cr[0] + 300, cr[1] + 150); await p.mouse.down(); await p.mouse.move(cr[0] + 380, cr[1] + 160, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(400); const h1 = await hash();
+  if (h0 === h1) bad.push("ドラッグしても視点が変わらない"); if ((await p.getByTestId("sel").textContent()) !== "sel=a") bad.push("ドラッグ後のクリックで選択が変わった");
+  await p.mouse.dblclick(cr[0] + 300, cr[1] + 150); await p.waitForTimeout(400); const h2 = await hash(); if (h2 === h1) bad.push("ダブルクリックで Home に戻らない");
+  await p.getByTestId("stage-view-top").click(); await p.waitForTimeout(400); const h3 = await hash(); if (h3 === h2) bad.push("Top ボタンで絵が変わらない");
+  const ids = ["stage-view-home", "stage-view-top", "stage-view-front", "stage-view-side", "stage-display", "stage-fullscreen"]; const before = []; for (const id of ids) before.push(await box(id));
+  await p.getByTestId("stage-display").click(); await p.waitForTimeout(400); const h4 = await hash(); if (h4 === h3) bad.push("見やすさ⇄物理で絵が変わらない");
+  const after = []; for (const id of ids) after.push(await box(id)); if (before.join("|") !== after.join("|")) bad.push("切り替えでボタンが動いた: " + before.join("|") + " → " + after.join("|"));
+  await p.screenshot({ path: "criteria-stage3dp.png" }); await p.close();
+  return { ok: !bad.length, detail: bad.join("; ") || "札・選択・回転・Home・視点・表示切替・位置不変 OK" }; });
 const pass = rows.filter((r) => r.ok).length;
 const md = `# 基準表の確認結果 / Criteria check\n\n| ID | 項目 | 結果 | 詳細 |\n|---|---|---|---|\n${rows.map((r) => `| ${r.id} | ${r.name} | ${r.ok ? "✓" : r.soft ? "△" : "✗"} | ${r.detail} |`).join("\n")}\n\n${pass}/${rows.length} ✓\n`;
 await writeFile("criteria-results.md", md); console.log(`\n${pass}/${rows.length} ✓ (results: criteria-results.md)`);

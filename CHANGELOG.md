@@ -1,5 +1,8 @@
 # Changelog
 
+## stage3d 0.2.0 — `stage3dPanel`: the 3D stage as a ready panel / 舞台 3D をそのままパネルで
+- 日本語: `stage3dPanel({ scene, looks, selected, onSelect })` を追加。canvas の大きさ追従（devicePixelRatio 対応）、ドラッグ回転・ホイール・Shift ドラッグでパン・ダブルクリックで Home、Home/Top/Front/Side ボタン、灯体の番号と名前の札、灯体クリックで選択（ドラッグ後は無視、Esc で解除）、見やすさ⇄物理ボタン（既定は見やすさ）、全画面。ボタンは固定位置・固定幅で、切り替えても動かない。アプリは scene()（部屋・灯体・人・ビーム角・カンデラ）と looks() を渡すだけ。基準 STAGE3DP。`createStageView3D` に `setFov` と `resize(w,h,pixelRatio)` を追加。
+- English: Adds `stage3dPanel({ scene, looks, selected, onSelect })`: canvas that follows its box (devicePixelRatio aware), drag orbit / wheel / Shift-drag pan / double-click Home, Home/Top/Front/Side buttons, fixture number+name labels, click-to-select (ignored after a drag, Esc clears), Readable⇄Physical button (default Readable), full screen. Buttons have fixed positions and widths and never move. The app only passes scene() and looks(). Criterion STAGE3DP. `createStageView3D` gains `setFov` and `resize(w,h,pixelRatio)`.
 ## shell 0.2.0 — Closing the window quits the app (macOS too) / 窓を閉じるとアプリが終了する
 - 日本語: 左上の ✗ で窓を閉じても macOS ではアプリが起動したまま残っていた。全アプリ共通のシェルで、最後の窓を閉じたら終了するように変更（未保存・出力中の確認と停止処理は今までどおり先に動く）。アプリ側の変更は不要で、基盤の版を上げて取り込むだけ。
 - English: On macOS, closing the window with the top-left ✗ left the app running. The shared shell now quits when the last window closes (the unsaved/live close guard and the stop hooks still run first). Apps need no change beyond bumping the base version.
