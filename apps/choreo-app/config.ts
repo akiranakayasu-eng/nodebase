@@ -9,11 +9,12 @@ import { makeLayout, loadUiCore, VersionLabel, createOneUndo } from "../../packa
 import { choreoPanel, choreoView3dPanel } from "../../packages/choreo/src";
 import { APP_ID, standard, registerModes } from "./modes";
 import { bindSettings } from "./settings";
+import { assistantPlugin, track } from "./assistant";
 
 registerModes();
 if (typeof document !== "undefined") registerFullscreenCommand(); // View ▸ Full screen (F over a 3D view)
 const choreoPlugin: Plugin = { id: "app.choreo", version: "0.1.0", name: "Choreo Scope", description: "Space-relation traces of takes (wall, floor area, partner, height, reach).", requires: ["sense-body"], register(host) { host.registerPanel(choreoPanel()); host.registerPanel(choreoView3dPanel()); host.registerPanel(bodyPanel()); } };
-export const plugins: Plugin[] = [stdPlugin, sensePlugin, bodyPlugin, bodyFeaturesPlugin, linkPlugin, choreoPlugin];
+export const plugins: Plugin[] = [stdPlugin, sensePlugin, bodyPlugin, bodyFeaturesPlugin, linkPlugin, choreoPlugin, assistantPlugin(() => true)]; // Choreo Scope sends nothing to equipment yet, so the assistant is always in dry run
 export const jobIds: string[] = [];
 export const spawnWorker = (): Worker => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
 
@@ -31,7 +32,7 @@ export async function makeHost(graph: Graph) {
   return {
     layout: makeLayout(graph, core, { appId: APP_ID, standard }),
     toolbarExtra: createElement(Fragment, null, createElement(VersionLabel as (p: { appName?: string }) => JSX.Element, { appName: "Choreo Scope" })),
-    historyFor: (g: Graph, owner: string) => { const h = createHistory(g, { max: Infinity, onStep: one.onStep(owner) }); one.detach(owner); one.attach(owner, h); return h; },
+    historyFor: (g: Graph, owner: string) => { const h = createHistory(g, { max: Infinity, onStep: one.onStep(owner) }); one.detach(owner); one.attach(owner, h); if (g === graph) track(g, h); return h; },
     undoRedo: (redo: boolean) => { if (redo) one.redo(); else one.undo(); },
   };
 }
