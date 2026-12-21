@@ -10,6 +10,8 @@ export interface Command {
   id: string;
   /** Top-level OS menu this command lives in ("File", "Edit", "Timeline" …). Several panels may add to the same menu; commands of one `group` stay together, groups are separated by a line. */
   menu: string; group?: number;
+  /** Put it inside a submenu of that menu (e.g. "Open Recent" under File). Commands with the same `submenu` share one. The OS menu bar only; right-click menus list them flat. */
+  submenu?: string;
   ja: string; en: string;
   /** Electron accelerator, e.g. "CmdOrCtrl+Shift+M". Optional. */
   accelerator?: string;
@@ -34,9 +36,9 @@ export function notifyCommands(): void { changed(); }
 function changed(): void { ver++; subs.forEach((f) => f()); if (timer) return; timer = setTimeout(() => { timer = null; syncOsMenu(); }, 100); }
 
 interface OsBridge { set(model: OsMenuEntry[]): void; onRun(cb: (id: string) => void): void }
-export interface OsMenuEntry { id: string; menu: string; group: number; label: string; accelerator?: string; enabled: boolean; checked: boolean }
+export interface OsMenuEntry { id: string; menu: string; group: number; submenu?: string; label: string; accelerator?: string; enabled: boolean; checked: boolean }
 /** What the OS menu bar should show now (also used by tests and by hosts without an OS menu). */
-export function osMenuModel(): OsMenuEntry[] { return commandList().map((c) => ({ id: c.id, menu: c.menu, group: c.group ?? 0, label: label(c), ...(c.accelerator ? { accelerator: c.accelerator } : {}), enabled: isEnabled(c), checked: !!c.checked?.() })); }
+export function osMenuModel(): OsMenuEntry[] { return commandList().map((c) => ({ id: c.id, menu: c.menu, group: c.group ?? 0, ...(c.submenu ? { submenu: c.submenu } : {}), label: label(c), ...(c.accelerator ? { accelerator: c.accelerator } : {}), enabled: isEnabled(c), checked: !!c.checked?.() })); }
 let wired = false;
 function syncOsMenu(): void {
   const b = (globalThis as unknown as { nodebaseMenu?: OsBridge }).nodebaseMenu; if (!b) return;

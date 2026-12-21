@@ -22,7 +22,9 @@ import { copySelection, pasteClip, duplicateSelection } from "./clipboard";
 import { Library } from "./Library";
 import { Scope, SCOPE_LEN, SCOPE_MAX_ROWS, SCOPE_MAX_CH, type ScopeExtra } from "./Scope";
 import type { HeaderOptions } from "./TopBar";
-import { openFromFile, replaceGraph, saveToFile } from "./fileio";
+import { replaceGraph, openDocument, saveDocument, canOpenPath, type DocFile } from "./fileio";
+import { getRecent, addRecent, removeRecent, clearRecent, type DocumentOptions } from "./documents";
+import { registerCommand } from "./commands";
 import { isLive } from "./closeGuard";
 import { themes, tokens, colourAliases, type ThemeName } from "./theme";
 import { useWorkspaces } from "./workspaces";
@@ -45,6 +47,8 @@ export interface AppProps {
   undoState?: () => { canUndo: boolean; canRedo: boolean };
   /** Optional: the part of the app's own data (`graph.app`, e.g. cues or scenes) that counts as "unsaved changes". Called when comparing with the last save; return something JSON-serialisable. Without it the app field is ignored by the check (as the window arrangement is). When it differs, opening another file asks first, so the app's data is not lost silently. */
   unsavedState?: () => unknown;
+  /** File / Edit menu behaviour: when a document may be replaced (e.g. not while connected), the recent list, what New creates. See `DocumentOptions`. */
+  documents?: DocumentOptions;
   /** Optional: while this returns true the nodes, lines and parameters in the Canvas and Inspector cannot be changed (every edit, undo and redo is refused with a one-line notice). For "connected to a device: look but do not edit". */
   readOnly?: () => boolean;
   /** With `readOnly`: parameter edits this returns true for stay allowed (an On/Off switch while the rest is look-only). */
@@ -57,7 +61,7 @@ export interface OwnPanelSlot { id: string; title: string; icon?: string; minSiz
 export interface AppSlots { library: ReactNode; canvas: ReactNode; inspector: ReactNode; scope: ReactNode; /** The top bar as a panel (only given to a layout that has a header panel). */ header?: ReactNode; own?: OwnPanelSlot[] }
 
 /** Whole editor: top bar, node canvas, inspector, and the registered panels (slot "side" or "bottom": both are listed under the inspector, so a plugin panel is always reachable). */
-export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo, undoState, unsavedState, readOnly, readOnlyAllow, headerOptions }: AppProps) {
+export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo, undoState, unsavedState, documents, readOnly, readOnlyAllow, headerOptions }: AppProps) {
   useLang(); useEffect(() => { startDomTranslation(); }, []);
   const [theme, setTheme] = useState<ThemeName>(themeProp);
   // Tell the desktop shell (if any) so the window title bar matches.
@@ -81,9 +85,14 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   const sig = () => saveGraph({ ...graph, app: undefined } as Graph) + (unsavedState ? "\u0000" + (() => { try { return JSON.stringify(unsavedState()) ?? ""; } catch { return ""; } })() : "");
   const savedRef = useRef<string>(""); useEffect(() => { savedRef.current = sig(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const applyOpenedRef = useRef<(g: Graph) => void>(() => {});
-  const [pendingOpen, setPendingOpen] = useState<Graph | null>(null);
-  const applyOpened = (g: Graph) => { replaceGraph(rootGraph, g); savedRef.current = sig(); setSelection(clear()); setScope([]); setRev((n) => n + 1); window.dispatchEvent(new Event("nodebase:graph-replaced")); setOpenError(null); setPendingOpen(null); };
+  const [pendingOpen, setPendingOpen] = useState<Graph | null>(null); const [pendingFile, setPendingFile] = useState<DocFile | null>(null); const [pendingKind, setPendingKind] = useState<"open" | "new">("open"); const [docFile, setDocFile] = useState<DocFile | null>(null);
+  const applyOpened = (g: Graph, file?: DocFile | null) => { replaceGraph(rootGraph, g); savedRef.current = sig(); setDocFile(file ?? null); if (file?.path) addRecent({ path: file.path, name: file.name }, documents?.recentKey, documents?.max); setSelection(clear()); setScope([]); setRev((n) => n + 1); window.dispatchEvent(new Event("nodebase:graph-replaced")); setOpenError(null); setPendingOpen(null); };
   applyOpenedRef.current = applyOpened;
+  // File menu actions (also the header's Open / Save icons): one place, so the OS menu, the shortcuts and the icons do the same thing.
+  const blocked = () => { const why = documents?.blockOpen?.(); if (why) { say(why); return true; } return false; };
+  const doOpen = async (path?: string) => { if (blocked()) return; try { const r = await openDocument(path); if (r) { if (sig() !== savedRef.current) { setPendingKind("open"); setPendingFile(r.file); setPendingOpen(r.graph); } else applyOpened(r.graph, r.file); } } catch (e) { if (path) removeRecent(path, documents?.recentKey); setOpenError(String((e as Error)?.message ?? e)); } };
+  const doNew = () => { if (blocked()) return; const g = documents?.newGraph ? documents.newGraph(rootGraph) : ({ ...rootGraph, nodes: [], edges: [], groups: [], assets: [], app: undefined } as Graph); if (sig() !== savedRef.current) { setPendingKind("new"); setPendingFile(null); setPendingOpen(g); } else applyOpened(g, null); };
+  const doSave = (saveAs: boolean) => { void saveDocument(graph, { path: docFile?.path, saveAs }).then((f) => { if (f) { savedRef.current = sig(); setDocFile(f); if (f.path) addRecent({ path: f.path, name: f.name }, documents?.recentKey, documents?.max); say("保存しました / Saved"); } }); };
   // Close guard + autosave (desktop shell only; nothing happens in a plain browser). The shell asks before the window closes; one backup copy is written every 30 s while there are unsaved changes, removed once saved, offered at the next start.
   const sigRef = useRef(sig); sigRef.current = sig;
   const appApi = () => (globalThis as { nodebaseApp?: { onQueryClose(cb: () => { unsaved: boolean; live: boolean }): void; autosave(t: string): Promise<boolean>; readAutosave(): Promise<{ text: string; at: number } | null>; clearAutosave(): Promise<void>; askRestore(at: number): Promise<boolean> } }).nodebaseApp;
@@ -159,6 +168,26 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   const [notice, setNotice] = useState<string | null>(null); const noticeT = useRef<number | undefined>(undefined);
   const say = (t: string) => { setNotice(t); window.clearTimeout(noticeT.current); noticeT.current = window.setTimeout(() => setNotice(null), 3500); };
   const doUndo = (redo: boolean) => { if (undoRedo && !scopedHistory) undoRedo(redo); else if (redo) history.redo(); else history.undo(); force(); };
+  // File / Edit commands (OS menu, same functions as the header icons). They read the latest closures through a ref, so they are registered once per recent-list change.
+  const acts = useRef({ doNew, doOpen, doSave, doUndo }); acts.current = { doNew, doOpen, doSave, doUndo };
+  const [recent, setRecent] = useState(() => getRecent(documents?.recentKey)); useEffect(() => { const f = () => setRecent(getRecent(documents?.recentKey)); window.addEventListener("nodebase:recent", f); return () => window.removeEventListener("nodebase:recent", f); }, [documents?.recentKey]);
+  const lang = useLang(); const sig2 = JSON.stringify(recent);
+  useEffect(() => {
+    const off: (() => void)[] = []; const typing = () => { const t = document.activeElement as HTMLElement | null; return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable); };
+    off.push(registerCommand({ id: "doc.new", menu: "File", group: 0, ja: "新規", en: "New", accelerator: "CmdOrCtrl+N", run: () => acts.current.doNew() }));
+    off.push(registerCommand({ id: "doc.open", menu: "File", group: 0, ja: "開く…", en: "Open…", accelerator: "CmdOrCtrl+O", run: () => void acts.current.doOpen() }));
+    if (canOpenPath()) {
+      const sm = tr("最近開いたファイル", "Open Recent");
+      recent.forEach((r, i) => off.push(registerCommand({ id: `doc.recent.${i}`, menu: "File", group: 0, submenu: sm, ja: r.name, en: r.name, run: () => { void acts.current.doOpen(r.path).then(() => undefined); } })));
+      off.push(registerCommand({ id: "doc.recent.clear", menu: "File", group: 1, submenu: sm, ja: "メニューを消去", en: "Clear Menu", enabled: () => getRecent(documents?.recentKey).length > 0, run: () => clearRecent(documents?.recentKey) }));
+    }
+    off.push(registerCommand({ id: "doc.save", menu: "File", group: 1, ja: "保存", en: "Save", accelerator: "CmdOrCtrl+S", run: () => acts.current.doSave(false) }));
+    off.push(registerCommand({ id: "doc.saveAs", menu: "File", group: 1, ja: "名前を付けて保存…", en: "Save As…", accelerator: "Shift+CmdOrCtrl+S", run: () => acts.current.doSave(true) }));
+    // Edit: the focused text field keeps its own undo; otherwise the app's one undo sequence.
+    off.push(registerCommand({ id: "edit.undo", menu: "Edit", group: 0, ja: "取り消し", en: "Undo", accelerator: "CmdOrCtrl+Z", run: () => { if (typing()) document.execCommand("undo"); else acts.current.doUndo(false); } }));
+    off.push(registerCommand({ id: "edit.redo", menu: "Edit", group: 0, ja: "やり直し", en: "Redo", accelerator: "Shift+CmdOrCtrl+Z", run: () => { if (typing()) document.execCommand("redo"); else acts.current.doUndo(true); } }));
+    return () => off.forEach((f) => f());
+  }, [sig2, lang, documents?.recentKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [guide, setGuide] = useState(() => { try { return localStorage.getItem("nodebase-guide-done") !== "1"; } catch { return true; } });
   const closeGuide = () => { setGuide(false); try { localStorage.setItem("nodebase-guide-done", "1"); } catch { /* private mode */ } };
   useEffect(() => {
@@ -298,7 +327,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   // With a ui-core layout that has a header panel (makeLayout sets `headerPanel`), the top bar is that panel: it folds, moves and docks like the others.
   useEffect(() => { const f = () => { host.send({ type: "stopAll" }); runStopHooks(); setRunning(false); }; window.addEventListener(STOP_ALL_EVENT, f); return () => window.removeEventListener(STOP_ALL_EVENT, f); }, [host]);
   const headerInLayout = Boolean(layout && (layout as { headerPanel?: boolean }).headerPanel);
-  const topBar = <TopBar options={headerOptions?.()} canUndo={undoRedo && !scopedHistory ? undoState?.().canUndo : history.canUndo} canRedo={undoRedo && !scopedHistory ? undoState?.().canRedo : history.canRedo} onUndo={() => doUndo(false)} onRedo={() => doUndo(true)} extra={toolbarExtra} onStopAll={() => setRunning(false)} onGroup={() => doGroup()} canGroup={selection.size > 0} onUngroup={() => doUngroup()} canUngroup={canUngroup} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => void saveToFile(graph).then((ok) => { if (ok) { savedRef.current = sig(); say("保存しました / Saved"); } })} onOpen={async () => { try { const g = await openFromFile(); if (g) { if (sig() !== savedRef.current) setPendingOpen(g); else applyOpened(g); } } catch (e) { setOpenError(String((e as Error)?.message ?? e)); } }} />;
+  const topBar = <TopBar options={headerOptions?.()} canUndo={undoRedo && !scopedHistory ? undoState?.().canUndo : history.canUndo} canRedo={undoRedo && !scopedHistory ? undoState?.().canRedo : history.canRedo} onUndo={() => doUndo(false)} onRedo={() => doUndo(true)} extra={toolbarExtra} onStopAll={() => setRunning(false)} onGroup={() => doGroup()} canGroup={selection.size > 0} onUngroup={() => doUngroup()} canUngroup={canUngroup} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => doSave(false)} onOpen={() => void doOpen()} />;
   return (
     <HostInfoContext.Provider value={{ registry, graph }}>
     <div className="nb-app" style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif", fontSize: "var(--nb-font-body)" } as React.CSSProperties}>
@@ -327,13 +356,13 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
 .nb-side button.nb-primary{background:var(--nb-accent);color:var(--nb-on-accent);border-color:var(--nb-accent)}
 .nb-side button.nb-primary:hover:not(:disabled){background:color-mix(in srgb,var(--nb-accent) 85%,var(--nb-fg))}
 .nb-side svg{color:var(--nb-accent);background:var(--nb-bg);border-radius:var(--nb-radius-lg)}`}</style>
-      {pendingOpen && <div role="dialog" aria-modal="true" aria-label={tr("未保存の変更", "Unsaved changes")} data-testid="replace-dialog" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", display: "grid", placeItems: "center", zIndex: 50 }}>
+      {pendingOpen && <div role="dialog" aria-modal="true" aria-label={tr("未保存の変更", "Unsaved changes")} data-testid="replace-dialog" data-kind={pendingKind} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", display: "grid", placeItems: "center", zIndex: 50 }}>
         <div style={{ ...card, padding: "var(--nb-space-4)", maxWidth: 420, color: "var(--nb-fg)", boxShadow: "var(--nb-shadow)" }}>
           <div style={{ fontWeight: 700, marginBottom: "var(--nb-space-2)" }}>{tr("今のグラフには未保存の変更があります", "The current graph has unsaved changes")}</div>
-          <div style={{ color: "var(--nb-muted)", marginBottom: "var(--nb-space-3)" }}>{tr("開いたファイルに置き換えると、今の変更は失われます（元に戻せません）。", "Opening the file replaces it, and the changes are lost (Undo cannot bring them back).")}</div>
+          <div style={{ color: "var(--nb-muted)", marginBottom: "var(--nb-space-3)" }}>{pendingKind === "new" ? tr("新規にすると、今の変更は失われます（元に戻せません）。", "Starting a new document replaces it, and the changes are lost (Undo cannot bring them back).") : tr("開いたファイルに置き換えると、今の変更は失われます（元に戻せません）。", "Opening the file replaces it, and the changes are lost (Undo cannot bring them back).")}</div>
           <div style={{ display: "flex", gap: "var(--nb-space-2)", justifyContent: "flex-end" }}>
             <button data-testid="replace-cancel" autoFocus onClick={() => setPendingOpen(null)} style={{ padding: "var(--nb-space-2) var(--nb-space-3)", cursor: "pointer" }}>{tr("やめる", "Cancel")}</button>
-            <button data-testid="replace-confirm" onClick={() => applyOpened(pendingOpen)} style={{ padding: "var(--nb-space-2) var(--nb-space-3)", cursor: "pointer", color: "var(--nb-warn)" }}>{tr("置き換える", "Replace")}</button>
+            <button data-testid="replace-confirm" onClick={() => applyOpened(pendingOpen, pendingFile)} style={{ padding: "var(--nb-space-2) var(--nb-space-3)", cursor: "pointer", color: "var(--nb-warn)" }}>{tr("置き換える", "Replace")}</button>
           </div></div></div>}
       {openError && <div data-testid="open-error" role="alert" style={{ ...card, padding: "var(--nb-space-2) var(--nb-space-3)", color: "var(--nb-warn)", flexShrink: 0 }}>ファイルを開けませんでした / Could not open the file: {openError} <button onClick={() => setOpenError(null)} style={{ marginLeft: 8, background: "none", border: "var(--nb-border-w) solid var(--nb-line)", color: "var(--nb-fg)", borderRadius: 6, cursor: "pointer" }}>×</button></div>}
       {!headerInLayout && <div style={card}>{topBar}</div>}
