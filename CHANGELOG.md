@@ -1,8 +1,23 @@
 # Changelog
 
-## ui 0.89.0 — Parameters that follow one another; Blender-style left button in 3D views / 連動するパラメータ・3D ビューの左ボタンを Blender 式に
+## ui 0.91.0 — Parameters that follow one another; Blender-style left button in 3D views / 連動するパラメータ・3D ビューの左ボタンを Blender 式に
 - 日本語: `NodeTypeDef.linkParams(key, value, params)` を追加。あるパラメータを変えたとき、連動する他のパラメータを返すと、同じ取り消し 1 回の中で一緒に変わる（同じ値の 2 つの表し方など）。`createHistory` の `linked` 引数と、それを登録済みのノード型から作る `linkedParams(registry)` を追加（アプリが自分で履歴を作るときに渡す）。`App` は自動で使う。host.send の setParam でも連動先がエンジンに届く。基盤は中身を知らない。vitest 追加。`attachViewport3D` に `leftButton: "select"`（任意、既定は従来どおり "orbit"）: Blender と同じく、マウスの左ボタンはアプリの選択に任せ、視点は中ボタン（Shift で移動、Ctrl でズーム）・ホイール・トラックパッドで動かす。ダブルクリックで視点を戻さない（Home キーで戻す）。タッチとペンは従来どおり回転。
 - English: `NodeTypeDef.linkParams(key, value, params)`: when a parameter changes, the other parameters it returns change in the same undo step (e.g. two ways of giving one value). `createHistory` gains a `linked` option, and `linkedParams(registry)` builds it from the node types (pass it when an app makes its own histories); `App` uses it automatically, and a host `setParam` also sends the linked values to the engine. The base does not know what they mean. vitest added. `attachViewport3D` gains `leftButton: "select"` (optional; default "orbit" as before): as in Blender, the left mouse button is left to the app for selecting and the view turns with the middle button (Shift pans, Ctrl zooms), the wheel and the trackpad; a double click no longer resets the view (Home does). Touch and pen still orbit.
+
+## shell 0.2.0 — Closing the window quits the app (macOS too) / 窓を閉じるとアプリが終了する
+- 日本語: 左上の ✗ で窓を閉じても macOS ではアプリが起動したまま残っていた。全アプリ共通のシェルで、最後の窓を閉じたら終了するように変更（未保存・出力中の確認と停止処理は今までどおり先に動く）。アプリ側の変更は不要で、基盤の版を上げて取り込むだけ。
+- English: On macOS, closing the window with the top-left ✗ left the app running. The shared shell now quits when the last window closes (the unsaved/live close guard and the stop hooks still run first). Apps need no change beyond bumping the base version.
+## ui 0.89.0 — Assistant panel shows the whole model name / Assistant パネルのモデル名が切れない
+- 日本語: 幅 330px でモデル名が「claude-son」と切れていた。接続欄の幅を 22 文字に広げ、はみ出す長い名前は「…」で省略（MonoValue に textOverflow）。
+- English: At 330 px the model name was cut to "claude-son". The Connection field is now 22 characters wide and longer names end with an ellipsis (MonoValue textOverflow).
+
+## stage3d 0.1.0 (new package, stage 1 of the 3D stage view)
+- 日本語: 新パッケージ `@nodebase/stage3d`: three.js（WebGL2）の物理ベース 3D 舞台ビュー。① 床の明かり溜まり（配光を photometry から）、影、AgX、カメラ EV、表示「見やすさ」（既定・自動露出）と「物理」（EV 固定）。アプリ名なし。基準 STAGE3D1。`@types/three` は 0.187（0.188 は未公開）。
+- English: New package `@nodebase/stage3d`: physically based 3D stage view on three.js (WebGL2). Stage 1: floor pools of light (distribution from photometry), shadows, AgX, camera EV, display "readable" (default, auto exposure) and "physical" (fixed EV). App-neutral. Criterion STAGE3D1. `@types/three` is 0.187 (0.188 is not published).
+
+## ui 0.90.0 — App `assistant` prop: the LLM panel from the app's config / config から LLM パネル
+- 日本語: `App` に `assistant` プロップ。アプリの config が `assistant(ctx)`（道具・状態の要約・説明を返す関数）を export するだけで、App が生きているグラフ・履歴・登録表を渡して `installAssistant` を呼び、パネルを登録する。基盤シェルは config の `assistant` をそのまま渡す。起動時に履歴へ届かないアプリ（nagi など）向け。docs/assistant-spec-v0.md に手順（コピーして使える形）。試験 ASSISTAPP。
+- English: `App` gets an `assistant` prop. The app's config just exports `assistant(ctx)` (a function returning its tools, state summary and description); the App calls `installAssistant` with the live graph, history and registry and registers the panel. The base shell passes the config's `assistant` straight through. For apps that cannot reach the history at start-up (such as nagi). Copy-and-use steps in docs/assistant-spec-v0.md. Criterion ASSISTAPP.
 
 ## ui 0.88.0 — Panels can select nodes; scientific names on nodes / パネルからのノード選択・ノードの学術名
 - 日本語: `PanelApi` に `select(ids, { reveal })` と `getSelection()` を追加（Canvas でクリックしたのと同じ選択。`reveal` で最初のノードを Canvas の中央へ、ズームはそのまま）。選択が変わると `HostEvent` の `{ type: "selection", nodes }` が届く。`createHost` の 4 番目の引数（任意）で選択を渡す。`NodeTypeDef.term`（和英の学術名など）を追加: ノードの見出しに表示し、見出し右の「和／EN」アイコンで UI の言語とは別に切り替える（全ノード共通、保存される。`getTermLang`・`setTermLang`）。term の無いノードは今までどおり。

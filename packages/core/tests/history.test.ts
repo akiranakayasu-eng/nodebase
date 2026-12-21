@@ -140,7 +140,7 @@ describe("history read-only", () => {
   });
 });
 
-describe("linked parameters (ui 0.89.0)", () => {
+describe("linked parameters (ui 0.91.0)", () => {
   it("sets the linked parameters in the same undo step", () => {
     const gr = g(); gr.nodes[0].params = { x: 1, y: 2 };
     const h = createHistory(gr, { linked: (_n, key, v) => (key === "x" ? { y: (v as number) * 2 } : undefined) });
