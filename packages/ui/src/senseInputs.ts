@@ -8,7 +8,8 @@ import { acquireCamera } from "./cameraStream";
 export const BANDS = 8;
 /** Where the audio features come from: the microphone, or a song file loaded and played here (the same nodes read both). */
 export type AudioSource = "mic" | "song";
-export interface AudioInput { on: boolean; deviceId: string; /** 0.25..4, 1 = normal */ sensitivity: number; level: number; bands: number[]; low: number; mid: number; high: number; beat: boolean; bpm: number;
+export type GainMode = "auto" | "manual";
+export interface AudioInput { on: boolean; deviceId: string; /** 0.25..4, 1 = normal; used when `gainMode` is "manual" (the microphone and a song file) */ sensitivity: number; /** "auto": a song is levelled over the whole song, the microphone follows the loudness slowly (10-20 s); "manual": the one fixed `sensitivity` */ gainMode: GainMode; /** the gain in effect now (auto: what the follower chose; manual: `sensitivity`) */ gain: number; level: number; bands: number[]; low: number; mid: number; high: number; beat: boolean; bpm: number;
   bass: number; onset: boolean; onsetStrength: number; /** 0..1 within the beat */ phase: number; /** build-up 0..1 */ intensity: number; source: AudioSource;
   /** true while a song is the source and its analysis is ready: `songLookahead` / `songTimeline` give future values. False for the microphone (no look-ahead). */ lookahead: boolean;
   /** accents and bar: strength of the latest beat, beat in the bar (0..3), position in the bar, head-of-bar pulse */ beatStrength: number; beatInBar: number; barPhase: number; downbeat: boolean;
@@ -18,18 +19,20 @@ export interface CameraInput { on: boolean; deviceId: string; sensitivity: numbe
 export interface SenseState { audio: AudioInput; camera: CameraInput }
 
 const key = (k: string) => `nodebase.sense.${k}`;
-const saved = (k: string): { deviceId?: string; sensitivity?: number } => { try { return JSON.parse(window.localStorage.getItem(key(k)) ?? "{}"); } catch { return {}; } };
-const persist = () => { try { window.localStorage.setItem(key("audio"), JSON.stringify({ deviceId: state.audio.deviceId, sensitivity: state.audio.sensitivity })); window.localStorage.setItem(key("camera"), JSON.stringify({ deviceId: state.camera.deviceId, sensitivity: state.camera.sensitivity })); } catch { /* ignore */ } };
+const saved = (k: string): { deviceId?: string; sensitivity?: number; gainMode?: GainMode } => { try { return JSON.parse(window.localStorage.getItem(key(k)) ?? "{}"); } catch { return {}; } };
+const persist = () => { try { window.localStorage.setItem(key("audio"), JSON.stringify({ deviceId: state.audio.deviceId, sensitivity: state.audio.sensitivity, gainMode: state.audio.gainMode })); window.localStorage.setItem(key("camera"), JSON.stringify({ deviceId: state.camera.deviceId, sensitivity: state.camera.sensitivity })); } catch { /* ignore */ } };
 const sa = typeof window === "undefined" ? {} : saved("audio"), sc = typeof window === "undefined" ? {} : saved("camera");
 const state: SenseState = {
-  audio: { on: false, deviceId: sa.deviceId ?? "", sensitivity: sa.sensitivity ?? 1, level: 0, bands: new Array(BANDS).fill(0), low: 0, mid: 0, high: 0, beat: false, bpm: 0, bass: 0, onset: false, onsetStrength: 0, phase: 0, intensity: 0, beatStrength: 0, beatInBar: 0, barPhase: 0, downbeat: false, bassEnv: 0, midEnv: 0, highEnv: 0, smooth: 0, silent: false, rest: false, section: 1, buildup: 0, drop: false, source: "mic", lookahead: false, song: { name: "", duration: 0, position: 0, bpm: 0, loading: false, playing: false, paused: false }, error: "" },
+  audio: { on: false, deviceId: sa.deviceId ?? "", sensitivity: sa.sensitivity ?? 1, gainMode: sa.gainMode === "manual" ? "manual" : "auto", gain: 1, level: 0, bands: new Array(BANDS).fill(0), low: 0, mid: 0, high: 0, beat: false, bpm: 0, bass: 0, onset: false, onsetStrength: 0, phase: 0, intensity: 0, beatStrength: 0, beatInBar: 0, barPhase: 0, downbeat: false, bassEnv: 0, midEnv: 0, highEnv: 0, smooth: 0, silent: false, rest: false, section: 1, buildup: 0, drop: false, source: "mic", lookahead: false, song: { name: "", duration: 0, position: 0, bpm: 0, loading: false, playing: false, paused: false }, error: "" },
   camera: { on: false, deviceId: sc.deviceId ?? "", sensitivity: sc.sensitivity ?? 1, amount: 0, x: 0.5, y: 0.5, grid: new Array(16).fill(0), error: "" },
 };
 let ver = 0; const subs = new Set<() => void>(); const emit = () => { state.audio.lookahead = state.audio.source === "song" && songAn !== null; ver++; subs.forEach((f) => f()); };
 export const senseState = (): SenseState => state;
 export const senseVersion = (): number => ver;
 export const subscribeSense = (f: () => void): (() => void) => { subs.add(f); return () => { subs.delete(f); }; };
-export function setSensitivity(kind: "audio" | "camera", v: number): void { state[kind].sensitivity = Math.max(0.25, Math.min(4, v)); persist(); live.setSensitivity(state.audio.sensitivity); emit(); }
+/** Switch the audio gain between automatic and one manual value (the Sensitivity slider). */
+export function setGainMode(m: GainMode): void { state.audio.gainMode = m; if (m === "manual") state.audio.gain = state.audio.sensitivity; persist(); live.setSensitivity(m === "manual" ? state.audio.sensitivity : 1); emit(); }
+export function setSensitivity(kind: "audio" | "camera", v: number): void { state[kind].sensitivity = Math.max(0.25, Math.min(4, v)); persist(); if (kind === "audio" && state.audio.gainMode === "manual") state.audio.gain = state.audio.sensitivity; live.setSensitivity(state.audio.gainMode === "manual" ? state.audio.sensitivity : 1); emit(); }
 export function setDevice(kind: "audio" | "camera", id: string): void { const was = state[kind].on; state[kind].deviceId = id; persist(); if (was) { void switchInput(kind, false).then(() => switchInput(kind, true)); } else emit(); }
 
 const live = new LiveMusic();
@@ -52,6 +55,11 @@ export async function switchInput(kind: "audio" | "camera", on: boolean): Promis
 }
 
 const QUIET = () => ({ level: 0, low: 0, mid: 0, high: 0, beat: false, bpm: 0, bands: new Array(BANDS).fill(0), bass: 0, onset: false, onsetStrength: 0, phase: 0, intensity: 0, beatStrength: 0, beatInBar: 0, barPhase: 0, downbeat: false, bassEnv: 0, midEnv: 0, highEnv: 0, smooth: 0, silent: false, rest: false, section: 1, buildup: 0, drop: false });
+/** A song's values with the manual gain applied to the loudness-type values (auto = the song is already levelled over its whole length, gain 1). */
+function songGain(f: import("../../analysis/src").MusicFeatures): import("../../analysis/src").MusicFeatures {
+  const a = state.audio, g = a.gainMode === "manual" ? a.sensitivity : 1; a.gain = g; if (g === 1) return f; const c = (v: number) => Math.max(0, Math.min(1, v * g));
+  return { ...f, level: c(f.level), bass: c(f.bass), low: c(f.low), mid: c(f.mid), high: c(f.high), bands: f.bands.map(c), bassEnv: c(f.bassEnv), midEnv: c(f.midEnv), highEnv: c(f.highEnv), smooth: c(f.smooth) };
+}
 function applyFeatures(f: import("../../analysis/src").MusicFeatures): void {
   Object.assign(state.audio, { level: f.level, bass: f.bass, low: f.low, mid: f.mid, high: f.high, bands: f.bands, beat: f.beat > 0, onset: f.onset > 0, onsetStrength: f.onsetStrength, phase: f.phase, bpm: f.bpm, intensity: f.intensity,
     beatStrength: f.beatStrength, beatInBar: f.beatInBar, barPhase: f.barPhase, downbeat: f.downbeat > 0, bassEnv: f.bassEnv, midEnv: f.midEnv, highEnv: f.highEnv, smooth: f.smooth, silent: f.silent > 0, rest: f.rest > 0, section: f.section, buildup: f.buildup, drop: f.drop > 0 });
@@ -83,7 +91,7 @@ function startAt(t: number): void {
   if (songMuted()) { const g = ctx.createGain(); g.gain.value = 0; n.connect(g); g.connect(ctx.destination); } else n.connect(ctx.destination);
   n.onended = () => { if (songNode === n) stopSong(); }; songOffset = Math.max(0, Math.min(an.duration - 0.01, t)); songStart = ctx.currentTime; n.start(0, songOffset); songNode = n;
   a.source = "song"; a.song.playing = true; a.song.paused = false; a.song.position = songOffset;
-  songTimer = setInterval(() => { const p = songPos(); a.song.position = p; applyFeatures(musicFrameAt(an, p)); emit(); }, 33); emit();
+  songTimer = setInterval(() => { const p = songPos(); a.song.position = p; applyFeatures(songGain(musicFrameAt(an, p))); emit(); }, 33); emit();
 }
 /** Play the loaded song (from the start, or from where it was paused / sought to). Switches the microphone off. */
 export function playSong(): void { if (!songAn) return; void switchInput("audio", false); const a = state.audio.song; startAt(a.paused || a.position > 0 ? a.position : 0); }
@@ -100,7 +108,7 @@ export const lookaheadAvailable = (): boolean => state.audio.source === "song" &
  * The music values `dt` seconds AHEAD of the playing position (beat, downbeat, section, buildup, drop, rest, envelopes ...), read from the analysis made before playing, so a slow output (bubbles that take time to appear) can start early.
  * Follows seeking and pausing (null while the song is not playing). Returns null for the microphone or when no song is loaded: switch to a mode that allows delay.
  */
-export function songLookahead(dt: number): MusicFeatures | null { return lookaheadAvailable() && songAn && state.audio.song.playing ? musicFrameAt(songAn, songPos() + Math.max(0, dt)) : null; }
+export function songLookahead(dt: number): MusicFeatures | null { return lookaheadAvailable() && songAn && state.audio.song.playing ? songGain(musicFrameAt(songAn, songPos() + Math.max(0, dt))) : null; }
 /** The whole analysed song as arrays on a fixed time step (beats, downbeats, sections, build-up, drops, rests, envelopes ...), or null without a song. Read-only; do not change the arrays. */
 export const songTimeline = (): MusicAnalysis | null => (lookaheadAvailable() ? songAn : null);
 export function stopSong(): void {
@@ -113,12 +121,15 @@ export function setAudioSource(src: AudioSource): void { if (state.audio.source 
 async function startAudio(): Promise<() => void> {
   const a = state.audio; const stream = await navigator.mediaDevices.getUserMedia({ audio: { ...(a.deviceId ? { deviceId: { exact: a.deviceId } } : {}), echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   const ctx = new AudioContext(); const an = ctx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.5; ctx.createMediaStreamSource(stream).connect(an);
-  const spec = new Float32Array(an.frequencyBinCount), mag = new Float32Array(an.frequencyBinCount), wave = new Float32Array(an.fftSize); live.reset(); live.setSensitivity(a.sensitivity); state.audio.source = "mic";
+  const spec = new Float32Array(an.frequencyBinCount), mag = new Float32Array(an.frequencyBinCount), wave = new Float32Array(an.fftSize); live.reset(); live.setSensitivity(a.gainMode === "manual" ? a.sensitivity : 1); state.audio.source = "mic";
+  let peak = 0.3, last = performance.now() / 1000; // auto gain: a slow follower of the loudness (rises over ~3 s, falls over ~15 s), so a sudden sound does not make the level jump
   const tick = () => {
-    an.getFloatFrequencyData(spec); an.getFloatTimeDomainData(wave); const g = a.sensitivity;
+    an.getFloatFrequencyData(spec); an.getFloatTimeDomainData(wave); const now = performance.now() / 1000, dt = Math.min(0.2, now - last); last = now;
+    let rms = 0; for (let i = 0; i < wave.length; i++) rms += wave[i] * wave[i]; rms = Math.sqrt(rms / wave.length); const raw = Math.min(1, Math.sqrt(rms) * 1.6);
+    peak += (raw - peak) * (1 - Math.exp(-dt / (raw > peak ? 3 : 15)));
+    const g = a.gainMode === "manual" ? a.sensitivity : Math.max(0.25, Math.min(8, 0.8 / Math.max(peak, 0.1))); a.gain = g;
     for (let i = 0; i < spec.length; i++) mag[i] = Math.max(0, Math.min(1, ((spec[i] + 100) / 70) * g)); // -100 dB..-30 dB -> 0..1
-    let rms = 0; for (let i = 0; i < wave.length; i++) rms += wave[i] * wave[i]; rms = Math.sqrt(rms / wave.length);
-    applyFeatures(live.push(mag, ctx.sampleRate, Math.max(0, Math.min(1, Math.sqrt(rms) * 1.6 * g)), performance.now() / 1000)); emit();
+    applyFeatures(live.push(mag, ctx.sampleRate, Math.max(0, Math.min(1, raw * g)), now)); emit();
   };
   const timer = setInterval(tick, 33);
   return () => { clearInterval(timer); stream.getTracks().forEach((t) => t.stop()); void ctx.close(); };
