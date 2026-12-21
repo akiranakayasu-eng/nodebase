@@ -64,3 +64,4 @@ export * from "./handLayer";
 export * from "./HandLayerButton";
 export * from "./valueSteps";
 export * from "./fullscreen";
+export { domOverlayMenu, domViewGizmo, type OverlayItem, type DomOverlayMenuOptions } from "./domViewport";
