@@ -49,11 +49,14 @@ function viewMenu(): Electron.MenuItemConstructorOptions {
 // The OS title bar follows the in-app theme (dark by default).
 nativeTheme.themeSource = "dark";
 // The build (commit · ui-core version) lives in the OS Window menu, not in the app's top bar. Clicking the item copies it. A trailing + means uncommitted changes.
-let buildInfo: { rev?: unknown; core?: unknown; name?: unknown } = {}; let cmdModel: { id: string; menu: string; group: number; label: string; accelerator?: string; enabled: boolean; checked: boolean }[] = [];
+let buildInfo: { rev?: unknown; core?: unknown; name?: unknown } = {}; let cmdModel: { id: string; menu: string; group: number; submenu?: string; label: string; accelerator?: string; enabled: boolean; checked: boolean }[] = [];
 // Menus that commands added (renderer → main): each becomes a top-level menu (or joins File / Edit / View / Window), items grouped, a line between groups. A click goes back to the renderer as the command id.
 function commandMenus(): { before: Electron.MenuItemConstructorOptions[]; into: Record<string, Electron.MenuItemConstructorOptions[]> } {
   const by = new Map<string, typeof cmdModel>(); for (const c of cmdModel) { if (!by.has(c.menu)) by.set(c.menu, []); by.get(c.menu)!.push(c); }
-  const sub = (list: typeof cmdModel): Electron.MenuItemConstructorOptions[] => { const out: Electron.MenuItemConstructorOptions[] = []; let g: number | null = null; for (const c of [...list].sort((a, b) => a.group - b.group)) { if (g !== null && c.group !== g) out.push({ type: "separator" }); g = c.group; out.push({ label: c.label, ...(c.accelerator ? { accelerator: c.accelerator } : {}), enabled: c.enabled, ...(c.checked ? { type: "checkbox" as const, checked: true } : {}), click: () => BrowserWindow.getFocusedWindow()?.webContents.send("nb:menu-run", c.id) }); } return out; };
+  const sub = (list: typeof cmdModel): Electron.MenuItemConstructorOptions[] => { const out: Electron.MenuItemConstructorOptions[] = []; let g: number | null = null; const subs = new Map<string, Electron.MenuItemConstructorOptions[]>();
+    for (const c of [...list].sort((a, b) => a.group - b.group)) { if (g !== null && c.group !== g) out.push({ type: "separator" }); g = c.group;
+      const it: Electron.MenuItemConstructorOptions = { label: c.label, ...(c.accelerator ? { accelerator: c.accelerator } : {}), enabled: c.enabled, ...(c.checked ? { type: "checkbox" as const, checked: true } : {}), click: () => BrowserWindow.getFocusedWindow()?.webContents.send("nb:menu-run", c.id) };
+      if (c.submenu) { let sm = subs.get(c.submenu); if (!sm) { sm = []; subs.set(c.submenu, sm); out.push({ label: c.submenu, submenu: sm }); } sm.push(it); } else out.push(it); } return out; };
   const own = ["File", "Edit", "View", "Window"]; const before: Electron.MenuItemConstructorOptions[] = []; const into: Record<string, Electron.MenuItemConstructorOptions[]> = {};
   for (const [m, list] of by) { if (own.includes(m)) into[m] = sub(list); else before.push({ label: m, submenu: sub(list) }); }
   return { before, into };
@@ -64,7 +67,7 @@ function buildAppMenu(): void {
   const tpl: Electron.MenuItemConstructorOptions[] = [
     ...(process.platform === "darwin" ? [{ role: "appMenu" } as Electron.MenuItemConstructorOptions] : []),
     { label: "File", submenu: [{ label: "Preferences…", click: () => BrowserWindow.getFocusedWindow()?.webContents.send("nb:prefs") }, ...add("File"), { type: "separator" }, { role: "close" }] },
-    { label: "Edit", submenu: [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }, ...add("Edit")] },
+    { label: "Edit", submenu: cmdModel.some((c) => c.id === "edit.undo") ? [...(cm.into.Edit ?? []), { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }] : [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }, ...add("Edit")] },
     ...cm.before,
     (() => { const v = viewMenu(); return { ...v, submenu: [...(v.submenu as Electron.MenuItemConstructorOptions[]), ...add("View")] }; })(),
     { label: "Window", submenu: [{ role: "minimize" }, { role: "zoom" }, ...add("Window"), { type: "separator" }, { label: dirty ? `${label}  (uncommitted)` : label, toolTip: "Click to copy", click: () => clipboard.writeText(label) }, { type: "separator" }, { role: "close" }] },
@@ -89,6 +92,14 @@ ipcMain.handle("nb:save", async (_e, text: string) => {
   if (r.canceled || !r.filePath) return false;
   await fs.writeFile(r.filePath, text, "utf8"); return true;
 });
+// Newer file API (remembers the path, Save writes to it, Open Recent reads a path). The renderer keeps the path; main only writes and reads what it is told, after the user picked it in a dialog (or a recent path the renderer remembered).
+ipcMain.handle("nb:save-doc", async (_e, text: string, o: { path?: string; saveAs?: boolean } | undefined) => {
+  if (typeof text !== "string") return null; let p = typeof o?.path === "string" && !o.saveAs ? o.path : "";
+  if (!p) { const r = await dialog.showSaveDialog({ defaultPath: typeof o?.path === "string" ? o.path : "graph.nodebase.json", filters }); if (r.canceled || !r.filePath) return null; p = r.filePath; }
+  await fs.writeFile(p, text, "utf8"); app.addRecentDocument(p); return { path: p };
+});
+ipcMain.handle("nb:open-doc", async () => { const r = await dialog.showOpenDialog({ properties: ["openFile"], filters }); if (r.canceled || !r.filePaths[0]) return null; app.addRecentDocument(r.filePaths[0]); return { text: await fs.readFile(r.filePaths[0], "utf8"), path: r.filePaths[0] }; });
+ipcMain.handle("nb:open-path", async (_e, p: string) => { if (typeof p !== "string" || !p.endsWith(".json")) return null; return fs.readFile(p, "utf8"); });
 ipcMain.handle("nb:open", async () => {
   const r = await dialog.showOpenDialog({ properties: ["openFile"], filters });
   if (r.canceled || !r.filePaths[0]) return null;

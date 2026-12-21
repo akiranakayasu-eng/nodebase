@@ -765,6 +765,35 @@ await check("CUELANES", "アプリが指定する Cue レーン: 名前つきの
   if (!(await p.getByTestId("timeline-panel-item-lgt-lgt2").count())) bad.push("追加した項目が出ない");
   const clipA = await p.getByTestId("timeline-panel-clip-c").boundingBox(); const trackA = await p.locator("[data-testid^=timeline-panel-track-]").first().boundingBox(); if (clipA.y !== clipB.y || clipA.x !== clipB.x || trackA.y !== trackB.y) bad.push("操作で他の部品が動いた");
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "レーン 2 本・移動・長さ・追加 OK" }; });
+await check("DOCMENU", "File / Edit メニュー: New・Open・Open Recent（最大 10・消去）・Save・Save As と Undo・Redo が OS メニューに出る／Save は 2 回目からダイアログなしで同じ場所へ／未保存だと New で確認／アプリが止める条件を返すと動かない／他の部品が動かない", async () => {
+  const p = await b.newPage({ viewport: { width: 1400, height: 800 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); localStorage.setItem("nodebase-guide-done", "1"); window.__calls = []; const files = {};
+    window.nodebaseMenu = { set: (m) => { window.__osm = m; }, onRun: (cb) => { window.__run = cb; } };
+    window.nodebaseFile = { save: async () => true, open: async () => null,
+      saveDoc: async (text, o) => { window.__calls.push({ save: o }); const path = o.path && !o.saveAs ? o.path : "/docs/show" + (Object.keys(files).length + 1) + ".nodebase.json"; files[path] = text; return { path }; },
+      openDoc: async () => null, openPath: async (pth) => { window.__calls.push({ openPath: pth }); return files[pth] ?? null; } }; });
+  await p.goto(url); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(700);
+  const osm = () => p.evaluate(() => window.__osm), run = async (id) => { await p.evaluate((i) => window.__run(i), id); await p.waitForTimeout(350); };
+  let m = await osm(); const has = (id) => m.find((x) => x.id === id);
+  for (const id of ["doc.new", "doc.open", "doc.save", "doc.saveAs", "edit.undo", "edit.redo", "doc.recent.clear"]) if (!has(id)) bad.push(`${id} が OS メニューに無い`);
+  if (has("edit.undo")?.accelerator !== "CmdOrCtrl+Z" || has("edit.redo")?.accelerator !== "Shift+CmdOrCtrl+Z") bad.push("Undo / Redo のショートカット");
+  if (has("doc.save")?.menu !== "File" || has("edit.undo")?.menu !== "Edit") bad.push("メニューの場所");
+  const hdr0 = await p.getByTestId("header-save").boundingBox();
+  { const sp = await paneSpot(p); await p.mouse.dblclick(sp.x, sp.y); await p.waitForTimeout(300); await p.keyboard.type("mix"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("Enter"); await p.waitForTimeout(150); await p.keyboard.press("Enter"); await p.waitForTimeout(300); await run("doc.new"); if ((await p.getByTestId("replace-dialog").count()) !== 1) bad.push("(前段) 未保存なのに New の確認が出ない"); else await p.getByTestId("replace-cancel").click(); }
+  await run("doc.save"); await run("doc.save"); await run("doc.saveAs");
+  let calls = await p.evaluate(() => window.__calls); if (calls.length !== 3 || calls[0].save.path || calls[1].save.path !== "/docs/show1.nodebase.json" || calls[2].save.saveAs !== true) bad.push("保存の呼び出し: " + JSON.stringify(calls));
+  m = await osm(); const r0 = has("doc.recent.0"); if (!r0 || r0.submenu !== "Open Recent" || !/show2/.test(r0.label) || !has("doc.recent.1")) bad.push("Open Recent: " + JSON.stringify(m.filter((x) => x.id.startsWith("doc.recent"))));
+  await run("doc.recent.1"); calls = await p.evaluate(() => window.__calls); if (!calls.some((c) => c.openPath === "/docs/show1.nodebase.json")) bad.push("Recent を開けない");
+  // unsaved changes: New asks first; Cancel keeps; Replace clears
+  { const sp = await paneSpot(p); await p.mouse.dblclick(sp.x, sp.y); await p.waitForTimeout(300); await p.keyboard.type("mix"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("Enter"); await p.waitForTimeout(150); await p.keyboard.press("Enter"); await p.waitForTimeout(300); }
+  const n1 = await nodeCount(p); if (n1 < 1) bad.push("試験の前提: ノードが増えない");
+  await p.evaluate(() => { window.__blockOpen = "Disconnect first"; }); await run("doc.new"); if (await p.getByTestId("replace-dialog").count() || (await nodeCount(p)) !== n1) bad.push("止める条件でも New が動く");
+  await p.evaluate(() => { window.__blockOpen = undefined; }); await run("doc.new");
+  if ((await p.getByTestId("replace-dialog").getAttribute("data-kind", { timeout: 1500 }).catch(() => null)) !== "new") bad.push("未保存なのに New の確認が出ない");
+  else { await p.getByTestId("replace-cancel").click(); await p.waitForTimeout(200); if ((await nodeCount(p)) !== n1) bad.push("やめるのに内容が変わった"); await run("doc.new"); await p.getByTestId("replace-confirm").click(); await p.waitForTimeout(400); if ((await nodeCount(p)) !== 0) bad.push("置き換えても空にならない: " + (await nodeCount(p))); await run("doc.new"); if (await p.getByTestId("replace-dialog").count()) bad.push("保存済み・空なのに確認が出る"); }
+  await run("doc.recent.clear"); m = await osm(); if (m.some((x) => /^doc\.recent\.\d/.test(x.id))) bad.push("Clear Menu で消えない");
+  const hdr1 = await p.getByTestId("header-save").boundingBox(); if (hdr0.x !== hdr1.x || hdr0.y !== hdr1.y) bad.push("操作でヘッダーが動いた");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "File / Edit・Recent・Save 先・停止条件・位置不変 OK" }; });
 await check("APPDEMO", "アプリのデモの正式な口: アプリが installAppDemo(config) を呼ぶだけで、#demo で操作バーつきの自動デモが始まり、実際に画面を操作して最後まで再生される／window.__demoCheck が CI 用に返る／device の道具は呼ばれない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 600 } }); p.setDefaultTimeout(8000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#app-demo"); await p.waitForSelector("[data-testid=ad-count]"); await p.waitForTimeout(500);
   if (await p.getByTestId("demo-bar").count()) bad.push("デモを始める前から操作バーが出ている");
