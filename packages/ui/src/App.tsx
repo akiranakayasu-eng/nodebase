@@ -151,7 +151,13 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   for (const id of [...scopesRef.current.keys()]) if (!rowNodes.some((n) => n.id === id)) scopesRef.current.delete(id);
   for (const n of rowNodes) { const port = firstOut(n); const cur = scopesRef.current.get(n.id); if (!cur || cur.port !== port) scopesRef.current.set(n.id, { port, buf: seed(n.id, port) }); }
   const [log, setLog] = useState<HostEvent[]>([]);
-  const host = useMemo(() => createHost(rootGraph, engine ?? { setParam: (id, k, v) => { const n = rootGraph.nodes.find((x) => x.id === id); if (n) n.params[k] = v; force(); }, output: (id, port) => engRef.current?.output(id, port) }, jobs), [rootGraph, engine, jobs]);
+  // Panels can select nodes (e.g. a click on a bone in a 3D view) and hear about selection changes.
+  const selRef = useRef(selection); selRef.current = selection;
+  const host = useMemo(() => createHost(rootGraph, engine ?? { setParam: (id, k, v) => { const n = rootGraph.nodes.find((x) => x.id === id); if (n) n.params[k] = v; force(); }, output: (id, port) => engRef.current?.output(id, port) }, jobs, {
+    select: (ids, o) => { const ok = ids.filter((id) => rootGraph.nodes.some((n) => n.id === id)); setSelection(new Set(ok) as Selection); if (o?.reveal && ok.length) window.dispatchEvent(new CustomEvent("nodebase:reveal", { detail: ok })); },
+    get: () => [...selRef.current],
+  }), [rootGraph, engine, jobs]);
+  useEffect(() => { host.emit({ type: "selection", nodes: [...selection] }); }, [host, selection]);
   useEffect(() => host.api.on((e) => setLog((l) => [...l.slice(-99), e])), [host]);
   useEffect(() => host.api.on((e: HostEvent) => { if (e.type === "mode") setMode(e.mode); }), [host]);
   // Outputs go quiet on Stop all, a mode change, "output OFF" (stopOutputs), and when the window closes: every adapter's onStop runs (a device keeps its last value otherwise).

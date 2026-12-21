@@ -39,3 +39,15 @@ describe("host", () => {
     expect(ticks.some((e) => e.type === "tick")).toBe(true);
   });
 });
+
+describe("panel selection (ui 0.85.0)", () => {
+  it("passes select / getSelection to the host's selection and is a no-op without one", () => {
+    const g = { schemaVersion: 1, plugins: [], nodes: [], edges: [], groups: [], assets: [] } as never;
+    const eng = { setParam() {}, output() { return undefined; } };
+    let sel: string[] = []; const calls: unknown[] = [];
+    const h = createHost(g, eng, {}, { select: (ids, o) => { sel = ids; calls.push(o); }, get: () => sel });
+    h.api.select?.(["a", "b"], { reveal: true }); expect(h.api.getSelection?.()).toEqual(["a", "b"]); expect(calls[0]).toEqual({ reveal: true });
+    const seen: unknown[] = []; h.api.on((e) => seen.push(e)); h.emit({ type: "selection", nodes: ["a"] }); expect(seen).toEqual([{ type: "selection", nodes: ["a"] }]);
+    const bare = createHost(g, eng, {}); expect(() => bare.api.select?.(["x"])).not.toThrow(); expect(bare.api.getSelection?.()).toEqual([]);
+  });
+});

@@ -22,6 +22,9 @@ export interface NodeTypeDef {
   type: string;
   /** The name people see (Library, node heading, search), in both languages; the type id stays the identity. Default: the type id. */
   label?: { ja: string; en: string };
+  /** A technical or scientific name shown on the node under its label (e.g. an anatomical term), in both languages.
+   *  Its language is switched by a small 和/EN icon on the node, apart from the UI language; the choice is kept for all nodes. */
+  term?: { ja: string; en: string };
   inputs(params: Record<string, unknown>): PortDef[];
   outputs(params: Record<string, unknown>): PortDef[];
   params: ParamDef[];
@@ -79,7 +82,9 @@ export type HostEvent =
   | { type: "stop"; reason: StopReason }
   | { type: "mode"; mode: "sim" | "device" | "both" }
   | { type: "jobProgress"; job: string; progress: number; metrics?: Record<string, number> }
-  | { type: "jobDone"; job: string; ok: boolean; result?: unknown };
+  | { type: "jobDone"; job: string; ok: boolean; result?: unknown }
+  /** The node selection changed (in the Canvas, the Library, the Inspector or by a panel's `select`). */
+  | { type: "selection"; nodes: string[] };
 /** What the host gives a panel. The panel never touches the engine directly. */
 export interface PanelApi {
   getGraph(): import("./graph").Graph;
@@ -87,6 +92,10 @@ export interface PanelApi {
   send(msg: EngineMessage): void;
   /** Listen to host events. Pass `{ tick: true }` to also get the per-tick event (for panels that draw live values). */
   on(listener: (e: HostEvent) => void, options?: { tick?: boolean }): () => void;
+  /** Select these nodes (as a click in the Canvas would). `reveal`: also move the Canvas so the first one is in the middle, keeping the zoom. A no-op in hosts without a selection. */
+  select?(nodes: string[], options?: { reveal?: boolean }): void;
+  /** The nodes selected now. */
+  getSelection?(): string[];
 }
 /** A panel is mounted into a host-provided element and returns a dispose function. DOM-free types: `container` is unknown here; ui casts it to HTMLElement. */
 /** Per-instance context a host gives a panel. The panel keeps its own view state in `state` (the host persists it); graphs are addressed by id. */

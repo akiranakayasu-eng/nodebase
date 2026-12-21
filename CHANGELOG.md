@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.85.0 — Panels can select nodes; scientific names on nodes / パネルからのノード選択・ノードの学術名
+- 日本語: `PanelApi` に `select(ids, { reveal })` と `getSelection()` を追加（Canvas でクリックしたのと同じ選択。`reveal` で最初のノードを Canvas の中央へ、ズームはそのまま）。選択が変わると `HostEvent` の `{ type: "selection", nodes }` が届く。`createHost` の 4 番目の引数（任意）で選択を渡す。`NodeTypeDef.term`（和英の学術名など）を追加: ノードの見出しに表示し、見出し右の「和／EN」アイコンで UI の言語とは別に切り替える（全ノード共通、保存される。`getTermLang`・`setTermLang`）。term の無いノードは今までどおり。
+- English: `PanelApi` gains `select(ids, { reveal })` and `getSelection()` (the same selection as a click in the Canvas; `reveal` centres the first node in the Canvas, keeping the zoom), and panels hear `{ type: "selection", nodes }` when the selection changes. `createHost` takes the selection as an optional 4th argument. `NodeTypeDef.term` (a scientific name in both languages) is shown in the node heading with a 和/EN icon that switches its language apart from the UI language (all nodes, kept; `getTermLang`, `setTermLang`). Nodes without a term are unchanged.
+
 ## ui 0.84.0 — Blender-like 3D viewport, Overlays menu, navigation gizmo / Blender 風のビュー操作
 - 日本語: `ui-model` に `attachViewport3D`（中ボタン／左ドラッグで回転、Shift でパン、Ctrl でズーム、トラックパッド 2 本指で回転、1・3・7・9・4・6・8・2・5・Home のキー、平行／透視投影）を追加。`ui` に `domOverlayMenu` と `domViewGizmo` を追加。使う View だけに効く（`attachView3D` は変更なし）。
 - English: `ui-model` adds `attachViewport3D` (middle / left drag orbits, Shift pans, Ctrl zooms, two-finger trackpad orbits, keys 1 3 7 9 4 6 8 2 5 Home, orthographic / perspective). `ui` adds `domOverlayMenu` and `domViewGizmo`. Opt-in: `attachView3D` is unchanged.
