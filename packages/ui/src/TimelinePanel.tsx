@@ -6,6 +6,7 @@ import { ActionButton, IconButton, StatusButton, ToggleButton } from "./Controls
 import { showContextMenu } from "./commands";
 import type { ContextItem } from "./ContextMenu";
 import { parseTime, clock, fit, ppsToSlider, rulerGrid, sliderToPps, timecode, timeToX, xToTime, zoomAt, type TimeView } from "./timelineGeometry";
+import { EventLaneRow, type TimelineLane } from "./EventLanes";
 import { resolve, sampleValue, type Clip, type Composition, type Cue, type ValueTrack } from "../../timeline-core/src";
 
 /**
@@ -45,6 +46,8 @@ export interface TimelinePanelProps {
   moreItems?: ContextItem[];
   /** Scene order by dragging: grab a clip of lane 0 (the scenes) and drop it between others. `toIndex` is the new position in the sequence. Omit to turn dragging off. Lengths, Wait and names stay with the scene; the start times are laid out again with no gaps; markers keep their times. */
   onReorder?(clipId: string, toIndex: number): void;
+  /** Extra lanes the app fills (e.g. sound cues and light cues in separate rows on the same time axis), drawn under the scene lanes. See `TimelineLane`. Editing goes through each lane's callbacks. */
+  eventLanes?: TimelineLane[];
   testId?: string;
 }
 const { row: ROW, ruler: RULER, cueRow: CUE_ROW, labelW: LABEL_W, trackH: TRACK_H, overview: OV_H } = timelineLayout;
@@ -53,7 +56,7 @@ const line = "var(--nb-border-w) solid var(--nb-line)", softLine = "var(--nb-bor
 const num: React.CSSProperties = { fontVariantNumeric: "tabular-nums" };
 const cell: React.CSSProperties = { position: "absolute", left: 0, top: 0, width: LABEL_W, boxSizing: "border-box", zIndex: 1, background: "var(--nb-panel)", borderRight: line, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 var(--nb-space-2) 0 var(--nb-space-3)", overflow: "hidden", color: "var(--nb-muted)" };
 
-export function TimelinePanel({ composition, time, playing, onSeek, onSetLength, onSetFps, lengthLocked, onJumpToCue, onTogglePlay, onSelectClip, selectedClip, clipText, timeFormat = "sec", onTimeFormat, go, loop, locked = false, onContext, moreItems, onReorder, testId = "timeline-panel" }: TimelinePanelProps) {
+export function TimelinePanel({ composition, time, playing, onSeek, onSetLength, onSetFps, lengthLocked, onJumpToCue, onTogglePlay, onSelectClip, selectedClip, clipText, timeFormat = "sec", onTimeFormat, go, loop, locked = false, onContext, moreItems, onReorder, eventLanes, testId = "timeline-panel" }: TimelinePanelProps) {
   const r = useMemo(() => resolve(composition), [composition]);
   const body = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
@@ -64,7 +67,8 @@ export function TimelinePanel({ composition, time, playing, onSeek, onSetLength,
   const lanes = Math.max(1, ...r.clips.map((c) => c.lane + 1));
   const tracks = composition.tracks;
   const trackH = (t: { kind: string }) => (t.kind === "value" ? TRACK_H : ROW);
-  const rowsH = lanes * ROW + tracks.reduce((a, t) => a + trackH(t), 0);
+  const nEvt = eventLanes?.length ?? 0;
+  const rowsH = (lanes + nEvt) * ROW + tracks.reduce((a, t) => a + trackH(t), 0);
   const height = RULER + CUE_ROW + rowsH;
   const xT = (t: number) => LABEL_W + timeToX(view, t);
   // Scene drag (lane 0): the dragged clip follows the pointer (translateX only, nothing else moves); a drop line shows where it will land. Under 4 px it is still a click.
@@ -165,6 +169,8 @@ export function TimelinePanel({ composition, time, playing, onSeek, onSetLength,
               {sceneDrag && lane === 0 && (() => { const others = lane0.filter((c) => c.id !== sceneDrag.id); const x = sceneDrag.to <= 0 ? (others[0] ? xT(others[0].start) : xT(0)) : xT(others[sceneDrag.to - 1].start + others[sceneDrag.to - 1].duration); return <div aria-hidden data-testid={`${testId}-droplane`} style={{ position: "absolute", left: x - 1, top: 0, width: 0, height: ROW, borderLeft: "calc(var(--nb-border-w) * 2) solid var(--nb-accent)", pointerEvents: "none", zIndex: 7 }} />; })()}
             </div>
           ))}
+          {/* event lanes the app fills */}
+          {eventLanes?.map((l, i) => <EventLaneRow key={l.id} lane={l} index={i} view={view} fps={fps} duration={r.duration} locked={locked} testId={testId} label={cell} />)}
           {/* track rows: value tracks as a filled curve with keyframes, flag tracks as flags */}
           {tracks.map((t, i) => {
             const h = trackH(t), col = laneColors[i % laneColors.length], val = t.kind === "value" ? sampleValue(t, time) : undefined;

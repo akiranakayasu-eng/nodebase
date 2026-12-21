@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "r
 import { stepsFor, stepAt, stepLabel, subscribeValueSteps, valueStepsVersion } from "./valueSteps";
 import { reactPanel } from "./reactPanel";
 import { TimelinePanel } from "./TimelinePanel";
+import type { TimelineLane } from "./EventLanes";
 import { resolve, isSeqCue, SEQ_PREFIX, sampleValue, type Clip, type Player, type TimelineEdit } from "../../timeline-core/src";
 import type { ContextItem } from "./ContextMenu";
 import { ActionButton, ChoiceButton, MonoValue, Section, StatusButton, TextField } from "./Controls";
@@ -11,6 +12,8 @@ import { tr } from "./i18n";
 /** What was right-clicked in the Cues band: a scene (`id` = its id), a marker (`id`), or empty space (`t` = the time there). */
 export type TimelineContextTarget = { kind: "scene"; id: string } | { kind: "marker"; id: string } | { kind: "empty"; t: number };
 export interface TimelinePlayerPanelOptions {
+  /** Event lanes the app fills (e.g. sound cues and light cues as separate rows on the same time axis). Called on every redraw, so return the current data; after `onChange` of a lane the panel redraws. See `TimelineLane`. */
+  eventLanes?(): TimelineLane[];
   /** Items the APP adds to the right-click menu (after the built-in ones, below a separator): e.g. a per-scene setting. May have `children` (a submenu). Called each time the menu opens. */
   contextItems?(target: TimelineContextTarget): ContextItem[];
   /** The player that runs the show. Its project holds the compositions (the app saves them, e.g. in `app.<appId>`). Something else advances it (see createPlayerClock). */
@@ -197,7 +200,7 @@ function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
         <div style={{ display: "flex", gap: "var(--nb-space-1)", minWidth: 0, overflow: "hidden", whiteSpace: "nowrap" }}><span style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-1)" }}>{tr("次の場面", "Next")}</span><span data-testid={`${t}-live-next`} style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{nx ? nx.name : "–"}</span></div>
         <div style={{ display: "flex", gap: "var(--nb-space-1)", alignItems: "center" }}><span style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-1)" }}>{tr("残り", "Left")}</span><MonoValue chars={7} testId={`${t}-live-left`} align="right">{left.toFixed(1)} s</MonoValue></div>
       </div>; })()}
-    <div style={{ flex: 1, minHeight: 0 }}><TimelinePanel composition={comp} time={st?.time ?? 0} playing={!!st?.playing} selectedClip={selClip} clipText={o.clipText} timeFormat={tf} onTimeFormat={o.timeFormatToggle === false ? undefined : setTf} locked={live}
+    <div style={{ flex: 1, minHeight: 0 }}><TimelinePanel eventLanes={o.eventLanes?.().map((l) => ({ ...l, onChange: l.onChange ? (id, patch) => { l.onChange!(id, patch); bump(); } : undefined, onAdd: l.onAdd ? (t) => { l.onAdd!(t); bump(); } : undefined, onSelect: l.onSelect ? (id) => { l.onSelect!(id); bump(); } : undefined }))} composition={comp} time={st?.time ?? 0} playing={!!st?.playing} selectedClip={selClip} clipText={o.clipText} timeFormat={tf} onTimeFormat={o.timeFormatToggle === false ? undefined : setTf} locked={live}
       go={o.transport === false ? undefined : { onGo: () => { if (st?.at) { p.play(id); o.onTransport?.("play", id); } else { p.nextCue(id); o.onTransport?.("cue", id); } bump(); } }}
       loop={o.transport === false || live ? undefined : { on: !!srcComp.loopRange, onToggle: () => doEdit({ type: "loop", range: srcComp.loopRange ? null : [0, comp.duration] }) }} onSelectClip={(c) => { setSelClip(c); if (c) setKind("scene"); o.onSelectClip?.(c); }} onContext={editable && !live ? onContext : undefined} moreItems={moreItems}
       onReorder={editable ? (cid, to) => { const sq = p.project.compositions.find((c) => c.id === id)!.sequence ?? []; if (sq.some((x) => x.id === cid)) doEdit({ type: "moveSegment", id: cid, to }); } : undefined}

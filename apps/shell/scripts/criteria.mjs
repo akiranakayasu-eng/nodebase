@@ -749,6 +749,22 @@ await check("FSLAYOUT", "3D のフルスクリーン中に窓の大きさが変�
   if (await p.evaluate(() => !!document.fullscreenElement)) bad.push("抜けられない");
   if (!(await p.locator("[data-testid=node-canvas]").count())) bad.push("抜けたあとキャンバスが無い");
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "サイズ変更中もフルスクリーン維持・抜けたあとに配置が戻る OK" }; });
+await check("CUELANES", "アプリが指定する Cue レーン: 名前つきの行が 2 本出る／項目をドラッグで動かすと onChange に新しい時刻が 1 回だけ届く／棒の右端で長さが変わる／空きをダブルクリックで追加／他の部品の位置は動かない／押す所は 24px 以上", async () => {
+  const p = await b.newPage({ viewport: { width: 1100, height: 700 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "index.html?lanes#timeline-edit-demo"); await p.waitForSelector("[data-testid=timeline-panel-lane-snd]"); await p.waitForTimeout(400);
+  if (!(await p.getByTestId("timeline-panel-lane-lgt").count())) bad.push("2 本目のレーンが無い");
+  const clipB = await p.getByTestId("timeline-panel-clip-c").boundingBox(); const trackB = await p.locator("[data-testid^=timeline-panel-track-]").first().boundingBox();
+  const it = p.getByTestId("timeline-panel-item-snd-s1"); const b0 = await it.boundingBox(); if (b0.height < 24 - 6) bad.push("項目が低すぎる " + b0.height);
+  const pps = await p.evaluate(() => { const a = document.querySelector("[data-testid=timeline-panel-item-snd-s1]").getBoundingClientRect(), c = document.querySelector("[data-testid=timeline-panel-item-snd-s2]").getBoundingClientRect(); return (c.x + 8 - a.x) / 4; });
+  await p.mouse.move(b0.x + b0.width / 2, b0.y + b0.height / 2); await p.mouse.down(); await p.mouse.move(b0.x + b0.width / 2 + pps, b0.y + b0.height / 2, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(200);
+  let log = await p.evaluate(() => window.__lanesLog); if (log.length !== 1 || Math.abs(log[0].patch.t - 2) > 0.05) bad.push("ドラッグの通知: " + JSON.stringify(log));
+  const sz = p.getByTestId("timeline-panel-size-snd-s1"); const sb = await sz.boundingBox(); await p.mouse.move(sb.x + 3, sb.y + sb.height / 2); await p.mouse.down(); await p.mouse.move(sb.x + 3 + pps, sb.y + sb.height / 2, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(200);
+  log = await p.evaluate(() => window.__lanesLog); if (log.length !== 2 || Math.abs(log[1].patch.duration - 3) > 0.05) bad.push("長さの通知: " + JSON.stringify(log));
+  const lb = await p.getByTestId("timeline-panel-lane-lgt").boundingBox(); await p.mouse.dblclick(lb.x + 700, lb.y + lb.height / 2); await p.waitForTimeout(200);
+  log = await p.evaluate(() => window.__lanesLog); if (log.length !== 3 || log[2].add === undefined) bad.push("追加: " + JSON.stringify(log));
+  if (!(await p.getByTestId("timeline-panel-item-lgt-lgt2").count())) bad.push("追加した項目が出ない");
+  const clipA = await p.getByTestId("timeline-panel-clip-c").boundingBox(); const trackA = await p.locator("[data-testid^=timeline-panel-track-]").first().boundingBox(); if (clipA.y !== clipB.y || clipA.x !== clipB.x || trackA.y !== trackB.y) bad.push("操作で他の部品が動いた");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "レーン 2 本・移動・長さ・追加 OK" }; });
 await check("APPDEMO", "アプリのデモの正式な口: アプリが installAppDemo(config) を呼ぶだけで、#demo で操作バーつきの自動デモが始まり、実際に画面を操作して最後まで再生される／window.__demoCheck が CI 用に返る／device の道具は呼ばれない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 600 } }); p.setDefaultTimeout(8000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#app-demo"); await p.waitForSelector("[data-testid=ad-count]"); await p.waitForTimeout(500);
   if (await p.getByTestId("demo-bar").count()) bad.push("デモを始める前から操作バーが出ている");
