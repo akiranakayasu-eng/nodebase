@@ -153,10 +153,14 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   const [log, setLog] = useState<HostEvent[]>([]);
   // Panels can select nodes (e.g. a click on a bone in a 3D view) and hear about selection changes.
   const selRef = useRef(selection); selRef.current = selection;
-  const host = useMemo(() => createHost(rootGraph, engine ?? { setParam: (id, k, v) => { const n = rootGraph.nodes.find((x) => x.id === id); if (n) n.params[k] = v; force(); }, output: (id, port) => engRef.current?.output(id, port) }, jobs, {
-    select: (ids, o) => { const ok = ids.filter((id) => rootGraph.nodes.some((n) => n.id === id)); setSelection(new Set(ok) as Selection); if (o?.reveal && ok.length) window.dispatchEvent(new CustomEvent("nodebase:reveal", { detail: ok })); },
-    get: () => [...selRef.current],
-  }), [rootGraph, engine, jobs]);
+  // A value changed through the host (api.send setParam: a panel slider, a field) goes into the undo history, a drag of one value being ONE step; not while read-only, and not when the sender says `record: false`.
+  const historyRef = useRef(history); historyRef.current = history; const roRef = useRef(readOnly); roRef.current = readOnly;
+  const host = useMemo(() => { const base = engine ?? { setParam: (id: string, k: string, v: unknown) => { const n = rootGraph.nodes.find((x) => x.id === id); if (n) n.params[k] = v; force(); }, output: (id: string, port: string) => engRef.current?.output(id, port) };
+    const withHistory = { ...base, setParam: (id: string, k: string, v: unknown, o?: { record?: boolean }) => { if (o?.record !== false && !roRef.current?.() && JSON.stringify(rootGraph.nodes.find((x) => x.id === id)?.params[k]) !== JSON.stringify(v)) historyRef.current.setParam(id, k, v); base.setParam(id, k, v); } };
+    return createHost(rootGraph, withHistory, jobs, {
+      select: (ids, o) => { const ok = ids.filter((id) => rootGraph.nodes.some((n) => n.id === id)); setSelection(new Set(ok) as Selection); if (o?.reveal && ok.length) window.dispatchEvent(new CustomEvent("nodebase:reveal", { detail: ok })); },
+      get: () => [...selRef.current],
+    }); }, [rootGraph, engine, jobs]);
   useEffect(() => { host.emit({ type: "selection", nodes: [...selection] }); }, [host, selection]);
   useEffect(() => host.api.on((e) => setLog((l) => [...l.slice(-99), e])), [host]);
   useEffect(() => host.api.on((e: HostEvent) => { if (e.type === "mode") setMode(e.mode); }), [host]);
@@ -173,7 +177,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   const canUngroup = [...selection].some((id) => graph.nodes.find((n) => n.id === id)?.type.startsWith(GROUP_PREFIX));
   const [notice, setNotice] = useState<string | null>(null); const noticeT = useRef<number | undefined>(undefined);
   const say = (t: string) => { setNotice(t); window.clearTimeout(noticeT.current); noticeT.current = window.setTimeout(() => setNotice(null), 3500); };
-  const doUndo = (redo: boolean) => { if (undoRedo && !scopedHistory) undoRedo(redo); else if (redo) history.redo(); else history.undo(); force(); };
+  const doUndo = (redo: boolean) => { if (undoRedo && !scopedHistory) undoRedo(redo); else if (redo) history.redo(); else history.undo(); host.emit({ type: "graphChanged" }); force(); };
   // File / Edit commands (OS menu, same functions as the header icons). They read the latest closures through a ref, so they are registered once per recent-list change.
   const acts = useRef({ doNew, doOpen, doSave, doUndo }); acts.current = { doNew, doOpen, doSave, doUndo };
   const [recent, setRecent] = useState(() => getRecent(documents?.recentKey)); useEffect(() => { const f = () => setRecent(getRecent(documents?.recentKey)); window.addEventListener("nodebase:recent", f); return () => window.removeEventListener("nodebase:recent", f); }, [documents?.recentKey]);

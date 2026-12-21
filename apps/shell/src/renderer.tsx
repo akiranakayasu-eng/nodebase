@@ -242,6 +242,7 @@ if (location.hash.startsWith("#hdr-keep=")) {
 } else {
 const registry = new Registry();
 registry.useAll(app.plugins, pluginsOff());
+if (location.search.includes("apitest")) registry.panels.set("apitest", { id: "apitest", title: "apitest", slot: "side", mount(el: HTMLElement, api: unknown) { (window as unknown as { __api: unknown }).__api = api; el.textContent = "apitest"; return () => {}; } } as never); // test hook: lets a criterion send setParam through the host like a panel slider
 const graph: Graph = demoGraph();
 app.extend?.(graph);
 const runJobInWorker = createWorkerRunner(() => app.spawnWorker() as never);
