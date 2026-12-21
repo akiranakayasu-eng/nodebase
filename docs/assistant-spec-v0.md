@@ -41,6 +41,17 @@ const { panel } = installAssistant({
 });
 registry.registerPanel(panel);              // パネルは 1 アプリに 1 つ。右のタブ列か Tools に出る
 ```
+**1 の別の形（アプリの config から渡す。nagi など、起動時に履歴へ届かないアプリ向け・おすすめ）**: config.ts から `assistant` を export する。App が `installAssistant` を呼び、生きているグラフ・履歴・登録表を渡してパネルを登録する（アプリは `graph`・`history`・`registry` を扱わない）。
+```ts
+export const assistant = (ctx: { graph(): Graph; history(): History; registry: Registry }) => ({
+  help: { en: "This app …" },
+  describe: () => ({ mode: …, armed: …, estop: … }),
+  tools: [ /* 2. と同じ形。ctx.history() で書類を変える */ ],
+  getDryRun: () => …,   // 省略すると常に Dry run 扱い
+});
+```
+基盤シェルは config の `assistant` を `<App assistant={…}>` に渡す（`App` を自前で組むアプリは `assistant` プロップに渡す）。
+
 **2. アプリ固有の道具（任意）**
 ```ts
 { id: "bubble.setPattern", ja: "パターンを選ぶ", en: "Choose a pattern",
@@ -105,6 +116,17 @@ const { panel } = installAssistant({
 });
 registry.registerPanel(panel);              // one per app; it appears in the right tab row or under Tools
 ```
+**Another way for step 1 (from the app's config; recommended for apps such as nagi that cannot reach the history at start-up)**: export `assistant` from config.ts. The App calls `installAssistant` with the live graph, history and registry and registers the panel (the app never handles `graph`, `history` or `registry` itself).
+```ts
+export const assistant = (ctx: { graph(): Graph; history(): History; registry: Registry }) => ({
+  help: { en: "This app …" },
+  describe: () => ({ mode: …, armed: …, estop: … }),
+  tools: [ /* same shape as step 2; change the document through ctx.history() */ ],
+  getDryRun: () => …,   // omitted = always treated as Dry run
+});
+```
+The base shell passes the config's `assistant` to `<App assistant={…}>` (an app that builds `App` itself passes the `assistant` prop).
+
 **2. The app's own tools (optional)**
 ```ts
 { id: "bubble.setPattern", ja: "パターンを選ぶ", en: "Choose a pattern",
