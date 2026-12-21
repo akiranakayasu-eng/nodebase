@@ -8,9 +8,10 @@ import { herdScenario } from "./demo-scenario";
 import { createElement, Fragment } from "react";
 import { makeLayout, loadUiCore, VersionLabel, createOneUndo } from "../../packages/app-kit/src";
 import { APP_ID, modes, registerModes } from "./modes";
+import { herdAssistantPlugin, assistantRefs } from "./assistant";
 
 registerModes();
-export const plugins: Plugin[] = [stdPlugin, herdPlugin];
+export const plugins: Plugin[] = [stdPlugin, herdPlugin, herdAssistantPlugin];
 export const jobIds: string[] = [];
 export const spawnWorker = (): Worker => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
 
@@ -24,11 +25,12 @@ export function extend(graph: Graph): void {
 }
 
 export async function makeHost(graph: Graph) {
+  assistantRefs.graph = graph;
   const core = await loadUiCore(), one = createOneUndo(core), standard = modes[0].layout!;
   return {
     layout: makeLayout(graph, core, { appId: APP_ID, standard }),
     toolbarExtra: createElement(Fragment, null, createElement(VersionLabel)),
-    historyFor: (g: Graph, owner: string) => { const h = createHistory(g, { max: Infinity, onStep: one.onStep(owner) }); one.detach(owner); one.attach(owner, h); return h; },
+    historyFor: (g: Graph, owner: string) => { const h = createHistory(g, { max: Infinity, onStep: one.onStep(owner) }); one.detach(owner); one.attach(owner, h); if (g === graph) assistantRefs.history = h; return h; },
     undoRedo: (redo: boolean) => { if (redo) one.redo(); else one.undo(); },
   };
 }

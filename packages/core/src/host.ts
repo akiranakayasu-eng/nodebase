@@ -13,7 +13,9 @@ export interface HostEngine { setParam(id: string, key: string, v: unknown, o?: 
  * it sees `cancelled()` only between its own steps, and events are delivered when it returns or awaits.
  * Real-time cancel/progress for heavy jobs needs a Worker-based runner (follow-up).
  */
-export function createHost(graph: Graph, engine: HostEngine, jobs: Record<string, JobFn>) {
+/** What a host with a node selection (the app) lets panels do. */
+export interface HostSelection { select(nodes: string[], options?: { reveal?: boolean }): void; get(): string[] }
+export function createHost(graph: Graph, engine: HostEngine, jobs: Record<string, JobFn>, selection?: HostSelection) {
   const listeners = new Set<(e: HostEvent) => void>(); const tickListeners = new Set<(e: HostEvent) => void>();
   const cancelFlags = new Map<string, boolean>();
   let mode: "sim" | "device" | "both" = "sim";
@@ -48,6 +50,8 @@ export function createHost(graph: Graph, engine: HostEngine, jobs: Record<string
     getOutput: (n, p) => engine.output(n, p),
     send,
     on(l, o) { if (o?.tick) { tickListeners.add(l); return () => tickListeners.delete(l); } listeners.add(l); return () => listeners.delete(l); },
+    select: (nodes, o) => selection?.select(nodes, o),
+    getSelection: () => selection?.get() ?? [],
   };
   return { api, send, emit, get mode() { return mode; }, get stopped() { return stopped; } };
 }
