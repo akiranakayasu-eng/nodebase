@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.89.0 — Assistant panel shows the whole model name / Assistant パネルのモデル名が切れない
+- 日本語: 幅 330px でモデル名が「claude-son」と切れていた。接続欄の幅を 22 文字に広げ、はみ出す長い名前は「…」で省略（MonoValue に textOverflow）。
+- English: At 330 px the model name was cut to "claude-son". The Connection field is now 22 characters wide and longer names end with an ellipsis (MonoValue textOverflow).
+
 ## ui 0.87.0 / assistant 0.2.0 — installAssistant: the LLM panel in one call / LLM 連携パネルを 1 行で
 - 日本語: 全アプリの LLM 連携。`installAssistant({ graph, history, registry, getDryRun, tools?, describe?, help? })`（ui）が、標準のグラフの道具・`app.describe`・1 日の上限（`withDailyLimit`）・1 指示＝取り消し 1 回・実機の確認つきのパネルを返す。assistant 0.2.0: `registerStandardTools`・`registerDescribeTool`・`scrub`・`SECRET_NAME`・`withDailyLimit`・`DEFAULT_SYSTEM`。秘密らしい名前の値は Claude に渡さず変えさせない。シェル: API キーは main で OS キーチェーン（safeStorage）に保管、通信も main（preload `nodebaseAssistant`）。仕様に追記（docs/assistant-spec-v0.md）。試験 ASSISTINST、vitest 追加。
 - English: The LLM panel for every app. `installAssistant({ graph, history, registry, getDryRun, tools?, describe?, help? })` (ui) returns a panel with the standard graph tools, `app.describe`, a daily limit (`withDailyLimit`), one undo step per instruction and the equipment confirmation. assistant 0.2.0: `registerStandardTools`, `registerDescribeTool`, `scrub`, `SECRET_NAME`, `withDailyLimit`, `DEFAULT_SYSTEM`. Values under secret-looking names are not given to Claude and cannot be changed by it. Shell: the API key is kept in the main process in the OS keychain (safeStorage) and requests are made there too (preload `nodebaseAssistant`). Spec addendum in docs/assistant-spec-v0.md. Criterion ASSISTINST, vitest added.
