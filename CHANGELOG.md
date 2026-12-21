@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.84.0 — Blender-like 3D viewport, Overlays menu, navigation gizmo / Blender 風のビュー操作
+- 日本語: `ui-model` に `attachViewport3D`（中ボタン／左ドラッグで回転、Shift でパン、Ctrl でズーム、トラックパッド 2 本指で回転、1・3・7・9・4・6・8・2・5・Home のキー、平行／透視投影）を追加。`ui` に `domOverlayMenu` と `domViewGizmo` を追加。使う View だけに効く（`attachView3D` は変更なし）。
+- English: `ui-model` adds `attachViewport3D` (middle / left drag orbits, Shift pans, Ctrl zooms, two-finger trackpad orbits, keys 1 3 7 9 4 6 8 2 5 Home, orthographic / perspective). `ui` adds `domOverlayMenu` and `domViewGizmo`. Opt-in: `attachView3D` is unchanged.
+
 ## ui 0.83.0 — The shell passes the app's host.documents to App / シェルがアプリの documents を App に渡す
 - 日本語: 基盤シェルの renderer が `host.documents`（`newGraph`・`recentKey`・`max`・`blockOpen`）をそのまま `App` の `documents` に渡す（依頼 39）。アプリは New の代用を外せる。`ui` パッケージ自体の変更は無し（版のみ）。
 - English: The base shell's renderer now passes the app's `host.documents` (`newGraph`, `recentKey`, `max`, `blockOpen`) straight to `App`'s `documents` (request 39), so apps can drop their own New workaround. No change inside the `ui` package itself (version only).
