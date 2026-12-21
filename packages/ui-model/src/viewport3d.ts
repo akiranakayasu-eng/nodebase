@@ -80,6 +80,9 @@ export interface Viewport3DOptions {
   onChange(): void;
   fovDeg?: number; distanceMin?: number; distanceMax?: number;
   /** Where key presses are heard (default: the window, if there is one). */
+  /** What the left mouse button does: "orbit" (default) or "select" (as in Blender: the left button is left to the app for selecting, the view turns with the
+   *  middle button (Shift = pan, Ctrl = zoom), the wheel and the trackpad; a double click does not reset the view, Home does). Touch and pen still orbit. */
+  leftButton?: "orbit" | "select";
   keys?: { addEventListener(t: string, f: (e: any) => void, o?: unknown): void; removeEventListener(t: string, f: (e: any) => void, o?: unknown): void };
 }
 export interface Viewport3DControl {
@@ -104,8 +107,10 @@ export function attachViewport3D(el: ViewportElement, o: Viewport3DOptions): Vie
   const add = (target: any, t: string, f: (e: any) => void, opt?: unknown) => { target.addEventListener(t, f, opt); off.push(() => target.removeEventListener(t, f, opt)); };
   add(el, "pointerenter", () => { over = true; });
   add(el, "pointerleave", () => { over = false; });
+  const selectLeft = o.leftButton === "select";
   add(el, "pointerdown", (e) => {
     if (e.button === 2) return;
+    if (selectLeft && e.button === 0 && (e.pointerType ?? "mouse") === "mouse") return; // the app selects with it
     e.preventDefault?.(); over = true; pts.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button });
     try { el.setPointerCapture?.(e.pointerId); } catch { /* not capturable */ }
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
@@ -133,7 +138,7 @@ export function attachViewport3D(el: ViewportElement, o: Viewport3DOptions): Vie
     else if (e.ctrlKey && Math.abs(d) >= 50) set(panView(s, -d * 0.5, 0, el.clientHeight, fov));
     else set(dollyView(s, Math.exp(d * (e.ctrlKey ? 0.01 : 0.0015)), min, max)); // ctrlKey with a small delta is a pinch
   }, { passive: false });
-  add(el, "dblclick", () => set(copy(o.home)));
+  if (!selectLeft) add(el, "dblclick", () => set(copy(o.home)));
   add(el, "contextmenu", (e) => e.preventDefault?.());
   add(el, "auxclick", (e) => e.preventDefault?.());
   const keys = o.keys ?? (typeof window !== "undefined" ? window : undefined);
@@ -142,7 +147,7 @@ export function attachViewport3D(el: ViewportElement, o: Viewport3DOptions): Vie
     const n = viewKey(s, e, o.home, min, max, el.clientHeight, fov); if (!n) return;
     e.preventDefault?.(); e.stopPropagation?.(); set(n);
   }, true);
-  if (el.style) { el.style.touchAction = "none"; el.style.cursor = "grab"; }
+  if (el.style) { el.style.touchAction = "none"; el.style.cursor = selectLeft ? "default" : "grab"; }
   return {
     state: () => s, fovDeg: fov, set,
     axis: (a) => set(toAxis(s, a)),
