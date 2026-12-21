@@ -20,7 +20,9 @@ export interface StageView3D {
   setLooks(looks: Record<string, StageLook | undefined>): void;
   setDisplay(d: Partial<DisplayOptions>): void;
   setCamera(c: OrbitView): void;
-  resize(width: number, height: number): void;
+  resize(width: number, height: number, pixelRatio?: number): void;
+  /** vertical field of view in degrees (default 50) */
+  setFov(deg: number): void;
   /** draw one frame now */
   render(): void;
   /** what the last render used */
@@ -117,7 +119,8 @@ export function createStageView3D(opt: StageView3DOptions): StageView3D {
     setLooks(l) { looks = l; applyLooks(); },
     setDisplay(d) { const rebuild = d.shadows !== undefined && d.shadows !== display.shadows; display = { ...display, ...d }; if (rebuild) build(); applyLooks(); },
     setCamera(c) { orbit = c; applyCamera(); },
-    resize(w, h) { renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); },
+    resize(w, h, pr) { if (pr) renderer.setPixelRatio(pr); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); },
+    setFov(d) { cam.fov = d; cam.updateProjectionMatrix(); },
     render() { applyLooks(); renderer.render(scene3, cam); },
     info: () => ({ ...last }),
     dispose() { clear(); renderer.dispose(); },

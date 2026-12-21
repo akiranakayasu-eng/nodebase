@@ -1,5 +1,9 @@
 # Changelog
 
+## stage3d 0.2.0 — `stage3dPanel`: the 3D stage as a ready panel / 舞台 3D をそのままパネルで
+- 日本語: `stage3dPanel({ scene, looks, selected, onSelect })` を追加。canvas の大きさ追従（devicePixelRatio 対応）、ドラッグ回転・ホイール・Shift ドラッグでパン・ダブルクリックで Home、Home/Top/Front/Side ボタン、灯体の番号と名前の札、灯体クリックで選択（ドラッグ後は無視、Esc で解除）、見やすさ⇄物理ボタン（既定は見やすさ）、全画面。ボタンは固定位置・固定幅で、切り替えても動かない。アプリは scene()（部屋・灯体・人・ビーム角・カンデラ）と looks() を渡すだけ。基準 STAGE3DP。`createStageView3D` に `setFov` と `resize(w,h,pixelRatio)` を追加。
+- English: Adds `stage3dPanel({ scene, looks, selected, onSelect })`: canvas that follows its box (devicePixelRatio aware), drag orbit / wheel / Shift-drag pan / double-click Home, Home/Top/Front/Side buttons, fixture number+name labels, click-to-select (ignored after a drag, Esc clears), Readable⇄Physical button (default Readable), full screen. Buttons have fixed positions and widths and never move. The app only passes scene() and looks(). Criterion STAGE3DP. `createStageView3D` gains `setFov` and `resize(w,h,pixelRatio)`.
+
 ## stage3d 0.1.0 (new package, stage 1 of the 3D stage view)
 - 日本語: 新パッケージ `@nodebase/stage3d`: three.js（WebGL2）の物理ベース 3D 舞台ビュー。① 床の明かり溜まり（配光を photometry から）、影、AgX、カメラ EV、表示「見やすさ」（既定・自動露出）と「物理」（EV 固定）。アプリ名なし。基準 STAGE3D1。`@types/three` は 0.187（0.188 は未公開）。
 - English: New package `@nodebase/stage3d`: physically based 3D stage view on three.js (WebGL2). Stage 1: floor pools of light (distribution from photometry), shadows, AgX, camera EV, display "readable" (default, auto exposure) and "physical" (fixed EV). App-neutral. Criterion STAGE3D1. `@types/three` is 0.187 (0.188 is not published).
