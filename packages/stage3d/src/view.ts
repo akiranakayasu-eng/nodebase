@@ -92,7 +92,7 @@ export function createStageView3D(opt: StageView3DOptions): StageView3D {
       }
       const wantShadow = display.shadows !== false && l.shadow !== false && shadowUsed < maxShadow; if (wantShadow) shadowUsed++;
       const half = Math.min(Math.PI / 2 - 0.05, THREE.MathUtils.degToRad(Math.max(field, beam) / 2 * 1.15));
-      const sp = new THREE.SpotLight(0xffffff, 0, 0, half, wantShadow ? 0 : 0.6, 2); sp.position.copy(pos); sp.target.position.copy(tgt);
+      const sp = new THREE.SpotLight(0xffffff, 0, 0, wantShadow ? half : THREE.MathUtils.degToRad(field / 2), wantShadow ? 0 : Math.min(0.95, Math.max(0.05, 1 - beam / field)), 2); // without a beam map the edge is a smoothstep from the field angle in to the beam angle sp.position.copy(pos); sp.target.position.copy(tgt);
       if (wantShadow) { map = beamMap(dist, half); sp.map = map; sp.castShadow = true; sp.shadow.mapSize.set(opt.shadowMapSize ?? 1024, opt.shadowMapSize ?? 1024); sp.shadow.bias = -0.0004; sp.shadow.radius = 3; sp.shadow.camera.near = 0.3; }
       g.add(sp, sp.target); three = sp;
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.32, 20), mat(0x111111, 0.5, 0.4)); body.position.copy(pos); body.lookAt(tgt); body.rotateX(Math.PI / 2); g.add(body);

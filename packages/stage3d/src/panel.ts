@@ -21,7 +21,8 @@ export interface Stage3DPanelOptions {
   display?: DisplayOptions;
   viewBar?: boolean; fullscreen?: boolean; orbit?: boolean; displayButton?: boolean;
 }
-const VIEWS: [StageView, string][] = [["home", "Home"], ["top", "Top"], ["front", "Front"], ["side", "Side"]];
+// Labels are written "日本語 / English": the UI base translates them to the chosen language (translateDom) when the panel is shown inside an app.
+const VIEWS: [StageView, string][] = [["home", "ホーム / Home"], ["top", "上 / Top"], ["front", "正面 / Front"], ["side", "側面 / Side"]];
 const btnCss = "font:inherit;font-size:var(--nb-font-1,0.75rem);padding:0;cursor:pointer;color:var(--nb-fg,#ddd);background:var(--nb-panel,#1a1d21);border:var(--nb-border-w,1px) solid var(--nb-line,#333a44);border-radius:var(--nb-radius,3px);height:var(--nb-ctl-h,1.5rem);";
 
 /** Scene-form 3D stage panel on three.js. Buttons float over the picture at fixed sizes, so nothing moves when the view or display changes. */
@@ -37,13 +38,13 @@ export function stage3dPanel(o: Stage3DPanelOptions): PanelDef {
       let view: StageView = o.view ?? "home", mode: DisplayMode = o.display?.mode ?? "readable", ctl: View3DControl | null = null, fs: FullscreenControl | null = null;
       const mk = (txt: string, testid: string, css: string, click: () => void) => { const b = doc.createElement("button"); b.type = "button"; b.textContent = txt; b.setAttribute("data-testid", testid); b.style.cssText = btnCss + css; b.addEventListener("click", click); wrap.appendChild(b); return b; };
       const viewBtns = new Map<StageView, HTMLButtonElement>();
-      const mark = () => { for (const [k, b] of viewBtns) { b.setAttribute("aria-pressed", k === view ? "true" : "false"); b.style.background = k === view ? "color-mix(in srgb, var(--nb-fg,#ddd) 16%, var(--nb-panel,#1a1d21))" : "var(--nb-panel,#1a1d21)"; } };
+      let shown: StageView | null = view; const mark = (on: StageView | null = view) => { shown = on; for (const [k, b] of viewBtns) { b.setAttribute("aria-pressed", k === on ? "true" : "false"); b.style.background = k === on ? "color-mix(in srgb, var(--nb-fg,#ddd) 16%, var(--nb-panel,#1a1d21))" : "var(--nb-panel,#1a1d21)"; } };
       if (o.viewBar !== false) VIEWS.forEach(([v, label], i) => { viewBtns.set(v, mk(label, `stage-view-${v}`, `position:absolute;top:0.25rem;left:${0.25 + i * 3.375}rem;width:3.25rem;`, () => { view = v; ctl?.reset(); mark(); })); });
       mark();
-      let dispBtn: HTMLButtonElement | null = null; const dispLabel = () => (mode === "readable" ? "Readable" : "Physical");
+      let dispBtn: HTMLButtonElement | null = null; const dispLabel = () => (mode === "readable" ? "見やすさ / Readable" : "物理 / Physical");
       if (o.displayButton !== false) dispBtn = mk(dispLabel(), "stage-display", "position:absolute;bottom:0.25rem;left:0.25rem;width:5rem;", () => { mode = mode === "readable" ? "physical" : "readable"; dispBtn!.textContent = dispLabel(); dispBtn!.setAttribute("aria-pressed", mode === "physical" ? "true" : "false"); });
-      dispBtn?.setAttribute("title", "Readable: auto exposure so pools and shapes can be read. Physical: a camera at a fixed EV (what a photo shows).");
-      if (o.fullscreen !== false) { fs = attachFullscreen(wrap as never, { onChange: (on) => fsBtn?.setAttribute("aria-pressed", on ? "true" : "false") }); var fsBtn: HTMLButtonElement | undefined; if (fs.supported()) { fsBtn = mk("\u26F6", "stage-fullscreen", "position:absolute;top:0.25rem;right:0.25rem;width:var(--nb-ctl-h,1.5rem);", () => fs!.toggle()); fsBtn.setAttribute("title", "Full screen (F; Esc leaves)"); } }
+      dispBtn?.setAttribute("title", "見やすさ: 自動露出で明かりの溜まりと形が読める。物理: 固定の EV のカメラ（写真に写る見え方）。 / Readable: auto exposure so pools and shapes can be read. Physical: a camera at a fixed EV (what a photo shows).");
+      if (o.fullscreen !== false) { fs = attachFullscreen(wrap as never, { onChange: (on) => fsBtn?.setAttribute("aria-pressed", on ? "true" : "false") }); var fsBtn: HTMLButtonElement | undefined; if (fs.supported()) { fsBtn = mk("\u26F6", "stage-fullscreen", "position:absolute;top:0.25rem;right:0.25rem;width:var(--nb-ctl-h,1.5rem);", () => fs!.toggle()); fsBtn.setAttribute("title", "全画面（F、Esc で戻る） / Full screen (F; Esc leaves)"); } }
 
       let cam: Camera | null = null, last: Stage3DScene | null = null, fit: { key: string; cam: Camera } | null = null, sceneKey = "", sceneObj: Stage3DScene | null = null, handle = 0, dead = false, warned = false, size = "";
       const v3: StageView3D = createStageView3D({ canvas, width: 320, height: 240, display: { mode, ...o.display } });
@@ -79,7 +80,7 @@ export function stage3dPanel(o: Stage3DPanelOptions): PanelDef {
           v3.setLooks(o.looks()); v3.setDisplay({ mode });
           const fkey = `${view}|${base.room.width}x${base.room.depth}x${base.room.height}|${base.lights.map((l) => l.id).join(",")}|${(base.people ?? []).length}|${w}x${h}`;
           if (!fit || fit.key !== fkey) fit = { key: fkey, cam: viewCamera(view, base.room, w, h, (o.framing ?? "content") === "content" ? contentPoints(base as unknown as StageScene) : undefined) };
-          cam = fit.cam; const user = ctl?.user(); if (user) cam = { ...cam, yawDeg: user.yawDeg, pitchDeg: user.pitchDeg, distance: user.distance, target: user.target };
+          cam = fit.cam; const user = ctl?.user(); const want = user ? null : view; if (want !== shown) mark(want); if (user) cam = { ...cam, yawDeg: user.yawDeg, pitchDeg: user.pitchDeg, distance: user.distance, target: user.target };
           v3.setCamera({ yawDeg: cam.yawDeg, pitchDeg: cam.pitchDeg, distance: cam.distance, target: [...(cam.target ?? [0, 0, 0])] as [number, number, number] });
           v3.render(); drawLabels(scene, cam);
         } catch (e) { if (!warned) { warned = true; console.warn("stage3d frame failed", e); } }
