@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.80.0 — Event lanes in the timeline / タイムラインにアプリ指定のレーン
+- 日本語: `timelinePanel({ eventLanes() })`（`TimelinePanel` の `eventLanes`）で、アプリが指定する複数のレーン（例: 音の Cue と照明の Cue を別の行に）を、同じ時間軸に表示してドラッグで編集できる。名前・色・項目の描き方（`renderItem`）・編集の通知（`onChange` はドラッグ終了時に 1 回、時刻・長さはコマに丸める）・追加（空きをダブルクリック）・選択・右クリックはアプリから渡す。長さのない項目は菱形、あるものは棒（右端で長さ変更）。基盤はアプリ名も項目の意味も知らない。試験 CUELANES。
+- English: `timelinePanel({ eventLanes() })` (`TimelinePanel`'s `eventLanes`) shows app-specified lanes (e.g. sound cues and light cues as separate rows) on the same time axis, with drag editing. The app passes the name, colour, how an item is drawn (`renderItem`), edit notification (`onChange` once when the drag ends, time and length snapped to the frame), add (double-press an empty spot), select and right-click. Items without a length are diamonds, others are bars (drag the right edge to resize). The base knows no app names or item meaning. Criterion CUELANES.
+
 ## app-kit — Full screen survives window resizes and layout updates
 - 日本語: 3D のフルスクリーン中に窓の大きさが変わる（フルスクリーンに入る時の画面サイズ変化も含む）と、レイアウトの ResizeObserver が `setLayout` を呼び、ui-core がパネルを付け替えてフルスクリーンの要素が外れ、すぐ解除されていた。フルスクリーン中は `setLayout` を保留し、抜けたあとに最新の配置を 1 回だけ反映する（`fullscreenchange`）。基準 FSLAYOUT（窓の大きさを変えてもフルスクリーンが保たれる。修正前は失敗を確認）。
 - English: While a 3D view was full screen, a window resize (including the screen-size change on entering full screen) made the layout's ResizeObserver call `setLayout`; ui-core re-attached the panels, the full-screen element left the page and full screen ended at once. `setLayout` is now held while anything is full screen and the latest layout is applied once after it ends (`fullscreenchange`). Criterion FSLAYOUT (full screen is kept while the window is resized; fails without the fix).
