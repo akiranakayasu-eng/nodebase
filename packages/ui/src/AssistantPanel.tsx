@@ -38,7 +38,7 @@ function AssistantView({ o }: { o: AssistantPanelOptions }) {
     : e.kind === "tool" ? <div key={i} data-testid="assistant-tool" style={{ color: e.outcome === "ran" ? "var(--nb-muted)" : "var(--nb-warn)", fontSize: "var(--nb-font-small)" }}>{e.outcome === "ran" ? "✓" : "✗"} {e.toolId}{e.detail ? ` — ${e.detail}` : ""}</div>
     : <div key={i} style={{ color: "var(--nb-warn)" }}>{tr("上限に達したので止めました", "Stopped at the limit")} ({e.what})</div>;
   return <div data-testid="assistant" style={{ display: "flex", flexDirection: "column", gap: "var(--nb-space-2)", height: "100%", minHeight: 0 }}>
-    <FieldRow label={tr("接続", "Connection")} hint={<MonoValue chars={10} align="left">{o.modelName?.() ?? ""}</MonoValue>} hintWidth={11}>
+    <FieldRow label={tr("接続", "Connection")} hint={<MonoValue chars={22} align="left">{o.modelName?.() ?? ""}</MonoValue>} hintWidth={23}>
       <StatusButton variant="status" on={connected} testId="assistant-status" labels={[tr("接続済み", "Connected"), tr("未接続", "Not connected")]}>{connected ? tr("接続済み", "Connected") : tr("未接続", "Not connected")}</StatusButton>
     </FieldRow>
     {o.keyStore && <FieldRow label={tr("API キー", "API key")}>

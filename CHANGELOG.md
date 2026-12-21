@@ -1,5 +1,19 @@
 # Changelog
 
+## stage3d 0.2.0 — `stage3dPanel`: the 3D stage as a ready panel / 舞台 3D をそのままパネルで
+- 日本語: `stage3dPanel({ scene, looks, selected, onSelect })` を追加。canvas の大きさ追従（devicePixelRatio 対応）、ドラッグ回転・ホイール・Shift ドラッグでパン・ダブルクリックで Home、Home/Top/Front/Side ボタン、灯体の番号と名前の札、灯体クリックで選択（ドラッグ後は無視、Esc で解除）、見やすさ⇄物理ボタン（既定は見やすさ）、全画面。ボタンは固定位置・固定幅で、切り替えても動かない。アプリは scene()（部屋・灯体・人・ビーム角・カンデラ）と looks() を渡すだけ。基準 STAGE3DP。`createStageView3D` に `setFov` と `resize(w,h,pixelRatio)` を追加。
+- English: Adds `stage3dPanel({ scene, looks, selected, onSelect })`: canvas that follows its box (devicePixelRatio aware), drag orbit / wheel / Shift-drag pan / double-click Home, Home/Top/Front/Side buttons, fixture number+name labels, click-to-select (ignored after a drag, Esc clears), Readable⇄Physical button (default Readable), full screen. Buttons have fixed positions and widths and never move. The app only passes scene() and looks(). Criterion STAGE3DP. `createStageView3D` gains `setFov` and `resize(w,h,pixelRatio)`.
+## shell 0.2.0 — Closing the window quits the app (macOS too) / 窓を閉じるとアプリが終了する
+- 日本語: 左上の ✗ で窓を閉じても macOS ではアプリが起動したまま残っていた。全アプリ共通のシェルで、最後の窓を閉じたら終了するように変更（未保存・出力中の確認と停止処理は今までどおり先に動く）。アプリ側の変更は不要で、基盤の版を上げて取り込むだけ。
+- English: On macOS, closing the window with the top-left ✗ left the app running. The shared shell now quits when the last window closes (the unsaved/live close guard and the stop hooks still run first). Apps need no change beyond bumping the base version.
+## ui 0.89.0 — Assistant panel shows the whole model name / Assistant パネルのモデル名が切れない
+- 日本語: 幅 330px でモデル名が「claude-son」と切れていた。接続欄の幅を 22 文字に広げ、はみ出す長い名前は「…」で省略（MonoValue に textOverflow）。
+- English: At 330 px the model name was cut to "claude-son". The Connection field is now 22 characters wide and longer names end with an ellipsis (MonoValue textOverflow).
+
+## stage3d 0.1.0 (new package, stage 1 of the 3D stage view)
+- 日本語: 新パッケージ `@nodebase/stage3d`: three.js（WebGL2）の物理ベース 3D 舞台ビュー。① 床の明かり溜まり（配光を photometry から）、影、AgX、カメラ EV、表示「見やすさ」（既定・自動露出）と「物理」（EV 固定）。アプリ名なし。基準 STAGE3D1。`@types/three` は 0.187（0.188 は未公開）。
+- English: New package `@nodebase/stage3d`: physically based 3D stage view on three.js (WebGL2). Stage 1: floor pools of light (distribution from photometry), shadows, AgX, camera EV, display "readable" (default, auto exposure) and "physical" (fixed EV). App-neutral. Criterion STAGE3D1. `@types/three` is 0.187 (0.188 is not published).
+
 ## ui 0.90.0 — App `assistant` prop: the LLM panel from the app's config / config から LLM パネル
 - 日本語: `App` に `assistant` プロップ。アプリの config が `assistant(ctx)`（道具・状態の要約・説明を返す関数）を export するだけで、App が生きているグラフ・履歴・登録表を渡して `installAssistant` を呼び、パネルを登録する。基盤シェルは config の `assistant` をそのまま渡す。起動時に履歴へ届かないアプリ（nagi など）向け。docs/assistant-spec-v0.md に手順（コピーして使える形）。試験 ASSISTAPP。
 - English: `App` gets an `assistant` prop. The app's config just exports `assistant(ctx)` (a function returning its tools, state summary and description); the App calls `installAssistant` with the live graph, history and registry and registers the panel. The base shell passes the config's `assistant` straight through. For apps that cannot reach the history at start-up (such as nagi). Copy-and-use steps in docs/assistant-spec-v0.md. Criterion ASSISTAPP.
