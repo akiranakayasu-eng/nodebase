@@ -18,6 +18,12 @@
 
 **試験**: 基盤 `criteria.mjs` の ASSIST（デモ `#assistant-demo`）、`packages/assistant/tests`。
 
+### 追記 2026-12-21（ui 0.87 / assistant 0.2）: 1 行で入れる口 `installAssistant`
+- アプリは `installAssistant({ graph, history, registry, getDryRun, tools?, describe?, help? })` を呼び、返る `panel` を登録するだけ。基盤が標準のグラフの道具（`graph.list/get/setParam/addNode/connect/disconnect/remove`）、`app.describe`（状態の要約、8 KB まで、秘密らしい名前は伏せる）、1 日のトークン上限（既定 20 万、`dailyTokens`）、1 指示＝取り消し 1 回、実機の確認を付ける。
+- 秘密らしい名前（key・token・password・ssid・wifi・auth など）の値は Claude に渡らず、Claude は変えられない（`SECRET_NAME`）。
+- デスクトップシェル: API キーは main で OS キーチェーン（safeStorage）に保管し、ページは読めない。通信も main（`nodebaseAssistant` ブリッジ）。キーチェーンが使えないときはキーを保存しない。Web 版は「使えません」。
+- `standardTools: false` で標準の道具を外せる。実機に効く道具は `risk: "device"` にする（毎回確認、Dry run は Claude が切れない）。
+
 ## English
 **Purpose**: operate an app's features by chatting with Claude. The app only registers *tools*; the base contains no app names (hard rule, item 8).
 
@@ -33,3 +39,9 @@
 **What the app does**: register its tools; register `assistantPanel({ registry, transport, batch: (l,f)=>history.batchAsync(l,f), undo: ()=>history.undo(), getDryRun, keyStore, available })`; run `createAnthropicTransport({ getKey })` in Electron's main process and bridge it by IPC (web build: `available: () => false`). **What the app does not want Claude to do (real output, releasing E-STOP, turning dry-run off …) is simply not registered.**
 
 **Tests**: ASSIST in the base `criteria.mjs` (demo `#assistant-demo`), `packages/assistant/tests`.
+
+### Addendum 2026-12-21 (ui 0.87 / assistant 0.2): the one-call entry `installAssistant`
+- An app calls `installAssistant({ graph, history, registry, getDryRun, tools?, describe?, help? })` and registers the returned `panel`. The base adds the standard graph tools (`graph.list/get/setParam/addNode/connect/disconnect/remove`), `app.describe` (a state summary, cut at 8 KB, secret-looking names hidden), a daily token limit (default 200 000, `dailyTokens`), one undo step per instruction and the confirmation for equipment.
+- Values under secret-looking names (key, token, password, ssid, wifi, auth …) are never given to Claude and Claude cannot change them (`SECRET_NAME`).
+- Desktop shell: the API key is kept in the main process in the OS keychain (safeStorage) and the page cannot read it; the request is made there too (the `nodebaseAssistant` bridge). Without the keychain the key is not stored. The web build shows "not available".
+- `standardTools: false` leaves the standard tools out. Tools that affect equipment use `risk: "device"` (confirmed every time; Claude cannot turn Dry run off).

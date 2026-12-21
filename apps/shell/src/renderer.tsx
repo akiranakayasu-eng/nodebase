@@ -18,7 +18,7 @@ import { themes, tokens, colourAliases } from "../../../packages/ui/src/theme";
 import { registerInputSection, notifyInputSections, registerCameraAnalysis, notifyCameraAnalyses, sensePanel, senseNodeTypes, senseState, bodyPanel, bodyNodeTypes, bodyState } from "../../../packages/ui/src";
 import { ColorPicker } from "../../../packages/ui/src/ColorPicker";
 import { WorkspaceBar, registerWorkspaces, StatusButton as SB } from "../../../packages/ui/src";
-import { TopBar, installAppDemo, type AppDemoConfig, DemoOverlay, createDomDemoHost, timelinePanel, cueListPanel, CueStatus, assistantPanel, SliderNumber, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
+import { installAssistant, TopBar, installAppDemo, type AppDemoConfig, DemoOverlay, createDomDemoHost, timelinePanel, cueListPanel, CueStatus, assistantPanel, SliderNumber, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
 // The shell is app-neutral: the app it embeds is chosen by package.json "nodebaseApp" (aliased to "@app" in vite.config.ts).
 import * as app from "@app";
 
@@ -230,6 +230,21 @@ if (location.hash.startsWith("#hdr-keep=")) {
   const def = assistantPanel({ registry: reg, transport, batch: (l, f) => hist.batchAsync(l, f), undo: () => hist.undo(), getDryRun: () => true, mode: () => "preview", modelName: () => "claude-demo", keyStore: { has: async () => key !== null, set: async (k) => { key = k; (window as unknown as { __key: string | null }).__key = k; }, clear: async () => { key = null; } } });
   const host = document.getElementById("root")!; host.innerHTML = '<div class="nb-app" style="position:relative;width:420px;height:520px;margin:8px"><div id="box" data-testid="demo-box" style="position:absolute;inset:0"></div></div><div id="nodes" data-testid="demo-nodes"></div>';
   def.mount(document.getElementById("box"), { getGraph: () => doc, getOutput: () => undefined, send: () => {}, on: () => () => {} } as never); setInterval(() => { document.getElementById("nodes")!.textContent = `nodes=${doc.nodes.length}`; }, 50);
+} else if (location.hash === "#assistant-install-demo") {
+  // Demo for the ASSISTINST criterion: installAssistant with a fake desktop bridge (no network): standard graph tools, the app's own tool and state summary, scrubbed results.
+  document.body.style.margin = "0";
+  const doc: Graph = { schemaVersion: 1, plugins: [], nodes: [{ id: "a", type: "demo.t", pos: [0, 0], params: { gain: 1, apiKey: "sk-hidden-value" } }, { id: "b", type: "demo.t", pos: [0, 0], params: {} }], edges: [], groups: [], assets: [] }; const hist = createHistory(doc);
+  const reqs: { tools: string[]; system: string; results: string[] }[] = []; (window as unknown as { __reqs: unknown }).__reqs = reqs; let key: string | null = null; let n = 0;
+  const reg2 = new Registry(); reg2.nodeTypes.set("demo.t", { type: "demo.t", inputs: () => [], outputs: () => [], defaultParams: () => ({}), run: () => ({}) } as never);
+  (window as unknown as { nodebaseAssistant: unknown }).nodebaseAssistant = { hasKey: async () => key !== null, setKey: async (k: string) => { key = k; }, clearKey: async () => { key = null; },
+    send: async (req: { system: string; messages: { role: string; content: unknown }[]; tools: { name: string }[] }) => { const last = req.messages.at(-1)!; const results = (Array.isArray(last.content) ? last.content : []).filter((b: { type: string }) => b.type === "tool_result").map((b: { content: string }) => b.content); reqs.push({ tools: req.tools.map((t) => t.name), system: req.system, results });
+      if (typeof last.content !== "string") return { content: [{ type: "text", text: "done" }], stop_reason: "end_turn", usage: { input_tokens: 10, output_tokens: 10 } };
+      const use = (name: string, input: Record<string, unknown>) => [{ type: "tool_use", id: `t${++n}`, name, input }]; const t = last.content;
+      return { content: /list/.test(t) ? use("graph_list", {}) : /set/.test(t) ? use("graph_setParam", { id: "a", key: "gain", value: 9 }) : /secret/.test(t) ? use("graph_setParam", { id: "a", key: "apiKey", value: "x" }) : /state/.test(t) ? use("app_describe", {}) : /ping/.test(t) ? use("demo_ping", {}) : [{ type: "text", text: "ok" }], stop_reason: "tool_use", usage: { input_tokens: 10, output_tokens: 10 } }; } };
+  const { panel } = installAssistant({ graph: () => doc, history: () => hist, registry: reg2, getDryRun: () => true, help: { en: "This is the demo app: gain is the level." }, describe: () => ({ mode: "demo", wifiPassword: "pw1234", selected: "a" }),
+    tools: [{ id: "demo.ping", ja: "ping", en: "Ping", description: "Ping the demo", schema: { type: "object", properties: {}, required: [] }, risk: "read", run: () => ({ ok: true, result: "pong" }) }] });
+  const host = document.getElementById("root")!; host.innerHTML = '<div class="nb-app" style="position:relative;width:420px;height:520px;margin:8px"><div id="box" data-testid="demo-box" style="position:absolute;inset:0"></div></div><div id="gain" data-testid="demo-gain"></div>';
+  panel.mount(document.getElementById("box"), { getGraph: () => doc, getOutput: () => undefined, send: () => {}, on: () => () => {} } as never); setInterval(() => { document.getElementById("gain")!.textContent = `gain=${doc.nodes[0].params.gain}`; }, 50);
 } else if (location.hash === "#fields-demo") {
   // Demo for the FieldRow / TextField / MonoValue / StatusButton criteria: a connection form whose values change without moving anything.
   const Demo = () => { const [ip, setIp] = useState("192.168.0.10"), [n, setN] = useState(0), [ok, setOk] = useState(false);
