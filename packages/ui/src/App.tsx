@@ -151,11 +151,17 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   for (const id of [...scopesRef.current.keys()]) if (!rowNodes.some((n) => n.id === id)) scopesRef.current.delete(id);
   for (const n of rowNodes) { const port = firstOut(n); const cur = scopesRef.current.get(n.id); if (!cur || cur.port !== port) scopesRef.current.set(n.id, { port, buf: seed(n.id, port) }); }
   const [log, setLog] = useState<HostEvent[]>([]);
+  // Panels can select nodes (e.g. a click on a bone in a 3D view) and hear about selection changes.
+  const selRef = useRef(selection); selRef.current = selection;
   // A value changed through the host (api.send setParam: a panel slider, a field) goes into the undo history, a drag of one value being ONE step; not while read-only, and not when the sender says `record: false`.
   const historyRef = useRef(history); historyRef.current = history; const roRef = useRef(readOnly); roRef.current = readOnly;
   const host = useMemo(() => { const base = engine ?? { setParam: (id: string, k: string, v: unknown) => { const n = rootGraph.nodes.find((x) => x.id === id); if (n) n.params[k] = v; force(); }, output: (id: string, port: string) => engRef.current?.output(id, port) };
     const withHistory = { ...base, setParam: (id: string, k: string, v: unknown, o?: { record?: boolean }) => { if (o?.record !== false && !roRef.current?.() && JSON.stringify(rootGraph.nodes.find((x) => x.id === id)?.params[k]) !== JSON.stringify(v)) historyRef.current.setParam(id, k, v); base.setParam(id, k, v); } };
-    return createHost(rootGraph, withHistory, jobs); }, [rootGraph, engine, jobs]);
+    return createHost(rootGraph, withHistory, jobs, {
+      select: (ids, o) => { const ok = ids.filter((id) => rootGraph.nodes.some((n) => n.id === id)); setSelection(new Set(ok) as Selection); if (o?.reveal && ok.length) window.dispatchEvent(new CustomEvent("nodebase:reveal", { detail: ok })); },
+      get: () => [...selRef.current],
+    }); }, [rootGraph, engine, jobs]);
+  useEffect(() => { host.emit({ type: "selection", nodes: [...selection] }); }, [host, selection]);
   useEffect(() => host.api.on((e) => setLog((l) => [...l.slice(-99), e])), [host]);
   useEffect(() => host.api.on((e: HostEvent) => { if (e.type === "mode") setMode(e.mode); }), [host]);
   // Outputs go quiet on Stop all, a mode change, "output OFF" (stopOutputs), and when the window closes: every adapter's onStop runs (a device keeps its last value otherwise).
