@@ -18,10 +18,10 @@ const SOFT_IDS = new Set([]); // policy-B checks are now hard (nodebase adopted 
 const check = async (id, name, f) => { if (process.env.CRITERIA_ONLY && !process.env.CRITERIA_ONLY.split(",").includes(id)) return; let ok = false, detail = ""; try { const r = await f(); ok = !!r.ok; detail = r.detail ?? ""; } catch (e) { detail = `aborted: ${String(e).split("\n")[0].slice(0, 80)}`; } const soft = SOFT_IDS.has(id) && !process.env.CRITERIA_BPOLICY; rows.push({ id, name, ok, detail, soft }); console.log(ok ? "✓" : soft ? "△" : "✗", id, name, detail); };
 // The default Timeline is low (< 250px) at 800px of window height and then shows its compact form (TLLOW1); checks that need every Timeline control use a tall window.
 const TALL = Number(process.env.TALL || 1200);
-async function open(w = 1400, h = 800) {
+async function open(w = 1400, h = 800, q = "") {
   const p = await b.newPage({ viewport: { width: w, height: h } }); p.setDefaultTimeout(5000);
   await p.addInitScript(() => { if (localStorage.getItem("nodebase-lang") === null) localStorage.setItem("nodebase-lang", "ja"); });  if (!process.env.NB_GUIDE) await p.addInitScript(() => localStorage.setItem("nodebase-guide-done", "1"));
-  await p.goto(url); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(500); return p;
+  await p.goto(q ? url + "index.html" + q : url); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(500); return p;
 }
 // A choice control (3 or more options): hold to open the list, then pick; read its current value from data-value.
 const pickChoice = async (p, id, value) => { await p.getByTestId(id).click(); await p.getByTestId(`${id}-opt-${value}`).click(); await p.waitForTimeout(150); };
@@ -275,11 +275,11 @@ await check("FOLD4", "畳む操作は 1 つ: 選択中のタブをクリック�
   c = await col(); if (c.some(Boolean)) bad.push(`もう一度の Ctrl+クリックで戻らない ${c}`);
   await p.locator(".uw-area").nth(3).locator(".uw-tab.active").click(); await p.waitForTimeout(450); c = await col(); if (!c[3]) bad.push("選択中のタブのクリックで畳まれない");
   await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || "畳むボタン 0 個、タブクリックで畳み、Ctrl+クリックで他を畳む" }; });
-await check("TIDY1", "整理: パネルの種類メニューは出ない（選べる種類が無い）／Reset layout は Header の ⋯ の 1 か所だけ／右の欄のタブは Inspector・Help・Tools の 3 つ（Debug とプラグインの欄は Tools の中の一覧）／Header の Pause と Timeline の名前が違う", async () => { const p = await open(1400, 800); const bad = [];
+await check("TIDY1", "整理: パネルの種類メニューは出ない（選べる種類が無い）／Reset layout は Header の ⋯ の 1 か所だけ／右の欄のタブは Inspector・Help・Tools の 3 つ（Debug とプラグインの欄は Tools の中の一覧）／Header の Pause と Timeline の名前が違う", async () => { const p = await open(1400, 800, "?noassistant"); const bad = [];
   const kb = await p.locator(".uw-kind-btn").count(); if (kb) bad.push(`パネルの種類メニューが ${kb} 個ある`);
   const n = await p.evaluate(async () => { let c = 0; for (const a of document.querySelectorAll(".uw-area")) { const m = a.querySelector("summary.uw-more-btn:not(.uw-kind-btn)"); if (!m) continue; m.click(); await new Promise((r) => setTimeout(r, 80)); c += a.querySelectorAll(".uw-more[open] .uw-extra-reset-layout").length; m.click(); await new Promise((r) => setTimeout(r, 40)); } return c; });
   if (n !== 1) bad.push(`⋯ メニューの Reset layout が ${n} か所（1 か所のはず）`); if (await p.getByTestId("reset-layout").count()) bad.push("Header に Reset layout のボタンが残っている");
-  const side = (await p.locator("[data-testid^=side-tab-]:not([data-testid*=assistant])").allInnerTexts()).map((t) => t.trim()); // the Assistant tab (apps that pass an assistant, e.g. the default app) is not counted if (side.length !== 3 || !/Tools/.test(side.join(","))) bad.push(`右の欄のタブ ${side.join(" / ")}`);
+  const side = (await p.locator("[data-testid^=side-tab-]").allInnerTexts()).map((t) => t.trim()); if (side.length !== 3 || !/Tools/.test(side.join(","))) bad.push(`右の欄のタブ ${side.join(" / ")}`);
   const hp = (await p.getByRole("button", { name: /Pause|一時停止/ }).allInnerTexts()).map((t) => t.trim()); const tp = (await p.getByTestId("timeline-pause").innerText()).trim(); if (hp.includes(tp)) bad.push(`Header と Timeline の Pause の名前が同じ（${tp}）`);
   await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || `種類メニュー 0、Reset layout ${n} か所、右の欄 ${side.length} タブ、Timeline は「${tp}」` }; });
 await check("ADJ2", "UI 調整モードは Header のボタンにも効く: ドラッグで並べ替え・右クリックで非表示。「すべて止める」は調整の対象外で常にある。「パネルの設定」で戻せる", async () => { const p = await open(1400, 800); const bad = [];
