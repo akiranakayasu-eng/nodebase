@@ -1,5 +1,9 @@
 # Changelog
 
+## stage3d 0.1.0 (new package, stage 1 of the 3D stage view)
+- 日本語: 新パッケージ `@nodebase/stage3d`: three.js（WebGL2）の物理ベース 3D 舞台ビュー。① 床の明かり溜まり（配光を photometry から）、影、AgX、カメラ EV、表示「見やすさ」（既定・自動露出）と「物理」（EV 固定）。アプリ名なし。基準 STAGE3D1。`@types/three` は 0.187（0.188 は未公開）。
+- English: New package `@nodebase/stage3d`: physically based 3D stage view on three.js (WebGL2). Stage 1: floor pools of light (distribution from photometry), shadows, AgX, camera EV, display "readable" (default, auto exposure) and "physical" (fixed EV). App-neutral. Criterion STAGE3D1. `@types/three` is 0.187 (0.188 is not published).
+
 ## ui 0.90.0 — App `assistant` prop: the LLM panel from the app's config / config から LLM パネル
 - 日本語: `App` に `assistant` プロップ。アプリの config が `assistant(ctx)`（道具・状態の要約・説明を返す関数）を export するだけで、App が生きているグラフ・履歴・登録表を渡して `installAssistant` を呼び、パネルを登録する。基盤シェルは config の `assistant` をそのまま渡す。起動時に履歴へ届かないアプリ（nagi など）向け。docs/assistant-spec-v0.md に手順（コピーして使える形）。試験 ASSISTAPP。
 - English: `App` gets an `assistant` prop. The app's config just exports `assistant(ctx)` (a function returning its tools, state summary and description); the App calls `installAssistant` with the live graph, history and registry and registers the panel. The base shell passes the config's `assistant` straight through. For apps that cannot reach the history at start-up (such as nagi). Copy-and-use steps in docs/assistant-spec-v0.md. Criterion ASSISTAPP.
