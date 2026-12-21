@@ -11,6 +11,9 @@ describe("host", () => {
     expect(calls).toEqual([["a", "k", 1]]); expect(h.mode).toBe("both");
     expect(ev.map((e) => e.type)).toEqual(["graphChanged", "mode", "stop"]); expect(h.api.getOutput("a", "o")).toBe(7);
   });
+  it("passes record:false on to the engine only when asked", () => {
+    const { h, calls } = mk({}); h.send({ type: "setParam", node: "a", key: "k", value: 2, record: false }); expect(calls).toEqual([["a", "k", 2, { record: false }]]);
+  });
   it("runs a job with progress and done", async () => {
     const { h, ev } = mk({ j: (_a: unknown, emit: any) => { emit(0.5, { x: 1 }); return { r: 1 }; } });
     h.send({ type: "runJob", job: "j" }); await wait(20);

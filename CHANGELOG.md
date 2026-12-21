@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.84.0 — Values sent through the host are undoable / host.send の setParam を取り消せる
+- 日本語: `App` が、パネルのスライダーや欄から `api.send({ type: "setParam", … })` で変えた値を操作履歴に入れる（依頼 40）。連続したドラッグは 1 回分（同じ値を 0.5 秒以内に変えると 1 つにまとまる）。Edit の取り消し（⌘Z）・やり直しで戻る・進む。値が同じなら入れない。読み取り専用の間は従来どおり履歴に入れず値だけ変える。アプリが自分で駆動する値（タイムラインや LFO など）は `record: false` を付けると履歴に入らない（`EngineMessage` の `setParam` に追加、`HostEngine.setParam` の第 4 引数、`record:false` のときだけ渡す）。取り消しのあと `graphChanged` を出してパネルを更新。undo/redo のヘッダーアイコンの既定は変えていない（アプリが headerOptions.hide で選ぶ）。試験 PARAMUNDO、vitest 追加。
+- English: `App` now records values changed through `api.send({ type: "setParam", … })` (a panel slider or field) in the undo history (request 40). A drag is ONE step (changes of the same value within 0.5 s merge). Edit → Undo (⌘Z) / Redo go back and forward; an unchanged value is not recorded; while read-only the value is set without history as before. Values the app drives itself (timelines, LFOs) should send `record: false` to stay out of the history (new on the `setParam` message; passed to `HostEngine.setParam` as a 4th argument only when false). A `graphChanged` event follows an undo so panels refresh. The default of the header Undo/Redo icons is unchanged (apps choose with headerOptions.hide). Criterion PARAMUNDO, vitest added.
+
 ## ui 0.83.0 — The shell passes the app's host.documents to App / シェルがアプリの documents を App に渡す
 - 日本語: 基盤シェルの renderer が `host.documents`（`newGraph`・`recentKey`・`max`・`blockOpen`）をそのまま `App` の `documents` に渡す（依頼 39）。アプリは New の代用を外せる。`ui` パッケージ自体の変更は無し（版のみ）。
 - English: The base shell's renderer now passes the app's `host.documents` (`newGraph`, `recentKey`, `max`, `blockOpen`) straight to `App`'s `documents` (request 39), so apps can drop their own New workaround. No change inside the `ui` package itself (version only).

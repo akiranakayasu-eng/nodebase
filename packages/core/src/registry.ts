@@ -63,7 +63,8 @@ export type StopReason = "stopAll" | "mode" | "output-off" | "close" | "quit";
 export interface IOStopContext { reason: StopReason; send(payload: unknown): void }
 /** Messages a panel may send to the engine host. */
 export type EngineMessage =
-  | { type: "setParam"; node: string; key: string; value: unknown }
+  /** `record: false` keeps the change out of the undo history (use it for values the app drives itself, e.g. from a timeline or an LFO). Default: recorded; a drag of one value is ONE undo step. */
+  | { type: "setParam"; node: string; key: string; value: unknown; record?: boolean }
   | { type: "setMode"; mode: "sim" | "device" | "both" }
   | { type: "stopAll" }
   /** Silence outputs without stopping the engine (e.g. the output panel went OFF): runs every adapter's onStop. */
