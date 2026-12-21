@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.81.0 — Header: Learn, icon Open / Save, Preferences by ⌘, / 学ぶ・アイコンの開く保存
+- 日本語: (38) ヘッダーのデモボタンの名前を Demo から Learn（日本語「学ぶ」）に（test id は header-demo のまま）。(37) 開く・保存を文字でなくアイコン（📂 💾、ツールチップと aria-label つき、24 px 角で幅固定、keepSpace も従来どおり）に。Preferences は OS メニュー（⌘, ／ Ctrl+,）で開き、`headerOptions.hide: ["prefs"]` でヘッダーのボタンを外せる（外しても ⌘, と OS メニューで開く）。シェルの OS メニューに ⌘, を付けた。試験 HDRICONS。
+- English: (38) The Header's demo button is now called Learn (ja 学ぶ); the test id stays header-demo. (37) Open and Save are icons (📂 💾) with tooltip and aria-label, a fixed 24 px square, keepSpace unchanged. Preferences opens from the OS menu (⌘, / Ctrl+,) and `headerOptions.hide: ["prefs"]` removes the header button (⌘, and the OS menu still open it). The shell's OS menu got ⌘,. Criterion HDRICONS.
+
 ## ui 0.80.0 — Event lanes in the timeline / タイムラインにアプリ指定のレーン
 - 日本語: `timelinePanel({ eventLanes() })`（`TimelinePanel` の `eventLanes`）で、アプリが指定する複数のレーン（例: 音の Cue と照明の Cue を別の行に）を、同じ時間軸に表示してドラッグで編集できる。名前・色・項目の描き方（`renderItem`）・編集の通知（`onChange` はドラッグ終了時に 1 回、時刻・長さはコマに丸める）・追加（空きをダブルクリック）・選択・右クリックはアプリから渡す。長さのない項目は菱形、あるものは棒（右端で長さ変更）。基盤はアプリ名も項目の意味も知らない。試験 CUELANES。
 - English: `timelinePanel({ eventLanes() })` (`TimelinePanel`'s `eventLanes`) shows app-specified lanes (e.g. sound cues and light cues as separate rows) on the same time axis, with drag editing. The app passes the name, colour, how an item is drawn (`renderItem`), edit notification (`onChange` once when the drag ends, time and length snapped to the frame), add (double-press an empty spot), select and right-click. Items without a length are diamonds, others are bars (drag the right edge to resize). The base knows no app names or item meaning. Criterion CUELANES.
