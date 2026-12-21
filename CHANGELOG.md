@@ -3,6 +3,9 @@
 ## shell 0.2.0 — Closing the window quits the app (macOS too) / 窓を閉じるとアプリが終了する
 - 日本語: 左上の ✗ で窓を閉じても macOS ではアプリが起動したまま残っていた。全アプリ共通のシェルで、最後の窓を閉じたら終了するように変更（未保存・出力中の確認と停止処理は今までどおり先に動く）。アプリ側の変更は不要で、基盤の版を上げて取り込むだけ。
 - English: On macOS, closing the window with the top-left ✗ left the app running. The shared shell now quits when the last window closes (the unsaved/live close guard and the stop hooks still run first). Apps need no change beyond bumping the base version.
+## stage3d 0.1.0 (new package, stage 1 of the 3D stage view)
+- 日本語: 新パッケージ `@nodebase/stage3d`: three.js（WebGL2）の物理ベース 3D 舞台ビュー。① 床の明かり溜まり（配光を photometry から）、影、AgX、カメラ EV、表示「見やすさ」（既定・自動露出）と「物理」（EV 固定）。アプリ名なし。基準 STAGE3D1。`@types/three` は 0.187（0.188 は未公開）。
+- English: New package `@nodebase/stage3d`: physically based 3D stage view on three.js (WebGL2). Stage 1: floor pools of light (distribution from photometry), shadows, AgX, camera EV, display "readable" (default, auto exposure) and "physical" (fixed EV). App-neutral. Criterion STAGE3D1. `@types/three` is 0.187 (0.188 is not published).
 
 ## ui 0.90.0 — App `assistant` prop: the LLM panel from the app's config / config から LLM パネル
 - 日本語: `App` に `assistant` プロップ。アプリの config が `assistant(ctx)`（道具・状態の要約・説明を返す関数）を export するだけで、App が生きているグラフ・履歴・登録表を渡して `installAssistant` を呼び、パネルを登録する。基盤シェルは config の `assistant` をそのまま渡す。起動時に履歴へ届かないアプリ（nagi など）向け。docs/assistant-spec-v0.md に手順（コピーして使える形）。試験 ASSISTAPP。
