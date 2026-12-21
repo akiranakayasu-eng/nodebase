@@ -70,6 +70,7 @@ export async function makeHost(graph: Graph) {
   return {
     layout: makeLayout(graph, core),
     toolbarExtra: createElement(Fragment, null, createElement(VersionLabel)),
+    assistant: assistant as never, // the LLM panel: the shell passes host.assistant to the App (tools, state summary, description below)
     historyFor: (g: Graph, owner: string) => { const h = createHistory(g, { max: Infinity, onStep: one.onStep(owner) }); one.detach(owner); one.attach(owner, h); return h; },
     undoRedo: (redo: boolean) => { if (redo) one.redo(); else one.undo(); },
   };
