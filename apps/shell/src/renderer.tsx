@@ -7,7 +7,7 @@ import { createToolRegistry, type AssistantTransport, type Block } from "../../.
 import { OutputView, createOutputController, registerStopHook, runStopHooks } from "../../../packages/ui/src";
 import { createDemoRunner, DEMO_SCHEMA } from "../../../packages/demo/src";
 import { CueListPlayer, Player, createPlayerClock, timelineValuePlugin, type Composition } from "../../../packages/timeline-core/src";
-import { TimelinePanel, registerValueSteps } from "../../../packages/ui/src";
+import { TimelinePanel, registerValueSteps, type DocumentOptions } from "../../../packages/ui/src";
 import { HeatChart } from "../../../packages/ui/src/HeatChart";
 import { registerCommand, runCommand, notifyCommands, commandItems, showContextMenu } from "../../../packages/ui/src/commands";
 import { IconButton } from "../../../packages/ui/src/Controls";
@@ -247,7 +247,7 @@ app.extend?.(graph);
 const runJobInWorker = createWorkerRunner(() => app.spawnWorker() as never);
 const jobs = Object.fromEntries(app.jobIds.map((id) => [id, runJobInWorker(id)]));
 const host = await app.makeHost(graph);
-createRoot(document.getElementById("root")!).render(<App graph={graph} registry={registry} jobs={jobs as never} layout={host.layout} toolbarExtra={host.toolbarExtra} historyFor={host.historyFor} undoRedo={host.undoRedo} undoState={(host as { undoState?: () => { canUndo: boolean; canRedo: boolean } }).undoState} unsavedState={(host as { unsavedState?: () => unknown }).unsavedState} readOnly={(host as { readOnly?: () => boolean }).readOnly} readOnlyAllow={(host as { readOnlyAllow?: never }).readOnlyAllow} headerOptions={(host as { headerOptions?: () => never }).headerOptions} documents={{ blockOpen: () => (window as unknown as { __blockOpen?: string }).__blockOpen }} />);
+createRoot(document.getElementById("root")!).render(<App graph={graph} registry={registry} jobs={jobs as never} layout={host.layout} toolbarExtra={host.toolbarExtra} historyFor={host.historyFor} undoRedo={host.undoRedo} undoState={(host as { undoState?: () => { canUndo: boolean; canRedo: boolean } }).undoState} unsavedState={(host as { unsavedState?: () => unknown }).unsavedState} readOnly={(host as { readOnly?: () => boolean }).readOnly} readOnlyAllow={(host as { readOnlyAllow?: never }).readOnlyAllow} headerOptions={(host as { headerOptions?: () => never }).headerOptions} documents={{ ...(host as { documents?: DocumentOptions }).documents, blockOpen: () => (host as { documents?: DocumentOptions }).documents?.blockOpen?.() ?? (window as unknown as { __blockOpen?: string }).__blockOpen }} />);
 // The app's config may export `demo` (an AppDemoConfig): scenarios, tools, sample snapshot. The shell then carries the auto demo: #demo or #demo=<id> opens it, window.__demoCheck serves CI.
 // An app that needs the running graph / registry / host to build its demo (callTool, snapshot, restore) exports `makeDemo(ctx)` instead: ctx = { registry, graph, host } (the live objects; `host` is what the app's own makeHost returned).
 const appDemo = (app as unknown as { demo?: AppDemoConfig; makeDemo?: (ctx: { registry: Registry; graph: Graph; host: unknown }) => AppDemoConfig }); const demoCfg = appDemo.makeDemo ? appDemo.makeDemo({ registry, graph, host }) : appDemo.demo;
