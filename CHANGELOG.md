@@ -1,5 +1,9 @@
 # Changelog
 
+## stage3d 0.1.0 (new package, stage 1 of the 3D stage view)
+- 日本語: 新パッケージ `@nodebase/stage3d`: three.js（WebGL2）の物理ベース 3D 舞台ビュー。① 床の明かり溜まり（配光を photometry から）、影、AgX、カメラ EV、表示「見やすさ」（既定・自動露出）と「物理」（EV 固定）。アプリ名なし。基準 STAGE3D1。`@types/three` は 0.187（0.188 は未公開）。
+- English: New package `@nodebase/stage3d`: physically based 3D stage view on three.js (WebGL2). Stage 1: floor pools of light (distribution from photometry), shadows, AgX, camera EV, display "readable" (default, auto exposure) and "physical" (fixed EV). App-neutral. Criterion STAGE3D1. `@types/three` is 0.187 (0.188 is not published).
+
 ## ui 0.87.0 / assistant 0.2.0 — installAssistant: the LLM panel in one call / LLM 連携パネルを 1 行で
 - 日本語: 全アプリの LLM 連携。`installAssistant({ graph, history, registry, getDryRun, tools?, describe?, help? })`（ui）が、標準のグラフの道具・`app.describe`・1 日の上限（`withDailyLimit`）・1 指示＝取り消し 1 回・実機の確認つきのパネルを返す。assistant 0.2.0: `registerStandardTools`・`registerDescribeTool`・`scrub`・`SECRET_NAME`・`withDailyLimit`・`DEFAULT_SYSTEM`。秘密らしい名前の値は Claude に渡さず変えさせない。シェル: API キーは main で OS キーチェーン（safeStorage）に保管、通信も main（preload `nodebaseAssistant`）。仕様に追記（docs/assistant-spec-v0.md）。試験 ASSISTINST、vitest 追加。
 - English: The LLM panel for every app. `installAssistant({ graph, history, registry, getDryRun, tools?, describe?, help? })` (ui) returns a panel with the standard graph tools, `app.describe`, a daily limit (`withDailyLimit`), one undo step per instruction and the equipment confirmation. assistant 0.2.0: `registerStandardTools`, `registerDescribeTool`, `scrub`, `SECRET_NAME`, `withDailyLimit`, `DEFAULT_SYSTEM`. Values under secret-looking names are not given to Claude and cannot be changed by it. Shell: the API key is kept in the main process in the OS keychain (safeStorage) and requests are made there too (preload `nodebaseAssistant`). Spec addendum in docs/assistant-spec-v0.md. Criterion ASSISTINST, vitest added.

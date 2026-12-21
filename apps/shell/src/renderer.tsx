@@ -245,6 +245,16 @@ if (location.hash.startsWith("#hdr-keep=")) {
     tools: [{ id: "demo.ping", ja: "ping", en: "Ping", description: "Ping the demo", schema: { type: "object", properties: {}, required: [] }, risk: "read", run: () => ({ ok: true, result: "pong" }) }] });
   const host = document.getElementById("root")!; host.innerHTML = '<div class="nb-app" style="position:relative;width:420px;height:520px;margin:8px"><div id="box" data-testid="demo-box" style="position:absolute;inset:0"></div></div><div id="gain" data-testid="demo-gain"></div>';
   panel.mount(document.getElementById("box"), { getGraph: () => doc, getOutput: () => undefined, send: () => {}, on: () => () => {} } as never); setInterval(() => { document.getElementById("gain")!.textContent = `gain=${doc.nodes[0].params.gain}`; }, 50);
+} else if (location.hash === "#stage3d-demo") {
+  // Demo for the STAGE3D criteria: the physically based 3D stage view (three.js, WebGL2) with fixed scene so pixels can be compared. Loaded lazily so the normal app does not carry three.
+  document.body.style.margin = "0"; const host = document.getElementById("root")!; host.innerHTML = '<canvas id="c" data-testid="stage3d" width="640" height="400" style="display:block"></canvas>';
+  void import("../../../packages/stage3d/src").then(({ createStageView3D }) => {
+    const v = createStageView3D({ canvas: document.getElementById("c") as HTMLCanvasElement, width: 640, height: 400, preserveDrawingBuffer: true, shadowMapSize: 512 });
+    v.setScene({ room: { width: 6, depth: 8, height: 3.5 }, people: [{ x: 0, z: 0.3 }],
+      lights: [{ id: "a", position: [-1.2, 3.2, 1.8], direction: [0.35, -1, -0.2], beamDeg: 30, fieldDeg: 60, candela: 30000 }, { id: "b", position: [1.8, 3.2, -2.2], direction: [-0.3, -1, 0.35], beamDeg: 24, candela: 30000 }] });
+    v.setCamera({ yawDeg: 28, pitchDeg: 30, distance: 9, target: [0, 0.8, 0] }); v.setLooks({ a: { intensity: 1, color: [1, 0.8, 0.6] }, b: { intensity: 1, color: [0.5, 0.7, 1] } }); v.render();
+    (window as unknown as { __stage3d: unknown }).__stage3d = v; (window as unknown as { __ready: boolean }).__ready = true;
+  });
 } else if (location.hash === "#fields-demo") {
   // Demo for the FieldRow / TextField / MonoValue / StatusButton criteria: a connection form whose values change without moving anything.
   const Demo = () => { const [ip, setIp] = useState("192.168.0.10"), [n, setN] = useState(0), [ok, setOk] = useState(false);
