@@ -15,7 +15,7 @@ export interface Stage3DLight extends StageLight {
   /** false = this fixture casts no shadow (cheap) */
   shadow?: boolean;
 }
-export interface Stage3DScene { room: import("@nodebase/lighting").StageRoom; lights: Stage3DLight[]; people?: import("@nodebase/lighting").StagePerson[]; selected?: string | null }
+export interface Stage3DScene { room: import("@nodebase/lighting").StageRoom; lights: Stage3DLight[]; people?: import("@nodebase/lighting").StagePerson[]; selected?: string | null; /** what to write beside each fixture (default both) */ labels?: "number" | "name" | "both" | "none"; /** accepted so a 2D scene can be passed as is (haze arrives in stage 2) */ haze?: number }
 
 /** "physical" = a camera at a fixed EV (what a photo shows, so dark when lights are dim). "readable" = auto exposure and a lifted ambient so pools and shapes can be read while designing. */
 export type DisplayMode = "physical" | "readable";

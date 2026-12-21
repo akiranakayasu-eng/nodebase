@@ -18,3 +18,9 @@ v.setLooks({ a: { intensity: 1, color: [1, 0.8, 0.6] } });   // every frame
 v.setDisplay({ mode: "physical", ev: 8 });                    // default "readable"
 v.render();
 ```
+
+## Panel / パネル
+```ts
+import { stage3dPanel } from "@nodebase/stage3d";
+registry.panels.set("stage", stage3dPanel({ scene: () => myScene, looks: () => myLooks, selected: () => sel, onSelect: (id) => select(id) }));
+```
