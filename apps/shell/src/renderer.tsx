@@ -261,6 +261,11 @@ const registry = new Registry();
 registry.useAll(app.plugins, pluginsOff());
 if (location.search.includes("apitest")) registry.panels.set("apitest", { id: "apitest", title: "apitest", slot: "side", mount(el: HTMLElement, api: unknown) { (window as unknown as { __api: unknown }).__api = api; el.textContent = "apitest"; return () => {}; } } as never); // test hook: lets a criterion send setParam through the host like a panel slider
 const graph: Graph = demoGraph();
+if (location.search.includes("multi")) { // test hook (criterion MULTIEDIT): two node types whose params differ in name but share keys, to try multi-select editing
+  const mk = (t: string, a: string, b: string) => registry.registerNodeType({ type: t, params: [{ name: `${a}_mcp`, default: 10, shared: "mcp" }, { name: `${b}_pip`, default: 5 }, { name: "curl", default: 0 }, { name: "on", default: true }], inputs: () => [], outputs: () => [], evaluate() {} } as never);
+  mk("multi.a", "ring", "ring"); mk("multi.b", "little", "little");
+  graph.nodes.push({ id: "m1", type: "multi.a", pos: [40, 40], params: { ring_mcp: 11 } } as never, { id: "m2", type: "multi.b", pos: [340, 40], params: { little_mcp: 33, curl: 2 } } as never);
+}
 (appOpt("extend") as ((g: Graph) => void) | undefined)?.(graph);
 const runJobInWorker = createWorkerRunner(() => app.spawnWorker() as never);
 const jobs = Object.fromEntries(app.jobIds.map((id) => [id, runJobInWorker(id)]));
