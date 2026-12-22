@@ -1,3 +1,4 @@
+import { sharedParams, singleOnlyParams, setShared } from "./multiParams";
 import { usePanelPref } from "./panelPrefs";
 import { familyId, familyLook } from "./nodeFamily";
 import { pinnedParams, togglePin } from "./nodeParams";
@@ -110,22 +111,26 @@ function NodeInspector({ node, graph, registry, history, onChange, getTime, plot
 
 /** Several nodes selected: every number parameter of any of them is listed; if the nodes differ (different values, or some do not have it) it shows "—" and "mixed". Editing sets it on the nodes that have it. */
 function MultiInspector({ nodes, registry, history, onChange }: { nodes: { id: string; type: string; params: Record<string, unknown> }[]; registry: Registry; history: History; onChange(): void }) {
-  const names = new Map<string, { unit?: string; has: { id: string; v: number }[] }>();
-  for (const n of nodes) for (const pd of registry.nodeTypes.get(n.type)?.params ?? []) {
-    const v = n.params[pd.name] ?? pd.default; if (typeof v !== "number") continue;
-    const r = names.get(pd.name) ?? { unit: pd.unit, has: [] }; r.has.push({ id: n.id, v }); names.set(pd.name, r);
-  }
-  const rows = [...names.entries()].sort((a, b) => b[1].has.length - a[1].has.length);
+  const rows = sharedParams(nodes, registry); const single = singleOnlyParams(nodes, registry); // shared = same key (ParamDef.shared or name) + same kind on 2+ nodes
+  const sel = new Set(nodes.map((n) => n.id));
+  const small = { color: "var(--nb-muted)", fontSize: "var(--nb-font-section)" } as const;
   return (
     <div style={{ padding: 12, color: "var(--nb-fg)" }} data-testid="multi-inspector">
       <div style={{ fontWeight: 700, marginBottom: 8 }}>{tr(`${nodes.length} 個のノードを選択中`, `${nodes.length} nodes selected`)}</div>
-      {rows.length === 0 && <div style={{ color: "var(--nb-muted)" }}>{tr("数値のパラメータがありません", "No number parameters")}</div>}
-      {rows.map(([name, r]) => {
-        const mixed = r.has.length < nodes.length || !r.has.every((h) => h.v === r.has[0].v);
-        return <div key={name} style={rowStyle}>
-          <span>{name}{r.unit ? ` (${r.unit})` : ""}{mixed && <span style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-section)" }}> {tr("混在", "mixed")}</span>}{r.has.length < nodes.length && <span style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-section)" }}> ({r.has.length}/{nodes.length})</span>}</span>
-          <NumberField name={name} value={r.has[0].v} mixed={mixed} onCommit={(x) => { history.batch("setParam", () => { for (const h of r.has) history.setParam(h.id, name, x); }); onChange(); }} />
+      {rows.length === 0 && <div style={{ color: "var(--nb-muted)" }}>{tr("共通のパラメータがありません", "No shared parameters")}</div>}
+      {rows.map((r) => {
+        const partial = r.has.length < nodes.length; const mixed = r.mixed;
+        const set = (x: number | boolean) => { setShared(history, registry, nodes, sel, r.key, x); onChange(); };
+        return <div key={`${r.key}:${r.kind}`} data-testid="multi-row" data-mixed={mixed ? "1" : "0"} style={rowStyle}>
+          <span>{r.key}{r.unit ? ` (${r.unit})` : ""}{mixed && <span style={small}> {tr("混在", "mixed")}</span>}{partial && <span style={small}> ({r.has.length}/{nodes.length})</span>}</span>
+          {r.kind === "number"
+            ? <NumberField name={r.key} value={r.has[0].v as number} mixed={mixed} min={r.min} max={r.max} onCommit={(x) => set(x)} />
+            : <ToggleButton testId={`multi-${r.key}`} on={!mixed && r.has[0].v === true} onToggle={() => set(mixed ? true : !(r.has[0].v as boolean))} title={mixed ? tr("混在: 押すとすべてオン", "Mixed: click sets all on") : r.key}>{mixed ? "–" : r.has[0].v ? "On" : "Off"}</ToggleButton>}
         </div>; })}
+      {single.length > 0 && <div data-testid="multi-single" style={{ marginTop: "var(--nb-space-3)", opacity: 0.5 }} title={tr("1 つのノードだけにある値: 単体で選ぶと変更できます", "Only one node has these: select that node alone to change")}>
+        <div style={small}>{tr("単体で選ぶと変更できます", "Select one node to change")} ({single.length})</div>
+        {single.map((r) => <div key={`${r.key}:${r.kind}`} data-testid="multi-single-row" style={rowStyle}><span>{r.has[0].name}{r.unit ? ` (${r.unit})` : ""}</span><span style={{ textAlign: "center", color: "var(--nb-muted)" }}>{String(r.has[0].v)}</span></div>)}
+      </div>}
     </div>
   );
 }

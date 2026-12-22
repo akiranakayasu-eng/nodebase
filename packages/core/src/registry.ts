@@ -4,7 +4,9 @@ export interface ParamDef { name: string; default: unknown; min?: number; max?: 
   /** Shown inside the node by default (numbers and on/off switches only). If no param of a node is marked, its first two such params are shown. The user can change this per node in the Inspector. */
   primary?: boolean;
   /** Optional section name in the Inspector (e.g. "Timing"). Params without one go to "General". The Inspector shows section headers only when a node has two or more sections. */
-  group?: string }
+  group?: string;
+  /** Common key for multi-select: when several nodes are selected, params of the same kind with the same `shared` key (e.g. "mcp" on both "ring_mcp" and "little_mcp") are edited together. Without it the param name is the key. The plugin declares it; the base knows no app names. */
+  shared?: string }
 export interface EvalCtx {
   inputs: Record<string, unknown>;
   outputs: Record<string, unknown>;

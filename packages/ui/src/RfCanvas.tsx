@@ -23,6 +23,7 @@ import { IconButton } from "./Controls";
 import { useViewPrefs, getViewPrefs, setViewPrefs, visibleGap } from "./viewPrefs";
 import { autoLayout } from "./autolayout";
 import { NumberBox } from "./NumberBox";
+import { setOnSelection } from "./multiParams";
 
 /** What a plugin can add to the canvas (no app names in the base). */
 export interface RfPlugin {
@@ -126,7 +127,7 @@ export function RfCanvas(p: RfCanvasProps) {
   const edgeById = useRef(new Map<string, { from: [string, string]; to: [string, string] }>());
 
   const cacheGraph = useRef(p.graph);
-  const onParamCb = useRef((id: string, name: string, v: number | boolean) => { const { history, onChange } = pr.current; history.setParam(id, name, v); onChange(); }).current;
+  const onParamCb = useRef((id: string, name: string, v: number | boolean) => { const { history, onChange, graph, registry, selection } = pr.current; setOnSelection(history, registry, graph.nodes, selection, id, name, v); onChange(); }).current; // with several nodes selected, a control on one of them sets the same parameter on all of them (one undo step)
   const nodes = useMemo(() => {
     const out: Node[] = []; const seen = new Set<string>(); const c = cache.current; if (cacheGraph.current !== p.graph) { c.clear(); cacheGraph.current = p.graph; } // another level (inside a group): same ids, other nodes
     const pl = p.plugin;
