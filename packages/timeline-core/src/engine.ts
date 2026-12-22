@@ -12,8 +12,20 @@ export function sampleValue(tr: ValueTrack, t: number): number | undefined {
   let i = 0; while (k[i + 1].t <= t) i++;
   const a = k[i], b = k[i + 1];
   if ((a.interp ?? "linear") === "step" || b.t === a.t) return a.v;
-  return a.v + ((b.v - a.v) * (t - a.t)) / (b.t - a.t);
+  const u = (t - a.t) / (b.t - a.t);
+  return a.v + (b.v - a.v) * (a.interp === "bezier" && a.ease ? easeAt(a.ease, u) : u);
 }
+/** y of a CSS-style cubic-bezier easing at x = u (0..1). Monotone x is solved by Newton with a bisection fallback; pure and deterministic. */
+export function easeAt(e: readonly [number, number, number, number], u: number): number {
+  const [x1, y1, x2, y2] = e; if (u <= 0) return 0; if (u >= 1) return 1;
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const X = (s: number) => ((ax * s + bx) * s + cx) * s, Y = (s: number) => ((ay * s + by) * s + cy) * s, dX = (s: number) => (3 * ax * s + 2 * bx) * s + cx;
+  let s = u; for (let i = 0; i < 8; i++) { const err = X(s) - u; if (Math.abs(err) < 1e-7) return Y(s); const d = dX(s); if (Math.abs(d) < 1e-6) break; s -= err / d; }
+  let lo = 0, hi = 1; s = u; for (let i = 0; i < 40; i++) { const x = X(s); if (Math.abs(x - u) < 1e-7) break; if (x < u) lo = s; else hi = s; s = (lo + hi) / 2; }
+  return Y(s);
+}
+/** Ready-made easings (CSS names). */
+export const EASE_PRESETS = { "ease-in": [0.42, 0, 1, 1], "ease-out": [0, 0, 0.58, 1], "ease-in-out": [0.42, 0, 0.58, 1], "ease": [0.25, 0.1, 0.25, 1] } as const satisfies Record<string, readonly [number, number, number, number]>;
 
 interface CueState { passes: number }          // completed passes of a looping region
 export interface CompState { at?: string; id: string; time: number; playing: boolean; cueStates: Record<string, CueState>; loopRegion?: { cue: string; from: number; to: number } }

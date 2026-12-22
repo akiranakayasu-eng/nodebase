@@ -1,6 +1,8 @@
 // timeline-core: pure data model. No app names, no I/O, no UI. Times are seconds (float).
-export type Interp = "linear" | "step";
-export interface Keyframe { t: number; v: number; interp?: Interp }       // value track
+export type Interp = "linear" | "step" | "bezier";
+/** Cubic-bezier easing of the segment that starts at a key, CSS-style: control points (x1,y1),(x2,y2) with x in 0..1 (y may leave 0..1 = overshoot). Used when `interp` is "bezier". */
+export type Ease = [number, number, number, number];
+export interface Keyframe { t: number; v: number; interp?: Interp; /** with interp "bezier": the easing of the segment from this key to the next */ ease?: Ease }       // value track
 export interface Flag { t: number; name: string; args?: (number | string)[] } // event track
 export interface ValueTrack { id: string; kind: "value"; name: string; enabled: boolean; /** when any track is solo, only solo tracks (that are enabled) are output */ solo?: boolean; target: string; keys: Keyframe[] }
 export interface FlagTrack { id: string; kind: "flag"; name: string; enabled: boolean; solo?: boolean; target: string; flags: Flag[] }
