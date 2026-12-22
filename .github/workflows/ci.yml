@@ -70,15 +70,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: brew install opencascade dylibbundler
+      - run: brew install opencascade
       - run: cmake -S packages/cad/native -B build/cad -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$(brew --prefix opencascade)" && cmake --build build/cad -j 4
       - name: bundle the helper with its libraries
         run: |
           mkdir -p dist/cad && cp build/cad/nodebase-cad-helper dist/cad/
-          dylibbundler -od -b -x dist/cad/nodebase-cad-helper -d dist/cad/libs -p @executable_path/libs/
-          codesign --force -s - dist/cad/libs/*.dylib dist/cad/nodebase-cad-helper
+          python3 packages/cad/native/bundle-macos.py dist/cad
           dist/cad/nodebase-cad-helper --version
-          du -sh dist/cad && ls dist/cad/libs | wc -l
+          du -sh dist/cad && ls dist/cad/libs && otool -L dist/cad/nodebase-cad-helper | grep -c /opt/homebrew || true
       - run: npm install --no-audit --no-fund
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
       - run: npx vitest run packages/cad
