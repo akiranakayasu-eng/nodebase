@@ -89,8 +89,8 @@ static TopoDS_Shape brepFromString(const std::string& t) { std::istringstream i(
 struct EdgeInfo { TopoDS_Edge e; gp_Pnt p[3]; bool sharp; };
 
 static gp_Dir faceNormalAt(const TopoDS_Face& f, const gp_Pnt& p) {
-  Handle(Geom_Surface) s = BRep_Tool::Surface(f); GeomAPI_ProjectPointOnSurf pr(p, s); double u, v; pr.LowerDistanceParameters(u, v);
-  GeomLProp_SLProps pp(s, u, v, 1, 1e-6); return pp.IsNormalDefined() ? pp.Normal() : gp_Dir(0, 0, 1);
+  Handle(Geom_Surface) s = BRep_Tool::Surface(f); GeomAPI_ProjectPointOnSurf pr(p, s); if (pr.NbPoints() == 0) return gp_Dir(0, 0, 1);
+  double u, v; pr.LowerDistanceParameters(u, v); GeomLProp_SLProps pp(s, u, v, 1, 1e-6); return pp.IsNormalDefined() ? pp.Normal() : gp_Dir(0, 0, 1);
 }
 
 static std::vector<EdgeInfo> twoFaceEdges(const TopoDS_Shape& s, double minDeg) {
@@ -230,10 +230,10 @@ static TopoDS_Shape eval(Ctx& cx, const std::string& id) {
 }
 
 // ---------- output ----------
-static void meshOf(const TopoDS_Shape& s, double lin, double ang, std::vector<float>& V, std::vector<uint32_t>& I) {
-  BRepMesh_IncrementalMesh(s, lin, Standard_False, ang, Standard_True);
+static int meshOf(const TopoDS_Shape& s, double lin, double ang, std::vector<float>& V, std::vector<uint32_t>& I) {
+  BRepMesh_IncrementalMesh(s, lin, Standard_False, ang, Standard_True); int missing = 0;
   for (TopExp_Explorer ex(s, TopAbs_FACE); ex.More(); ex.Next()) {
-    TopoDS_Face f = TopoDS::Face(ex.Current()); TopLoc_Location loc; Handle(Poly_Triangulation) T = BRep_Tool::Triangulation(f, loc); if (T.IsNull()) continue;
+    TopoDS_Face f = TopoDS::Face(ex.Current()); TopLoc_Location loc; Handle(Poly_Triangulation) T = BRep_Tool::Triangulation(f, loc); if (T.IsNull()) { missing++; continue; }
     uint32_t base = (uint32_t)(V.size() / 3); gp_Trsf tr = loc.Transformation();
     for (int i = 1; i <= T->NbNodes(); i++) { gp_Pnt p = T->Node(i).Transformed(tr); V.push_back((float)p.X()); V.push_back((float)p.Y()); V.push_back((float)p.Z()); }
     bool rev = f.Orientation() == TopAbs_REVERSED;
@@ -263,13 +263,14 @@ static std::string handle(const Value& req) {
   bool first = true; std::string steps;
   for (auto& kv : r["outputs"].o) {
     const std::string& name = kv.first; TopoDS_Shape s = eval(cx, kv.second.str());
-    std::vector<float> V; std::vector<uint32_t> I; meshOf(s, lin, ang, V, I);
+    bool valid = validOf(s);   // the shape itself, before triangulation is attached
+    std::vector<float> V; std::vector<uint32_t> I; int missing = meshOf(s, lin, ang, V, I);
     std::set<std::string> up; std::vector<std::string> st{kv.second.str()};   // this output's own nodes only
     while (!st.empty()) { std::string n = st.back(); st.pop_back(); if (!up.insert(n).second || !cx.nodes->has(n)) continue; const Value& op = (*cx.nodes)[n];
       if (op.has("of")) st.push_back(op["of"].str()); if (op.has("a")) st.push_back(op["a"].str());
       if (op.has("b")) { if (op["b"].kind == Value::Arr) for (auto& v : op["b"].a) st.push_back(v.str()); else st.push_back(op["b"].str()); } }
     std::vector<std::string> lg; for (auto& [nid, l] : cx.log) if (up.count(nid)) for (auto& x : l) lg.push_back(nid + ":" + x);
-    o << (first ? "" : ",") << nbjson::quote(name) << ":{\"valid\":" << (validOf(s) ? "true" : "false") << ",\"solids\":" << solidCount(s) << ",\"volume\":" << volumeOf(s)
+    o << (first ? "" : ",") << nbjson::quote(name) << ":{\"valid\":" << (valid ? "true" : "false") << ",\"unmeshedFaces\":" << missing << ",\"solids\":" << solidCount(s) << ",\"volume\":" << volumeOf(s)
       << ",\"positions\":\"" << b64(V.data(), V.size() * 4) << "\",\"indices\":\"" << b64(I.data(), I.size() * 4) << "\",\"log\":[";
     for (size_t i = 0; i < lg.size(); i++) o << (i ? "," : "") << nbjson::quote(lg[i]);
     o << "]}"; first = false;
