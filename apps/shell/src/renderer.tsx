@@ -186,6 +186,7 @@ if (location.hash.startsWith("#hdr-keep=")) {
   document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
   const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
   const comp: Composition = { id: "show", name: "show", duration: 0, fps: 30, cues: [], tracks: [{ id: "lv", kind: "value", name: "Level", enabled: true, target: "level", keys: [{ t: 0, v: 0 }, { t: 10, v: 10 }] }, { id: "pn", kind: "value", name: "Pan", enabled: true, target: "pan", keys: [{ t: 0, v: 5 }] }], sequence: [{ id: "a", ref: "intro", duration: 4, label: "Intro" }, { id: "b", ref: "verse", duration: 6 }, { id: "c", ref: "end", duration: 3, hold: true }] };
+  if (location.search.includes("groups")) comp.tracks.push({ id: "f1", kind: "value", name: "Row A", group: "Rows", enabled: true, target: "a", keys: [{ t: 1, v: 0 }, { t: 5, v: 10 }] }, { id: "f2", kind: "value", name: "Row B", group: "Rows", enabled: true, target: "b", keys: [{ t: 2, v: 0 }, { t: 6, v: 10 }] }); // criterion TRACKGROUP: two tracks in one group
   if (location.search.includes("steps")) registerValueSteps("pan", [{ value: 0, ja: "左", en: "Left" }, { value: 5, ja: "中央", en: "Centre" }, { value: 10, ja: "右", en: "Right" }]);
   const player = new Player({ schemaVersion: 1, compositions: [comp], queue: { enabled: false, loop: false } });
   (window as unknown as { __tle: unknown }).__tle = { player, edits: [] as unknown[] };

@@ -1,6 +1,7 @@
 // Editing a composition: pure functions from (composition, edit) to a new composition. Scenes (the sequence), markers / stop cues and overlay clips can be changed; the
 // timeline view follows because it is resolved from these. App-neutral: a scene's `ref` is the app's own id. Nothing here reads a clock.
 import type { Clip, Composition, Cue, Ease, Interp, Segment, Track } from "./types";
+import { resolve } from "./sequence";
 import { isSeqCue, moveSegment, setSegmentDuration, setSegmentHold } from "./sequence";
 
 export type TimelineEdit =
@@ -18,7 +19,9 @@ export type TimelineEdit =
   /** Move / resize / rename an overlay clip (lane >= 1). */
   | { type: "clip"; id: string; start?: number; duration?: number; label?: string }
   /** A track: mute (enabled false), solo, name. */
-  | { type: "track"; id: string; enabled?: boolean; solo?: boolean; name?: string }
+  | { type: "track"; id: string; enabled?: boolean; solo?: boolean; name?: string; /** group name; null or "" leaves the group */ group?: string | null }
+  /** Move every key (value tracks) and flag of the listed tracks by `dt` seconds as one edit (e.g. a whole group). `dt` is limited so nothing leaves 0..duration. */
+  | { type: "shiftKeys"; tracks: string[]; dt: number }
   /** Keyframes of a value track. `index` counts in time order. A key added at a time that already has one replaces it. */
   | { type: "addKey"; track: string; t: number; v: number; interp?: Interp }
   | { type: "key"; track: string; index: number; t?: number; v?: number; interp?: Interp; /** easing of the segment from this key (with interp "bezier"); null clears it */ ease?: Ease | null }
@@ -59,7 +62,12 @@ export function editComposition(c: Composition, e: TimelineEdit): Composition {
     }
     case "comp": return { ...c, ...(e.duration !== undefined && !segs.length && Number.isFinite(e.duration) ? { duration: num(e.duration, MIN) } : {}), ...(e.fps !== undefined && Number.isFinite(e.fps) ? { fps: Math.min(240, Math.max(1, Math.round(e.fps))) } : {}) };
     case "removeCue": return isSeqCue({ id: e.id } as Cue) ? c : { ...c, cues: c.cues.filter((q) => q.id !== e.id) };
-    case "track": return { ...c, tracks: c.tracks.map((x): Track => (x.id !== e.id ? x : { ...x, ...(e.enabled !== undefined ? { enabled: e.enabled } : {}), ...(e.solo !== undefined ? { solo: e.solo || undefined } : {}), ...(e.name !== undefined ? { name: e.name } : {}) })) };
+    case "track": return { ...c, tracks: c.tracks.map((x): Track => (x.id !== e.id ? x : { ...x, ...(e.enabled !== undefined ? { enabled: e.enabled } : {}), ...(e.solo !== undefined ? { solo: e.solo || undefined } : {}), ...(e.name !== undefined ? { name: e.name } : {}), ...(e.group !== undefined ? { group: e.group || undefined } : {}) })) };
+    case "shiftKeys": {
+      const ts = c.tracks.filter((x) => e.tracks.includes(x.id)); const times = ts.flatMap((x) => (x.kind === "value" ? x.keys.map((k) => k.t) : x.flags.map((f) => f.t)));
+      if (!times.length || !Number.isFinite(e.dt)) return c; const dt = Math.min(Math.max(e.dt, -Math.min(...times)), Math.max(0, resolve(c).duration - Math.max(...times))); if (!dt) return c;
+      return { ...c, tracks: c.tracks.map((x): Track => (!e.tracks.includes(x.id) ? x : x.kind === "value" ? { ...x, keys: x.keys.map((k) => ({ ...k, t: Math.round((k.t + dt) * 1e6) / 1e6 })) } : { ...x, flags: x.flags.map((f) => ({ ...f, t: Math.round((f.t + dt) * 1e6) / 1e6 })) })) };
+    }
     case "addKey": return mapKeys(c, e.track, (k) => [...k.filter((x) => Math.abs(x.t - e.t) > 1e-9), { t: num(e.t), v: e.v, ...(e.interp ? { interp: e.interp } : {}) }]);
     case "key": return mapKeys(c, e.track, (k) => { const a = [...k].sort((x, y) => x.t - y.t); const o = a[e.index]; if (!o) return k; a[e.index] = { ...o, ...(e.t !== undefined ? { t: num(e.t) } : {}), ...(e.v !== undefined ? { v: e.v } : {}), ...(e.interp ? { interp: e.interp } : {}), ...(e.ease !== undefined ? { ease: e.ease ?? undefined } : {}) }; if (a[e.index].ease === undefined) delete a[e.index].ease; return a; });
     case "removeKey": return mapKeys(c, e.track, (k) => { const a = [...k].sort((x, y) => x.t - y.t); if (!a[e.index]) return k; a.splice(e.index, 1); return a; });

@@ -48,6 +48,8 @@ export interface TimelinePanelProps {
   onReorder?(clipId: string, toIndex: number): void;
   /** Extra lanes the app fills (e.g. sound cues and light cues in separate rows on the same time axis), drawn under the scene lanes. See `TimelineLane`. Editing goes through each lane's callbacks. */
   eventLanes?: TimelineLane[];
+  /** Tracks that share `group` appear under one expandable row (keys of all children shown together). Dragging that row sideways calls this once, on release, with the children and the shift in seconds (snapped to a frame). Omit to make the row read-only. */
+  onShiftGroup?(trackIds: string[], dt: number): void;
   testId?: string;
 }
 const { row: ROW, ruler: RULER, cueRow: CUE_ROW, labelW: LABEL_W, trackH: TRACK_H, overview: OV_H } = timelineLayout;
@@ -56,7 +58,7 @@ const line = "var(--nb-border-w) solid var(--nb-line)", softLine = "var(--nb-bor
 const num: React.CSSProperties = { fontVariantNumeric: "tabular-nums" };
 const cell: React.CSSProperties = { position: "absolute", left: 0, top: 0, width: LABEL_W, boxSizing: "border-box", zIndex: 1, background: "var(--nb-panel)", borderRight: line, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 var(--nb-space-2) 0 var(--nb-space-3)", overflow: "hidden", color: "var(--nb-muted)" };
 
-export function TimelinePanel({ composition, time, playing, onSeek, onSetLength, onSetFps, lengthLocked, onJumpToCue, onTogglePlay, onSelectClip, selectedClip, clipText, timeFormat = "sec", onTimeFormat, go, loop, locked = false, onContext, moreItems, onReorder, eventLanes, testId = "timeline-panel" }: TimelinePanelProps) {
+export function TimelinePanel({ composition, time, playing, onSeek, onSetLength, onSetFps, lengthLocked, onJumpToCue, onTogglePlay, onSelectClip, selectedClip, clipText, timeFormat = "sec", onTimeFormat, go, loop, locked = false, onContext, moreItems, onReorder, eventLanes, onShiftGroup, testId = "timeline-panel" }: TimelinePanelProps) {
   const r = useMemo(() => resolve(composition), [composition]);
   const body = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
@@ -67,8 +69,13 @@ export function TimelinePanel({ composition, time, playing, onSeek, onSetLength,
   const lanes = Math.max(1, ...r.clips.map((c) => c.lane + 1));
   const tracks = composition.tracks;
   const trackH = (t: { kind: string }) => (t.kind === "value" ? TRACK_H : ROW);
+  // Groups: one header row per group (at its first member), members follow only when the group is open. Closed (default): the header shows all children's keys.
+  const [openGroups, setOpenGroups] = useState<string[]>([]); const [gdrag, setGdrag] = useState<{ g: string; dx: number } | null>(null);
+  const rows = useMemo(() => { const out: ({ kind: "group"; name: string; ids: string[]; i: number } | { kind: "track"; t: Composition["tracks"][number]; i: number; indent: boolean })[] = []; const seen = new Set<string>();
+    tracks.forEach((t, i) => { if (!t.group) { out.push({ kind: "track", t, i, indent: false }); return; } if (seen.has(t.group)) return; seen.add(t.group); const ms = tracks.map((x, k) => [x, k] as const).filter(([x]) => x.group === t.group); out.push({ kind: "group", name: t.group, ids: ms.map(([x]) => x.id), i }); if (openGroups.includes(t.group)) for (const [x, k] of ms) out.push({ kind: "track", t: x, i: k, indent: true }); });
+    return out; }, [tracks, openGroups]);
   const nEvt = eventLanes?.length ?? 0;
-  const rowsH = (lanes + nEvt) * ROW + tracks.reduce((a, t) => a + trackH(t), 0);
+  const rowsH = (lanes + nEvt) * ROW + rows.reduce((a, rw) => a + (rw.kind === "group" ? ROW : trackH(rw.t)), 0);
   const height = RULER + CUE_ROW + rowsH;
   const xT = (t: number) => LABEL_W + timeToX(view, t);
   // Scene drag (lane 0): the dragged clip follows the pointer (translateX only, nothing else moves); a drop line shows where it will land. Under 4 px it is still a click.
@@ -172,11 +179,12 @@ export function TimelinePanel({ composition, time, playing, onSeek, onSetLength,
           {/* event lanes the app fills */}
           {eventLanes?.map((l, i) => <EventLaneRow key={l.id} lane={l} index={i} view={view} fps={fps} duration={r.duration} locked={locked} testId={testId} label={cell} />)}
           {/* track rows: value tracks as a filled curve with keyframes, flag tracks as flags */}
-          {tracks.map((t, i) => {
+          {rows.map((rw) => { if (rw.kind === "group") return <GroupRow key={`g:${rw.name}`} name={rw.name} ids={rw.ids} tracks={tracks} open={openGroups.includes(rw.name)} onToggle={() => setOpenGroups((o) => (o.includes(rw.name) ? o.filter((x) => x !== rw.name) : [...o, rw.name]))} col={laneColors[rw.i % laneColors.length]} xT={xT} view={view} fps={composition.fps} testId={testId} drag={gdrag?.g === rw.name ? gdrag.dx : 0} setDrag={(dx) => setGdrag(dx === null ? null : { g: rw.name, dx })} onShift={onShiftGroup} />;
+            const t = rw.t, i = rw.i;
             const h = trackH(t), col = laneColors[i % laneColors.length], val = t.kind === "value" ? sampleValue(t, time) : undefined;
             return (
               <div key={t.id} data-testid={`${testId}-track-${t.id}`} style={{ position: "relative", height: h, opacity: t.enabled ? 1 : 0.45, borderBottom: softLine }}>
-                <span title={t.target} style={{ ...cell, height: h, borderLeft: `calc(var(--nb-border-w) * 3) solid ${col}` }}>
+                <span title={t.target} style={{ ...cell, height: h, borderLeft: `calc(var(--nb-border-w) * 3) solid ${col}`, ...(rw.indent ? { paddingLeft: "var(--nb-space-5)" } : null) }}>
                   <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--nb-fg)", fontSize: "var(--nb-font-small)" }}>{t.enabled ? "" : "⊘ "}{t.name}</span>
                   {t.kind === "value" ? <span data-testid={`${testId}-readout-${t.id}`} style={{ ...num, color: col, fontSize: "var(--nb-font-small)", display: "block", minWidth: "6ch", ...(stepsFor(t) ? { maxWidth: "6ch", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : null) }} title={val === undefined ? undefined : stepLabel(stepsFor(t), val, (n) => n.toFixed(2))}>{val === undefined ? "—" : stepLabel(stepsFor(t), val, (n) => n.toFixed(2))}</span>
                     : <span style={{ fontSize: "var(--nb-font-small)" }}>{t.flags.length} {tr("個", "flags")}</span>}
@@ -273,4 +281,20 @@ function InlineValue({ text, edit, width, align, big, muted, disabled, title, te
     style={{ ...font, color: "var(--nb-fg)", background: "var(--nb-panel)", outline: `calc(var(--nb-border-w) * 2) solid ${bad ? "var(--nb-warn)" : "var(--nb-accent)"}`, borderRadius: "var(--nb-radius-sm)", fontFamily: "inherit" }} />;
   return <button type="button" data-testid={testId} disabled={disabled} title={title} onClick={() => { setV(edit ?? text); setOn(true); }}
     style={{ ...font, color: muted ? "var(--nb-muted)" : "var(--nb-fg)", cursor: disabled ? "default" : "text", fontFamily: "inherit", textDecoration: "none" }}>{text}</button>;
+}
+
+/** The header row of a group of tracks: ▸/▾ to open, the children's keys drawn together, and a sideways drag that shifts all of them (committed once, on release). */
+function GroupRow({ name, ids, tracks, open, onToggle, col, xT, view, fps, testId, drag, setDrag, onShift }: { name: string; ids: string[]; tracks: Composition["tracks"]; open: boolean; onToggle(): void; col: string; xT(t: number): number; view: TimeView; fps: number; testId: string; drag: number; setDrag(dx: number | null): void; onShift?(ids: string[], dt: number): void }) {
+  const times = useMemo(() => { const set = new Map<number, number>(); for (const t of tracks) if (ids.includes(t.id)) for (const x of t.kind === "value" ? t.keys.map((k) => k.t) : t.flags.map((f) => f.t)) set.set(Math.round(x * 1000), x); return [...set.values()].sort((a, b) => a - b); }, [tracks, ids]);
+  const down = (e: React.PointerEvent) => { if (!onShift || e.button !== 0) return; e.stopPropagation(); const x0 = e.clientX; let moved = false; // window listeners (the ruler/body may capture the pointer too)
+    const mv = (ev: PointerEvent) => { const dx = ev.clientX - x0; if (Math.abs(dx) > 3) moved = true; if (moved) setDrag(dx); };
+    const up = (ev: PointerEvent) => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); setDrag(null); if (!moved) return; const dt = Math.round(((ev.clientX - x0) / view.pxPerSec) * fps) / fps; if (dt) onShift(ids, dt); };
+    window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up); };
+  return <div data-testid={`${testId}-group-${name}`} style={{ position: "relative", height: ROW, borderBottom: softLine, background: "color-mix(in srgb, var(--nb-panel) 60%, transparent)" }}>
+    <button type="button" data-testid={`${testId}-group-toggle-${name}`} aria-expanded={open} title={open ? tr("グループを閉じる", "Close group") : tr("グループを開く", "Open group")} onClick={onToggle} style={{ ...cell, height: ROW, cursor: "pointer", font: "inherit", textAlign: "left", flexDirection: "row", alignItems: "center", gap: "var(--nb-space-1)", color: "var(--nb-fg)", borderLeft: `calc(var(--nb-border-w) * 3) solid ${col}`, borderTop: 0, borderBottom: 0 }}>
+      <span aria-hidden>{open ? "▾" : "▸"}</span><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: "var(--nb-font-small)", fontWeight: 600 }}>{name}</span><span style={{ marginLeft: "auto", color: "var(--nb-muted)", fontSize: "var(--nb-font-small)" }}>{ids.length}</span></button>
+    <svg width="100%" height={ROW} onPointerDown={down} style={{ position: "absolute", left: 0, top: 0, overflow: "hidden", cursor: onShift ? "ew-resize" : "default", touchAction: "none" }} data-testid={`${testId}-group-keys-${name}`}>
+      <g style={{ transform: `translateX(${drag}px)` }}>{times.map((t) => <path key={t} d={`M${xT(t)} ${ROW / 2 - 5} l5 5 l-5 5 l-5 -5 z`} fill={col} opacity={0.9} />)}</g>
+    </svg>
+  </div>;
 }

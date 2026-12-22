@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.95.0 / timeline-core: Track groups / トラックのグループ
+- **日本語:** 値トラック・フラグトラックに `group`（名前）を追加。同じ名前のトラックは Timeline で 1 つの段にまとまり、閉じた状態では子のキーをまとめて表示します（▸/▾ で開閉）。段を横にドラッグすると、子のキーすべてが同じ量だけずれます（離したときに 1 回の編集 `shiftKeys`。0〜長さの外には出ない）。編集帯の Tracks に「グループ」欄を追加。基盤にグループの意味（指など）は無く、名前だけです。criteria TRACKGROUP。
+- **English:** Value and flag tracks gain `group` (a name). Tracks with the same name share one row in the Timeline; closed (default) it shows all children's keys together (▸/▾ to open). Dragging the row sideways shifts every child key by the same amount (one `shiftKeys` edit on release, never outside 0..length). New "Group" field in the Tracks section. The base knows only the name, not what it means. Criterion TRACKGROUP.
+
 ## ui 0.94.0 / timeline-core: Graph editor and easing / グラフエディターとイーズ
 - **日本語:** Timeline の編集帯に「グラフ」を追加。値トラックのカーブを重ねて表示し、キーをドラッグして時刻と値を変えます（離したときに 1 回の編集）。キーごとに「直線・ゆっくり始まる・ゆっくり終わる・始めと終わりがゆっくり・ベジェ（ハンドル）・階段」を選べ、ベジェはハンドルで形を直せます。「全キーへ」で同じ動きをトラックの全部のキーに使えます。timeline-core の `Keyframe` に `interp: "bezier"` と `ease: [x1,y1,x2,y2]`（CSS の cubic-bezier と同じ形）を追加。既存のデータはそのまま動き、移行は不要です。criteria GRAPHED。検討の記録: docs/graph-editor-review.md。
 - **English:** New "Graph" section in the Timeline edit area: value-track curves overlaid, drag keys to change time and value (one edit on release). Per key choose Linear / Ease in / Ease out / Ease in-out / Bezier (handles) / Step; Bezier handles reshape the segment; "All keys" applies the motion to the whole track. timeline-core `Keyframe` gains `interp: "bezier"` and `ease: [x1,y1,x2,y2]` (same as CSS cubic-bezier). Existing data plays unchanged, no migration. Criterion GRAPHED. Prior-art notes: docs/graph-editor-review.md.
