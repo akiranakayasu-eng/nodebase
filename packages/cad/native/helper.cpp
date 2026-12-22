@@ -105,18 +105,14 @@ static std::vector<EdgeInfo> twoFaceEdges(const TopoDS_Shape& s, double minDeg) 
   return out;
 }
 
-// ---------- fillet in a child process (OCCT can hang): result only when valid, one solid, and the volume nearly unchanged ----------
-static bool filletChild(const TopoDS_Shape& s, double r, const std::vector<TopoDS_Edge>& es, double volTol, double limitSec, TopoDS_Shape& out) {
+// ---------- run a shape operation in a child process with a time limit (OCCT can hang); empty result = failed or timed out ----------
+template <class F> static bool inChild(F f, double limitSec, TopoDS_Shape& out) {
   int fd[2]; if (pipe(fd) != 0) return false;
   pid_t pid = fork();
   if (pid < 0) { close(fd[0]); close(fd[1]); return false; }
   if (pid == 0) {
     close(fd[0]); std::string res;
-    try {
-      BRepFilletAPI_MakeFillet mk(s); for (auto& e : es) mk.Add(r, e); mk.Build();
-      if (mk.IsDone()) { TopoDS_Shape t = mk.Shape(); double v0 = volumeOf(s), v1 = volumeOf(t);
-        if (validOf(t) && solidCount(t) == 1 && std::fabs(v1 - v0) < volTol * std::fabs(v0)) res = brepToString(t); }
-    } catch (...) {}
+    try { TopoDS_Shape t; if (f(t)) res = brepToString(t); } catch (...) {}
     size_t off = 0; while (off < res.size()) { ssize_t w = write(fd[1], res.data() + off, res.size() - off); if (w <= 0) break; off += w; }
     close(fd[1]); _exit(0);
   }
@@ -133,6 +129,15 @@ static bool filletChild(const TopoDS_Shape& s, double r, const std::vector<TopoD
   int st; waitpid(pid, &st, 0);
   if (timedOut || buf.empty()) return false;
   out = brepFromString(buf); return !out.IsNull();
+}
+
+// ---------- fillet in a child process (OCCT can hang): result only when valid, one solid, and the volume nearly unchanged ----------
+static bool filletChild(const TopoDS_Shape& s, double r, const std::vector<TopoDS_Edge>& es, double volTol, double limitSec, TopoDS_Shape& out) {
+  return inChild([&](TopoDS_Shape& t) {
+    BRepFilletAPI_MakeFillet mk(s); for (auto& e : es) mk.Add(r, e); mk.Build(); if (!mk.IsDone()) return false;
+    t = mk.Shape(); double v0 = volumeOf(s), v1 = volumeOf(t);
+    return validOf(t) && solidCount(t) == 1 && std::fabs(v1 - v0) < volTol * std::fabs(v0);
+  }, limitSec, out);
 }
 
 static double dist(const gp_Pnt& a, const gp_Pnt& b) { return a.Distance(b); }
@@ -198,7 +203,11 @@ static TopoDS_Shape evalOp(Ctx& cx, const std::string& id, const Value& op) {
       else { BRepAlgoAPI_Common op_(a, b); if (op_.HasErrors()) throw std::runtime_error("intersect failed in " + id); r = op_.Shape(); }
       a = r;
     }
-    if (op.boolOr("clean", k == "union")) { ShapeUpgrade_UnifySameDomain u(a, Standard_True, Standard_True, Standard_True); u.Build(); a = u.Shape(); }
+    if (op.boolOr("clean", k == "union")) {   // merge faces split by the boolean; can hang on some shapes, so in a child with a limit
+      TopoDS_Shape c, in = a;
+      if (inChild([&](TopoDS_Shape& t) { ShapeUpgrade_UnifySameDomain u(in, Standard_True, Standard_True, Standard_True); u.AllowInternalEdges(Standard_False); u.Build(); t = u.Shape(); return !t.IsNull(); }, op.numOr("cleanTimeoutSec", 10), c)) a = c;
+      else lg.push_back("not cleaned");
+    }
     if (op.boolOr("repair", true) && !validOf(a)) { Handle(ShapeFix_Shape) f = new ShapeFix_Shape(a); f->Perform(); a = f->Shape(); lg.push_back("repaired"); }
     return a;
   }
