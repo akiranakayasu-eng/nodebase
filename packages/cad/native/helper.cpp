@@ -130,7 +130,7 @@ template <class F> static bool inChild(F f, double limitSec, TopoDS_Shape& out) 
   if (timedOut) kill(pid, SIGKILL);
   int st; waitpid(pid, &st, 0);
   if (timedOut || buf.empty()) return false;
-  out = brepFromString(buf); return !out.IsNull();
+  out = brepFromString(buf); return !out.IsNull() && validOf(out);   // checked again after the copy back
 }
 
 // ---------- fillet in a child process (OCCT can hang): result only when valid, one solid, and the volume nearly unchanged ----------
