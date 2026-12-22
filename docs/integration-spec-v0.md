@@ -59,3 +59,9 @@ Policy (2026-12-11, Akira): once nodebase is done, apps embed it as a package an
 
 ### Status (v0)
 - Done: `app` field (round-trip test) and forbidden-name check (tools/check-base-neutral.sh, CI). Not yet: pinning guide and a real migrate example (when schemaVersion 2 is needed).
+
+## Multi-select shared parameters / 複数選択の共通パラメータ
+- `ParamDef.shared` (plugin-declared key): with 2+ nodes selected, params of the same kind with the same key (`shared`, else the name) become ONE editable row; an edit sets all of them as ONE undo step (`history.batch`), so one undo restores every original value (tested in `packages/ui/tests/multiParams.test.ts`).
+- Params only one node has are shown greyed in a separate block ("Select one node to change"); the block's rows never move the editable rows.
+- Known risk: a plain param whose name equals a declared `shared` key on another type collides with it. Fix: plugins must not reuse a declared key as a plain name (a CI check can be added later).
+- Known limit: same-name params of different meaning merge too (that is the "same name, same kind" rule); declare distinct names or `shared` to separate.

@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.93.0 — Multi-select: shared parameters edited together / 複数選択: 共通のパラメータをまとめて変更
+- **日本語:** 複数のノードを選ぶと、同じキー・同じ型のパラメータが 1 行にまとまり、変えると選んだ全部に反映します（取り消しは 1 回）。キーはプラグインが `ParamDef.shared` で宣言します（例: `ring_mcp` と `little_mcp` を `mcp` に）。On/Off も対象。1 ノードにしか無い値は下の別ブロックにグレーで出て、単体で選ぶと変更できます。ノード上のコントロールも選択中は全部に反映。位置は動きません（criteria MULTIEDIT）。
+- **English:** With several nodes selected, parameters of the same kind under the same key become one row; changing it sets all selected nodes in ONE undo step. Plugins declare the key with `ParamDef.shared` (e.g. `ring_mcp` and `little_mcp` → `mcp`). On/Off params too. Params only one node has appear greyed in a separate block (select that node alone to change). Controls on the nodes follow the selection. Nothing moves (criterion MULTIEDIT).
+
 ## ui 0.92.0 — Sliders in the Overlays menu / オーバーレイのメニューにスライダー
 - 日本語: `domOverlayMenu` の項目に `value`（0〜100）を付けると、切り替えボタンの代わりにスライダーの行になる（Blender のオーバーレイの「不透明度」と同じ）。値は `onValue(id, value)` で受ける。値の数字は固定幅で、動かしても行の位置は変わらない。既存の項目はそのまま。
 - English: An Overlays menu item with `value` (0–100) is a slider row instead of a toggle (like the opacity sliders in Blender's overlay popover); the app gets `onValue(id, value)`. The number has a fixed width, so nothing moves while dragging. Existing items are unchanged.
