@@ -58,6 +58,8 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <set>
+#include <map>
 
 using nbjson::Value;
 static const char* HELPER_VERSION = "0.1.0";
@@ -80,7 +82,7 @@ static std::string b64(const void* data, size_t len) {
   return r;
 }
 
-static std::string brepToString(const TopoDS_Shape& s) { std::ostringstream o; BRepTools::Write(s, o); return o.str(); }
+static std::string brepToString(const TopoDS_Shape& s) { std::ostringstream o; o.precision(17); BRepTools::Write(s, o); return o.str(); }   // full precision: the stream default (6 digits) breaks shapes
 static TopoDS_Shape brepFromString(const std::string& t) { std::istringstream i(t); TopoDS_Shape s; BRep_Builder b; BRepTools::Read(s, i, b); return s; }
 
 // ---------- edges: which two faces meet there, and how sharply ----------
@@ -261,7 +263,11 @@ static std::string handle(const Value& req) {
   for (auto& kv : r["outputs"].o) {
     const std::string& name = kv.first; TopoDS_Shape s = eval(cx, kv.second.str());
     std::vector<float> V; std::vector<uint32_t> I; meshOf(s, lin, ang, V, I);
-    std::vector<std::string> lg; for (auto& [nid, l] : cx.log) for (auto& x : l) lg.push_back(nid + ":" + x);
+    std::set<std::string> up; std::vector<std::string> st{kv.second.str()};   // this output's own nodes only
+    while (!st.empty()) { std::string n = st.back(); st.pop_back(); if (!up.insert(n).second || !cx.nodes->has(n)) continue; const Value& op = (*cx.nodes)[n];
+      if (op.has("of")) st.push_back(op["of"].str()); if (op.has("a")) st.push_back(op["a"].str());
+      if (op.has("b")) { if (op["b"].kind == Value::Arr) for (auto& v : op["b"].a) st.push_back(v.str()); else st.push_back(op["b"].str()); } }
+    std::vector<std::string> lg; for (auto& [nid, l] : cx.log) if (up.count(nid)) for (auto& x : l) lg.push_back(nid + ":" + x);
     o << (first ? "" : ",") << nbjson::quote(name) << ":{\"valid\":" << (validOf(s) ? "true" : "false") << ",\"solids\":" << solidCount(s) << ",\"volume\":" << volumeOf(s)
       << ",\"positions\":\"" << b64(V.data(), V.size() * 4) << "\",\"indices\":\"" << b64(I.data(), I.size() * 4) << "\",\"log\":[";
     for (size_t i = 0; i < lg.size(); i++) o << (i ? "," : "") << nbjson::quote(lg[i]);
