@@ -1,8 +1,7 @@
 // Editing a composition: pure functions from (composition, edit) to a new composition. Scenes (the sequence), markers / stop cues and overlay clips can be changed; the
 // timeline view follows because it is resolved from these. App-neutral: a scene's `ref` is the app's own id. Nothing here reads a clock.
 import type { Clip, Composition, Cue, Ease, Interp, Segment, Track } from "./types";
-import { resolve } from "./sequence";
-import { isSeqCue, moveSegment, setSegmentDuration, setSegmentHold } from "./sequence";
+import { isSeqCue, resolve, moveSegment, setSegmentDuration, setSegmentHold } from "./sequence";
 
 export type TimelineEdit =
   /** Add a scene at `index` (default: the end). `id` is made when not given. */
