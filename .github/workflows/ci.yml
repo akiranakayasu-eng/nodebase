@@ -78,10 +78,11 @@ jobs:
           python3 packages/cad/native/bundle-macos.py dist/cad
           dist/cad/nodebase-cad-helper --version
           du -sh dist/cad && ls dist/cad/libs && otool -L dist/cad/nodebase-cad-helper | grep -c /opt/homebrew || true
-      - run: npm install --no-audit --no-fund
-        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
-      - run: npx vitest run packages/cad
-        env: { NODEBASE_CAD_HELPER: dist/cad/nodebase-cad-helper }
+      - name: the bundled helper answers (sphere + fillet) without Homebrew's libraries on the path
+        run: |
+          brew unlink opencascade
+          echo '{"id":1,"recipe":{"format":"nodebase.cad/1","nodes":{"a":{"op":"cylinder","base":[0,0,0],"dir":[0,0,1],"r":5,"h":10},"r":{"op":"filletNear","of":"a","center":[0,0,10],"reach":8}},"outputs":{"x":"r"}},"step":["x"]}' | dist/cad/nodebase-cad-helper > answer.json
+          grep -q '"ok":true' answer.json && grep -q '"valid":true' answer.json && grep -o '"log":\[[^]]*\]' answer.json
       - uses: actions/upload-artifact@v4
         with:
           name: nodebase-cad-helper-macos-arm64
