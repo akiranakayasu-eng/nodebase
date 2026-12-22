@@ -1,0 +1,18 @@
+# nodebase-cad-helper: Open CASCADE (OCCT) 7.6 or later. macOS: `brew install opencascade`; Ubuntu: libocct-*-dev.
+cmake_minimum_required(VERSION 3.16)
+project(nodebase_cad_helper CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+find_package(OpenCASCADE REQUIRED)
+add_executable(nodebase-cad-helper helper.cpp)
+target_include_directories(nodebase-cad-helper PRIVATE ${OpenCASCADE_INCLUDE_DIR})
+target_link_libraries(nodebase-cad-helper PRIVATE TKernel TKMath TKG2d TKG3d TKGeomBase TKGeomAlgo TKBRep TKTopAlgo TKPrim TKBO TKBool TKFillet TKOffset TKShHealing TKMesh ${NBCAD_STEP_LIBS})
+# STEP writer libraries: OCCT 7.8+ split them into TKDESTEP; older versions use TKSTEP and friends.
+if(TARGET TKDESTEP)
+  target_link_libraries(nodebase-cad-helper PRIVATE TKDESTEP TKXSBase)
+else()
+  target_link_libraries(nodebase-cad-helper PRIVATE TKSTEP TKSTEPBase TKSTEPAttr TKSTEP209 TKXSBase)
+endif()
