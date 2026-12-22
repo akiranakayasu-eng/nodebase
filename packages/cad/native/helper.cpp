@@ -176,7 +176,6 @@ static TopoDS_Shape evalOp(Ctx& cx, const std::string& id, const Value& op) {
   if (k == "ref") return eval(cx, op["of"].str());
   if (k == "loft") {
     BRepOffsetAPI_ThruSections ts(Standard_True, op.boolOr("ruled", false) ? Standard_True : Standard_False, 1e-6);
-    ts.CheckCompatibility(Standard_False);
     for (auto& sec : op["sections"].a) ts.AddWire(splineWire(sec, true));
     ts.Build(); if (!ts.IsDone()) throw std::runtime_error("loft failed: " + id); return ts.Shape();
   }
@@ -193,7 +192,11 @@ static TopoDS_Shape evalOp(Ctx& cx, const std::string& id, const Value& op) {
     std::vector<std::string> bs; if (op["b"].kind == Value::Arr) for (auto& v : op["b"].a) bs.push_back(v.str()); else bs.push_back(op["b"].str());
     for (auto& bid : bs) {
       TopoDS_Shape b = eval(cx, bid);
-      if (k == "union") a = BRepAlgoAPI_Fuse(a, b).Shape(); else if (k == "cut") a = BRepAlgoAPI_Cut(a, b).Shape(); else a = BRepAlgoAPI_Common(a, b).Shape();
+      TopoDS_Shape r;
+      if (k == "union") { BRepAlgoAPI_Fuse op_(a, b); if (op_.HasErrors()) throw std::runtime_error("union failed in " + id); r = op_.Shape(); }
+      else if (k == "cut") { BRepAlgoAPI_Cut op_(a, b); if (op_.HasErrors()) throw std::runtime_error("cut failed in " + id); r = op_.Shape(); }
+      else { BRepAlgoAPI_Common op_(a, b); if (op_.HasErrors()) throw std::runtime_error("intersect failed in " + id); r = op_.Shape(); }
+      a = r;
     }
     if (op.boolOr("clean", k == "union")) { ShapeUpgrade_UnifySameDomain u(a, Standard_True, Standard_True, Standard_True); u.Build(); a = u.Shape(); }
     if (op.boolOr("repair", true) && !validOf(a)) { Handle(ShapeFix_Shape) f = new ShapeFix_Shape(a); f->Perform(); a = f->Shape(); lg.push_back("repaired"); }
@@ -207,7 +210,11 @@ static TopoDS_Shape evalOp(Ctx& cx, const std::string& id, const Value& op) {
 static TopoDS_Shape eval(Ctx& cx, const std::string& id) {
   auto it = cx.memo.find(id); if (it != cx.memo.end()) return it->second;
   if (!cx.nodes->has(id)) throw std::runtime_error("no node '" + id + "'");
-  TopoDS_Shape s = evalOp(cx, id, (*cx.nodes)[id]); cx.memo[id] = s; return s;
+  TopoDS_Shape s;
+  try { s = evalOp(cx, id, (*cx.nodes)[id]); }
+  catch (const Standard_Failure& e) { throw std::runtime_error("node '" + id + "': OCCT: " + e.GetMessageString()); }
+  if (s.IsNull()) throw std::runtime_error("node '" + id + "' gave an empty shape");
+  cx.memo[id] = s; return s;
 }
 
 // ---------- output ----------

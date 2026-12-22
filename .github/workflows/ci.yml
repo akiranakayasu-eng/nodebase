@@ -65,7 +65,7 @@ jobs:
       - run: npx vitest run packages/cad
         env: { NODEBASE_CAD_HELPER: build/cad/nodebase-cad-helper }
   cad-helper-mac:   # Mac 版に同梱する補助プログラム（arm64、Open CASCADE の dylib を同じフォルダに入れる）/ the helper bundled in the Mac app (arm64, with its OCCT dylibs)
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
