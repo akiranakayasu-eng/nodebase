@@ -52,3 +52,38 @@ jobs:
             apps/shell/sweep-*.png
             apps/shell/check-*.png
             apps/shell/criteria-*
+  cad-helper:   # @nodebase/cad の補助プログラム（Open CASCADE）を組み、実物で試験する / build the CAD helper and run its tests against it
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libocct-foundation-dev libocct-modeling-algorithms-dev libocct-modeling-data-dev libocct-data-exchange-dev libtbb-dev
+      - run: cmake -S packages/cad/native -B build/cad -DCMAKE_BUILD_TYPE=Release && cmake --build build/cad -j 4
+      - run: npm install --no-audit --no-fund
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
+      - run: npx vitest run packages/cad
+        env: { NODEBASE_CAD_HELPER: build/cad/nodebase-cad-helper }
+  cad-helper-mac:   # Mac 版に同梱する補助プログラム（arm64、Open CASCADE の dylib を同じフォルダに入れる）/ the helper bundled in the Mac app (arm64, with its OCCT dylibs)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: brew install opencascade
+      - run: cmake -S packages/cad/native -B build/cad -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$(brew --prefix opencascade)" && cmake --build build/cad -j 4
+      - name: bundle the helper with its libraries
+        run: |
+          mkdir -p dist/cad && cp build/cad/nodebase-cad-helper dist/cad/
+          python3 packages/cad/native/bundle-macos.py dist/cad
+          dist/cad/nodebase-cad-helper --version
+          du -sh dist/cad && ls dist/cad/libs && otool -L dist/cad/nodebase-cad-helper | grep -c /opt/homebrew || true
+      - name: the bundled helper answers (sphere + fillet) without Homebrew's libraries on the path
+        run: |
+          brew unlink opencascade
+          echo '{"id":1,"recipe":{"format":"nodebase.cad/1","nodes":{"a":{"op":"cylinder","base":[0,0,0],"dir":[0,0,1],"r":5,"h":10},"r":{"op":"filletNear","of":"a","center":[0,0,10],"reach":8}},"outputs":{"x":"r"}},"step":["x"]}' | dist/cad/nodebase-cad-helper > answer.json
+          grep -q '"ok":true' answer.json && grep -q '"valid":true' answer.json && grep -o '"log":\[[^]]*\]' answer.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nodebase-cad-helper-macos-arm64
+          path: dist/cad
