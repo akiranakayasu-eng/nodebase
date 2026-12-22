@@ -8,6 +8,7 @@ import type { ContextItem } from "./ContextMenu";
 import { ActionButton, ChoiceButton, MonoValue, Section, StatusButton, TextField } from "./Controls";
 import { commandItems, notifyCommands, registerCommand, showContextMenu } from "./commands";
 import { tr } from "./i18n";
+import { GraphEditor } from "./GraphEditor";
 
 /** What was right-clicked in the Cues band: a scene (`id` = its id), a marker (`id`), or empty space (`t` = the time there). */
 export type TimelineContextTarget = { kind: "scene"; id: string } | { kind: "marker"; id: string } | { kind: "empty"; t: number };
@@ -167,6 +168,9 @@ function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
           <ActionButton testId={`${t}-cueremove`} disabled={!cue} title={tr("このマーカーを消す", "Remove this marker")} onClick={() => { if (cue) { doEdit({ type: "removeCue", id: cue.id }); setSelCue(""); } }}>−</ActionButton>
         </> : <span data-testid={`${t}-hint`} style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-1)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tr("場面・マーカーを選ぶ（右クリックでメニュー）", "Select a scene or marker (right-click for the menu)")}</span>}
       </div>}
+      {showTracks && <Section title={tr("グラフ", "Graph")} defaultOpen={false} testId={`${t}-graph`}>
+        <GraphEditor testId={`${t}-ge`} tracks={srcComp.tracks.filter((x): x is Extract<typeof x, { kind: "value" }> => x.kind === "value")} duration={comp.duration} time={st?.time ?? 0} selTrack={track?.id ?? ""} selKey={selKey} onSelect={(tid, i) => { setSelTrack(tid); setSelKey(i); }} onEdit={doEdit} />
+      </Section>}
       {showTracks && <Section title={tr("トラックとループ", "Tracks & loop")} defaultOpen={false} testId={`${t}-tracks`}>
         <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-1)", minHeight: "var(--nb-ctl-h)" }}>
           <span style={{ color: "var(--nb-muted)", width: "4.5em", flex: "0 0 auto", fontSize: "var(--nb-font-1)" }}>{tr("トラック", "Track")}</span>
