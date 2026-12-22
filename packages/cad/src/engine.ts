@@ -5,7 +5,7 @@ import { type CadMesh, f32FromBase64, u32FromBase64 } from "./mesh";
 
 export interface CadPart extends CadMesh { valid: boolean; solids: number; volume: number; log: string[] }
 export interface CadResult { hash: string; parts: Record<string, CadPart>; step: Record<string, Uint8Array>; ms: number }
-export interface EvalOptions { /** output names to also write as STEP */ step?: string[] }
+export interface EvalOptions { /** output names to also write as STEP */ step?: string[]; /** log validity and volume after every node (debugging) */ trace?: boolean }
 
 export interface CadEngine {
   readonly kind: "native" | "cache";
@@ -40,8 +40,8 @@ export function transportEngine(send: Transport, cacheSize = 32): CadEngine {
     kind: "native", canEvaluate: true,
     async evaluate(recipe, opt = {}) {
       const bad = validateRecipe(recipe); if (bad.length) throw new Error(`recipe: ${bad.join("; ")}`);
-      const hash = recipeHash(recipe); const k = `${hash}|${(opt.step ?? []).join(",")}`; const hit = cache.get(k); if (hit) return hit;
-      const r = decodeAnswer(hash, await send({ recipe, step: opt.step ?? [] }));
+      const hash = recipeHash(recipe); const k = `${hash}|${(opt.step ?? []).join(",")}|${opt.trace ? 1 : 0}`; const hit = cache.get(k); if (hit) return hit;
+      const r = decodeAnswer(hash, await send({ recipe, step: opt.step ?? [], trace: !!opt.trace }));
       cache.set(k, r); if (cache.size > cacheSize) cache.delete(cache.keys().next().value as string); return r;
     },
     async version() { const a = await send({ cmd: "version" }); return a.ok ? { helper: String(a.helper), occt: String(a.occt) } : null; },
