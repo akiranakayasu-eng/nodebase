@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.94.0 / timeline-core: Graph editor and easing / グラフエディターとイーズ
+- **日本語:** Timeline の編集帯に「グラフ」を追加。値トラックのカーブを重ねて表示し、キーをドラッグして時刻と値を変えます（離したときに 1 回の編集）。キーごとに「直線・ゆっくり始まる・ゆっくり終わる・始めと終わりがゆっくり・ベジェ（ハンドル）・階段」を選べ、ベジェはハンドルで形を直せます。「全キーへ」で同じ動きをトラックの全部のキーに使えます。timeline-core の `Keyframe` に `interp: "bezier"` と `ease: [x1,y1,x2,y2]`（CSS の cubic-bezier と同じ形）を追加。既存のデータはそのまま動き、移行は不要です。criteria GRAPHED。検討の記録: docs/graph-editor-review.md。
+- **English:** New "Graph" section in the Timeline edit area: value-track curves overlaid, drag keys to change time and value (one edit on release). Per key choose Linear / Ease in / Ease out / Ease in-out / Bezier (handles) / Step; Bezier handles reshape the segment; "All keys" applies the motion to the whole track. timeline-core `Keyframe` gains `interp: "bezier"` and `ease: [x1,y1,x2,y2]` (same as CSS cubic-bezier). Existing data plays unchanged, no migration. Criterion GRAPHED. Prior-art notes: docs/graph-editor-review.md.
+
 ## ui 0.93.0 — Multi-select: shared parameters edited together / 複数選択: 共通のパラメータをまとめて変更
 - **日本語:** 複数のノードを選ぶと、同じキー・同じ型のパラメータが 1 行にまとまり、変えると選んだ全部に反映します（取り消しは 1 回）。キーはプラグインが `ParamDef.shared` で宣言します（例: `ring_mcp` と `little_mcp` を `mcp` に）。On/Off も対象。1 ノードにしか無い値は下の別ブロックにグレーで出て、単体で選ぶと変更できます。ノード上のコントロールも選択中は全部に反映。位置は動きません（criteria MULTIEDIT）。
 - **English:** With several nodes selected, parameters of the same kind under the same key become one row; changing it sets all selected nodes in ONE undo step. Plugins declare the key with `ParamDef.shared` (e.g. `ring_mcp` and `little_mcp` → `mcp`). On/Off params too. Params only one node has appear greyed in a separate block (select that node alone to change). Controls on the nodes follow the selection. Nothing moves (criterion MULTIEDIT).

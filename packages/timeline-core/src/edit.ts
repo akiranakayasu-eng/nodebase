@@ -1,6 +1,6 @@
 // Editing a composition: pure functions from (composition, edit) to a new composition. Scenes (the sequence), markers / stop cues and overlay clips can be changed; the
 // timeline view follows because it is resolved from these. App-neutral: a scene's `ref` is the app's own id. Nothing here reads a clock.
-import type { Clip, Composition, Cue, Interp, Segment, Track } from "./types";
+import type { Clip, Composition, Cue, Ease, Interp, Segment, Track } from "./types";
 import { isSeqCue, moveSegment, setSegmentDuration, setSegmentHold } from "./sequence";
 
 export type TimelineEdit =
@@ -21,7 +21,7 @@ export type TimelineEdit =
   | { type: "track"; id: string; enabled?: boolean; solo?: boolean; name?: string }
   /** Keyframes of a value track. `index` counts in time order. A key added at a time that already has one replaces it. */
   | { type: "addKey"; track: string; t: number; v: number; interp?: Interp }
-  | { type: "key"; track: string; index: number; t?: number; v?: number; interp?: Interp }
+  | { type: "key"; track: string; index: number; t?: number; v?: number; interp?: Interp; /** easing of the segment from this key (with interp "bezier"); null clears it */ ease?: Ease | null }
   | { type: "removeKey"; track: string; index: number }
   /** The loop range (in, out) of the composition, or null to clear it. */
   | { type: "loop"; range: [number, number] | null }
@@ -61,7 +61,7 @@ export function editComposition(c: Composition, e: TimelineEdit): Composition {
     case "removeCue": return isSeqCue({ id: e.id } as Cue) ? c : { ...c, cues: c.cues.filter((q) => q.id !== e.id) };
     case "track": return { ...c, tracks: c.tracks.map((x): Track => (x.id !== e.id ? x : { ...x, ...(e.enabled !== undefined ? { enabled: e.enabled } : {}), ...(e.solo !== undefined ? { solo: e.solo || undefined } : {}), ...(e.name !== undefined ? { name: e.name } : {}) })) };
     case "addKey": return mapKeys(c, e.track, (k) => [...k.filter((x) => Math.abs(x.t - e.t) > 1e-9), { t: num(e.t), v: e.v, ...(e.interp ? { interp: e.interp } : {}) }]);
-    case "key": return mapKeys(c, e.track, (k) => { const a = [...k].sort((x, y) => x.t - y.t); const o = a[e.index]; if (!o) return k; a[e.index] = { ...o, ...(e.t !== undefined ? { t: num(e.t) } : {}), ...(e.v !== undefined ? { v: e.v } : {}), ...(e.interp ? { interp: e.interp } : {}) }; return a; });
+    case "key": return mapKeys(c, e.track, (k) => { const a = [...k].sort((x, y) => x.t - y.t); const o = a[e.index]; if (!o) return k; a[e.index] = { ...o, ...(e.t !== undefined ? { t: num(e.t) } : {}), ...(e.v !== undefined ? { v: e.v } : {}), ...(e.interp ? { interp: e.interp } : {}), ...(e.ease !== undefined ? { ease: e.ease ?? undefined } : {}) }; if (a[e.index].ease === undefined) delete a[e.index].ease; return a; });
     case "removeKey": return mapKeys(c, e.track, (k) => { const a = [...k].sort((x, y) => x.t - y.t); if (!a[e.index]) return k; a.splice(e.index, 1); return a; });
     case "loop": { if (!e.range) return { ...c, loopRange: undefined }; const a = num(Math.min(...e.range)), b = num(Math.max(...e.range)); return b - a < MIN ? c : { ...c, loopRange: [a, b] }; }
     case "clip": {
