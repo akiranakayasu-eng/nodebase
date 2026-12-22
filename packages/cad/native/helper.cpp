@@ -167,7 +167,7 @@ static TopoDS_Shape filletNear(const TopoDS_Shape& s0, const Value& op, std::vec
 }
 
 // ---------- recipe evaluation ----------
-struct Ctx { const Value* nodes; std::map<std::string, TopoDS_Shape> memo; std::map<std::string, std::vector<std::string>> log; };
+struct Ctx { bool trace = false; const Value* nodes; std::map<std::string, TopoDS_Shape> memo; std::map<std::string, std::vector<std::string>> log; };
 
 static TopoDS_Wire splineWire(const Value& pts, bool closed) {
   int n = (int)pts.a.size(); if (n < 3) throw std::runtime_error("a section needs at least 3 points");
@@ -207,7 +207,7 @@ static TopoDS_Shape evalOp(Ctx& cx, const std::string& id, const Value& op) {
     }
     if (op.boolOr("clean", k == "union")) {   // merge faces split by the boolean; can hang on some shapes, so in a child with a limit
       TopoDS_Shape c, in = a;
-      if (inChild([&](TopoDS_Shape& t) { ShapeUpgrade_UnifySameDomain u(in, Standard_True, Standard_True, Standard_True); u.AllowInternalEdges(Standard_False); u.Build(); t = u.Shape(); return !t.IsNull(); }, op.numOr("cleanTimeoutSec", 10), c)) a = c;
+      if (inChild([&](TopoDS_Shape& t) { ShapeUpgrade_UnifySameDomain u(in, Standard_True, Standard_True, Standard_True); u.AllowInternalEdges(Standard_False); u.Build(); t = u.Shape(); return !t.IsNull() && validOf(t); }, op.numOr("cleanTimeoutSec", 10), c)) a = c;
       else lg.push_back("not cleaned");
     }
     if (op.boolOr("repair", true) && !validOf(a)) { Handle(ShapeFix_Shape) f = new ShapeFix_Shape(a); f->Perform(); a = f->Shape(); lg.push_back("repaired"); }
@@ -225,6 +225,7 @@ static TopoDS_Shape eval(Ctx& cx, const std::string& id) {
   try { s = evalOp(cx, id, (*cx.nodes)[id]); }
   catch (const Standard_Failure& e) { throw std::runtime_error("node '" + id + "': OCCT: " + e.GetMessageString()); }
   if (s.IsNull()) throw std::runtime_error("node '" + id + "' gave an empty shape");
+  if (cx.trace) { char b[96]; snprintf(b, sizeof b, "trace valid=%d solids=%d volume=%.1f", validOf(s) ? 1 : 0, solidCount(s), volumeOf(s)); cx.log[id].push_back(b); }
   cx.memo[id] = s; return s;
 }
 
@@ -255,7 +256,7 @@ static std::string handle(const Value& req) {
   }
   auto t0 = std::chrono::steady_clock::now();
   const Value& r = req["recipe"]; if (!r.has("format") || r["format"].str() != "nodebase.cad/1") throw std::runtime_error("recipe format must be nodebase.cad/1");
-  Ctx cx; cx.nodes = &r["nodes"];
+  Ctx cx; cx.nodes = &r["nodes"]; cx.trace = req.boolOr("trace", false);   // trace: log validity and volume after every node
   double lin = 0.02, ang = 0.12; if (r.has("mesh")) { lin = r["mesh"].numOr("linear", lin); ang = r["mesh"].numOr("angular", ang); }
   std::vector<std::string> wantStep; if (req.has("step")) for (auto& v : req["step"].a) wantStep.push_back(v.str());
   o << "{\"id\":" << rid << ",\"ok\":true,\"parts\":{";
