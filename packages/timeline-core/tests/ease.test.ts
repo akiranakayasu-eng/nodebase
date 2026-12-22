@@ -16,3 +16,15 @@ describe("bezier ease", () => {
     c = editComposition(c, { type: "key", track: "t", index: 0, interp: "linear", ease: null }); expect("ease" in (c as { tracks: ValueTrack[] }).tracks[0].keys[0]).toBe(false);
   });
 });
+
+describe("track groups", () => {
+  const mkc = (): Composition => ({ id: "c", name: "C", duration: 10, fps: 30, cues: [], tracks: [{ ...tr([{ t: 1, v: 0 }, { t: 3, v: 1 }]), id: "a", group: "g" }, { ...tr([{ t: 2, v: 0 }, { t: 4, v: 1 }]), id: "b", group: "g" }, { ...tr([{ t: 5, v: 0 }]), id: "c" }] });
+  it("shiftKeys moves every key of the listed tracks in one edit and leaves others", () => {
+    const c = editComposition(mkc(), { type: "shiftKeys", tracks: ["a", "b"], dt: 1.5 }) as Composition; expect((c.tracks[0] as ValueTrack).keys.map((k) => k.t)).toEqual([2.5, 4.5]); expect((c.tracks[1] as ValueTrack).keys.map((k) => k.t)).toEqual([3.5, 5.5]); expect((c.tracks[2] as ValueTrack).keys[0].t).toBe(5);
+  });
+  it("is limited so no key leaves 0..duration, and keeps the spacing between keys", () => {
+    let c = editComposition(mkc(), { type: "shiftKeys", tracks: ["a", "b"], dt: -5 }) as Composition; expect((c.tracks[0] as ValueTrack).keys.map((k) => k.t)).toEqual([0, 2]); expect((c.tracks[1] as ValueTrack).keys.map((k) => k.t)).toEqual([1, 3]);
+    c = editComposition(mkc(), { type: "shiftKeys", tracks: ["a", "b"], dt: 99 }) as Composition; expect((c.tracks[1] as ValueTrack).keys.at(-1)!.t).toBe(10);
+  });
+  it("sets and clears a group name", () => { let c = editComposition(mkc(), { type: "track", id: "c", group: "g" }) as Composition; expect(c.tracks[2].group).toBe("g"); c = editComposition(c, { type: "track", id: "c", group: null }) as Composition; expect(c.tracks[2].group).toBeUndefined(); });
+});
