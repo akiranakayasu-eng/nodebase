@@ -8,6 +8,7 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 find_package(OpenCASCADE REQUIRED)
 add_executable(nodebase-cad-helper helper.cpp)
+target_compile_options(nodebase-cad-helper PRIVATE -Wall -Werror=return-type)
 target_include_directories(nodebase-cad-helper PRIVATE ${OpenCASCADE_INCLUDE_DIR})
 target_link_libraries(nodebase-cad-helper PRIVATE TKernel TKMath TKG2d TKG3d TKGeomBase TKGeomAlgo TKBRep TKTopAlgo TKPrim TKBO TKBool TKFillet TKOffset TKShHealing TKMesh ${NBCAD_STEP_LIBS})
 # STEP writer libraries: OCCT 7.8+ split them into TKDESTEP; older versions use TKSTEP and friends.

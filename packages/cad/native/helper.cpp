@@ -239,6 +239,7 @@ static int meshOf(const TopoDS_Shape& s, double lin, double ang, std::vector<flo
     bool rev = f.Orientation() == TopAbs_REVERSED;
     for (int i = 1; i <= T->NbTriangles(); i++) { int a, b, c; T->Triangle(i).Get(a, b, c); if (rev) std::swap(b, c); I.push_back(base + a - 1); I.push_back(base + b - 1); I.push_back(base + c - 1); }
   }
+  return missing;
 }
 
 static std::string stepOf(const TopoDS_Shape& s) {
