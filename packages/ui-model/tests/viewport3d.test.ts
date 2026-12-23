@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { attachViewport3D, frameView, pivotView, axisNameOf, isTrackpad, panView, toAxis, turnView, viewCamera, viewKey, viewTitle, type ViewState } from "../src/viewport3d";
+import { attachViewport3D, hingeDragAngle, frameView, pivotView, axisNameOf, isTrackpad, panView, toAxis, turnView, viewCamera, viewKey, viewTitle, type ViewState } from "../src/viewport3d";
 
 const home: ViewState = { yawDeg: 40, pitchDeg: 20, distance: 100, target: [0, 0, 0], ortho: false };
 const key = (code: string, more: object = {}) => ({ key: code, code, ...more });
@@ -68,5 +68,50 @@ describe("View Selected and Orbit Around Selection", () => {
     cur = b; expect(c.orbitSelection()).toBe(false); c.orbitSelection(true);
     el.fire("pointerdown", { button: 1, clientX: 0, clientY: 0 }); el.fire("pointermove", { clientX: 10, clientY: 0 }); expect(c.state().target).toEqual(b.center); el.fire("pointerup");
     for (let i = 0; i < 60; i++) el.fire("wheel", { deltaX: 0, deltaY: -100 }); expect(c.state().distance).toBeLessThan(60); expect(c.state().distance).toBeGreaterThanOrEqual(4 * 1.2 - 1e-9);
+  });
+});
+
+describe("grab and drag in the 3D view", () => {
+  const mk = (leftButton: "orbit" | "select", hit: boolean) => { const el = fake(), log: string[] = []; let changes = 0;
+    const ctl = attachViewport3D(el, { home, leftButton, keys: el, onChange: () => { changes++; }, grab: { start: (p) => { log.push(`start ${p.x},${p.y}`); return hit; }, move: (p) => log.push(`move ${p.dx},${p.dy}`), end: (c) => log.push(`end ${c}`) } });
+    return { el, log, ctl, changes: () => changes }; };
+  const down = { button: 0, clientX: 10, clientY: 10 };
+  it("a short press is not a grab; a drag on a thing is, and the view does not turn", () => {
+    const v = mk("select", true); v.el.fire("pointerdown", down); v.el.fire("pointermove", { clientX: 12, clientY: 11 }); v.el.fire("pointerup", { clientX: 12, clientY: 11 });
+    expect(v.log).toEqual([]);
+    v.el.fire("pointerdown", down); v.el.fire("pointermove", { clientX: 20, clientY: 10 }); v.el.fire("pointermove", { clientX: 25, clientY: 13 }); v.el.fire("pointerup", { clientX: 25, clientY: 13 });
+    expect(v.log).toEqual(["start 10,10", "move 10,0", "move 5,3", "end true"]); expect(v.changes()).toBe(0);
+  });
+  it("Escape cancels once, and the rest of the drag does nothing", () => {
+    const v = mk("orbit", true); v.el.fire("pointerdown", down); v.el.fire("pointermove", { clientX: 30, clientY: 10 }); v.el.fire("keydown", { key: "Escape", code: "Escape" });
+    v.el.fire("pointermove", { clientX: 60, clientY: 10 }); v.el.fire("pointerup", { clientX: 60, clientY: 10 });
+    expect(v.log).toEqual(["start 10,10", "move 20,0", "end false"]); expect(v.changes()).toBe(0);
+  });
+  it("with nothing under the pointer the drag turns the view as before (orbit) or is left to the app (select)", () => {
+    const o = mk("orbit", false); o.el.fire("pointerdown", down); o.el.fire("pointermove", { clientX: 20, clientY: 10 }); o.el.fire("pointermove", { clientX: 40, clientY: 10 }); o.el.fire("pointerup", {});
+    expect(o.log).toEqual(["start 10,10"]); expect(o.changes()).toBeGreaterThan(0); expect(o.ctl.state().yawDeg).not.toBe(home.yawDeg);
+    const s = mk("select", false); s.el.fire("pointerdown", down); s.el.fire("pointermove", { clientX: 40, clientY: 10 }); s.el.fire("pointerup", {});
+    expect(s.log).toEqual(["start 10,10"]); expect(s.changes()).toBe(0);
+  });
+});
+describe("hingeDragAngle", () => {
+  const front: ViewState = { yawDeg: 0, pitchDeg: 0, distance: 100, target: [0, 0, 0], ortho: true }; // looking along -Z: +X right, +Y up
+  const base = { view: front, fovDeg: 35, heightPx: 400, pivot: [0, 0, 0] };
+  const pxPerUnit = 200 / (100 * Math.tan((35 * Math.PI) / 360));
+  it("a point on a hinge that faces the eye follows the pointer", () => {
+    // axis toward the eye (+Z), point at +X 10: a right-handed turn moves it up (+Y) = up on screen (dy < 0)
+    const a = hingeDragAngle({ ...base, axis: [0, 0, 1], grab: [10, 0, 0], dx: 0, dy: -pxPerUnit }); expect(a).toBeCloseTo((1 / 10) * (180 / Math.PI), 4);
+    expect(hingeDragAngle({ ...base, axis: [0, 0, 1], grab: [10, 0, 0], dx: 5, dy: 0 })).toBeCloseTo(0, 6); // sideways: along the radius, no turn
+    expect(hingeDragAngle({ ...base, axis: [0, 0, -1], grab: [10, 0, 0], dx: 0, dy: -pxPerUnit })).toBeCloseTo(-a, 6);
+  });
+  it("stays bounded when the point can only move toward the eye, and is zero on the axis", () => {
+    const edge = hingeDragAngle({ ...base, axis: [0, 1, 0], grab: [10, 0, 0], dx: 30, dy: 0 }); expect(Number.isFinite(edge)).toBe(true); expect(Math.abs(edge)).toBeLessThan(0.001);
+    const near = hingeDragAngle({ ...base, axis: [0, 1, 0], grab: [9.99, 0, 0.45], dx: 3, dy: 0 }); expect(Math.abs(near)).toBeLessThan(40);
+    expect(hingeDragAngle({ ...base, axis: [0, 1, 0], grab: [0, 5, 0], dx: 30, dy: 30 })).toBe(0);
+  });
+  it("in perspective a nearer point needs more pixels for the same turn", () => {
+    const persp = { ...base, view: { ...front, ortho: false } };
+    const far = hingeDragAngle({ ...persp, axis: [0, 0, 1], grab: [10, 0, -40], dx: 0, dy: -10 }), nearer = hingeDragAngle({ ...persp, axis: [0, 0, 1], grab: [10, 0, 40], dx: 0, dy: -10 });
+    expect(far).toBeGreaterThan(nearer); expect(nearer).toBeGreaterThan(0);
   });
 });

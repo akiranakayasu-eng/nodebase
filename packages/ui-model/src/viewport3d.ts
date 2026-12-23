@@ -106,7 +106,17 @@ export interface Viewport3DOptions {
   selection?(): SelectionBounds | null;
   /** Start with "Orbit Around Selection" on (default off). */
   orbitSelection?: boolean;
+  /** Grab and drag a thing in the view with the left mouse button (see GrabHandler). */
+  grab?: GrabHandler;
+  /** How far (px) the pointer must move before a press becomes a grab (default 4): a shorter press stays a click for the app. */
+  grabSlop?: number;
 }
+/** Grabbing: the app says whether something is under the pointer, and gets the drag. While a grab runs the view does not turn.
+ *  `start` is asked once the pointer has moved `grabSlop` px from where the left button went down (x, y: that press point, in client px);
+ *  true starts the grab. `move` gets the pointer (client px) and its movement since the last call; `end(true)` on release,
+ *  `end(false)` when Escape cancels (the app puts back what it changed). One grab = one start and exactly one end. */
+export interface GrabHandler { start(p: { x: number; y: number }): boolean; move(p: { x: number; y: number; dx: number; dy: number }): void; end(commit: boolean): void }
+
 export interface Viewport3DControl {
   state(): ViewState; fovDeg: number;
   set(s: ViewState): void;
@@ -138,15 +148,27 @@ export function attachViewport3D(el: ViewportElement, o: Viewport3DOptions): Vie
   const add = (target: any, t: string, f: (e: any) => void, opt?: unknown) => { target.addEventListener(t, f, opt); off.push(() => target.removeEventListener(t, f, opt)); };
   add(el, "pointerenter", () => { over = true; });
   add(el, "pointerleave", () => { over = false; });
-  const selectLeft = o.leftButton === "select";
+  const selectLeft = o.leftButton === "select", slop = o.grabSlop ?? 4;
+  // Grab: "armed" from a left press until it has moved `slop` px, then "on" (the app took it), or handed back to orbiting / the app.
+  let grab: { id: number; x0: number; y0: number; x: number; y: number; state: "armed" | "on" | "dead" } | null = null;
+  const endGrab = (commit: boolean) => { if (grab?.state === "on") { grab.state = "dead"; o.grab!.end(commit); } };
   add(el, "pointerdown", (e) => {
     if (e.button === 2) return;
+    if (o.grab && e.button === 0 && (e.pointerType ?? "mouse") === "mouse" && !grab) { over = true; grab = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, state: "armed" }; if (!selectLeft) e.preventDefault?.(); return; }
     if (selectLeft && e.button === 0 && (e.pointerType ?? "mouse") === "mouse") return; // the app selects with it
     e.preventDefault?.(); over = true; pts.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button });
     try { el.setPointerCapture?.(e.pointerId); } catch { /* not capturable */ }
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
   });
   add(el, "pointermove", (e) => {
+    if (grab && e.pointerId === grab.id) {
+      if (grab.state === "armed") {
+        if (Math.hypot(e.clientX - grab.x0, e.clientY - grab.y0) < slop) return;
+        if (o.grab!.start({ x: grab.x0, y: grab.y0 })) { grab.state = "on"; try { el.setPointerCapture?.(e.pointerId); } catch { /* not capturable */ } }
+        else { const g = grab; grab = null; if (selectLeft) return; pts.set(g.id, { x: g.x, y: g.y, button: 0 }); try { el.setPointerCapture?.(g.id); } catch { /* not capturable */ } } // nothing there: the drag turns the view as before
+      }
+      if (grab) { if (grab.state === "on") { const dx = e.clientX - grab.x, dy = e.clientY - grab.y; grab.x = e.clientX; grab.y = e.clientY; if (dx || dy) o.grab!.move({ x: e.clientX, y: e.clientY, dx, dy }); } return; }
+    }
     const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
     if (!dx && !dy) return;
     if (pts.size >= 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); let n = s; if (pinch > 0 && d > 0) n = dollyView(n, pinch / d, near0(), max); pinch = d; set(panView(n, dx / 2, dy / 2, el.clientHeight, fov)); return; }
@@ -154,7 +176,7 @@ export function attachViewport3D(el: ViewportElement, o: Viewport3DOptions): Vie
     else if (e.ctrlKey || e.metaKey) set(dollyView(s, Math.exp(dy * 0.008), near0(), max));
     else turn(() => turnView(s, dx, dy));
   });
-  const up = (e: any) => { pts.delete(e.pointerId); pinch = 0; if (!pts.size) pivoted = false; };
+  const up = (e: any) => { if (grab && e.pointerId === grab.id) { endGrab(e.type !== "pointercancel"); grab = null; return; } pts.delete(e.pointerId); pinch = 0; if (!pts.size) pivoted = false; };
   add(el, "pointerup", up); add(el, "pointercancel", up);
   add(el, "wheel", (e) => {
     e.preventDefault?.();
@@ -175,6 +197,7 @@ export function attachViewport3D(el: ViewportElement, o: Viewport3DOptions): Vie
   add(el, "auxclick", (e) => e.preventDefault?.());
   const keys = o.keys ?? (typeof window !== "undefined" ? window : undefined);
   if (keys) add(keys, "keydown", (e) => {
+    if (e.key === "Escape" && grab?.state === "on") { endGrab(false); e.preventDefault?.(); e.stopPropagation?.(); return; }
     if (!over || e.defaultPrevented || typing(e.target)) return;
     if ((e.code === "NumpadDecimal" || e.code === "Period") && !e.metaKey && !e.altKey && !e.ctrlKey && frame()) { e.preventDefault?.(); e.stopPropagation?.(); return; }
     const n = viewKey(s, e, o.home, near0(), max, el.clientHeight, fov); if (!n) return;
@@ -189,6 +212,23 @@ export function attachViewport3D(el: ViewportElement, o: Viewport3DOptions): Vie
     orbit: (dx, dy) => set(turnView(s, dx, dy)),
     frameSelected: frame,
     orbitSelection: (on) => { if (on !== undefined) { orbitSel = on; pivoted = false; } return orbitSel; },
-    dispose: () => { for (const f of off) f(); },
+    dispose: () => { endGrab(false); grab = null; for (const f of off) f(); },
   };
+}
+
+/** How far (degrees) a hinge turns when the thing grabbed on it is dragged by (dx, dy) px on screen (y down).
+ *  `pivot` and `axis` (unit vector) give the hinge, `grab` the grabbed point, all in world units; `view` is the view's state and
+ *  `heightPx` the view's height. A positive angle is a right-handed turn about `axis`. The grabbed point follows the pointer along
+ *  the on-screen direction it can move in; when that direction is nearly hidden (the point would move toward or away from the eye),
+ *  the answer stays bounded instead of jumping. Call it for each small pointer movement with the grabbed point's current place. */
+export function hingeDragAngle(q: { view: ViewState; fovDeg: number; heightPx: number; pivot: number[]; axis: number[]; grab: number[]; dx: number; dy: number }): number {
+  const cam = viewCamera(q.view, q.fovDeg), r = [q.grab[0] - q.pivot[0], q.grab[1] - q.pivot[1], q.grab[2] - q.pivot[2]], a = q.axis;
+  const t = [a[1] * r[2] - a[2] * r[1], a[2] * r[0] - a[0] * r[2], a[0] * r[1] - a[1] * r[0]]; // the grabbed point's movement per radian
+  const len = Math.hypot(t[0], t[1], t[2]); if (len < 1e-9 || q.heightPx <= 0) return 0;
+  const dot = (u: number[], v: readonly number[]) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  const depth = dot([cam.position[0] - q.grab[0], cam.position[1] - q.grab[1], cam.position[2] - q.grab[2]], cam.back);
+  const half = q.view.ortho ? cam.halfHeight : cam.halfHeight * Math.max(depth, 1e-6) / q.view.distance; // half the visible height at the grabbed point
+  const k = q.heightPx / 2 / half, sx = dot(t, cam.right) * k, sy = -dot(t, cam.up) * k; // px per radian on screen
+  const s2 = Math.max(sx * sx + sy * sy, (0.25 * len * k) ** 2);
+  return ((q.dx * sx + q.dy * sy) / s2) * (180 / Math.PI);
 }
