@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.97.0 — Hint bar, picture shelf, hidden modes / 案内の帯・絵つきの棚・表に出さないモード
+- **日本語:** (1) 窓の下に「いまできること」の帯を出せます。アプリは `App` の `hintBar`（シェルでは `makeHost` の `hintBar: true`）で出し、`setHints(list, owner)`（プラグインは `window.nodebaseHints.set`）で中身を入れます。帯は 1 段・固定の高さで、案内が変わっても何も動きません。(2) 手描きパネル用に、絵つきのカードの棚 `domShelf`（同じ大きさのカードを 1 段、横にスクロール）と、空の場所の 1 行案内 `domEmptyNote` を足しました。(3) モードに `hidden: true` を付けると、Header の切り替えに出ません（`selectWorkspace` では選べる。別のモードの変形に使う）。基準 HINTBAR・SHELF。
+- **English:** (1) A "what you can do now" bar at the bottom of the window: turn it on with `App`'s `hintBar` (in the shell: `hintBar: true` from `makeHost`) and fill it with `setHints(list, owner)` (plugins: `window.nodebaseHints.set`). One row of fixed height; nothing moves when the hints change. (2) For hand-drawn panels: `domShelf`, a shelf of picture cards (one size, one row, scrolls sideways), and `domEmptyNote`, a one-line note for an empty place. (3) A mode with `hidden: true` is not offered in the Header's mode switch (still selectable with `selectWorkspace`; for a variant of another mode). Criteria HINTBAR, SHELF.
+
 ## ui 0.96.0 — Graph as its own panel / グラフを別パネルに
 - **日本語:** グラフエディターを別パネルとして出せるようにしました。アプリは `host.registerPanel(graphPanel({ player }))` で登録し、Timeline 側は `timelinePanel({ player, graph: false })` にすると、Timeline の下の「Graph」の帯が消えます（既定はこれまでどおり帯が出る）。別パネルは Timeline と同じ Player を編集し、選んだトラック・キーを共有します（トラックの選択欄つき）。`selectGraphKey(player, track, key)` でアプリからも選べます。criteria GRAPHPANEL。
 - **English:** The graph editor can now be its own panel. Register `graphPanel({ player })` and give the Timeline `graph: false` to drop the "Graph" strip under it (default unchanged: the strip stays). The panel edits the same Player and shares the selected track / key with the Timeline (with a track picker). `selectGraphKey(player, track, key)` selects from the app. Criterion GRAPHPANEL.

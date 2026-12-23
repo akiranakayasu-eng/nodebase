@@ -21,6 +21,8 @@ export interface WorkspaceDef {
   accent?: string;
   /** Panel kinds that belong to this mode only (e.g. an input panel of a show mode). Other modes do not offer them in the panel-kind menu; a tab already placed stays. Several modes may name the same kind. */
   panels?: string[];
+  /** Not offered in the mode switch of the Header (a variant of another mode, e.g. the same mode with more views). It is still selected with selectWorkspace (a command, a key). */
+  hidden?: boolean;
 }
 export const WORKSPACE_EVENT = "nodebase:workspace";
 /** Sent after registerWorkspaces so the layout host refreshes which kinds each mode offers. */
@@ -72,7 +74,7 @@ export function useWorkspaces(): { list: WorkspaceDef[]; active: string } {
 
 /** The mode switch for the Header. Draws nothing when the app registered no modes (so apps without modes are unchanged). Fixed height; a mode's name never changes width when selected. */
 export function WorkspaceBar({ look = "segment", caption }: { look?: "tabs" | "segment" | "pill"; caption?: boolean } = {}) {
-  const { list, active } = useWorkspaces();
+  const { list: all, active } = useWorkspaces(); const list = all.filter((d) => !d.hidden || d.id === active);
   if (list.length < 2) return null;
   return <div data-testid="workspace-bar-wrap" style={{ display: "inline-flex", alignItems: "center", minWidth: 0, maxWidth: "100%", ...(caption ? { borderInline: "var(--nb-border-w) solid var(--nb-line)", paddingInline: "var(--nb-space-2)" } : {}) }}>
     {caption && <span aria-hidden="true" style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-1)", textTransform: "uppercase", letterSpacing: "0.06em", marginRight: "var(--nb-space-1)", whiteSpace: "nowrap" }}>{tr("モード", "Mode")}</span>}
