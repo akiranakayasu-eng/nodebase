@@ -1,9 +1,9 @@
 // The header corner of a hand-drawn 3D viewport, as in Blender: an "Overlays" menu (show / hide the view's layers) and the navigation gizmo.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ActionButton, ToggleButton } from "./Controls";
 import { useLang } from "./i18n";
-import { overlayDefaultsDiff, overlayColor, type OverlayDefaults } from "./overlayDefaults";
+import { overlayDefaultsDiff, overlayColor, overlayMenuRoom, type OverlayDefaults } from "./overlayDefaults";
 import { AXIS_VIEWS, viewCamera, type AxisView, type Viewport3DControl } from "../../ui-model/src/viewport3d";
 
 /** One row of the Overlays menu: an on/off toggle, or, with `value`, a 0–100 slider (e.g. a layer's opacity, as Blender's overlay popover). */
@@ -30,10 +30,23 @@ function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
     window.addEventListener("pointerdown", out, true); window.addEventListener("keydown", esc, true);
     return () => { window.removeEventListener("pointerdown", out, true); window.removeEventListener("keydown", esc, true); };
   }, [open]);
+  // The list never runs out of what can be seen: it is as tall as the room between its top and the bottom of the first ancestor that
+  // clips (or the window), and scrolls inside when it has more rows than that.
+  const menu = useRef<HTMLDivElement>(null), [room, setRoom] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!open) { setRoom(null); return; }
+    const fit = () => { const m = menu.current; if (!m) return; let bottom = window.innerHeight;
+      for (let a = m.parentElement; a; a = a.parentElement) { const f = getComputedStyle(a).overflowY; if (f !== "visible") bottom = Math.min(bottom, a.getBoundingClientRect().bottom); }
+      setRoom(overlayMenuRoom(m.getBoundingClientRect().top, bottom, parseFloat(getComputedStyle(m).paddingTop) || 0)); };
+    fit(); window.addEventListener("resize", fit); return () => window.removeEventListener("resize", fit);
+  }, [open]);
   const tid = o.testId ?? "overlays";
   return <div ref={box} style={{ position: "relative" }}>
     <ActionButton testId={tid} onClick={() => setOpen(!open)}>{lang === "ja" ? "オーバーレイ ▾" : "Overlays ▾"}</ActionButton>
-    {open && <div data-testid={`${tid}-menu`} style={{ position: "absolute", right: 0, top: "100%", marginTop: "var(--nb-space-1)", display: "flex", flexDirection: "column", gap: "var(--nb-space-1)", padding: "var(--nb-space-2)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)", whiteSpace: "nowrap", alignItems: "stretch" }}>
+    {open && <div ref={menu} data-testid={`${tid}-menu`} style={{ position: "absolute", right: 0, top: "100%", marginTop: "var(--nb-space-1)", display: "flex", flexDirection: "column", gap: "calc(var(--nb-space-1) / 2)", padding: "var(--nb-space-2)",
+      // compact rows (a long list of switches): the text a little smaller than the body text, the rows a little lower
+      fontSize: "calc(var(--nb-font-small) * 1.08)", ...({ "--nb-ctl-h": "calc(var(--nb-font-small) * 2)" } as React.CSSProperties),
+      zIndex: 5, boxSizing: "border-box", overflowY: "auto", overscrollBehavior: "contain", ...(room !== null ? { maxHeight: room } : {}), background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)", whiteSpace: "nowrap", alignItems: "stretch" }}>
       {o.items.map((i) => i.color
         ? <div key={i.id} data-testid={`${tid}-${i.id}`} role="radiogroup" aria-label={lang === "ja" ? i.ja : i.en} style={{ display: "grid", gap: "var(--nb-space-1)", padding: "0 var(--nb-space-2)", fontSize: "var(--nb-font-small)", color: "var(--nb-fg)" }}>
             <span>{lang === "ja" ? i.ja : i.en}</span>

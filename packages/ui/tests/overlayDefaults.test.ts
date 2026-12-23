@@ -27,3 +27,10 @@ describe("overlayColor", () => {
     for (const x of ["red", "#12345", "rgb(0,0,0)", "", null, undefined, 5]) expect(overlayColor(x)).toBeNull();
   });
 });
+
+import { overlayMenuRoom } from "../src/overlayDefaults";
+describe("room for an overlay list", () => {
+  it("is what is left between its top and the clipping bottom, less the margin, and never under a few rows", () => {
+    expect(overlayMenuRoom(100, 500, 8)).toBe(392); expect(overlayMenuRoom(100.4, 500, 8)).toBe(391); expect(overlayMenuRoom(450, 500, 8)).toBe(96); expect(overlayMenuRoom(450, 500, 8, 40)).toBe(42);
+  });
+});

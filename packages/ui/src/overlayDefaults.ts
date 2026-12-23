@@ -18,3 +18,7 @@ export function overlayDefaultsDiff(on: Record<string, boolean>, values: Record<
   for (const [k, x] of Object.entries(d.values ?? {})) if (k in values && values[k] !== x) v[k] = x;
   return { on: o, values: v, colors: c, any: Object.keys(o).length + Object.keys(v).length + Object.keys(c).length > 0 };
 }
+
+/** How tall an overlay list may be so that all of it can be reached: from its top to the bottom of what clips it, less a margin; never
+ *  less than a few rows (then it scrolls inside). */
+export function overlayMenuRoom(top: number, clipBottom: number, margin: number, least = 96): number { return Math.max(least, Math.floor(clipBottom - top - margin)); }
