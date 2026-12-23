@@ -38,6 +38,8 @@ export interface TimelinePlayerPanelOptions {
   timeFormat?: "sec" | "frames";
   /** Show Go (next scene / continue after a Go-wait) and Loop (the loop range on / off) in the transport. Default true. */
   transport?: boolean;
+  /** Show the Loop toggle beside Play even when `transport` is false (or hide it when true). Default: follows `transport`. */
+  loop?: boolean;
   /** Show the small Frames switch (seconds ↔ min:sec:frame) in the transport. Default true; an app that only uses seconds sets false (the switch is hidden, `timeFormat` still applies). */
   timeFormatToggle?: boolean;
   /** Live use: no editing, play / pause / rewind / seeking are locked (dimmed, in place); the playhead, the next scene and the time left are shown, and only Go works. */
@@ -211,7 +213,7 @@ function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
       </div>; })()}
     <div style={{ flex: 1, minHeight: 0 }}><TimelinePanel onShiftGroup={editable ? (ids, dt) => doEdit({ type: "shiftKeys", tracks: ids, dt }) : undefined} eventLanes={o.eventLanes?.().map((l) => ({ ...l, onChange: l.onChange ? (id, patch) => { l.onChange!(id, patch); bump(); } : undefined, onAdd: l.onAdd ? (t) => { l.onAdd!(t); bump(); } : undefined, onSelect: l.onSelect ? (id) => { l.onSelect!(id); bump(); } : undefined }))} composition={comp} time={st?.time ?? 0} playing={!!st?.playing} selectedClip={selClip} clipText={o.clipText} timeFormat={tf} onTimeFormat={o.timeFormatToggle === false ? undefined : setTf} locked={live}
       go={o.transport === false ? undefined : { onGo: () => { if (st?.at) { p.play(id); o.onTransport?.("play", id); } else { p.nextCue(id); o.onTransport?.("cue", id); } bump(); } }}
-      loop={o.transport === false || live ? undefined : { on: !!srcComp.loopRange, onToggle: () => doEdit({ type: "loop", range: srcComp.loopRange ? null : [0, comp.duration] }) }} onSelectClip={(c) => { setSelClip(c); if (c) setKind("scene"); o.onSelectClip?.(c); }} onContext={editable && !live ? onContext : undefined} moreItems={moreItems}
+      loop={!(o.loop ?? o.transport !== false) || live ? undefined : { on: !!srcComp.loopRange, onToggle: () => doEdit({ type: "loop", range: srcComp.loopRange ? null : [0, comp.duration] }) }} onSelectClip={(c) => { setSelClip(c); if (c) setKind("scene"); o.onSelectClip?.(c); }} onContext={editable && !live ? onContext : undefined} moreItems={moreItems}
       onReorder={editable ? (cid, to) => { const sq = p.project.compositions.find((c) => c.id === id)!.sequence ?? []; if (sq.some((x) => x.id === cid)) doEdit({ type: "moveSegment", id: cid, to }); } : undefined}
       onSetLength={editable ? (len) => doEdit({ type: "comp", duration: len }) : undefined} onSetFps={editable ? (f) => doEdit({ type: "comp", fps: f }) : undefined} lengthLocked={srcComp.sequence?.length ? tr("全体の長さは場面の合計で決まります（場面の長さを変えてください）", "The total length is the sum of the scenes (change a scene length)") : undefined}
       onSeek={(tt) => { p.goto(tt, id); o.onTransport?.("seek", id); bump(); }}

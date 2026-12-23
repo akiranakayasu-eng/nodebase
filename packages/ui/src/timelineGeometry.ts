@@ -10,6 +10,13 @@ export function zoomAt(v: TimeView, factor: number, anchorX: number): TimeView {
   return { pxPerSec: pps, scroll: Math.max(0, t - anchorX / pps) };
 }
 /** Fit [0, duration] into `width` px (a little room on the right). */
+/** The overview strip: the visible window after one of its ends is dragged to time `t` (the other end stays). `width` is the track area in px.
+ *  The window keeps a minimum span (the zoom limit) and stays inside 0…duration. */
+export function overviewResize(v: TimeView, width: number, duration: number, edge: "start" | "end", t: number): TimeView {
+  const dur = Math.max(duration, 0.001), a = v.scroll, b = v.scroll + width / v.pxPerSec, x = Math.max(0, Math.min(dur, t));
+  const lo = edge === "start" ? Math.min(x, b) : a, hi = edge === "start" ? b : Math.max(x, a), pps = clampPps(width / Math.max(hi - lo, 1e-6)), span = width / pps;
+  return { pxPerSec: pps, scroll: Math.max(0, edge === "start" ? hi - span : lo) };
+}
 export function fit(duration: number, width: number): TimeView { return { pxPerSec: clampPps((width - 16) / Math.max(duration, 0.001)), scroll: 0 }; }
 /** Ruler ticks: a major tick every nice step (1·2·5 × 10^n seconds) at least `minPx` apart. */
 export function rulerTicks(v: TimeView, width: number, minPx = 64): { t: number; major: boolean }[] {
