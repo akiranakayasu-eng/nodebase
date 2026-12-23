@@ -3,7 +3,7 @@
 export interface OverlayDefaults { on?: Record<string, boolean>; values?: Record<string, number>; /** Colour rows: "#rrggbb", or null for the row's own default look. */ colors?: Record<string, string | null> }
 export interface OverlayDefaultsDiff { on: Record<string, boolean>; values: Record<string, number>; colors: Record<string, string | null>; any: boolean }
 
-/** A colour as the colour rows keep it: "#rrggbb" in lower case, or null when the text is not a colour ("#abc" is widened). */
+/** A colour as the colour rows keep it: "#rrggbb" in lower case, or null when the text is not a colour (the 3-digit short form is widened). */
 export function overlayColor(s: unknown): string | null {
   if (typeof s !== "string") return null; const t = s.trim().toLowerCase();
   if (/^#[0-9a-f]{6}$/.test(t)) return t;

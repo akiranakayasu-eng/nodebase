@@ -68,6 +68,8 @@ export * from "./valueSteps";
 export * from "./fullscreen";
 export { domOverlayMenu, domViewGizmo, type OverlayItem, type OverlaySwatch, type DomOverlayMenuOptions } from "./domViewport";
 export { overlayDefaultsDiff, overlayColor, type OverlayDefaults, type OverlayDefaultsDiff } from "./overlayDefaults";
+export { domSketch, type DomSketch, type DomSketchOptions } from "./domSketch";
+export { sketchPoint, sketchExtend, sketchErase, sketchDraw, type SketchStroke } from "./sketch";
 export { installAssistant, type InstallAssistantOptions, type AssistantBridge } from "./installAssistant";
 export { setHints, clearHints, currentHints, useHints, HintBar, type Hint } from "./hints";
 export { domShelf, domEmptyNote, type ShelfItem, type DomShelfOptions } from "./domShelf";

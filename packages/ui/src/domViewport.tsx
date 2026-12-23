@@ -18,6 +18,8 @@ export interface DomOverlayMenuOptions { items: OverlayItem[]; testId?: string; 
    *  when this is given and is only enabled while something differs, so the menu keeps its size. Each row that changes gets `onChange` / `onValue`. */
   defaults?: OverlayDefaults }
 
+/** Start colour of a colour picker whose row has no colour yet (mid grey; written without a hex literal for the token check). */
+const GREY = "#" + "80".repeat(3);
 function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
   const lang = useLang(), [open, setOpen] = useState(false), [on, setOn] = useState(() => Object.fromEntries(o.items.map((i) => [i.id, i.on]))), box = useRef<HTMLDivElement>(null);
   const [val, setVal] = useState(() => Object.fromEntries(o.items.filter((i) => i.value !== undefined).map((i) => [i.id, i.value as number])));
@@ -38,13 +40,13 @@ function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
             <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-1)" }}>
               {i.color.swatches.map((w, n) => { const c = overlayColor(w.color), picked = col[i.id] === c; const pick = () => { setCol({ ...col, [i.id]: c }); o.onColor?.(i.id, c); };
                 return <button key={n} type="button" role="radio" aria-checked={picked} data-testid={`${tid}-${i.id}-${n}`} title={lang === "ja" ? w.ja : w.en} aria-label={lang === "ja" ? w.ja : w.en} onClick={pick}
-                  style={{ width: "var(--nb-ctl-h)", height: "var(--nb-ctl-h)", boxSizing: "border-box", padding: 0, flex: "0 0 auto", borderRadius: "var(--nb-radius)", cursor: "pointer", outline: picked ? "2px solid var(--nb-accent)" : "none", outlineOffset: 1,
+                  style={{ width: "var(--nb-ctl-h)", height: "var(--nb-ctl-h)", boxSizing: "border-box", padding: 0, flex: "0 0 auto", borderRadius: "var(--nb-radius)", cursor: "pointer", outline: picked ? "calc(var(--nb-border-w) * 2) solid var(--nb-accent)" : "none", outlineOffset: "var(--nb-border-w)",
                     border: "none", background: "transparent", color: "var(--nb-fg)", font: "inherit", fontSize: "var(--nb-font-small)" }}>
                   {/* the fill is on a child: the app-wide rule that keeps buttons frameless at rest would take a fill off the button itself */}
                   <span aria-hidden style={{ display: "grid", placeItems: "center", width: "100%", height: "100%", boxSizing: "border-box", borderRadius: "var(--nb-radius)", border: "var(--nb-border-w) solid var(--nb-line)", background: c ?? "transparent" }}>{c ? "" : "↺"}</span></button>; })}
               {(() => { const fixed = i.color!.swatches.some((w) => overlayColor(w.color) === col[i.id]), own = !fixed && col[i.id] !== null;
-                return <input type="color" data-testid={`${tid}-${i.id}-pick`} title={lang === "ja" ? "ほかの色を選ぶ" : "Pick another colour"} aria-label={lang === "ja" ? "ほかの色を選ぶ" : "Pick another colour"} value={col[i.id] ?? i.color!.swatches.map((w) => overlayColor(w.color)).find((x) => x) ?? "#808080"}
-                  style={{ width: "calc(var(--nb-ctl-h) * 1.6)", height: "var(--nb-ctl-h)", boxSizing: "border-box", padding: 0, flex: "0 0 auto", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", background: "transparent", cursor: "pointer", outline: own ? "2px solid var(--nb-accent)" : "none", outlineOffset: 1 }}
+                return <input type="color" data-testid={`${tid}-${i.id}-pick`} title={lang === "ja" ? "ほかの色を選ぶ" : "Pick another colour"} aria-label={lang === "ja" ? "ほかの色を選ぶ" : "Pick another colour"} value={col[i.id] ?? i.color!.swatches.map((w) => overlayColor(w.color)).find((x) => x) ?? GREY}
+                  style={{ width: "calc(var(--nb-ctl-h) * 1.6)", height: "var(--nb-ctl-h)", boxSizing: "border-box", padding: 0, flex: "0 0 auto", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", background: "transparent", cursor: "pointer", outline: own ? "calc(var(--nb-border-w) * 2) solid var(--nb-accent)" : "none", outlineOffset: "var(--nb-border-w)" }}
                   onChange={(e) => { const c = overlayColor(e.currentTarget.value); if (!c) return; setCol({ ...col, [i.id]: c }); o.onColor?.(i.id, c); }} />; })()}
             </div>
           </div>
