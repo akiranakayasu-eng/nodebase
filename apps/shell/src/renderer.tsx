@@ -268,6 +268,13 @@ if (location.search.includes("hintshelf")) { // test hook (criteria HINTBAR, SHE
   const shelf = domShelf({ items, selected: sel, testId: "tshelf", onPick: (id) => { sel = id; shelf.update({ selected: sel }); } }); const note = domEmptyNote({ text: "ここに置く / Put one here" }); el.append(shelf.el, note.el);
   (window as unknown as { __shelfAdd: () => void }).__shelfAdd = () => { items = [...items, { id: `n${items.length}`, name: `N${items.length}`, picture: "🤚" }]; shelf.update({ items }); };
 }
+if (location.search.includes("paramrow")) { // test hook (criterion PARAMROW): two parameter rows in a fixed box, with switches for the marks, the tag and the "changed by hand" dot
+  const { domParamRow } = await import("@nodebase/ui");
+  const el = document.createElement("div"); el.style.cssText = "position:fixed;left:0;top:40%;width:26rem;z-index:5;background:var(--nb-panel)"; el.dataset.testid = "trows"; const put = () => { const app = document.querySelector(".nb-app"); if (app) app.appendChild(el); else setTimeout(put, 50); }; put();
+  const a = domParamRow({ label: "とても長い名前のつまみをここに置いた / A slider with a very long name put here", value: 10, min: -20, max: 90, unit: "°", testId: "trow-a", onInput: (v) => a.update({ value: v, edited: true }), onReset: () => a.update({ value: 10, edited: false }) });
+  const b = domParamRow({ label: "B", value: 0.5, min: 0, max: 1, step: 0.01, digits: 2, testId: "trow-b", onInput: (v) => b.update({ value: v }) }); el.append(a.el, b.el);
+  (window as unknown as { __rowDress: (on: boolean) => void }).__rowDress = (on) => a.update(on ? { ranges: [{ from: 0, to: 80, tone: "ok" }, { from: -10, to: 90, tone: "warn" }], tag: { text: "S", tone: "warn", title: "tag" }, edited: true } : { ranges: [], tag: null, edited: false });
+}
 if (location.search.includes("apitest")) registry.panels.set("apitest", { id: "apitest", title: "apitest", slot: "side", mount(el: HTMLElement, api: unknown) { (window as unknown as { __api: unknown }).__api = api; el.textContent = "apitest"; return () => {}; } } as never); // test hook: lets a criterion send setParam through the host like a panel slider
 const graph: Graph = demoGraph();
 if (location.search.includes("multi")) { // test hook (criterion MULTIEDIT): two node types whose params differ in name but share keys, to try multi-select editing
