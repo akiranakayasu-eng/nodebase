@@ -3,11 +3,15 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ActionButton, ToggleButton } from "./Controls";
 import { useLang } from "./i18n";
+import { overlayDefaultsDiff, type OverlayDefaults } from "./overlayDefaults";
 import { AXIS_VIEWS, viewCamera, type AxisView, type Viewport3DControl } from "../../ui-model/src/viewport3d";
 
 /** One row of the Overlays menu: an on/off toggle, or, with `value`, a 0–100 slider (e.g. a layer's opacity, as Blender's overlay popover). */
 export interface OverlayItem { id: string; en: string; ja: string; on: boolean; /** Makes the row a slider from 0 to 100 (`onValue` gets the value). */ value?: number }
-export interface DomOverlayMenuOptions { items: OverlayItem[]; testId?: string; onChange(id: string, on: boolean): void; /** For slider rows. */ onValue?(id: string, value: number): void }
+export interface DomOverlayMenuOptions { items: OverlayItem[]; testId?: string; onChange(id: string, on: boolean): void; /** For slider rows. */ onValue?(id: string, value: number): void;
+  /** The values a "Defaults" button at the bottom of the menu puts back (toggles in `on`, sliders in `values`). The button is always there
+   *  when this is given and is only enabled while something differs, so the menu keeps its size. Each row that changes gets `onChange` / `onValue`. */
+  defaults?: OverlayDefaults }
 
 function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
   const lang = useLang(), [open, setOpen] = useState(false), [on, setOn] = useState(() => Object.fromEntries(o.items.map((i) => [i.id, i.on]))), box = useRef<HTMLDivElement>(null);
@@ -29,6 +33,11 @@ function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
               onChange={(e) => { const v = Number(e.currentTarget.value); setVal({ ...val, [i.id]: v }); o.onValue?.(i.id, v); }} />
           </label>
         : <ToggleButton key={i.id} testId={`${tid}-${i.id}`} on={on[i.id]} onToggle={() => { const v = !on[i.id]; setOn({ ...on, [i.id]: v }); o.onChange(i.id, v); }}>{lang === "ja" ? i.ja : i.en}</ToggleButton>)}
+      {o.defaults && (() => { const diff = overlayDefaultsDiff(on, val, o.defaults!);
+        return <ActionButton testId={`${tid}-defaults`} disabled={!diff.any} title={lang === "ja" ? "この一覧を初期の状態に戻す" : "Put this list back to its defaults"} onClick={() => {
+          for (const [k, v] of Object.entries(diff.on)) o.onChange(k, v);
+          for (const [k, v] of Object.entries(diff.values)) o.onValue?.(k, v);
+          setOn({ ...on, ...diff.on }); setVal({ ...val, ...diff.values }); }}>{lang === "ja" ? "↺ 初期値に戻す" : "↺ Defaults"}</ActionButton>; })()}
     </div>}
   </div>;
 }
