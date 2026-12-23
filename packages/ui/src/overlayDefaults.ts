@@ -1,11 +1,20 @@
 // The Overlays menu's "Defaults" button: which rows differ from the defaults, and so what pressing it changes.
 // Pure, so the rule is tested without a DOM. Rows the menu does not have are ignored.
-export interface OverlayDefaults { on?: Record<string, boolean>; values?: Record<string, number> }
-export interface OverlayDefaultsDiff { on: Record<string, boolean>; values: Record<string, number>; any: boolean }
+export interface OverlayDefaults { on?: Record<string, boolean>; values?: Record<string, number>; /** Colour rows: "#rrggbb", or null for the row's own default look. */ colors?: Record<string, string | null> }
+export interface OverlayDefaultsDiff { on: Record<string, boolean>; values: Record<string, number>; colors: Record<string, string | null>; any: boolean }
 
-export function overlayDefaultsDiff(on: Record<string, boolean>, values: Record<string, number>, d: OverlayDefaults): OverlayDefaultsDiff {
-  const o: Record<string, boolean> = {}, v: Record<string, number> = {};
+/** A colour as the colour rows keep it: "#rrggbb" in lower case, or null when the text is not a colour (the 3-digit short form is widened). */
+export function overlayColor(s: unknown): string | null {
+  if (typeof s !== "string") return null; const t = s.trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(t)) return t;
+  if (/^#[0-9a-f]{3}$/.test(t)) return "#" + [...t.slice(1)].map((c) => c + c).join("");
+  return null;
+}
+
+export function overlayDefaultsDiff(on: Record<string, boolean>, values: Record<string, number>, d: OverlayDefaults, colors: Record<string, string | null> = {}): OverlayDefaultsDiff {
+  const o: Record<string, boolean> = {}, v: Record<string, number> = {}, c: Record<string, string | null> = {};
+  for (const [k, x] of Object.entries(d.colors ?? {})) if (k in colors && overlayColor(colors[k]) !== overlayColor(x)) c[k] = x;
   for (const [k, x] of Object.entries(d.on ?? {})) if (k in on && on[k] !== x) o[k] = x;
   for (const [k, x] of Object.entries(d.values ?? {})) if (k in values && values[k] !== x) v[k] = x;
-  return { on: o, values: v, any: Object.keys(o).length + Object.keys(v).length > 0 };
+  return { on: o, values: v, colors: c, any: Object.keys(o).length + Object.keys(v).length + Object.keys(c).length > 0 };
 }

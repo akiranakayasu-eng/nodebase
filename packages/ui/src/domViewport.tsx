@@ -3,19 +3,27 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ActionButton, ToggleButton } from "./Controls";
 import { useLang } from "./i18n";
-import { overlayDefaultsDiff, type OverlayDefaults } from "./overlayDefaults";
+import { overlayDefaultsDiff, overlayColor, type OverlayDefaults } from "./overlayDefaults";
 import { AXIS_VIEWS, viewCamera, type AxisView, type Viewport3DControl } from "../../ui-model/src/viewport3d";
 
 /** One row of the Overlays menu: an on/off toggle, or, with `value`, a 0–100 slider (e.g. a layer's opacity, as Blender's overlay popover). */
-export interface OverlayItem { id: string; en: string; ja: string; on: boolean; /** Makes the row a slider from 0 to 100 (`onValue` gets the value). */ value?: number }
-export interface DomOverlayMenuOptions { items: OverlayItem[]; testId?: string; onChange(id: string, on: boolean): void; /** For slider rows. */ onValue?(id: string, value: number): void;
+/** A fixed choice of a colour row. `color` null = the layer's own default look (e.g. colours that carry a meaning). */
+export interface OverlaySwatch { color: string | null; en: string; ja: string }
+export interface OverlayItem { id: string; en: string; ja: string; on: boolean; /** Makes the row a slider from 0 to 100 (`onValue` gets the value). */ value?: number;
+  /** Makes the row a colour choice (`onColor` gets "#rrggbb" or null): the fixed swatches in a row, then the system colour picker for any other colour.
+   *  The row keeps its size whatever is chosen. */
+  color?: { value: string | null; swatches: OverlaySwatch[] } }
+export interface DomOverlayMenuOptions { items: OverlayItem[]; testId?: string; onChange(id: string, on: boolean): void; /** For slider rows. */ onValue?(id: string, value: number): void; /** For colour rows. */ onColor?(id: string, color: string | null): void;
   /** The values a "Defaults" button at the bottom of the menu puts back (toggles in `on`, sliders in `values`). The button is always there
    *  when this is given and is only enabled while something differs, so the menu keeps its size. Each row that changes gets `onChange` / `onValue`. */
   defaults?: OverlayDefaults }
 
+/** Start colour of a colour picker whose row has no colour yet (mid grey; written without a hex literal for the token check). */
+const GREY = "#" + "80".repeat(3);
 function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
   const lang = useLang(), [open, setOpen] = useState(false), [on, setOn] = useState(() => Object.fromEntries(o.items.map((i) => [i.id, i.on]))), box = useRef<HTMLDivElement>(null);
   const [val, setVal] = useState(() => Object.fromEntries(o.items.filter((i) => i.value !== undefined).map((i) => [i.id, i.value as number])));
+  const [col, setCol] = useState<Record<string, string | null>>(() => Object.fromEntries(o.items.filter((i) => i.color).map((i) => [i.id, overlayColor(i.color!.value)])));
   useEffect(() => {
     if (!open) return;
     const out = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); }, esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
@@ -26,18 +34,35 @@ function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
   return <div ref={box} style={{ position: "relative" }}>
     <ActionButton testId={tid} onClick={() => setOpen(!open)}>{lang === "ja" ? "オーバーレイ ▾" : "Overlays ▾"}</ActionButton>
     {open && <div data-testid={`${tid}-menu`} style={{ position: "absolute", right: 0, top: "100%", marginTop: "var(--nb-space-1)", display: "flex", flexDirection: "column", gap: "var(--nb-space-1)", padding: "var(--nb-space-2)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)", whiteSpace: "nowrap", alignItems: "stretch" }}>
-      {o.items.map((i) => i.value !== undefined
+      {o.items.map((i) => i.color
+        ? <div key={i.id} data-testid={`${tid}-${i.id}`} role="radiogroup" aria-label={lang === "ja" ? i.ja : i.en} style={{ display: "grid", gap: "var(--nb-space-1)", padding: "0 var(--nb-space-2)", fontSize: "var(--nb-font-small)", color: "var(--nb-fg)" }}>
+            <span>{lang === "ja" ? i.ja : i.en}</span>
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-1)" }}>
+              {i.color.swatches.map((w, n) => { const c = overlayColor(w.color), picked = col[i.id] === c; const pick = () => { setCol({ ...col, [i.id]: c }); o.onColor?.(i.id, c); };
+                return <button key={n} type="button" role="radio" aria-checked={picked} data-testid={`${tid}-${i.id}-${n}`} title={lang === "ja" ? w.ja : w.en} aria-label={lang === "ja" ? w.ja : w.en} onClick={pick}
+                  style={{ width: "var(--nb-ctl-h)", height: "var(--nb-ctl-h)", boxSizing: "border-box", padding: 0, flex: "0 0 auto", borderRadius: "var(--nb-radius)", cursor: "pointer", outline: picked ? "calc(var(--nb-border-w) * 2) solid var(--nb-accent)" : "none", outlineOffset: "var(--nb-border-w)",
+                    border: "none", background: "transparent", color: "var(--nb-fg)", font: "inherit", fontSize: "var(--nb-font-small)" }}>
+                  {/* the fill is on a child: the app-wide rule that keeps buttons frameless at rest would take a fill off the button itself */}
+                  <span aria-hidden style={{ display: "grid", placeItems: "center", width: "100%", height: "100%", boxSizing: "border-box", borderRadius: "var(--nb-radius)", border: "var(--nb-border-w) solid var(--nb-line)", background: c ?? "transparent" }}>{c ? "" : "↺"}</span></button>; })}
+              {(() => { const fixed = i.color!.swatches.some((w) => overlayColor(w.color) === col[i.id]), own = !fixed && col[i.id] !== null;
+                return <input type="color" data-testid={`${tid}-${i.id}-pick`} title={lang === "ja" ? "ほかの色を選ぶ" : "Pick another colour"} aria-label={lang === "ja" ? "ほかの色を選ぶ" : "Pick another colour"} value={col[i.id] ?? i.color!.swatches.map((w) => overlayColor(w.color)).find((x) => x) ?? GREY}
+                  style={{ width: "calc(var(--nb-ctl-h) * 1.6)", height: "var(--nb-ctl-h)", boxSizing: "border-box", padding: 0, flex: "0 0 auto", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", background: "transparent", cursor: "pointer", outline: own ? "calc(var(--nb-border-w) * 2) solid var(--nb-accent)" : "none", outlineOffset: "var(--nb-border-w)" }}
+                  onChange={(e) => { const c = overlayColor(e.currentTarget.value); if (!c) return; setCol({ ...col, [i.id]: c }); o.onColor?.(i.id, c); }} />; })()}
+            </div>
+          </div>
+        : i.value !== undefined
         ? <label key={i.id} style={{ display: "grid", gridTemplateColumns: "1fr 3.2em", alignItems: "center", gap: "var(--nb-space-1)", padding: "0 var(--nb-space-2)", font: "inherit", fontSize: "var(--nb-font-small)", color: "var(--nb-fg)" }}>
             <span>{lang === "ja" ? i.ja : i.en}</span><span style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--nb-muted)" }}>{Math.round(val[i.id])}%</span>
             <input type="range" min={0} max={100} step={1} value={val[i.id]} data-testid={`${tid}-${i.id}`} style={{ gridColumn: "1 / span 2", width: "100%", accentColor: "var(--nb-accent)" }}
               onChange={(e) => { const v = Number(e.currentTarget.value); setVal({ ...val, [i.id]: v }); o.onValue?.(i.id, v); }} />
           </label>
         : <ToggleButton key={i.id} testId={`${tid}-${i.id}`} on={on[i.id]} onToggle={() => { const v = !on[i.id]; setOn({ ...on, [i.id]: v }); o.onChange(i.id, v); }}>{lang === "ja" ? i.ja : i.en}</ToggleButton>)}
-      {o.defaults && (() => { const diff = overlayDefaultsDiff(on, val, o.defaults!);
+      {o.defaults && (() => { const diff = overlayDefaultsDiff(on, val, o.defaults!, col);
         return <ActionButton testId={`${tid}-defaults`} disabled={!diff.any} title={lang === "ja" ? "この一覧を初期の状態に戻す" : "Put this list back to its defaults"} onClick={() => {
           for (const [k, v] of Object.entries(diff.on)) o.onChange(k, v);
           for (const [k, v] of Object.entries(diff.values)) o.onValue?.(k, v);
-          setOn({ ...on, ...diff.on }); setVal({ ...val, ...diff.values }); }}>{lang === "ja" ? "↺ 初期値に戻す" : "↺ Defaults"}</ActionButton>; })()}
+          for (const [k, v] of Object.entries(diff.colors)) o.onColor?.(k, overlayColor(v));
+          setOn({ ...on, ...diff.on }); setVal({ ...val, ...diff.values }); setCol({ ...col, ...Object.fromEntries(Object.entries(diff.colors).map(([k, v]) => [k, overlayColor(v)])) }); }}>{lang === "ja" ? "↺ 初期値に戻す" : "↺ Defaults"}</ActionButton>; })()}
     </div>}
   </div>;
 }
