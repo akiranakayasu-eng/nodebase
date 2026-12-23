@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.97.0 — Leap-style hand source with per-bone orientation / Leap 型の手の入力（骨ごとの向き）
+- **日本語:** `startLeap()` を追加（`senseLeap.ts`）。Ultraleap Tracking の WebSocket（初代 Leap Motion も Controller 2 も同じ入口）から `HandSource` に手を入れ、骨ごとの向き `HandBones`（各指 4 本の骨の両端の点 mm と basis）を `handSource.bones()` で読めます。`HandSample`・`HandView` に `bones` を追加（既存の読み手はそのまま動く）。人が Start を押したときだけ接続し、失敗は状態の文字列で返します。試験用に記録（`createLeapRecorder`）、再生（`replayLeap`）、模擬の手（`mockLeapFrame`）。**実機でのフレーム形・親指の点の対応は未確認**（docs/leap-source.md）。
+- **English:** Added `startLeap()` (`senseLeap.ts`): reads the Ultraleap Tracking WebSocket (same entry for the first Leap Motion and the Controller 2) into a `HandSource`, with per-bone orientation `HandBones` (4 bones per finger: end points in mm and basis) via `handSource.bones()`. `HandSample` / `HandView` gain `bones` (existing readers unchanged). Connects only when a person presses Start; failures come back as a status string. For tests: `createLeapRecorder`, `replayLeap`, `mockLeapFrame`. **Frame shape and thumb mapping are not verified on a device yet** (docs/leap-source.md).
+
 ## ui 0.96.0 — Graph as its own panel / グラフを別パネルに
 - **日本語:** グラフエディターを別パネルとして出せるようにしました。アプリは `host.registerPanel(graphPanel({ player }))` で登録し、Timeline 側は `timelinePanel({ player, graph: false })` にすると、Timeline の下の「Graph」の帯が消えます（既定はこれまでどおり帯が出る）。別パネルは Timeline と同じ Player を編集し、選んだトラック・キーを共有します（トラックの選択欄つき）。`selectGraphKey(player, track, key)` でアプリからも選べます。criteria GRAPHPANEL。
 - **English:** The graph editor can now be its own panel. Register `graphPanel({ player })` and give the Timeline `graph: false` to drop the "Graph" strip under it (default unchanged: the strip stays). The panel edits the same Player and shares the selected track / key with the Timeline (with a track picker). `selectGraphKey(player, track, key)` selects from the app. Criterion GRAPHPANEL.

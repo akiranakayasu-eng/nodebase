@@ -10,9 +10,17 @@ export type HandStatus = "idle" | "starting" | "running" | "no-camera" | "unavai
 /** Which hand a reader wants: the person's `side`, or the stable slot number `index` (1 = the first hand seen; a hand keeps its slot while it stays in view). Nothing given: slot 1. */
 export interface HandSel { side?: "left" | "right"; index?: number }
 /** One hand found in a frame, as the tracker gives it. `side` is the person's own hand ("left" / "right") when the model says it. */
-export interface HandSample { f: HandFeatures; world?: Landmark[] | null; image?: Landmark[] | null; side?: "left" | "right" }
+export interface HandSample { f: HandFeatures; world?: Landmark[] | null; image?: Landmark[] | null; side?: "left" | "right"; /** per-bone orientation, from trackers that give it (a depth sensor); the webcam tracker gives none */ bones?: HandBones | null }
+/** A point in space, in millimetres. */
+export type Vec3 = [number, number, number];
+/** One bone: both end points (mm) and its basis (three unit axes: x, y, z of the bone, in the tracker's own axes). */
+export interface BoneFrame { prev: Vec3; next: Vec3; basis: [Vec3, Vec3, Vec3] }
+export type FingerName = "thumb" | "index" | "middle" | "ring" | "pinky";
+export const FINGER_NAMES: FingerName[] = ["thumb", "index", "middle", "ring", "pinky"];
+/** Per-bone orientation of a hand. `fingers[name]` has 4 bones in order metacarpal, proximal, intermediate, distal (a zero-length first bone for the thumb where the tracker has none). Axes: x to the person's right, y up, z toward the person (the tracker's own frame), units mm. */
+export interface HandBones { fingers: Record<FingerName, BoneFrame[]>; palm?: { position: Vec3; basis: [Vec3, Vec3, Vec3] }; wrist?: Vec3 }
 /** One hand now in view: its stable slot (1-based), the side, the numbers, the 21 points in the picture (x,y,x,y,… not mirrored, y down) and the 21 world points (x,y,z in metres). */
-export interface HandView { slot: number; side: "left" | "right" | ""; f: HandFeatures; points: Float32Array; joints: Float32Array }
+export interface HandView { slot: number; side: "left" | "right" | ""; f: HandFeatures; points: Float32Array; joints: Float32Array; bones: HandBones | null }
 export interface HandSource {
   /** One hand (the older form): the same as `setAll` with one sample, or none for null. */
   set(f: HandFeatures | null, world?: Landmark[] | null, image?: Landmark[] | null): void;
@@ -22,13 +30,14 @@ export interface HandSource {
   get(sel?: HandSel): HandFeatures;
   /** the 21 hand points in the picture, as x,y,x,y,… in 0..1 (not mirrored, y down); length 0 when no hand */ points(sel?: HandSel): Float32Array;
   /** MediaPipe worldLandmarks of the selected hand: 21 points x (x, y, z) in metres, flattened; length 0 when no hand */ joints(sel?: HandSel): Float32Array;
+  /** Per-bone orientation of the selected hand, or null (no hand, or the tracker gives none). */ bones(sel?: HandSel): HandBones | null;
   /** Every hand in view now, in slot order. */ hands(): HandView[];
   /** How many hands are in view now. */ count(): number;
 }
 const flat = (lm: Landmark[] | null | undefined, n: number, pick: (p: Landmark) => number[]): Float32Array => lm && lm.length >= 21 ? Float32Array.from({ length: 21 * n }, (_, i) => pick(lm[(i / n) | 0])[i % n]) : new Float32Array(0);
 /** Holds the latest hands between the camera loop (writes) and the nodes (read). A hand not refreshed for `staleSec` counts as gone. */
 export function createHandSource(now: () => number = () => performance.now() / 1000, staleSec = 0.5, maxSlots = 8): HandSource {
-  type Slot = { f: HandFeatures; t: number; side: "left" | "right" | ""; pts: Float32Array; world: Float32Array };
+  type Slot = { f: HandFeatures; t: number; side: "left" | "right" | ""; pts: Float32Array; world: Float32Array; bones: HandBones | null };
   const slots: (Slot | null)[] = Array.from({ length: maxSlots }, () => null);
   const fresh = (): { slot: number; s: Slot }[] => { const t = now(), r: { slot: number; s: Slot }[] = []; slots.forEach((s, i) => { if (s && t - s.t <= staleSec) r.push({ slot: i + 1, s }); else slots[i] = null; }); return r; };
   const pick = (sel?: HandSel) => { const l = fresh(); return sel?.side ? l.find((h) => h.s.side === sel.side) : l.find((h) => h.slot === (sel?.index ?? 1)); };
@@ -38,13 +47,13 @@ export function createHandSource(now: () => number = () => performance.now() / 1
     pairs.sort((x, y) => x.d - y.d); const assign = new Map<number, number>();
     for (const q of pairs) if (!taken.has(q.si) && !used.has(q.hi)) { taken.add(q.si); used.add(q.hi); assign.set(q.hi, q.si); }
     hands.forEach((h, hi) => { let si = assign.get(hi); if (si === undefined) { si = slots.findIndex((x, i) => !x && !taken.has(i)); if (si < 0) return; taken.add(si); }
-      slots[si] = { f: h.f, t, side: h.side ?? "", pts: flat(h.image, 2, (p) => [p.x, p.y]), world: flat(h.world, 3, (p) => [p.x, p.y, p.z ?? 0]) }; });
+      slots[si] = { f: h.f, t, side: h.side ?? "", pts: flat(h.image, 2, (p) => [p.x, p.y]), world: flat(h.world, 3, (p) => [p.x, p.y, p.z ?? 0]), bones: h.bones ?? null }; });
     slots.forEach((x, i) => { if (x && !taken.has(i)) slots[i] = null; });
   };
   return {
     setAll, set(f, w, im) { setAll(f && f.present ? [{ f, world: w, image: im }] : []); },
-    get(sel) { return pick(sel)?.s.f ?? NO_HAND; }, joints(sel) { return pick(sel)?.s.world ?? new Float32Array(0); }, points(sel) { return pick(sel)?.s.pts ?? new Float32Array(0); },
-    hands() { return fresh().map(({ slot, s }) => ({ slot, side: s.side, f: s.f, points: s.pts, joints: s.world })); }, count() { return fresh().length; },
+    get(sel) { return pick(sel)?.s.f ?? NO_HAND; }, joints(sel) { return pick(sel)?.s.world ?? new Float32Array(0); }, points(sel) { return pick(sel)?.s.pts ?? new Float32Array(0); }, bones(sel) { return pick(sel)?.s.bones ?? null; },
+    hands() { return fresh().map(({ slot, s }) => ({ slot, side: s.side, f: s.f, points: s.pts, joints: s.world, bones: s.bones })); }, count() { return fresh().length; },
   };
 }
 export const handSource: HandSource = createHandSource();
