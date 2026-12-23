@@ -5,7 +5,7 @@ import { seriesPalette, timelineLayout } from "./theme";
 import { ActionButton, IconButton, StatusButton, ToggleButton } from "./Controls";
 import { showContextMenu } from "./commands";
 import type { ContextItem } from "./ContextMenu";
-import { parseTime, clock, fit, ppsToSlider, rulerGrid, sliderToPps, timecode, timeToX, xToTime, zoomAt, type TimeView } from "./timelineGeometry";
+import { parseTime, clock, fit, ppsToSlider, overviewResize, rulerGrid, sliderToPps, timecode, timeToX, xToTime, zoomAt, type TimeView } from "./timelineGeometry";
 import { EventLaneRow, type TimelineLane } from "./EventLanes";
 import { resolve, sampleValue, type Clip, type Composition, type Cue, type ValueTrack } from "../../timeline-core/src";
 
@@ -210,19 +210,29 @@ export function TimelinePanel({ composition, time, playing, onSeek, onSetLength,
 function loopEnd(q: Cue, cues: Cue[], dur: number): number { const n = cues.find((x) => x.t > q.t + 1e-9); return n ? n.t : dur; }
 
 function Overview({ r, view, width, time, setView, testId }: { r: ReturnType<typeof resolve>; view: TimeView; width: number; time: number; setView(f: (v: TimeView) => TimeView): void; testId: string }) {
-  const dur = Math.max(r.duration, 0.001), drag = useRef(false);
+  const dur = Math.max(r.duration, 0.001), drag = useRef<false | "move" | "start" | "end">(false), grabAt = useRef(0);
   const ox = (t: number) => LABEL_W + (t / dur) * width, spanT = width / view.pxPerSec;
-  const move = (e: React.PointerEvent) => { const box = (e.currentTarget as HTMLElement).getBoundingClientRect(), t = ((e.clientX - box.left - LABEL_W) / width) * dur; setView((v) => ({ ...v, scroll: Math.max(0, Math.min(Math.max(0, dur - spanT), t - spanT / 2)) })); };
+  const winX = ox(view.scroll), winW = Math.max(4, Math.min(width - (winX - LABEL_W), (spanT / dur) * width)), EDGE = 6;
+  const tAt = (e: React.PointerEvent) => { const box = (e.currentTarget as HTMLElement).getBoundingClientRect(); return { x: e.clientX - box.left, t: ((e.clientX - box.left - LABEL_W) / width) * dur }; };
+  // Drag inside the window (or anywhere else) to move it; drag one of its ends to change how much time is shown (as an editor's time navigator).
+  const move = (e: React.PointerEvent) => { const { t } = tAt(e), m = drag.current;
+    if (m === "start" || m === "end") setView((v) => overviewResize(v, width, dur, m, t));
+    else setView((v) => ({ ...v, scroll: Math.max(0, Math.min(Math.max(0, dur - spanT), t - grabAt.current)) })); };
+  const start = (e: React.PointerEvent) => { const { x, t } = tAt(e); drag.current = Math.abs(x - winX) <= EDGE ? "start" : Math.abs(x - (winX + winW)) <= EDGE ? "end" : "move";
+    grabAt.current = x > winX && x < winX + winW ? t - view.scroll : spanT / 2; };
   const lanes = Math.max(1, ...r.clips.map((c) => c.lane + 1)), laneH = (OV_H - 8) / lanes;
   return (
-    <div data-testid={testId} title={tr("全体表示。ドラッグで表示位置を動かす", "Overview. Drag to move the visible window")} style={{ flex: "none", position: "relative", height: OV_H, borderTop: line, background: "var(--nb-panel)", cursor: "ew-resize", touchAction: "none" }}
-      onPointerDown={(e) => { if (e.button !== 0) return; drag.current = true; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); move(e); }} onPointerMove={(e) => { if (drag.current) move(e); }} onPointerUp={() => { drag.current = false; }}>
+    <div data-testid={testId} title={tr("全体表示。枠をドラッグで表示位置、枠の両端をドラッグで表示する幅を変える", "Overview. Drag the window to move it; drag either end to show more or less time")} style={{ flex: "none", position: "relative", height: OV_H, borderTop: line, background: "var(--nb-panel)", cursor: "grab", touchAction: "none" }}
+      onPointerDown={(e) => { if (e.button !== 0) return; start(e); (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); move(e); }} onPointerMove={(e) => { if (drag.current) move(e); }} onPointerUp={() => { drag.current = false; }}>
       <span style={{ position: "absolute", left: 0, top: 0, width: LABEL_W, height: OV_H, boxSizing: "border-box", padding: "0 var(--nb-space-2) 0 var(--nb-space-3)", display: "flex", alignItems: "center", color: "var(--nb-muted)", fontSize: "var(--nb-font-small)", borderRight: line }}>{tr("全体", "Overview")}</span>
       <svg width="100%" height={OV_H} aria-hidden="true" style={{ position: "absolute", left: 0, top: 0 }}>
         {r.clips.map((c) => <rect key={c.id} x={ox(c.start)} width={Math.max(1, (c.duration / dur) * width - 1)} y={4 + c.lane * laneH} height={Math.max(2, laneH - 2)} rx="1.5" fill={laneColors[c.lane % laneColors.length]} opacity={0.65} />)}
         {r.cues.map((q) => <line key={q.id} x1={ox(q.t)} x2={ox(q.t)} y1={2} y2={OV_H - 2} stroke={q.type === "stop" ? "var(--nb-accent)" : "var(--nb-muted)"} strokeWidth="1" opacity={0.8} />)}
-        <rect data-testid={`${testId}-window`} x={ox(view.scroll)} width={Math.max(4, Math.min(width - (ox(view.scroll) - LABEL_W), (spanT / dur) * width))} y={1} height={OV_H - 2} rx="2" fill="var(--nb-accent)" fillOpacity={0.14} stroke="var(--nb-accent)" strokeWidth="1" />
+        <rect data-testid={`${testId}-window`} x={winX} width={winW} y={1} height={OV_H - 2} rx="2" fill="var(--nb-accent)" fillOpacity={0.14} stroke="var(--nb-accent)" strokeWidth="1" />
         <line x1={ox(time)} x2={ox(time)} y1={0} y2={OV_H} stroke="var(--nb-accent)" strokeWidth="2" />
+        {(["start", "end"] as const).map((k) => { const x = k === "start" ? winX : winX + winW; return <g key={k}>
+          <rect x={x - 1.5} width={3} y={4} height={OV_H - 8} rx="1.5" fill="var(--nb-accent)" />
+          <rect data-testid={`${testId}-${k}`} x={x - EDGE} width={EDGE * 2} y={0} height={OV_H} fill="transparent" style={{ cursor: "ew-resize" }} /></g>; })}
       </svg>
     </div>
   );

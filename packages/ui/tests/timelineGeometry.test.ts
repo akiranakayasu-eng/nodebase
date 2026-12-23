@@ -28,3 +28,18 @@ describe("timeline geometry (Vezér-style ruler)", () => {
   it("timecode is MM:SS:FF with the frame count of the composition", () => { expect(timecode(0, 30)).toBe("00:00:00"); expect(timecode(3.5, 30)).toBe("00:03:15"); expect(timecode(61, 25)).toBe("01:01:00"); expect(timecode(-4, 30)).toBe("00:00:00"); });
   it("the zoom slider maps to pixels per second and back", () => { expect(sliderToPps(0)).toBeCloseTo(MIN_PPS); expect(sliderToPps(1)).toBeCloseTo(MAX_PPS); for (const x of [0.1, 0.5, 0.9]) expect(ppsToSlider(sliderToPps(x))).toBeCloseTo(x, 6); });
 });
+
+import { overviewResize } from "../src/timelineGeometry";
+describe("overviewResize (drag an end of the overview window)", () => {
+  const v = { pxPerSec: 100, scroll: 2 }; // 400 px wide: shows 2 s … 6 s of a 10 s composition
+  it("dragging the end outward shows more time and keeps the start", () => {
+    const n = overviewResize(v, 400, 10, "end", 10); expect(n.scroll).toBeCloseTo(2); expect(400 / n.pxPerSec).toBeCloseTo(8);
+  });
+  it("dragging the start inward shows less time and keeps the end", () => {
+    const n = overviewResize(v, 400, 10, "start", 4); expect(n.scroll).toBeCloseTo(4); expect(n.scroll + 400 / n.pxPerSec).toBeCloseTo(6);
+  });
+  it("never leaves 0…duration and never collapses", () => {
+    const a = overviewResize(v, 400, 10, "start", -5); expect(a.scroll).toBe(0);
+    const b = overviewResize(v, 400, 10, "end", 2); expect(Number.isFinite(b.pxPerSec)).toBe(true); expect(400 / b.pxPerSec).toBeGreaterThan(0); expect(b.scroll).toBeCloseTo(2);
+  });
+});
