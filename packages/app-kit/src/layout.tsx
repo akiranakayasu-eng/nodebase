@@ -118,9 +118,9 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
   useEffect(() => { rend.current?.setLang?.(lang); }, [lang]);
   const [boxes, setBoxes] = useState<Record<string, HTMLElement[]>>({});
   const [failed, setFailed] = useState<string | null>(null);
-  // Plugin panels with slot "own" (OwnPanelSlot): each is a ui-core kind of its own, shown in its own area. One instance per kind.
+  // Plugin panels with slot "own" (OwnPanelSlot): each is a ui-core kind of its own, shown in its own area. One instance per kind unless the panel allows more (maxInstances): then each tab gets its own element (nodeFor).
   const ownList = slots.own ?? [], ownKey = ownList.map((o) => `${o.id}\u0000${o.title}`).join("|");
-  const panels = useMemo(() => new Map<string, PanelDef>([...SLOTS.map((k): [string, PanelDef] => [k, { id: k, title: TITLES[k], icon: ICONS[k], minSize: { ...panelMin[k] }, ...(k === "canvas" ? { actions: canvasActions } : {}), ...(k === "header" ? { actions: headerActions, tabNote: opts.headerNote ?? defaultHeaderNote, tabNoteChars: opts.headerNoteChars ?? DEFAULT_NOTE_CHARS } : {}), slot: "side", mount: (c) => { setBoxes((b) => ({ ...b, [k]: [...(b[k] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [k]: (b[k] ?? []).filter((x) => x !== c) })); } }]), ...ownList.map((o): [string, PanelDef] => [o.id, { id: o.id, title: o.title, icon: o.icon, minSize: o.minSize ?? { w: 240, h: 160 }, slot: "own", minInstances: 0, maxInstances: 1, mount: (c) => { const key = `own:${o.id}`; setBoxes((b) => ({ ...b, [key]: [...(b[key] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [key]: (b[key] ?? []).filter((x) => x !== c) })); } }])]),
+  const panels = useMemo(() => new Map<string, PanelDef>([...SLOTS.map((k): [string, PanelDef] => [k, { id: k, title: TITLES[k], icon: ICONS[k], minSize: { ...panelMin[k] }, ...(k === "canvas" ? { actions: canvasActions } : {}), ...(k === "header" ? { actions: headerActions, tabNote: opts.headerNote ?? defaultHeaderNote, tabNoteChars: opts.headerNoteChars ?? DEFAULT_NOTE_CHARS } : {}), slot: "side", mount: (c) => { setBoxes((b) => ({ ...b, [k]: [...(b[k] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [k]: (b[k] ?? []).filter((x) => x !== c) })); } }]), ...ownList.map((o): [string, PanelDef] => [o.id, { id: o.id, title: o.title, icon: o.icon, minSize: o.minSize ?? { w: 240, h: 160 }, slot: "own", minInstances: 0, maxInstances: o.maxInstances === undefined ? 1 : o.maxInstances, mount: (c, _api, inst) => { const key = `own:${o.id}`; if (inst?.tabId) (c as HTMLElement).dataset.nbTab = inst.tabId; setBoxes((b) => ({ ...b, [key]: [...(b[key] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [key]: (b[key] ?? []).filter((x) => x !== c) })); } }])]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ownKey]);
   useEffect(() => {
@@ -190,7 +190,7 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
     <style>{CSS}</style>
     <div ref={root} data-testid="uicore-root" style={{ position: "absolute", inset: 0, display: "flex" }} />
     {failed && <div role="alert" style={{ position: "absolute", top: 8, left: 8, color: "var(--nb-warn)" }}>配置を読み込めませんでした / Layout failed: {failed}</div>}
-    {ownList.flatMap((o) => (boxes[`own:${o.id}`] ?? []).map((box, i) => createPortal(<div style={{ position: "absolute", inset: 0 }}>{o.node}</div>, box, `own-${o.id}-${i}`)))}
+    {ownList.flatMap((o) => (boxes[`own:${o.id}`] ?? []).map((box, i) => createPortal(<div style={{ position: "absolute", inset: 0 }}>{o.nodeFor && box.dataset.nbTab ? o.nodeFor(box.dataset.nbTab) : o.node}</div>, box, `own-${o.id}-${box.dataset.nbTab ?? i}`)))}
     {SLOTS.flatMap((k) => (boxes[k] ?? []).map((box, i) => createPortal(<div style={{ position: "absolute", inset: 0, overflow: k === "canvas" ? "hidden" : "auto" }}>{slots[k]}</div>, box, `${k}-${i}`)))}
   </>;
 }

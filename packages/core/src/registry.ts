@@ -111,6 +111,8 @@ export interface PanelInstance {
   /** Opaque per-instance state (view, selection, folds), saved by the host under app.<appId>.spaces[tabId]. */
   state: Record<string, unknown>;
   setState(patch: Record<string, unknown>): void;
+  /** The layout tab this instance sits in (stable across reloads while the tab exists). A panel with maxInstances other than 1 can tell its copies apart by it. */
+  tabId?: string;
 }
 /**
  * A screen part. Shape follows ui-core's panel registration (kind = id, title, icon, minSize, regions, min/maxInstances, poll),
