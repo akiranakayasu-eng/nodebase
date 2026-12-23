@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { attachViewport3D, axisNameOf, isTrackpad, panView, toAxis, turnView, viewCamera, viewKey, viewTitle, type ViewState } from "../src/viewport3d";
+import { attachViewport3D, frameView, pivotView, axisNameOf, isTrackpad, panView, toAxis, turnView, viewCamera, viewKey, viewTitle, type ViewState } from "../src/viewport3d";
 
 const home: ViewState = { yawDeg: 40, pitchDeg: 20, distance: 100, target: [0, 0, 0], ortho: false };
 const key = (code: string, more: object = {}) => ({ key: code, code, ...more });
@@ -48,5 +48,25 @@ describe("Blender-like viewport", () => {
     drag(1); expect(c.state().yawDeg).not.toBe(home.yawDeg);
     const y = c.state().yawDeg; drag(0, "touch"); expect(c.state().yawDeg).not.toBe(y);
     el.fire("dblclick"); expect(c.state().yawDeg).not.toBe(home.yawDeg);
+  });
+});
+
+describe("View Selected and Orbit Around Selection", () => {
+  const b = { center: [10, 5, -3] as [number, number, number], radius: 4 };
+  it("frameView puts the selection in the middle and fits its sphere in the height, keeping the direction", () => {
+    const f = frameView(home, b, 35); expect(f.target).toEqual(b.center); expect(f.yawDeg).toBe(home.yawDeg);
+    expect(f.distance * Math.sin((17.5 * Math.PI) / 180)).toBeCloseTo(4 * 1.15, 6);
+  });
+  it("pivotView keeps the camera where it is and looks at the new centre", () => {
+    const p = pivotView(home, b.center, 35); expect(viewCamera(p, 35).position.map((x) => +x.toFixed(6))).toEqual(viewCamera(home, 35).position.map((x) => +x.toFixed(6))); expect(p.target).toEqual(b.center);
+  });
+  it("'.' frames the selection when there is one (home framing otherwise); a turn with orbitSelection starts by centring the selection; zoom may go closer to a small selection", () => {
+    let cur: typeof b | null = b; const el = fake(), keys = fake();
+    const c = attachViewport3D(el, { home, keys, selection: () => cur, distanceMin: 60, onChange: () => {} });
+    el.fire("pointerenter"); keys.fire("keydown", key("NumpadDecimal")); expect(c.state().target).toEqual(b.center);
+    cur = null; keys.fire("keydown", key("Period")); expect(c.state().target).toEqual(home.target);
+    cur = b; expect(c.orbitSelection()).toBe(false); c.orbitSelection(true);
+    el.fire("pointerdown", { button: 1, clientX: 0, clientY: 0 }); el.fire("pointermove", { clientX: 10, clientY: 0 }); expect(c.state().target).toEqual(b.center); el.fire("pointerup");
+    for (let i = 0; i < 60; i++) el.fire("wheel", { deltaX: 0, deltaY: -100 }); expect(c.state().distance).toBeLessThan(60); expect(c.state().distance).toBeGreaterThanOrEqual(4 * 1.2 - 1e-9);
   });
 });
