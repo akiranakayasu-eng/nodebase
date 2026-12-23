@@ -29,6 +29,7 @@ import { installAssistant, type InstallAssistantOptions } from "./installAssista
 import { isLive } from "./closeGuard";
 import { themes, tokens, colourAliases, type ThemeName } from "./theme";
 import { useWorkspaces } from "./workspaces";
+import { HintBar } from "./hints";
 
 export interface AppProps {
   graph: Graph; registry: Registry; jobs?: Record<string, JobFn>;
@@ -58,6 +59,8 @@ export interface AppProps {
   readOnlyAllow?: (op: { type: "param"; id: string; key: string }) => boolean;
   /** Optional: per-render tweaks of the Header: `hide` item ids (e.g. "group", "ungroup" in a mode with no Canvas), and how Stop all looks (label, tooltip, red or plain). Called on every render, so it can follow the mode. */
   headerOptions?: () => HeaderOptions;
+  /** Optional: a fixed one-row bar at the bottom of the window that tells what can be done now (hints set with `setHints`). `true` or its label. Omit = no bar. */
+  hintBar?: boolean | { ja: string; en: string };
 }
 /** A plugin panel with `slot: "own"`: the host layout gives it its own area (tabs, drag, collapse like the four main parts). `node` fills the area. */
 export interface OwnPanelSlot { id: string; title: string; icon?: string; minSize?: { w: number; h: number }; node: ReactNode;
@@ -66,7 +69,7 @@ export interface OwnPanelSlot { id: string; title: string; icon?: string; minSiz
 export interface AppSlots { library: ReactNode; canvas: ReactNode; inspector: ReactNode; scope: ReactNode; /** The top bar as a panel (only given to a layout that has a header panel). */ header?: ReactNode; own?: OwnPanelSlot[] }
 
 /** Whole editor: top bar, node canvas, inspector, and the registered panels (slot "side" or "bottom": both are listed under the inspector, so a plugin panel is always reachable). */
-export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo, undoState, unsavedState, documents, assistant, readOnly, readOnlyAllow, headerOptions }: AppProps) {
+export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo, undoState, unsavedState, documents, assistant, hintBar, readOnly, readOnlyAllow, headerOptions }: AppProps) {
   useLang(); useEffect(() => { startDomTranslation(); }, []);
   const [theme, setTheme] = useState<ThemeName>(themeProp);
   // Tell the desktop shell (if any) so the window title bar matches.
@@ -404,6 +407,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
         </div>
         <div style={{ ...card, flexShrink: 0 }}>{slots.scope}</div>
       </>}
+      {hintBar && <div style={{ ...card, flexShrink: 0 }}><HintBar label={typeof hintBar === "object" ? hintBar : undefined} /></div>}
     </div>
     </HostInfoContext.Provider>
   );
