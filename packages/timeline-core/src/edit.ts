@@ -1,6 +1,6 @@
 // Editing a composition: pure functions from (composition, edit) to a new composition. Scenes (the sequence), markers / stop cues and overlay clips can be changed; the
 // timeline view follows because it is resolved from these. App-neutral: a scene's `ref` is the app's own id. Nothing here reads a clock.
-import type { Clip, Composition, Cue, Ease, Interp, Segment, Track } from "./types";
+import type { Clip, Composition, Cue, Ease, Hill, Interp, Segment, Track } from "./types";
 import { isSeqCue, resolve, moveSegment, setSegmentDuration, setSegmentHold } from "./sequence";
 
 export type TimelineEdit =
@@ -23,7 +23,7 @@ export type TimelineEdit =
   | { type: "shiftKeys"; tracks: string[]; dt: number }
   /** Keyframes of a value track. `index` counts in time order. A key added at a time that already has one replaces it. */
   | { type: "addKey"; track: string; t: number; v: number; interp?: Interp }
-  | { type: "key"; track: string; index: number; t?: number; v?: number; interp?: Interp; /** easing of the segment from this key (with interp "bezier"); null clears it */ ease?: Ease | null }
+  | { type: "key"; track: string; index: number; t?: number; v?: number; interp?: Interp; /** easing of the segment from this key (with interp "bezier"); null clears it */ ease?: Ease | null; /** speed hills of the segment from this key (with interp "hills"); null clears them */ hills?: Hill[] | null; /** pass through this key without stopping (see Keyframe.via) */ via?: boolean }
   | { type: "removeKey"; track: string; index: number }
   /** The loop range (in, out) of the composition, or null to clear it. */
   | { type: "loop"; range: [number, number] | null }
@@ -68,7 +68,7 @@ export function editComposition(c: Composition, e: TimelineEdit): Composition {
       return { ...c, tracks: c.tracks.map((x): Track => (!e.tracks.includes(x.id) ? x : x.kind === "value" ? { ...x, keys: x.keys.map((k) => ({ ...k, t: Math.round((k.t + dt) * 1e6) / 1e6 })) } : { ...x, flags: x.flags.map((f) => ({ ...f, t: Math.round((f.t + dt) * 1e6) / 1e6 })) })) };
     }
     case "addKey": return mapKeys(c, e.track, (k) => [...k.filter((x) => Math.abs(x.t - e.t) > 1e-9), { t: num(e.t), v: e.v, ...(e.interp ? { interp: e.interp } : {}) }]);
-    case "key": return mapKeys(c, e.track, (k) => { const a = [...k].sort((x, y) => x.t - y.t); const o = a[e.index]; if (!o) return k; a[e.index] = { ...o, ...(e.t !== undefined ? { t: num(e.t) } : {}), ...(e.v !== undefined ? { v: e.v } : {}), ...(e.interp ? { interp: e.interp } : {}), ...(e.ease !== undefined ? { ease: e.ease ?? undefined } : {}) }; if (a[e.index].ease === undefined) delete a[e.index].ease; return a; });
+    case "key": return mapKeys(c, e.track, (k) => { const a = [...k].sort((x, y) => x.t - y.t); const o = a[e.index]; if (!o) return k; a[e.index] = { ...o, ...(e.t !== undefined ? { t: num(e.t) } : {}), ...(e.v !== undefined ? { v: e.v } : {}), ...(e.interp ? { interp: e.interp } : {}), ...(e.ease !== undefined ? { ease: e.ease ?? undefined } : {}) }; if (a[e.index].ease === undefined) delete a[e.index].ease; if (e.hills !== undefined) { if (e.hills) a[e.index].hills = e.hills.map((h) => ({ ...h })); else delete a[e.index].hills; } if (e.via !== undefined) { if (e.via) a[e.index].via = true; else delete a[e.index].via; } return a; });
     case "removeKey": return mapKeys(c, e.track, (k) => { const a = [...k].sort((x, y) => x.t - y.t); if (!a[e.index]) return k; a.splice(e.index, 1); return a; });
     case "loop": { if (!e.range) return { ...c, loopRange: undefined }; const a = num(Math.min(...e.range)), b = num(Math.max(...e.range)); return b - a < MIN ? c : { ...c, loopRange: [a, b] }; }
     case "clip": {
