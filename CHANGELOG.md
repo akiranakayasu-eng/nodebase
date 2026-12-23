@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.96.0 — Graph as its own panel / グラフを別パネルに
+- **日本語:** グラフエディターを別パネルとして出せるようにしました。アプリは `host.registerPanel(graphPanel({ player }))` で登録し、Timeline 側は `timelinePanel({ player, graph: false })` にすると、Timeline の下の「Graph」の帯が消えます（既定はこれまでどおり帯が出る）。別パネルは Timeline と同じ Player を編集し、選んだトラック・キーを共有します（トラックの選択欄つき）。`selectGraphKey(player, track, key)` でアプリからも選べます。criteria GRAPHPANEL。
+- **English:** The graph editor can now be its own panel. Register `graphPanel({ player })` and give the Timeline `graph: false` to drop the "Graph" strip under it (default unchanged: the strip stays). The panel edits the same Player and shares the selected track / key with the Timeline (with a track picker). `selectGraphKey(player, track, key)` selects from the app. Criterion GRAPHPANEL.
+
 ## ui-model: View Selected and Orbit Around Selection / 選択を中心に見る・選択の周りを回る
 - **日本語:** `attachViewport3D` に `selection()`（選んでいる物を囲む球。アプリが計算）を渡すと、Blender と同じく「.」（テンキーの . も）で選んだ物を画面の真ん中に、ちょうど収まる距離で映します（View Selected。何も選んでいなければ今まで通り最初の見え方）。`orbitSelection`（`orbitSelection(true)` で切り替え）が on のときは、回し始めに選んだ物を回転の中心にします（カメラの位置はそのまま、向きだけ選んだ物へ。Orbit Around Selection）。選んだ物が小さいときは、その大きさに合わせてもっと近くまで寄れます。純粋な計算 `frameView`・`pivotView`・`minDistanceFor` も公開。`selection` を渡さないアプリは何も変わりません。試験: ui-model viewport3d に 3 件。
 - **English:** Give `attachViewport3D` a `selection()` (a sphere around what is selected; the app computes it) and "." (numpad . too) frames it in the middle at a fitting distance, as Blender's View Selected (nothing selected: the home framing as before). With `orbitSelection` on (`orbitSelection(true)`), a turn first makes the selection its centre (the camera stays put and turns to it: Orbit Around Selection). A small selection can be zoomed closer, to suit its size. Pure helpers `frameView`, `pivotView`, `minDistanceFor` are exported. Apps that pass no `selection` are unchanged. Tests: 3 in ui-model viewport3d.
