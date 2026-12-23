@@ -288,7 +288,9 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   // A panel that may appear more than once: one mount per layout tab, each with its own PanelInstance (state kept per tab in localStorage).
   const attachOwn = (id: string, tabId: string, el: HTMLElement | null) => {
     const key = `${id}#${tabId}`, cur = mounted.current.get(key);
-    if (!el) { cur?.dispose(); mounted.current.delete(key); return; } if (cur?.el === el) return;
+    // React calls a new ref function with null and then the same element on every render: dispose only once the element has really left the page.
+    if (!el) { if (cur) queueMicrotask(() => { const m = mounted.current.get(key); if (m === cur && !m.el.isConnected) { m.dispose(); mounted.current.delete(key); } }); return; }
+    if (cur?.el === el) return;
     cur?.dispose(); const p = registry.panels.get(id); if (!p) return;
     const sk = `nodebase.panel.${tabId}`; let state: Record<string, unknown> = {}; try { state = JSON.parse(localStorage.getItem(sk) ?? "{}"); } catch { /* fresh */ }
     const inst = { graphId: "main", tabId, state, setState(patch: Record<string, unknown>) { Object.assign(inst.state, patch); try { localStorage.setItem(sk, JSON.stringify(inst.state)); } catch { /* not kept */ } } };
