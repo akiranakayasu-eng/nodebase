@@ -1,6 +1,6 @@
 # Changelog
 
-## ui 0.97.0 — Leap-style hand source with per-bone orientation / Leap 型の手の入力（骨ごとの向き）
+## ui 0.98.0 — Leap-style hand source with per-bone orientation / Leap 型の手の入力（骨ごとの向き）
 - **日本語:** `startLeap()` を追加（`senseLeap.ts`）。Ultraleap Tracking の WebSocket（初代 Leap Motion も Controller 2 も同じ入口）から `HandSource` に手を入れ、骨ごとの向き `HandBones`（各指 4 本の骨の両端の点 mm と basis）を `handSource.bones()` で読めます。`HandSample`・`HandView` に `bones` を追加（既存の読み手はそのまま動く）。人が Start を押したときだけ接続し、失敗は状態の文字列で返します。試験用に記録（`createLeapRecorder`）、再生（`replayLeap`）、模擬の手（`mockLeapFrame`）。**実機でのフレーム形・親指の点の対応は未確認**（docs/leap-source.md）。
 - **English:** Added `startLeap()` (`senseLeap.ts`): reads the Ultraleap Tracking WebSocket (same entry for the first Leap Motion and the Controller 2) into a `HandSource`, with per-bone orientation `HandBones` (4 bones per finger: end points in mm and basis) via `handSource.bones()`. `HandSample` / `HandView` gain `bones` (existing readers unchanged). Connects only when a person presses Start; failures come back as a status string. For tests: `createLeapRecorder`, `replayLeap`, `mockLeapFrame`. **Frame shape and thumb mapping are not verified on a device yet** (docs/leap-source.md).
 ## ui 0.97.0 — Hint bar, picture shelf, hidden modes / 案内の帯・絵つきの棚・表に出さないモード
