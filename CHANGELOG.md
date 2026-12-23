@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.100.0 — Grab and drag in the 3D view / 3D ビューでつかんでひく
+- **日本語:** `attachViewport3D` に任意の `grab`（`GrabHandler`）を追加（ui-model）。左ボタンを押して `grabSlop`（既定 4 px）動いた所でアプリに `start(押した点)` を聞き、true ならつかみ開始。つかんでいる間は視点が回らず、`move({x, y, dx, dy})` が届き、はなすと `end(true)`、Esc で `end(false)`。false なら今までどおり（orbit は視点を回す、select はアプリに任せる）。短い押しはクリックのまま。純関数 `hingeDragAngle()` は、ちょうつがい（位置と軸）の上のつかんだ点を画面で (dx, dy) ひいたときの回転角を返します（点が目の方向にしか動けない向きでも値が飛ばない）。既存のアプリは `grab` を渡さなければ何も変わりません。
+- **English:** `attachViewport3D` takes an optional `grab` (`GrabHandler`, ui-model). Once a left press has moved `grabSlop` px (default 4) the app is asked `start(pressPoint)`; true starts a grab: the view stops turning, `move({x, y, dx, dy})` arrives, release gives `end(true)` and Escape `end(false)`. False keeps today's behaviour (orbit turns the view, select leaves it to the app); a short press stays a click. The pure `hingeDragAngle()` turns a screen drag of a point on a hinge into degrees and stays bounded when the point can only move toward the eye. Apps that pass no `grab` are unchanged.
+
 ## ui 0.99.0 — Parameter row for hand-drawn panels / 手描きパネル用のつまみの行
 - **日本語:** `domParamRow()` を追加。1 行に、名前（幅固定、長い名前は「…」）、つまみ、動かせる範囲の印（2 本まで、`tone: "ok" | "warn"`）、小さな札（値の種類）、手直しの点（押すと `onReset`）、数値（幅固定）を並べます。印・札・点が出ても消えても、値が変わっても、行と隣の部品の位置は動きません。名前の幅は `--nb-label-w`（無ければ操作部品の高さの 6 倍）。基準表 PARAMROW。
 - **English:** Added `domParamRow()`: one row with a fixed-width name (cut with "…"), a slider, up to two range marks (`tone: "ok" | "warn"`), a small tag, a "changed by hand" dot that calls `onReset`, and a fixed-width value. Nothing moves when the marks, tag or dot appear or go away, or when the value changes. Label width follows `--nb-label-w` (default: six control heights). Criterion PARAMROW.
