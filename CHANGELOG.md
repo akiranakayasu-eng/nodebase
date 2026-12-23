@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.102.1 — The Overlays menu always fits, compact rows / オーバーレイの一覧が必ず収まる、行を少し小さく
+- **日本語:** `domOverlayMenu()` の一覧は、開いたときに、自分の上端から、切り取っている祖先（無ければ窓）の下端までの高さに収まります。行がそれより多いときは一覧の中でスクロールします（いちばん下の「初期値に戻す」まで届く）。行の文字と高さを少し小さくしました。一覧は、あとから置いた部品（ペンのボタンなど）より手前に出ます。高さの計算は `overlayMenuRoom()`。
+- **English:** The list of `domOverlayMenu()` now fits, when it opens, between its top and the bottom of the ancestor that clips it (or the window); with more rows than that it scrolls inside, so the last row (Defaults) can always be reached. Rows are a little smaller (text and height). The list is drawn in front of parts placed after it (such as the pen bar). The height is `overlayMenuRoom()`.
+
 ## ui 0.102.0 — Colour row in the Overlays menu, pen notes over a view / オーバーレイの色の行、ビューへのペン書き
 - **日本語:** `domOverlayMenu()` の行に `color: { value, swatches }` を追加。行は、決まった色の見本（`OverlaySwatch { color, en, ja }`。`color: null` は「その層のもとの見た目」）を横に並べ、右端にシステムの色選び（カラーホイール）を置きます。選ぶと `onColor(id, "#rrggbb" | null)`。何を選んでも行の大きさは変わりません。`defaults.colors` を渡すと「↺ 初期値に戻す」が色も戻します。色の文字の整え方は `overlayColor()`（単体テストつき）。既存の呼び出しは変更不要です。
 - **English:** Rows of `domOverlayMenu()` take `color: { value, swatches }`: fixed swatches in a row (`OverlaySwatch { color, en, ja }`; `color: null` = the layer's own default look), then the system colour picker for any other colour. A choice calls `onColor(id, "#rrggbb" | null)`. The row keeps its size whatever is chosen. `defaults.colors` makes "↺ Defaults" put colours back too. `overlayColor()` normalises colour text (unit-tested). Existing callers need no change.
