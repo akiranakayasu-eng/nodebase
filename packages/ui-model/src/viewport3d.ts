@@ -1,7 +1,8 @@
 // Blender-like operation of a 3D viewport. Opt-in: a view calls attachViewport3D instead of attachView3D. Pure maths plus one DOM-agnostic controller.
 // Middle drag (or Alt + left drag, or left drag) orbits, Shift pans, Ctrl zooms; trackpad scroll orbits (Shift pans, Ctrl / pinch zooms); the mouse wheel zooms.
 // Keys act on the view under the pointer: 1 / 3 / 7 front / right / top (Ctrl = opposite side), 9 opposite, 4 6 8 2 turn 15° (Ctrl = pan),
-// 5 orthographic / perspective, + - zoom, Home / "." back to the home framing. Numpad and top-row digits both work.
+// 5 orthographic / perspective, + - zoom, Home back to the home framing, "." frames the selection (View Selected; home framing when nothing is
+// selected). With orbitSelection on, turning the view first makes the selection its centre (Blender's "Orbit Around Selection").
 
 export interface ViewState {
   yawDeg: number; pitchDeg: number; distance: number; target: [number, number, number];
@@ -48,6 +49,23 @@ export function panView(s: ViewState, dx: number, dy: number, heightPx: number, 
 export const dollyView = (s: ViewState, factor: number, min: number, max: number): ViewState => ({ ...s, distance: Math.min(max, Math.max(min, s.distance * factor)) });
 export const toAxis = (s: ViewState, a: AxisView): ViewState => ({ ...s, yawDeg: AXIS_VIEWS[a].yawDeg, pitchDeg: AXIS_VIEWS[a].pitchDeg, ortho: true, auto: s.auto || !s.ortho });
 
+/** A sphere around what is selected (the app computes it). */
+export interface SelectionBounds { center: [number, number, number]; radius: number }
+/** View Selected: the selection in the middle, the camera just far enough that its bounding sphere fits the height (direction kept). */
+export function frameView(s: ViewState, b: SelectionBounds, fovDeg: number, margin = 1.15): ViewState {
+  return { ...s, target: [...b.center] as [number, number, number], distance: (Math.max(b.radius, 1e-6) * margin) / Math.sin((fovDeg * D2R) / 2) };
+}
+/** Orbit around a point: the camera stays where it is and turns to look at `center`, which becomes the point the view turns about. */
+export function pivotView(s: ViewState, center: [number, number, number], fovDeg: number): ViewState {
+  const pos = viewCamera(s, fovDeg).position, d = [0, 1, 2].map((i) => pos[i] - center[i]), r = Math.hypot(d[0], d[1], d[2]);
+  if (r < 1e-9) return { ...s, target: [...center] as [number, number, number] };
+  const pitch = Math.asin(Math.max(-1, Math.min(1, d[1] / r))) / D2R, flip = Math.cos(s.pitchDeg * D2R) < -1e-9;
+  const yaw = Math.atan2(d[0], d[2]) / D2R;
+  return { ...s, target: [...center] as [number, number, number], distance: r, yawDeg: flip ? wrap(yaw + 180) : yaw, pitchDeg: flip ? wrap(180 - pitch) : pitch };
+}
+/** The nearest zoom for a selection of this size (so a small part can be looked at closely, Blender-like). */
+export const minDistanceFor = (b: SelectionBounds | null, min: number): number => (b ? Math.min(min, Math.max(b.radius * 1.2, 1e-3)) : min);
+
 export interface KeyLike { key: string; code: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean }
 /** The state after a view key, or null when the key is not one. */
 export function viewKey(s: ViewState, e: KeyLike, home: ViewState, min: number, max: number, heightPx: number, fovDeg: number): ViewState | null {
@@ -84,6 +102,10 @@ export interface Viewport3DOptions {
    *  middle button (Shift = pan, Ctrl = zoom), the wheel and the trackpad; a double click does not reset the view, Home does). Touch and pen still orbit. */
   leftButton?: "orbit" | "select";
   keys?: { addEventListener(t: string, f: (e: any) => void, o?: unknown): void; removeEventListener(t: string, f: (e: any) => void, o?: unknown): void };
+  /** What is selected, as a sphere (null = nothing). Enables "." = View Selected, orbiting around the selection and zooming close to it. */
+  selection?(): SelectionBounds | null;
+  /** Start with "Orbit Around Selection" on (default off). */
+  orbitSelection?: boolean;
 }
 export interface Viewport3DControl {
   state(): ViewState; fovDeg: number;
@@ -93,6 +115,10 @@ export interface Viewport3DControl {
   home(): void;
   /** Orbit by a pointer movement in px (for a navigation gizmo). */
   orbit(dx: number, dy: number): void;
+  /** View Selected: frame the selection (false when nothing is selected). */
+  frameSelected(): boolean;
+  /** "Orbit Around Selection": read, or switch on / off. */
+  orbitSelection(on?: boolean): boolean;
   dispose(): void;
 }
 const typing = (t: any) => !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName ?? ""));
@@ -100,8 +126,13 @@ const typing = (t: any) => !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELE
 export function attachViewport3D(el: ViewportElement, o: Viewport3DOptions): Viewport3DControl {
   const fov = o.fovDeg ?? 35, min = o.distanceMin ?? 0.5, max = o.distanceMax ?? 4000;
   const copy = (s: ViewState): ViewState => ({ ...s, target: [...s.target] as [number, number, number] });
-  let s = copy(o.home), over = false;
+  let s = copy(o.home), over = false, orbitSel = !!o.orbitSelection, pivoted = false, wheelAt = 0;
   const set = (n: ViewState) => { s = n; o.onChange(); };
+  const sel = () => (o.selection ? o.selection() : null);
+  const near0 = () => minDistanceFor(sel(), min);
+  /** At the start of a turn: make the selection the centre (once per gesture). */
+  const turn = (n: () => ViewState) => { if (orbitSel && !pivoted) { pivoted = true; const b = sel(); if (b) s = pivotView(s, b.center, fov); } set(n()); };
+  const frame = () => { const b = sel(); if (!b) return false; set(frameView(s, b, fov)); return true; };
   const pts = new Map<number, { x: number; y: number; button: number }>(); let pinch = 0;
   const off: Array<() => void> = [];
   const add = (target: any, t: string, f: (e: any) => void, opt?: unknown) => { target.addEventListener(t, f, opt); off.push(() => target.removeEventListener(t, f, opt)); };
@@ -118,25 +149,26 @@ export function attachViewport3D(el: ViewportElement, o: Viewport3DOptions): Vie
   add(el, "pointermove", (e) => {
     const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
     if (!dx && !dy) return;
-    if (pts.size >= 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); let n = s; if (pinch > 0 && d > 0) n = dollyView(n, pinch / d, min, max); pinch = d; set(panView(n, dx / 2, dy / 2, el.clientHeight, fov)); return; }
+    if (pts.size >= 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); let n = s; if (pinch > 0 && d > 0) n = dollyView(n, pinch / d, near0(), max); pinch = d; set(panView(n, dx / 2, dy / 2, el.clientHeight, fov)); return; }
     if (e.shiftKey) set(panView(s, dx, dy, el.clientHeight, fov));
-    else if (e.ctrlKey || e.metaKey) set(dollyView(s, Math.exp(dy * 0.008), min, max));
-    else set(turnView(s, dx, dy));
+    else if (e.ctrlKey || e.metaKey) set(dollyView(s, Math.exp(dy * 0.008), near0(), max));
+    else turn(() => turnView(s, dx, dy));
   });
-  const up = (e: any) => { pts.delete(e.pointerId); pinch = 0; };
+  const up = (e: any) => { pts.delete(e.pointerId); pinch = 0; if (!pts.size) pivoted = false; };
   add(el, "pointerup", up); add(el, "pointercancel", up);
   add(el, "wheel", (e) => {
     e.preventDefault?.();
+    const now = Date.now(); if (now - wheelAt > 300 && !pts.size) pivoted = false; wheelAt = now;   // a new trackpad gesture
     if (isTrackpad(e)) {
-      if (e.ctrlKey || e.metaKey) set(dollyView(s, Math.exp(e.deltaY * 0.01), min, max));
+      if (e.ctrlKey || e.metaKey) set(dollyView(s, Math.exp(e.deltaY * 0.01), near0(), max));
       else if (e.shiftKey) set(panView(s, -e.deltaX, -e.deltaY, el.clientHeight, fov));
-      else set(turnView(s, -e.deltaX, -e.deltaY));
+      else turn(() => turnView(s, -e.deltaX, -e.deltaY));
       return;
     }
     const d = e.deltaY || e.deltaX; // Chromium turns Shift + wheel into deltaX
     if (e.shiftKey) set(panView(s, 0, -d * 0.5, el.clientHeight, fov));
     else if (e.ctrlKey && Math.abs(d) >= 50) set(panView(s, -d * 0.5, 0, el.clientHeight, fov));
-    else set(dollyView(s, Math.exp(d * (e.ctrlKey ? 0.01 : 0.0015)), min, max)); // ctrlKey with a small delta is a pinch
+    else set(dollyView(s, Math.exp(d * (e.ctrlKey ? 0.01 : 0.0015)), near0(), max)); // ctrlKey with a small delta is a pinch
   }, { passive: false });
   if (!selectLeft) add(el, "dblclick", () => set(copy(o.home)));
   add(el, "contextmenu", (e) => e.preventDefault?.());
@@ -144,7 +176,8 @@ export function attachViewport3D(el: ViewportElement, o: Viewport3DOptions): Vie
   const keys = o.keys ?? (typeof window !== "undefined" ? window : undefined);
   if (keys) add(keys, "keydown", (e) => {
     if (!over || e.defaultPrevented || typing(e.target)) return;
-    const n = viewKey(s, e, o.home, min, max, el.clientHeight, fov); if (!n) return;
+    if ((e.code === "NumpadDecimal" || e.code === "Period") && !e.metaKey && !e.altKey && !e.ctrlKey && frame()) { e.preventDefault?.(); e.stopPropagation?.(); return; }
+    const n = viewKey(s, e, o.home, near0(), max, el.clientHeight, fov); if (!n) return;
     e.preventDefault?.(); e.stopPropagation?.(); set(n);
   }, true);
   if (el.style) { el.style.touchAction = "none"; el.style.cursor = selectLeft ? "default" : "grab"; }
@@ -154,6 +187,8 @@ export function attachViewport3D(el: ViewportElement, o: Viewport3DOptions): Vie
     toggleOrtho: () => set({ ...s, ortho: !s.ortho, auto: false }),
     home: () => set(copy(o.home)),
     orbit: (dx, dy) => set(turnView(s, dx, dy)),
+    frameSelected: frame,
+    orbitSelection: (on) => { if (on !== undefined) { orbitSel = on; pivoted = false; } return orbitSel; },
     dispose: () => { for (const f of off) f(); },
   };
 }

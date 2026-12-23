@@ -60,7 +60,9 @@ export interface AppProps {
   headerOptions?: () => HeaderOptions;
 }
 /** A plugin panel with `slot: "own"`: the host layout gives it its own area (tabs, drag, collapse like the four main parts). `node` fills the area. */
-export interface OwnPanelSlot { id: string; title: string; icon?: string; minSize?: { w: number; h: number }; node: ReactNode }
+export interface OwnPanelSlot { id: string; title: string; icon?: string; minSize?: { w: number; h: number }; node: ReactNode;
+  /** How many copies the layout may hold (default 1; null = any). With more than one, `nodeFor` gives each tab its own element. */
+  maxInstances?: number | null; nodeFor?(tabId: string): ReactNode }
 export interface AppSlots { library: ReactNode; canvas: ReactNode; inspector: ReactNode; scope: ReactNode; /** The top bar as a panel (only given to a layout that has a header panel). */ header?: ReactNode; own?: OwnPanelSlot[] }
 
 /** Whole editor: top bar, node canvas, inspector, and the registered panels (slot "side" or "bottom": both are listed under the inspector, so a plugin panel is always reachable). */
@@ -283,6 +285,17 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
     if (!el) return; const cur = mounted.current.get(id); if (cur?.el === el) return;
     cur?.dispose(); const p = registry.panels.get(id); if (p) mounted.current.set(id, { el, dispose: p.mount(el, host.api) });
   };
+  // A panel that may appear more than once: one mount per layout tab, each with its own PanelInstance (state kept per tab in localStorage).
+  const attachOwn = (id: string, tabId: string, el: HTMLElement | null) => {
+    const key = `${id}#${tabId}`, cur = mounted.current.get(key);
+    // React calls a new ref function with null and then the same element on every render: dispose only once the element has really left the page.
+    if (!el) { if (cur) queueMicrotask(() => { const m = mounted.current.get(key); if (m === cur && !m.el.isConnected) { m.dispose(); mounted.current.delete(key); } }); return; }
+    if (cur?.el === el) return;
+    cur?.dispose(); const p = registry.panels.get(id); if (!p) return;
+    const sk = `nodebase.panel.${tabId}`; let state: Record<string, unknown> = {}; try { state = JSON.parse(localStorage.getItem(sk) ?? "{}"); } catch { /* fresh */ }
+    const inst = { graphId: "main", tabId, state, setState(patch: Record<string, unknown>) { Object.assign(inst.state, patch); try { localStorage.setItem(sk, JSON.stringify(inst.state)); } catch { /* not kept */ } } };
+    mounted.current.set(key, { el, dispose: p.mount(el, host.api, inst) });
+  };
   useEffect(() => () => { mounted.current.forEach((m) => m.dispose()); mounted.current.clear(); }, [registry, host]);
   const panels = [...registry.panels.values()];
   const wsNow = useWorkspaces(); const wsAccent = wsNow.list.find((d) => d.id === wsNow.active)?.accent;
@@ -337,7 +350,8 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
       </div>
       {sidePanels.map((p) => <div key={p.id} role="tabpanel" style={{ display: toolShown === `panel:${p.id}` ? "block" : "none" }}><div className="nb-side" ref={(el) => attachSide(p.id, el)} /></div>)}
     </div>,
-    own: ownPanels.map((p) => ({ id: p.id, title: p.title, icon: p.icon, minSize: p.minSize, node: <div key={p.id} data-testid={`own-panel-${p.id}`} ref={(el) => attachSide(p.id, el)} style={{ position: "absolute", inset: 0, overflow: "auto" }} /> })),
+    own: ownPanels.map((p) => ({ id: p.id, title: p.title, icon: p.icon, minSize: p.minSize, maxInstances: p.maxInstances === undefined ? 1 : p.maxInstances, node: <div key={p.id} data-testid={`own-panel-${p.id}`} ref={(el) => attachSide(p.id, el)} style={{ position: "absolute", inset: 0, overflow: "auto" }} />,
+      ...(p.maxInstances !== undefined && p.maxInstances !== 1 ? { nodeFor: (tabId: string) => <div key={`${p.id}#${tabId}`} data-testid={`own-panel-${p.id}`} data-tab={tabId} ref={(el) => attachOwn(p.id, tabId, el)} style={{ position: "absolute", inset: 0, overflow: "auto" }} /> } : {}) })),
     scope: <Scope selectedCount={multiNodes.length} rows={rowNodes.map((n) => ({ id: n.id, label: `${n.id}.${firstOut(n) ?? ""}`, values: scopesRef.current.get(n.id)?.buf ?? [], extra: extraFor(n.id), onMoveKey: (name: string, i: number, t: number) => { history.moveKey(n.id, name, i, t); force(); }, onSetParam: (name: string, v: unknown) => { history.setParam(n.id, name, v); force(); }, params: (registry.nodeTypes.get(n.type)?.params ?? []).map((pd) => ({ name: pd.name, value: n.params[pd.name] ?? pd.default, keys: n.tracks?.[pd.name] })) }))} fill={!!layout} wide={wideRef.current.rows} extra={selId ? extraFor(selId) : []} values={scopeRef.current.buf} label={selId && selOut ? `${selId}.${selOut}` : ""} info={info} onMoveKey={(name, i, t) => { if (selNode) { history.moveKey(selNode.id, name, i, t); force(); } }} onSetParam={(name, v) => { if (selNode) { history.setParam(selNode.id, name, v); force(); } }} params={selNode ? (registry.nodeTypes.get(selNode.type)?.params ?? []).map((pd) => ({ name: pd.name, value: selNode.params[pd.name] ?? pd.default, keys: selNode.tracks?.[pd.name] })) : []} />,
   };
   // With a ui-core layout that has a header panel (makeLayout sets `headerPanel`), the top bar is that panel: it folds, moves and docks like the others.
