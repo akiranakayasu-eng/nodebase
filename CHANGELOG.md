@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.99.0 — Parameter row for hand-drawn panels / 手描きパネル用のつまみの行
+- **日本語:** `domParamRow()` を追加。1 行に、名前（幅固定、長い名前は「…」）、つまみ、動かせる範囲の印（2 本まで、`tone: "ok" | "warn"`）、小さな札（値の種類）、手直しの点（押すと `onReset`）、数値（幅固定）を並べます。印・札・点が出ても消えても、値が変わっても、行と隣の部品の位置は動きません。名前の幅は `--nb-label-w`（無ければ操作部品の高さの 6 倍）。基準表 PARAMROW。
+- **English:** Added `domParamRow()`: one row with a fixed-width name (cut with "…"), a slider, up to two range marks (`tone: "ok" | "warn"`), a small tag, a "changed by hand" dot that calls `onReset`, and a fixed-width value. Nothing moves when the marks, tag or dot appear or go away, or when the value changes. Label width follows `--nb-label-w` (default: six control heights). Criterion PARAMROW.
+
 ## ui 0.98.0 — Leap-style hand source with per-bone orientation / Leap 型の手の入力（骨ごとの向き）
 - **日本語:** `startLeap()` を追加（`senseLeap.ts`）。Ultraleap Tracking の WebSocket（初代 Leap Motion も Controller 2 も同じ入口）から `HandSource` に手を入れ、骨ごとの向き `HandBones`（各指 4 本の骨の両端の点 mm と basis）を `handSource.bones()` で読めます。`HandSample`・`HandView` に `bones` を追加（既存の読み手はそのまま動く）。人が Start を押したときだけ接続し、失敗は状態の文字列で返します。試験用に記録（`createLeapRecorder`）、再生（`replayLeap`）、模擬の手（`mockLeapFrame`）。**実機でのフレーム形・親指の点の対応は未確認**（docs/leap-source.md）。
 - **English:** Added `startLeap()` (`senseLeap.ts`): reads the Ultraleap Tracking WebSocket (same entry for the first Leap Motion and the Controller 2) into a `HandSource`, with per-bone orientation `HandBones` (4 bones per finger: end points in mm and basis) via `handSource.bones()`. `HandSample` / `HandView` gain `bones` (existing readers unchanged). Connects only when a person presses Start; failures come back as a status string. For tests: `createLeapRecorder`, `replayLeap`, `mockLeapFrame`. **Frame shape and thumb mapping are not verified on a device yet** (docs/leap-source.md).

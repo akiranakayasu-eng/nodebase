@@ -70,3 +70,4 @@ export { domOverlayMenu, domViewGizmo, type OverlayItem, type DomOverlayMenuOpti
 export { installAssistant, type InstallAssistantOptions, type AssistantBridge } from "./installAssistant";
 export { setHints, clearHints, currentHints, useHints, HintBar, type Hint } from "./hints";
 export { domShelf, domEmptyNote, type ShelfItem, type DomShelfOptions } from "./domShelf";
+export { domParamRow, type DomParamRowOptions, type ParamRange, type ParamTone } from "./domParamRow";
