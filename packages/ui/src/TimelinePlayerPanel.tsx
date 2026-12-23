@@ -9,6 +9,7 @@ import { ActionButton, ChoiceButton, MonoValue, Section, StatusButton, TextField
 import { commandItems, notifyCommands, registerCommand, showContextMenu } from "./commands";
 import { tr } from "./i18n";
 import { GraphEditor } from "./GraphEditor";
+import { useGraphSelection } from "./GraphPanel";
 
 /** What was right-clicked in the Cues band: a scene (`id` = its id), a marker (`id`), or empty space (`t` = the time there). */
 export type TimelineContextTarget = { kind: "scene"; id: string } | { kind: "marker"; id: string } | { kind: "empty"; t: number };
@@ -26,6 +27,8 @@ export interface TimelinePlayerPanelOptions {
   clipText?(c: Clip): string;
   onSelectClip?(clipId: string | null): void;
   /** Show the edit strip (scenes: add / length / Go-wait / name / order / remove; markers: add at the playhead / name / time / stop / remove). Default true; false = view only; `{ tracks: false }` leaves out the track / keyframe / loop rows. */
+  /** Show the "Graph" strip in the edit area (default true). Set false when the app registers `graphPanel` (a separate panel) instead. */
+  graph?: boolean;
   edit?: boolean | { scenes?: boolean; markers?: boolean; tracks?: boolean };
   /** The scenes the app can put on the timeline (for "+ Scene"). Without it "+ Scene" is not shown. */
   scenes?(): { id: string; name: string }[];
@@ -56,7 +59,7 @@ interface Act { seg: { id: string; hold?: boolean } | undefined; segIdx: number;
 const SERIES_NAMES: [string, string][] = [["青", "Blue"], ["琥珀", "Amber"], ["紫", "Purple"], ["赤", "Red"], ["青緑", "Teal"], ["緑", "Green"]];
 const fmt = (v: number) => String(Number(v.toFixed(3)));
 function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
-  const [, bump] = useReducer((x: number) => x + 1, 0); const [tf, setTf] = useState<"sec" | "frames">(o.timeFormat ?? "sec"); const p = o.player; const [selClip, setSelClip] = useState<string | null>(null); const [selCue, setSelCue] = useState<string>(""); const [selTrack, setSelTrack] = useState<string>(""); const [selKey, setSelKey] = useState(0);
+  const [, bump] = useReducer((x: number) => x + 1, 0); const [tf, setTf] = useState<"sec" | "frames">(o.timeFormat ?? "sec"); const p = o.player; const [selClip, setSelClip] = useState<string | null>(null); const [selCue, setSelCue] = useState<string>(""); const [selTrack, selKey, setSelTrack, setSelKey] = useGraphSelection(o.player); // shared with the Graph panel
   useEffect(() => { const t = setInterval(bump, 50); return () => clearInterval(t); }, []);
   const id = o.comp?.() ?? p.state.current; const comp = p.comp(id); const st = p.state.comps[id];
   const live = !!o.live; const editable = o.edit !== false && !live; const parts = typeof o.edit === "object" ? o.edit : {}; const showScenes = parts.scenes !== false, showMarkers = parts.markers !== false, showTracks = parts.tracks !== false; const t = testIdBase(o);
@@ -168,7 +171,7 @@ function PlayerView({ o }: { o: TimelinePlayerPanelOptions }) {
           <ActionButton testId={`${t}-cueremove`} disabled={!cue} title={tr("このマーカーを消す", "Remove this marker")} onClick={() => { if (cue) { doEdit({ type: "removeCue", id: cue.id }); setSelCue(""); } }}>−</ActionButton>
         </> : <span data-testid={`${t}-hint`} style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-1)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tr("場面・マーカーを選ぶ（右クリックでメニュー）", "Select a scene or marker (right-click for the menu)")}</span>}
       </div>}
-      {showTracks && <Section title={tr("グラフ", "Graph")} defaultOpen={false} testId={`${t}-graph`}>
+      {showTracks && o.graph !== false && <Section title={tr("グラフ", "Graph")} defaultOpen={false} testId={`${t}-graph`}>
         <GraphEditor testId={`${t}-ge`} tracks={srcComp.tracks.filter((x): x is Extract<typeof x, { kind: "value" }> => x.kind === "value")} duration={comp.duration} time={st?.time ?? 0} selTrack={track?.id ?? ""} selKey={selKey} onSelect={(tid, i) => { setSelTrack(tid); setSelKey(i); }} onEdit={doEdit} />
       </Section>}
       {showTracks && <Section title={tr("トラックとループ", "Tracks & loop")} defaultOpen={false} testId={`${t}-tracks`}>

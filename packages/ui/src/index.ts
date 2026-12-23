@@ -42,6 +42,7 @@ export * from "./BodyPanel";
 export * from "./NumberBox";
 export * from "./SliderNumber";
 export * from "./TimelinePlayerPanel";
+export { graphPanel, selectGraphKey, useGraphSelection, type GraphPanelOptions } from "./GraphPanel";
 export { registerStopHook, runStopHooks } from "./stopHooks";
 export * from "./bodyFeatures";
 export * from "./linkNodes";

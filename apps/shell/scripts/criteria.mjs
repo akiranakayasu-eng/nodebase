@@ -1102,6 +1102,18 @@ await check("CUEEDIT2", "キューリストの欄（共通）: Fade Up / Fade Do
   await p.getByTestId("cue-here").click(); await p.waitForTimeout(200); if ((await p.evaluate(() => window.__cue.index)) !== 1) bad.push("Here で選んだ行へ移らない");
   if ((await snap()) !== s0) bad.push("操作でツールバー・列の位置が動く");
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "Fade↑↓・Delay↑↓・ノート・Call・Here・位置不変 OK" }; });
+await check("GRAPHPANEL", "グラフは別パネルとして出せる: Timeline の下の帯は出ず、別パネルで Timeline と同じトラック・キーを共有し、キーのドラッグ・動きの選択で編集できる。操作で Timeline の枠の位置が動かない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 1000 } }); p.setDefaultTimeout(5000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "index.html?graphpanel#timeline-edit-demo"); await p.waitForSelector("[data-testid=graph-panel]"); await p.waitForTimeout(500);
+  if ((await p.getByTestId("timeline-player-graph").count()) !== 0) bad.push("Timeline の下に Graph の帯が残っている");
+  const comp = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__tle.player.project.compositions[0])));
+  const snap = () => p.evaluate(() => ["timeline-player-edit", "timeline-player-tracks"].map((id) => { const e = document.querySelector(`[data-testid="${id}"]`); if (!e) return id + ",none"; const r = e.getBoundingClientRect(); return [id, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(","); }).join("|"));
+  const s0 = await snap(); const c0 = await comp(); const tr = c0.tracks.find((t) => t.kind === "value" && t.keys.length >= 2); if (!tr) { await p.close(); return { ok: false, detail: "値トラックが無い" }; }
+  await p.getByTestId("graph-panel-track").click(); await p.getByTestId(`graph-panel-track-opt-${tr.id}`).click(); await p.waitForTimeout(250);
+  const key = p.getByTestId(`graph-panel-ge-key-${tr.id}-1`); const kb = await key.boundingBox(); const cx = kb.x + kb.width / 2, cy = kb.y + kb.height / 2; await p.mouse.move(cx, cy); await p.mouse.down(); await p.mouse.move(cx + 8, cy - 12, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(250);
+  const k1 = (await comp()).tracks.find((t) => t.id === tr.id).keys[1]; if (k1.t === tr.keys[1].t && k1.v === tr.keys[1].v) bad.push("別パネルでキーをドラッグしても変わらない");
+  await p.getByTestId("graph-panel-ge-interp").click(); await p.getByTestId("graph-panel-ge-interp-opt-ease-in-out").click(); await p.waitForTimeout(250); const k2 = (await comp()).tracks.find((t) => t.id === tr.id).keys[1]; if (k2.interp !== "bezier") bad.push("動きが設定されない");
+  if ((await snap()) !== s0) bad.push("グラフの操作で Timeline の枠の位置が動く");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "別パネル・帯なし・ドラッグ・動きの選択・Timeline の位置不変 OK" }; });
 await check("TRACKGROUP", "トラックのグループ: 同じグループ名のトラックは 1 つの段にまとまり（閉じた状態は子のキーをまとめて表示）、開閉でき、段を横にドラッグするとすべての子のキーが 1 回の編集で同じ量ずれる。他の段の位置は動かない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 900 } }); p.setDefaultTimeout(5000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "index.html?groups#timeline-edit-demo"); await p.waitForSelector("[data-testid=timeline-player-edit]"); await p.waitForTimeout(500);
   const comp = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__tle.player.project.compositions[0])));
