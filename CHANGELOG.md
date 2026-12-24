@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 0.104.0 — Sub-menus beside the Overlays menu, as in Blender / オーバーレイの小見出しを Blender 式の横に開く子メニューに
+
+- **日本語**: `domOverlayMenu()` の `groups` は、一覧の中で開け閉めする形をやめ、行の右端に ▸ の付いた行になりました。ポインターを乗せる（または押す）と、その行の高さに合わせて、メニューの横（ビューの内側）に子の一覧が開きます。開くのは 1 つ。メニュー本体の大きさと位置は変わりません。子の一覧も下にはみ出さず、入りきらないときは中でスクロールします（位置の計算は `overlaySubTop()`、試験つき）。
+- **English**: The `groups` of `domOverlayMenu()` no longer fold inside the list: each is a row ending in ▸, and resting the pointer on it (or pressing it) opens its rows in a second list beside the menu (toward the inside of the view), level with that row. One is open at a time; the menu itself keeps its size and place. The sub-menu never runs below what can be seen and scrolls inside when it has more rows than fit (`overlaySubTop()`, tested).
+
 ## ui 0.103.0 — A drawn "put it back" arrow, sub-lists in the Overlays menu / 描いた「戻す」矢印、オーバーレイの一覧に小見出し
 
 - **日本語**: 「戻す」の印を、文字（↺ や ●）でなく描いた矢印 `ResetIcon` にしました（`domParamRow()` の手直しの印、`NumberBox`、Inspector、色の行、オーバーレイの「初期値に戻す」）。どの機械でも同じ形に見え、丸や点と見まちがえません。`domActionButton({ icon: "reset" })` でボタンにも付けられます。`domOverlayMenu()` に `groups`（小見出しで開け閉めする行のまとまり。開くのは 1 つ、一覧の幅は変わらない）と `label`（ボタンの名前）を足しました。`domSketch()` に `show(visible)`（道具をほかの場所から出す・しまう。しまうとペンは切れ、線は残る）。

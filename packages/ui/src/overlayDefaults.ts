@@ -22,3 +22,6 @@ export function overlayDefaultsDiff(on: Record<string, boolean>, values: Record<
 /** How tall an overlay list may be so that all of it can be reached: from its top to the bottom of what clips it, less a margin; never
  *  less than a few rows (then it scrolls inside). */
 export function overlayMenuRoom(top: number, clipBottom: number, margin: number, least = 96): number { return Math.max(least, Math.floor(clipBottom - top - margin)); }
+
+/** Where a sub-menu's top goes: level with its row, moved up when its rows would not fit above `bottom`, never above the menu's own top. */
+export function overlaySubTop(rowTop: number, wantHeight: number, menuTop: number, bottom: number): number { return Math.max(menuTop, Math.min(rowTop, bottom - wantHeight)); }

@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { ActionButton, ToggleButton } from "./Controls";
 import { useLang } from "./i18n";
 import { ResetIcon } from "./icons";
-import { overlayDefaultsDiff, overlayColor, overlayMenuRoom, type OverlayDefaults } from "./overlayDefaults";
+import { overlayDefaultsDiff, overlayColor, overlayMenuRoom, overlaySubTop, type OverlayDefaults } from "./overlayDefaults";
 import { AXIS_VIEWS, viewCamera, type AxisView, type Viewport3DControl } from "../../ui-model/src/viewport3d";
 
 /** One row of the Overlays menu: an on/off toggle, or, with `value`, a 0–100 slider (e.g. a layer's opacity, as Blender's overlay popover). */
@@ -20,8 +20,8 @@ export interface DomOverlayMenuOptions { items: OverlayItem[]; testId?: string; 
   defaults?: OverlayDefaults;
   /** The name on the button that opens the list (default "Overlays"). */
   label?: { en: string; ja: string };
-  /** Sub-lists: each is one heading row in the list that opens and closes its rows (one open at a time, the first to begin with), so a
-   *  long list stays short. Rows name their group with `group`. */
+  /** Sub-menus, as in Blender: each is one row of the list ending in ▸; resting the pointer on it (or pressing it) opens its rows in a
+   *  second list beside the menu, level with that row. One is open at a time. Rows name their group with `group`. */
   groups?: { id: string; en: string; ja: string }[] }
 
 /** Start colour of a colour picker whose row has no colour yet (mid grey; written without a hex literal for the token check). */
@@ -47,7 +47,15 @@ function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
     fit(); window.addEventListener("resize", fit); return () => window.removeEventListener("resize", fit);
   }, [open]);
   const tid = o.testId ?? "overlays";
-  const groups = o.groups ?? [], [openGroup, setOpenGroup] = useState<string | null>(groups[0]?.id ?? null);
+  // The open sub-menu and where it is drawn: beside the menu (toward the inside of the view), its top level with its row, never lower
+  // than the room under it allows.
+  const groups = o.groups ?? [], [sub, setSub] = useState<{ id: string; top: number; right: number; room: number } | null>(null);
+  const showSub = (id: string, rowEl: HTMLElement) => { const b = box.current, m = menu.current; if (!b || !m) return; if (sub?.id === id) return;
+    const br = b.getBoundingClientRect(), mr = m.getBoundingClientRect(), rr = rowEl.getBoundingClientRect(), pad = parseFloat(getComputedStyle(m).paddingTop) || 0;
+    let bottom = window.innerHeight; for (let a = m.parentElement; a; a = a.parentElement) { if (getComputedStyle(a).overflowY !== "visible") bottom = Math.min(bottom, a.getBoundingClientRect().bottom); }
+    const n = o.items.filter((i) => i.group === id).length, want = n * rr.height * 2.2 + pad * 2, top = overlaySubTop(rr.top - pad, want, mr.top, bottom - pad);
+    setSub({ id, top: top - br.top, right: br.right - mr.left + pad / 2, room: overlayMenuRoom(top, bottom, pad) }); };
+  useEffect(() => { if (!open) setSub(null); }, [open]);
   const row = (i: OverlayItem) => i.color
         ? <div key={i.id} data-testid={`${tid}-${i.id}`} role="radiogroup" aria-label={lang === "ja" ? i.ja : i.en} style={{ display: "grid", gap: "var(--nb-space-1)", padding: "0 var(--nb-space-2)", fontSize: "var(--nb-font-small)", color: "var(--nb-fg)" }}>
             <span>{lang === "ja" ? i.ja : i.en}</span>
@@ -78,19 +86,22 @@ function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
       fontSize: "calc(var(--nb-font-small) * 1.08)", ...({ "--nb-ctl-h": "calc(var(--nb-font-small) * 2)" } as React.CSSProperties),
       zIndex: 5, boxSizing: "border-box", overflowY: "auto", overscrollBehavior: "contain", ...(room !== null ? { maxHeight: room } : {}), background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)", whiteSpace: "nowrap", alignItems: "stretch" }}>
       {o.items.filter((i) => !i.group || !groups.some((g) => g.id === i.group)).map(row)}
-      {groups.map((g) => <div key={g.id} style={{ display: "flex", flexDirection: "column", gap: "calc(var(--nb-space-1) / 2)", alignItems: "stretch" }}>
-        <button type="button" data-testid={`${tid}-group-${g.id}`} aria-expanded={openGroup === g.id} onClick={() => setOpenGroup(openGroup === g.id ? null : g.id)}
-          style={{ display: "grid", gridTemplateColumns: "1em minmax(0,1fr)", alignItems: "center", gap: "var(--nb-space-1)", height: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", border: "none", borderTop: "var(--nb-border-w) solid var(--nb-line)", background: "transparent", color: "var(--nb-muted)", font: "inherit", fontWeight: 600, textAlign: "left", cursor: "pointer" }}>
-          <span aria-hidden>{openGroup === g.id ? "▾" : "▸"}</span><span>{lang === "ja" ? g.ja : g.en}</span></button>
-        {/* closed rows stay in the layout at no height, so the list keeps one width whichever group is open */}
-        <div aria-hidden={openGroup !== g.id} style={{ display: "flex", flexDirection: "column", gap: "calc(var(--nb-space-1) / 2)", alignItems: "stretch", ...(openGroup === g.id ? {} : { height: 0, overflow: "hidden", visibility: "hidden" }) }}>{o.items.filter((i) => i.group === g.id).map(row)}</div>
-      </div>)}
+      {/* Sub-menus as in Blender: a row with ▸ at its end; resting the pointer on it (or pressing it) opens its rows in a list beside the menu. */}
+      {groups.map((g) => <button key={g.id} type="button" data-testid={`${tid}-group-${g.id}`} aria-haspopup="menu" aria-expanded={sub?.id === g.id}
+        onPointerEnter={(e) => showSub(g.id, e.currentTarget)} onFocus={(e) => showSub(g.id, e.currentTarget)} onClick={(e) => showSub(g.id, e.currentTarget)}
+        style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 1em", alignItems: "center", gap: "var(--nb-space-2)", height: "var(--nb-ctl-h)", minHeight: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", border: "none", borderRadius: "var(--nb-radius)", background: sub?.id === g.id ? "var(--nb-hover, var(--nb-line))" : "transparent", color: "var(--nb-fg)", font: "inherit", textAlign: "left", cursor: "default" }}>
+        <span>{lang === "ja" ? g.ja : g.en}</span><span aria-hidden style={{ color: "var(--nb-muted)", textAlign: "right" }}>▸</span></button>)}
       {o.defaults && (() => { const diff = overlayDefaultsDiff(on, val, o.defaults!, col);
         return <ActionButton testId={`${tid}-defaults`} disabled={!diff.any} title={lang === "ja" ? "この一覧を初期の状態に戻す" : "Put this list back to its defaults"} onClick={() => {
           for (const [k, v] of Object.entries(diff.on)) o.onChange(k, v);
           for (const [k, v] of Object.entries(diff.values)) o.onValue?.(k, v);
           for (const [k, v] of Object.entries(diff.colors)) o.onColor?.(k, overlayColor(v));
           setOn({ ...on, ...diff.on }); setVal({ ...val, ...diff.values }); setCol({ ...col, ...Object.fromEntries(Object.entries(diff.colors).map(([k, v]) => [k, overlayColor(v)])) }); }}><span style={{ display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)" }}><ResetIcon />{lang === "ja" ? "初期値に戻す" : "Defaults"}</span></ActionButton>; })()}
+    </div>}
+    {open && sub && <div data-testid={`${tid}-sub`} role="menu" style={{ position: "absolute", right: sub.right, top: sub.top, display: "flex", flexDirection: "column", gap: "calc(var(--nb-space-1) / 2)", padding: "var(--nb-space-2)",
+      fontSize: "calc(var(--nb-font-small) * 1.08)", ...({ "--nb-ctl-h": "calc(var(--nb-font-small) * 2)" } as React.CSSProperties),
+      zIndex: 6, boxSizing: "border-box", overflowY: "auto", overscrollBehavior: "contain", maxHeight: sub.room, background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)", whiteSpace: "nowrap", alignItems: "stretch" }}>
+      {o.items.filter((i) => i.group === sub.id).map(row)}
     </div>}
   </div>;
 }
