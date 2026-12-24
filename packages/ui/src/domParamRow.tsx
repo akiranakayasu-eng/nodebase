@@ -2,6 +2,8 @@
 // value may go, a small tag that says what kind of value it is, a drawn "put it back" arrow that shows while the value was changed by hand, and the number on
 // the right. Every part has a fixed place and size: showing or hiding the marks, the tag or the dot, and changing the value,
 // never moves the row or anything next to it. Neutral: names, numbers and tones only.
+// In a narrow panel the name gives way first (cut with "…", down to two control heights) so the slider keeps at least three control
+// heights; the tag, the arrow and the number keep their sizes. The columns depend on the panel width only, never on the value.
 import { createRoot } from "react-dom/client";
 import { bi, useLang } from "./i18n";
 import { ResetIcon } from "./icons";
@@ -27,7 +29,7 @@ function Row({ o }: { o: DomParamRowOptions }) {
   useLang();
   const id = o.testId ?? "param", name = bi(o.label), digits = o.digits ?? 0, cell = "var(--nb-ctl-h)";
   return <div data-testid={id} role="group" aria-label={name} title={o.title ? bi(o.title) : undefined}
-    style={{ display: "grid", gridTemplateColumns: `var(--nb-label-w, calc(var(--nb-ctl-h) * 6)) minmax(0,1fr) ${cell} ${cell} calc(var(--nb-ctl-h) * 2.2)`, alignItems: "center", columnGap: "var(--nb-space-1)", height: "var(--nb-ctl-h)", minHeight: "var(--nb-ctl-h)", boxSizing: "border-box", padding: "0 var(--nb-space-2)", opacity: o.disabled ? 0.5 : 1 }}>
+    style={{ display: "grid", gridTemplateColumns: `minmax(calc(var(--nb-ctl-h) * 2), var(--nb-label-w, calc(var(--nb-ctl-h) * 6))) minmax(calc(var(--nb-ctl-h) * 3), 1fr) ${cell} ${cell} calc(var(--nb-ctl-h) * 2.2)`, alignItems: "center", columnGap: "var(--nb-space-1)", height: "var(--nb-ctl-h)", minHeight: "var(--nb-ctl-h)", boxSizing: "border-box", padding: "0 var(--nb-space-2)", opacity: o.disabled ? 0.5 : 1 }}>
     <span data-testid={`${id}-label`} style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: "var(--nb-font-body)", color: "var(--nb-fg)" }} title={name}>{name}</span>
     <span style={{ position: "relative", minWidth: 0, height: "var(--nb-ctl-h)", display: "grid", alignItems: "center" }}>
       <input data-testid={`${id}-slider`} type="range" aria-label={name} min={o.min} max={o.max} step={o.step ?? 1} value={o.value} disabled={o.disabled}

@@ -7,6 +7,8 @@
 ## ui 0.104.1 — Sub-menu rows are never cut by their ▸ / 子メニューの行の名前が ▸ に重ならない
 - **日本語:** `domOverlayMenu()` の `groups` の行は、名前の列が中身より狭くなることがあり、長い名前（例「Tissue parts」）の末尾が ▸ の下に入っていました。名前の列を中身の幅以上にしました。メニューの幅はいちばん長い行で決まり、開け閉めしても変わりません。
 - **English:** In `domOverlayMenu()`, a `groups` row let its name column shrink below the text, so the end of a long name (e.g. "Tissue parts") ran under the ▸. The name column is now at least as wide as its text; the menu's width is set by its longest row and does not change while it is used.
+- **日本語（パラメータ行）:** `domParamRow()` は、パネルが狭いとスライダーの幅が 0 になり、動かせなくなっていました。狭いときは名前の列が先に縮み（「…」で切る、最小はコントロール 2 つ分）、スライダーは最小でもコントロール 3 つ分の幅を保ちます。広いときの見た目は同じです。
+- **English (parameter row):** In a narrow panel `domParamRow()` let the slider shrink to zero width, so it could not be dragged. The name column now gives way first (cut with "…", down to two control heights) and the slider keeps at least three control heights. Nothing changes in a wide panel.
 
 ## ui 0.104.0 — Sub-menus beside the Overlays menu, as in Blender / オーバーレイの小見出しを Blender 式の横に開く子メニューに
 
