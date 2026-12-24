@@ -1140,6 +1140,11 @@ await check("SHELF", "絵つきの棚: カードは同じ大きさで 1 段、�
   if (JSON.stringify(await rect("[data-testid=tshelf]")) !== JSON.stringify(shelf0)) bad.push("shelf box changed when cards were added"); if (JSON.stringify(await rect("[data-testid=empty-note]")) !== JSON.stringify(note0)) bad.push("note moved");
   const ys = new Set((await rect("[data-testid=tshelf] [role=option]")).map((c) => c.split(",")[1])); if (ys.size !== 1) bad.push("cards wrapped");
   await p.close(); return { ok: bad.length === 0, detail: bad.join("; ") }; });
+await check("MINAREA", "窓が低くても、どの領域（Header 以外）も使える高さを保つ（幅 1200×高さ 560〜1050 を刻んで、領域の本体が 100px 以上）", async () => { const bad = []; let n = 0;
+  for (const [w, h] of [[1200, 1050], [1200, 800], [1200, 700], [1200, 620], [1000, 600], [1400, 560], [900, 800]]) { const p = await open(w, h); await p.waitForTimeout(600);
+    const areas = await p.evaluate(() => [...document.querySelectorAll(".uw-area")].filter((a) => !a.querySelector(".uw-area")).map((a) => { const b = a.querySelector(".uw-body"), r = (b ?? a).getBoundingClientRect(); const kinds = [...a.querySelectorAll("[data-kind],.uw-tab")].map((t) => t.getAttribute("data-kind") || t.textContent).join(","); return { h: Math.round(r.height), w: Math.round(r.width), header: !!a.querySelector(".nb-topbar"), kinds }; }));
+    for (const a of areas) { n++; if (!a.header && a.w > 0 && a.h < 100) bad.push(`${w}x${h}: ${a.kinds.slice(0, 40)} の高さ ${a.h}px`); } await p.close(); }
+  return { ok: !bad.length, detail: bad.join("; ") || `${n} 領域すべて 100px 以上` }; });
 await check("GRAPHPANEL", "グラフは別パネルとして出せる: Timeline の下の帯は出ず、別パネルで Timeline と同じトラック・キーを共有し、キーのドラッグ・動きの選択で編集できる。操作で Timeline の枠の位置が動かない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 1000 } }); p.setDefaultTimeout(5000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "index.html?graphpanel#timeline-edit-demo"); await p.waitForSelector("[data-testid=graph-panel]"); await p.waitForTimeout(500);
   if ((await p.getByTestId("timeline-player-graph").count()) !== 0) bad.push("Timeline の下に Graph の帯が残っている");
