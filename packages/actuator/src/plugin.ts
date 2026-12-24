@@ -13,6 +13,7 @@ import { trainPanel } from "./panels";
 import { benchPanel } from "./bench";
 import { swarmViewPanel } from "./swarmview";
 import { unitDesignPanel } from "./unitdesign";
+import { tubeSimPanel } from "./tubesim";
 import { defaultPlatform, solvePlatform } from "./mechanism";
 import { mlpForward, paramCount } from "./mlp";
 import { SendGuard } from "./virtualrig";
@@ -64,7 +65,7 @@ const swarmNode: NodeTypeDef = {
   // maxMm is an unconfirmed rough estimate / 曲げ量は未確認の概算
   params: [
     { name: "count", default: 1000, min: 1, unit: "本" }, { name: "cols", default: 40, min: 1 }, { name: "segments", default: 1, min: 1 }, { name: "segLenMm", default: 110, min: 1, unit: "mm" }, { name: "diaMm", default: 5, min: 0.5, unit: "mm" }, { name: "wireCount", default: 4, min: 2, max: 8 },
-    { name: "maxMm", default: 13, min: 0, unit: "mm" }, { name: "tauOn", default: 1, min: 0.05, unit: "s" }, { name: "tauOff", default: 1, min: 0.05, unit: "s" }, { name: "tauMech", default: 0.25, min: 0, unit: "s" },
+    { name: "maxMm", default: 13, min: 0, unit: "mm" }, { name: "tauOn", default: 1, min: 0.05, unit: "s" }, { name: "tauOff", default: 1, min: 0.05, unit: "s" }, { name: "tauMech", default: 0.25, min: 0, unit: "s" }, { name: "wireOffsetMm", default: 1.5, min: 0.2, unit: "mm" }, { name: "epsPct", default: 4, min: 0, unit: "%" },
     { name: "variation", default: 0, min: 0 }, { name: "seed", default: 1, min: 0 }, { name: "surface", default: 0, min: 0, max: 2 }, // 0 plane / 1 wave / 2 bunny
   ],
   timeDependent: true,
@@ -307,5 +308,5 @@ export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
   name: "Soft actuator", description: "Actuator nodes, drivers and the bench / training panels.", requires: ["std"],
-  register(host: PluginHost) { [sma, joint, joint4, platformNode, swarmNode, wave4, motionNode, trackNode, realizeNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(unitDesignPanel); host.registerPanel(liveOutputPanel); },
+  register(host: PluginHost) { [sma, joint, joint4, platformNode, swarmNode, wave4, motionNode, trackNode, realizeNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(unitDesignPanel); host.registerPanel(tubeSimPanel); host.registerPanel(liveOutputPanel); },
 };

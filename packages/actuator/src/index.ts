@@ -19,6 +19,8 @@ export * from "./motion";
 export * from "./dmx";
 export * from "./unitgeom";
 export * from "./unitdesign";
+export * from "./tubebend";
+export * from "./tubesim";
 export * from "./mechanism";
 export * from "./virtualrig";
 export * from "./livepanel";
