@@ -4,6 +4,10 @@
 - **日本語:** 窓を低くすると、ui-core の下限（ドラッグ用）が効かず、下のタブ領域などが高さほぼ 0 に潰れることがありました。レイアウトの割合を、各領域の最小の高さ（そのパネルの `minSize.h`、無ければ 160px。Header と畳んだ領域は対象外）に合わせて引き上げるようにしました（`fitMinHeights`、窓のリサイズ時と配置の切り替え時）。両方の最小が入らない低さでは、必要な高さに比例して分けます。ユーザーが大きくした領域は小さくしません。単体試験 7 件と criteria MINAREA（領域が 100px 以上）。**注意**: 既定のアプリでは再現せず、潰れる配置の画面試験はまだありません。
 - **English:** When the window got short, ui-core's drag limits did not apply and areas such as the bottom tab row could shrink to almost nothing. Split ratios are now raised to each area's minimum height (the panel's `minSize.h`, or 160 px; the Header and collapsed areas are exempt) on window resize and layout changes (`fitMinHeights`). When both minimums cannot fit, the height is shared in proportion. Areas the user made bigger are never reduced. 7 unit tests and criterion MINAREA (every area >= 100 px). **Note**: the bug did not reproduce in the default app, so there is no screen test with a squeezed layout yet.
 
+## ui 0.104.1 — Sub-menu rows are never cut by their ▸ / 子メニューの行の名前が ▸ に重ならない
+- **日本語:** `domOverlayMenu()` の `groups` の行は、名前の列が中身より狭くなることがあり、長い名前（例「Tissue parts」）の末尾が ▸ の下に入っていました。名前の列を中身の幅以上にしました。メニューの幅はいちばん長い行で決まり、開け閉めしても変わりません。
+- **English:** In `domOverlayMenu()`, a `groups` row let its name column shrink below the text, so the end of a long name (e.g. "Tissue parts") ran under the ▸. The name column is now at least as wide as its text; the menu's width is set by its longest row and does not change while it is used.
+
 ## ui 0.104.0 — Sub-menus beside the Overlays menu, as in Blender / オーバーレイの小見出しを Blender 式の横に開く子メニューに
 
 - **日本語**: `domOverlayMenu()` の `groups` は、一覧の中で開け閉めする形をやめ、行の右端に ▸ の付いた行になりました。ポインターを乗せる（または押す）と、その行の高さに合わせて、メニューの横（ビューの内側）に子の一覧が開きます。開くのは 1 つ。メニュー本体の大きさと位置は変わりません。子の一覧も下にはみ出さず、入りきらないときは中でスクロールします（位置の計算は `overlaySubTop()`、試験つき）。
