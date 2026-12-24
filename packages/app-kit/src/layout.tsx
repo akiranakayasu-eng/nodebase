@@ -8,6 +8,7 @@ import { tr, useLang, getLang } from "../../ui/src/i18n";
 import { canvasActions } from "../../ui/src/canvasActions";
 import { headerActions } from "../../ui/src/headerActions";
 import { panelMin } from "../../ui/src/theme";
+import { fitMinHeights } from "./layoutMin";
 import { panelSettingDefs } from "../../ui/src/panelPrefs";
 import { PANEL_SETTINGS_EVENT } from "../../ui/src/PanelSettings";
 import type { AppSlots } from "../../ui/src";
@@ -178,7 +179,10 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
           const next = { ...lay, root: { ...rt, ratio } }; saved = next; rr.setLayout(next);
           if (!fits && retries++ < 4) setTimeout(sched, 120); // the bar may still be settling (fonts, the mode bar): look again
         };
-        const sched = () => { if (!raf) raf = requestAnimationFrame(growHeader); };
+        // A short window must not squeeze an area (e.g. the bottom tab row) to nothing: ui-core's drag limits do not apply to a window resize, so raise the split ratios where an area is below its panel's minimum (see layoutMin.ts).
+        const minByKind = new Map<string, number>((reg as any[]).map((k) => [k.kind, Number(k.minSize?.h ?? 0)]));
+        const fitMins = () => { if (narrow || dead || (typeof document !== "undefined" && document.fullscreenElement)) return; const lay = (rr as any).layout; if (!lay?.root || !el.clientHeight) return; const next = fitMinHeights(lay, el.clientHeight, (k) => minByKind.get(k) ?? 0); if (next !== lay) { saved = next; rr.setLayout(next); } };
+        const sched = () => { if (!raf) raf = requestAnimationFrame(() => { growHeader(); fitMins(); }); };
         ro = new ResizeObserver(() => { sync(); sched(); }); ro.observe(el); sync(); sched();
         mo = new MutationObserver(sched); mo.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
         window.addEventListener("nodebase:header-fit", sched); unfit = () => window.removeEventListener("nodebase:header-fit", sched);
