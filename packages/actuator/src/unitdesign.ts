@@ -19,6 +19,8 @@ export const designFields: DesignField[] = [
   { key: "maxMm", ja: "1 節の曲げ量", en: "Bend per segment", min: 0, max: 100, step: 0.5, unit: "mm", prov: "estimate", source: `約 11〜20 mm。${VIDEO}` },
   { key: "tauOn", ja: "立ち上がり時定数", en: "Rise time constant", min: 0.05, max: 10, step: 0.05, unit: "s", prov: "estimate", source: `立ち上がり 0.6〜2.0 s。論文の指令は 2 秒曲げ＋2 秒戻し（半サイン波）。${VIDEO}` },
   { key: "tauOff", ja: "戻り時定数", en: "Return time constant", min: 0.05, max: 10, step: 0.05, unit: "s", prov: "estimate", source: `戻り 0.9〜2.0 s。${VIDEO}` },
+  { key: "wireOffsetMm", ja: "SMA 線の位置（中心から）", en: "SMA wire offset from axis", min: 0.2, max: 15, step: 0.1, unit: "mm", prov: "none", source: "出典なし。チューブ径 5 mm の内側の位置は未確認 / no source; wire position inside the 5 mm tube unconfirmed" },
+  { key: "epsPct", ja: "SMA 線の縮み率（最大）", en: "SMA wire contraction (max)", min: 0, max: 10, step: 0.1, unit: "%", prov: "none", source: "出典なし。BioMetal Fiber の仕様書の値を要確認 / no source; check the BioMetal Fiber datasheet" },
   { key: "tauMech", ja: "機械応答（イーズ）", en: "Mechanical response (ease)", min: 0, max: 2, step: 0.05, unit: "s", prov: "none", source: "出典なし。基盤の既定値 0.25 s / no source; base default 0.25 s" },
 ];
 /** Colour for a provenance: orange = needs a source. */
@@ -33,7 +35,7 @@ export class UnitDesignController {
   nodeId(): string | null { const ns = this.api.getGraph().nodes; return (ns.find((n) => n.id === "unit" && n.type === this.nodeType) ?? ns.find((n) => n.type === this.nodeType))?.id ?? null; }
   values(): Record<string, number> {
     const n = this.api.getGraph().nodes.find((x) => x.id === this.nodeId()), out: Record<string, number> = {};
-    for (const f of designFields) out[f.key] = Number((n?.params as Record<string, unknown> | undefined)?.[f.key] ?? (f.key === "segLenMm" ? 110 : f.key === "diaMm" ? 5 : f.key === "wireCount" ? 4 : f.key === "tauMech" ? 0.25 : (defaultUnitDef as unknown as Record<string, number>)[f.key] ?? 1));
+    for (const f of designFields) out[f.key] = Number((n?.params as Record<string, unknown> | undefined)?.[f.key] ?? (f.key === "segLenMm" ? 110 : f.key === "diaMm" ? 5 : f.key === "wireCount" ? 4 : f.key === "tauMech" ? 0.25 : f.key === "wireOffsetMm" ? 1.5 : f.key === "epsPct" ? 4 : (defaultUnitDef as unknown as Record<string, number>)[f.key] ?? 1));
     return out;
   }
   set(key: string, value: number): boolean {
