@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 0.103.0 — A drawn "put it back" arrow, sub-lists in the Overlays menu / 描いた「戻す」矢印、オーバーレイの一覧に小見出し
+
+- **日本語**: 「戻す」の印を、文字（↺ や ●）でなく描いた矢印 `ResetIcon` にしました（`domParamRow()` の手直しの印、`NumberBox`、Inspector、色の行、オーバーレイの「初期値に戻す」）。どの機械でも同じ形に見え、丸や点と見まちがえません。`domActionButton({ icon: "reset" })` でボタンにも付けられます。`domOverlayMenu()` に `groups`（小見出しで開け閉めする行のまとまり。開くのは 1 つ、一覧の幅は変わらない）と `label`（ボタンの名前）を足しました。`domSketch()` に `show(visible)`（道具をほかの場所から出す・しまう。しまうとペンは切れ、線は残る）。
+- **English**: The "put it back" sign is now a drawn arrow, `ResetIcon`, not a character (↺ or ●): in `domParamRow()` (the hand-change mark), `NumberBox`, the Inspector, colour rows and the Overlays "Defaults". It looks the same on every machine and cannot be taken for a dot. `domActionButton({ icon: "reset" })` puts it on a button. `domOverlayMenu()` gains `groups` (rows under headings that open and close, one open at a time, the list keeping its width) and `label` (the name on the button). `domSketch()` returns `show(visible)`: hide or show its tools from elsewhere (hiding turns the pen off, the lines stay).
+
 ## ui 0.102.1 — The Overlays menu always fits, compact rows / オーバーレイの一覧が必ず収まる、行を少し小さく
 - **日本語:** `domOverlayMenu()` の一覧は、開いたときに、自分の上端から、切り取っている祖先（無ければ窓）の下端までの高さに収まります。行がそれより多いときは一覧の中でスクロールします（いちばん下の「初期値に戻す」まで届く）。行の文字と高さを少し小さくしました。一覧は、あとから置いた部品（ペンのボタンなど）より手前に出ます。高さの計算は `overlayMenuRoom()`。
 - **English:** The list of `domOverlayMenu()` now fits, when it opens, between its top and the bottom of the ancestor that clips it (or the window); with more rows than that it scrolls inside, so the last row (Defaults) can always be reached. Rows are a little smaller (text and height). The list is drawn in front of parts placed after it (such as the pen bar). The height is `overlayMenuRoom()`.
