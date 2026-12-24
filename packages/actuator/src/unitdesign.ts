@@ -57,11 +57,11 @@ export class UnitDesignController {
 interface El { textContent: string | null; style: Record<string, string>; className?: string; value?: string; type?: string; appendChild(c: unknown): unknown; addEventListener(t: string, f: () => void): void; setAttribute(k: string, v: string): void }
 interface Host extends El { ownerDocument: { createElement(tag: string): El; createElementNS(ns: string, tag: string): El } }
 
-/** Design panel (slot "side"). Fixed-size rows so values changing never move the layout. */
+/** Design panel (slot "own": a tab of the Unit layout). Fixed-size rows so values changing never move the layout. */
 export const unitDesignPanel: PanelDef = {
   id: "actuator.design",
   title: "構造 / Structure",
-  slot: "side", maxInstances: 1, minSize: { w: 320, h: 200 },
+  slot: "own", maxInstances: 1, minSize: { w: 320, h: 200 },
   mount(container, api) {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api);
     const inputs = new Map<string, El>();
