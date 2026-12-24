@@ -28,7 +28,7 @@ interface Host extends El { ownerDocument: { createElement(tag: string): El; cre
 export const tubeSimPanel: PanelDef = {
   id: "actuator.tubesim",
   title: "チューブ × SMA / Tube × SMA",
-  slot: "side", maxInstances: 1, minSize: { w: 320, h: 360 },
+  slot: "own", maxInstances: 1, minSize: { w: 320, h: 200 },
   mount(container, api: PanelApi) {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";
     const drive: [number, number, number, number] = [0, 0, 0, 0];
