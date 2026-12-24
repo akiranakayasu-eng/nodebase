@@ -60,9 +60,9 @@ export const tubeSimPanel: PanelDef = {
       const dim = el("text", { x: String(cx), y: String(cy + R + 24), "text-anchor": "middle", "font-size": "9", fill: "currentColor" }); dim.textContent = `⌀ ${v.diaMm.toFixed(1)} mm`; cs.appendChild(dim);
       for (let i = 0; i < 4; i++) { const a = (ANG[i] * Math.PI) / 180, k = o.strainPct[i] / Math.max(v.epsPct, 1e-6); cs.appendChild(el("circle", { cx: String(cx + Math.cos(a) * v.wireOffsetMm * sc), cy: String(cy - Math.sin(a) * v.wireOffsetMm * sc), r: String(2 + 2 * (isFinite(k) ? k : 0)), fill: k > 0.01 ? "#e05040" : "#888" })); }
       // side view (to scale: fit the length into 200 px)
-      sv.textContent = ""; const s2 = 190 / Math.max(v.segLenMm, 1);
-      sv.appendChild(el("polyline", { fill: "none", stroke: "currentColor", "stroke-width": String(Math.max(2, v.diaMm * s2)), "stroke-opacity": "0.25", "stroke-linecap": "round", points: o.line.map((p) => `${100 + p[0] * s2},${205 - p[1] * s2}`).join(" ") }));
-      sv.appendChild(el("polyline", { fill: "none", stroke: "currentColor", "stroke-width": "1.5", points: o.line.map((p) => `${100 + p[0] * s2},${205 - p[1] * s2}`).join(" ") }));
+      sv.textContent = ""; const s2 = 130 / Math.max(v.segLenMm, 1); /* fits the largest possible bend: lateral ≤ 0.73 L */
+      sv.appendChild(el("polyline", { fill: "none", stroke: "currentColor", "stroke-width": String(Math.max(2, v.diaMm * s2)), "stroke-opacity": "0.25", "stroke-linecap": "round", points: o.line.map((p) => `${100 + p[0] * s2},${190 - p[1] * s2}`).join(" ") }));
+      sv.appendChild(el("polyline", { fill: "none", stroke: "currentColor", "stroke-width": "1.5", points: o.line.map((p) => `${100 + p[0] * s2},${190 - p[1] * s2}`).join(" ") }));
     };
     refresh();
     const off = api.on(() => refresh());
