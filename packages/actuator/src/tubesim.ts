@@ -32,19 +32,22 @@ export const tubeSimPanel: PanelDef = {
   mount(container, api: PanelApi) {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";
     const drive: [number, number, number, number] = [0, 0, 0, 0];
-    const note = doc.createElement("div"); note.style.fontSize = "11px"; note.textContent = "幾何だけ（チューブの剛性・摩擦・熱は含まない） / Geometry only: no tube stiffness, friction or heat."; host.appendChild(note);
-    const OR = ["segLenMm", "wireOffsetMm", "epsPct"], orange: El[] = OR.map(() => { const d = doc.createElement("div"); d.style.fontSize = "11px"; d.style.color = provColor("none"); d.style.minHeight = "14px"; host.appendChild(d); return d; });
+    const wrap = doc.createElement("div"); wrap.style.display = "flex"; wrap.style.gap = "12px"; wrap.style.alignItems = "flex-start"; wrap.style.padding = "6px"; host.appendChild(wrap);
+    const col = () => { const c = doc.createElement("div"); c.style.flex = "0 0 auto"; wrap.appendChild(c); return c; };
+    const c1 = col(), c2 = col(), c3 = col(), c4 = col(); c1.style.width = "280px"; c4.style.width = "420px";
+    const note = doc.createElement("div"); note.style.fontSize = "11px"; note.style.height = "28px"; note.textContent = "幾何だけ（チューブの剛性・摩擦・熱は含まない） / Geometry only: no tube stiffness, friction or heat."; c1.appendChild(note);
+    const OR = ["segLenMm", "wireOffsetMm", "epsPct"], orange: El[] = OR.map(() => { const d = doc.createElement("div"); d.style.fontSize = "11px"; d.style.color = provColor("none"); d.style.minHeight = "14px"; c1.appendChild(d); return d; });
     for (let i = 0; i < 4; i++) {
-      const row = doc.createElement("label"); row.style.display = "grid"; row.style.gridTemplateColumns = "24px 1fr 40px"; row.style.gap = "6px"; row.style.alignItems = "center"; host.appendChild(row);
+      const row = doc.createElement("label"); row.style.display = "grid"; row.style.gridTemplateColumns = "24px 1fr 40px"; row.style.gap = "6px"; row.style.alignItems = "center"; c1.appendChild(row);
       const n = doc.createElement("span"); n.textContent = WIRES[i]; row.appendChild(n);
       const r = doc.createElement("input"); r.type = "range"; r.setAttribute("min", "0"); r.setAttribute("max", "1"); r.setAttribute("step", "0.01"); r.value = "0"; r.setAttribute("data-testid", `tube-drive-${WIRES[i]}`); row.appendChild(r);
       const v = doc.createElement("span"); v.textContent = "0.00"; row.appendChild(v);
       r.addEventListener("change", () => { drive[i] = Number(r.value); v.textContent = drive[i].toFixed(2); refresh(); });
       r.addEventListener("input", () => { drive[i] = Number(r.value); v.textContent = drive[i].toFixed(2); refresh(); });
     }
-    const cs = doc.createElementNS(NS, "svg"); cs.setAttribute("viewBox", "0 0 200 160"); cs.style.width = "100%"; cs.style.height = "160px"; host.appendChild(cs);
-    const sv = doc.createElementNS(NS, "svg"); sv.setAttribute("viewBox", "0 0 200 220"); sv.style.width = "100%"; sv.style.height = "220px"; host.appendChild(sv);
-    const lines: El[] = []; for (let i = 0; i < 5; i++) { const d = doc.createElement("div"); d.style.fontFamily = "monospace"; d.style.fontSize = "11px"; d.style.whiteSpace = "pre"; d.style.minHeight = "15px"; host.appendChild(d); lines.push(d); }
+    const cs = doc.createElementNS(NS, "svg"); cs.setAttribute("viewBox", "0 0 200 160"); cs.style.width = "200px"; cs.style.height = "160px"; c2.appendChild(cs);
+    const sv = doc.createElementNS(NS, "svg"); sv.setAttribute("viewBox", "0 0 200 220"); sv.style.width = "200px"; sv.style.height = "210px"; c3.appendChild(sv);
+    const lines: El[] = []; for (let i = 0; i < 5; i++) { const d = doc.createElement("div"); d.style.fontFamily = "monospace"; d.style.fontSize = "11px"; d.style.whiteSpace = "pre-wrap"; d.style.minHeight = "30px"; c4.appendChild(d); lines.push(d); }
     const el = (tag: string, a: Record<string, string>) => { const e = doc.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
     const refresh = () => {
       const v = ctl.values(), o = tubeResult(v, drive);
