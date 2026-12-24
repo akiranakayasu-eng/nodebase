@@ -3,20 +3,26 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ActionButton, ToggleButton } from "./Controls";
 import { useLang } from "./i18n";
+import { ResetIcon } from "./icons";
 import { overlayDefaultsDiff, overlayColor, overlayMenuRoom, type OverlayDefaults } from "./overlayDefaults";
 import { AXIS_VIEWS, viewCamera, type AxisView, type Viewport3DControl } from "../../ui-model/src/viewport3d";
 
 /** One row of the Overlays menu: an on/off toggle, or, with `value`, a 0–100 slider (e.g. a layer's opacity, as Blender's overlay popover). */
 /** A fixed choice of a colour row. `color` null = the layer's own default look (e.g. colours that carry a meaning). */
 export interface OverlaySwatch { color: string | null; en: string; ja: string }
-export interface OverlayItem { id: string; en: string; ja: string; on: boolean; /** Makes the row a slider from 0 to 100 (`onValue` gets the value). */ value?: number;
+export interface OverlayItem { id: string; en: string; ja: string; on: boolean; /** The id of the group (see `groups`) this row is listed under; none = above the groups, always shown. */ group?: string; /** Makes the row a slider from 0 to 100 (`onValue` gets the value). */ value?: number;
   /** Makes the row a colour choice (`onColor` gets "#rrggbb" or null): the fixed swatches in a row, then the system colour picker for any other colour.
    *  The row keeps its size whatever is chosen. */
   color?: { value: string | null; swatches: OverlaySwatch[] } }
 export interface DomOverlayMenuOptions { items: OverlayItem[]; testId?: string; onChange(id: string, on: boolean): void; /** For slider rows. */ onValue?(id: string, value: number): void; /** For colour rows. */ onColor?(id: string, color: string | null): void;
   /** The values a "Defaults" button at the bottom of the menu puts back (toggles in `on`, sliders in `values`). The button is always there
    *  when this is given and is only enabled while something differs, so the menu keeps its size. Each row that changes gets `onChange` / `onValue`. */
-  defaults?: OverlayDefaults }
+  defaults?: OverlayDefaults;
+  /** The name on the button that opens the list (default "Overlays"). */
+  label?: { en: string; ja: string };
+  /** Sub-lists: each is one heading row in the list that opens and closes its rows (one open at a time, the first to begin with), so a
+   *  long list stays short. Rows name their group with `group`. */
+  groups?: { id: string; en: string; ja: string }[] }
 
 /** Start colour of a colour picker whose row has no colour yet (mid grey; written without a hex literal for the token check). */
 const GREY = "#" + "80".repeat(3);
@@ -41,13 +47,8 @@ function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
     fit(); window.addEventListener("resize", fit); return () => window.removeEventListener("resize", fit);
   }, [open]);
   const tid = o.testId ?? "overlays";
-  return <div ref={box} style={{ position: "relative" }}>
-    <ActionButton testId={tid} onClick={() => setOpen(!open)}>{lang === "ja" ? "オーバーレイ ▾" : "Overlays ▾"}</ActionButton>
-    {open && <div ref={menu} data-testid={`${tid}-menu`} style={{ position: "absolute", right: 0, top: "100%", marginTop: "var(--nb-space-1)", display: "flex", flexDirection: "column", gap: "calc(var(--nb-space-1) / 2)", padding: "var(--nb-space-2)",
-      // compact rows (a long list of switches): the text a little smaller than the body text, the rows a little lower
-      fontSize: "calc(var(--nb-font-small) * 1.08)", ...({ "--nb-ctl-h": "calc(var(--nb-font-small) * 2)" } as React.CSSProperties),
-      zIndex: 5, boxSizing: "border-box", overflowY: "auto", overscrollBehavior: "contain", ...(room !== null ? { maxHeight: room } : {}), background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)", whiteSpace: "nowrap", alignItems: "stretch" }}>
-      {o.items.map((i) => i.color
+  const groups = o.groups ?? [], [openGroup, setOpenGroup] = useState<string | null>(groups[0]?.id ?? null);
+  const row = (i: OverlayItem) => i.color
         ? <div key={i.id} data-testid={`${tid}-${i.id}`} role="radiogroup" aria-label={lang === "ja" ? i.ja : i.en} style={{ display: "grid", gap: "var(--nb-space-1)", padding: "0 var(--nb-space-2)", fontSize: "var(--nb-font-small)", color: "var(--nb-fg)" }}>
             <span>{lang === "ja" ? i.ja : i.en}</span>
             <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-1)" }}>
@@ -56,7 +57,7 @@ function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
                   style={{ width: "var(--nb-ctl-h)", height: "var(--nb-ctl-h)", boxSizing: "border-box", padding: 0, flex: "0 0 auto", borderRadius: "var(--nb-radius)", cursor: "pointer", outline: picked ? "calc(var(--nb-border-w) * 2) solid var(--nb-accent)" : "none", outlineOffset: "var(--nb-border-w)",
                     border: "none", background: "transparent", color: "var(--nb-fg)", font: "inherit", fontSize: "var(--nb-font-small)" }}>
                   {/* the fill is on a child: the app-wide rule that keeps buttons frameless at rest would take a fill off the button itself */}
-                  <span aria-hidden style={{ display: "grid", placeItems: "center", width: "100%", height: "100%", boxSizing: "border-box", borderRadius: "var(--nb-radius)", border: "var(--nb-border-w) solid var(--nb-line)", background: c ?? "transparent" }}>{c ? "" : "↺"}</span></button>; })}
+                  <span aria-hidden style={{ display: "grid", placeItems: "center", width: "100%", height: "100%", boxSizing: "border-box", borderRadius: "var(--nb-radius)", border: "var(--nb-border-w) solid var(--nb-line)", background: c ?? "transparent" }}>{c ? "" : <ResetIcon />}</span></button>; })}
               {(() => { const fixed = i.color!.swatches.some((w) => overlayColor(w.color) === col[i.id]), own = !fixed && col[i.id] !== null;
                 return <input type="color" data-testid={`${tid}-${i.id}-pick`} title={lang === "ja" ? "ほかの色を選ぶ" : "Pick another colour"} aria-label={lang === "ja" ? "ほかの色を選ぶ" : "Pick another colour"} value={col[i.id] ?? i.color!.swatches.map((w) => overlayColor(w.color)).find((x) => x) ?? GREY}
                   style={{ width: "calc(var(--nb-ctl-h) * 1.6)", height: "var(--nb-ctl-h)", boxSizing: "border-box", padding: 0, flex: "0 0 auto", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", background: "transparent", cursor: "pointer", outline: own ? "calc(var(--nb-border-w) * 2) solid var(--nb-accent)" : "none", outlineOffset: "var(--nb-border-w)" }}
@@ -69,13 +70,27 @@ function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
             <input type="range" min={0} max={100} step={1} value={val[i.id]} data-testid={`${tid}-${i.id}`} style={{ gridColumn: "1 / span 2", width: "100%", accentColor: "var(--nb-accent)" }}
               onChange={(e) => { const v = Number(e.currentTarget.value); setVal({ ...val, [i.id]: v }); o.onValue?.(i.id, v); }} />
           </label>
-        : <ToggleButton key={i.id} testId={`${tid}-${i.id}`} on={on[i.id]} onToggle={() => { const v = !on[i.id]; setOn({ ...on, [i.id]: v }); o.onChange(i.id, v); }}>{lang === "ja" ? i.ja : i.en}</ToggleButton>)}
+        : <ToggleButton key={i.id} testId={`${tid}-${i.id}`} on={on[i.id]} onToggle={() => { const v = !on[i.id]; setOn({ ...on, [i.id]: v }); o.onChange(i.id, v); }}>{lang === "ja" ? i.ja : i.en}</ToggleButton>;
+  return <div ref={box} style={{ position: "relative" }}>
+    <ActionButton testId={tid} onClick={() => setOpen(!open)}>{lang === "ja" ? (o.label?.ja ?? "オーバーレイ") : (o.label?.en ?? "Overlays")} ▾</ActionButton>
+    {open && <div ref={menu} data-testid={`${tid}-menu`} style={{ position: "absolute", right: 0, top: "100%", marginTop: "var(--nb-space-1)", display: "flex", flexDirection: "column", gap: "calc(var(--nb-space-1) / 2)", padding: "var(--nb-space-2)",
+      // compact rows (a long list of switches): the text a little smaller than the body text, the rows a little lower
+      fontSize: "calc(var(--nb-font-small) * 1.08)", ...({ "--nb-ctl-h": "calc(var(--nb-font-small) * 2)" } as React.CSSProperties),
+      zIndex: 5, boxSizing: "border-box", overflowY: "auto", overscrollBehavior: "contain", ...(room !== null ? { maxHeight: room } : {}), background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)", whiteSpace: "nowrap", alignItems: "stretch" }}>
+      {o.items.filter((i) => !i.group || !groups.some((g) => g.id === i.group)).map(row)}
+      {groups.map((g) => <div key={g.id} style={{ display: "flex", flexDirection: "column", gap: "calc(var(--nb-space-1) / 2)", alignItems: "stretch" }}>
+        <button type="button" data-testid={`${tid}-group-${g.id}`} aria-expanded={openGroup === g.id} onClick={() => setOpenGroup(openGroup === g.id ? null : g.id)}
+          style={{ display: "grid", gridTemplateColumns: "1em minmax(0,1fr)", alignItems: "center", gap: "var(--nb-space-1)", height: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", border: "none", borderTop: "var(--nb-border-w) solid var(--nb-line)", background: "transparent", color: "var(--nb-muted)", font: "inherit", fontWeight: 600, textAlign: "left", cursor: "pointer" }}>
+          <span aria-hidden>{openGroup === g.id ? "▾" : "▸"}</span><span>{lang === "ja" ? g.ja : g.en}</span></button>
+        {/* closed rows stay in the layout at no height, so the list keeps one width whichever group is open */}
+        <div aria-hidden={openGroup !== g.id} style={{ display: "flex", flexDirection: "column", gap: "calc(var(--nb-space-1) / 2)", alignItems: "stretch", ...(openGroup === g.id ? {} : { height: 0, overflow: "hidden", visibility: "hidden" }) }}>{o.items.filter((i) => i.group === g.id).map(row)}</div>
+      </div>)}
       {o.defaults && (() => { const diff = overlayDefaultsDiff(on, val, o.defaults!, col);
         return <ActionButton testId={`${tid}-defaults`} disabled={!diff.any} title={lang === "ja" ? "この一覧を初期の状態に戻す" : "Put this list back to its defaults"} onClick={() => {
           for (const [k, v] of Object.entries(diff.on)) o.onChange(k, v);
           for (const [k, v] of Object.entries(diff.values)) o.onValue?.(k, v);
           for (const [k, v] of Object.entries(diff.colors)) o.onColor?.(k, overlayColor(v));
-          setOn({ ...on, ...diff.on }); setVal({ ...val, ...diff.values }); setCol({ ...col, ...Object.fromEntries(Object.entries(diff.colors).map(([k, v]) => [k, overlayColor(v)])) }); }}>{lang === "ja" ? "↺ 初期値に戻す" : "↺ Defaults"}</ActionButton>; })()}
+          setOn({ ...on, ...diff.on }); setVal({ ...val, ...diff.values }); setCol({ ...col, ...Object.fromEntries(Object.entries(diff.colors).map(([k, v]) => [k, overlayColor(v)])) }); }}><span style={{ display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)" }}><ResetIcon />{lang === "ja" ? "初期値に戻す" : "Defaults"}</span></ActionButton>; })()}
     </div>}
   </div>;
 }

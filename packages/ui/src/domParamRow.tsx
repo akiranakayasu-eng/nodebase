@@ -1,9 +1,10 @@
 // One parameter on one row, for panels that draw by hand (plain DOM): a short name on the left, a slider, marks for where the
-// value may go, a small tag that says what kind of value it is, a dot for "changed by hand" with a way back, and the number on
+// value may go, a small tag that says what kind of value it is, a drawn "put it back" arrow that shows while the value was changed by hand, and the number on
 // the right. Every part has a fixed place and size: showing or hiding the marks, the tag or the dot, and changing the value,
 // never moves the row or anything next to it. Neutral: names, numbers and tones only.
 import { createRoot } from "react-dom/client";
 import { bi, useLang } from "./i18n";
+import { ResetIcon } from "./icons";
 
 /** "ok" = drawn in the accent colour, "warn" = drawn in the warning colour (e.g. a value nobody measured). */
 export type ParamTone = "ok" | "warn";
@@ -15,7 +16,7 @@ export interface DomParamRowOptions {
   ranges?: ParamRange[];
   /** A small tag after the slider (one letter or sign) with a tooltip, e.g. where the value comes from. */
   tag?: { text: string; tone?: ParamTone; title?: string } | null;
-  /** True while the value was changed by hand: shows the dot, which is also the button that calls `onReset`. */
+  /** True while the value was changed by hand: shows the "put it back" arrow, which is the button that calls `onReset`. */
   edited?: boolean; resetTitle?: string;
   onInput(v: number): void; onCommit?(v: number): void; onReset?(): void;
 }
@@ -36,7 +37,7 @@ function Row({ o }: { o: DomParamRowOptions }) {
     </span>
     <span data-testid={`${id}-tag`} title={o.tag?.title ? bi(o.tag.title) : undefined} style={{ width: cell, textAlign: "center", fontSize: "var(--nb-font-small)", color: toneColor(o.tag?.tone), visibility: o.tag ? "visible" : "hidden", overflow: "hidden", whiteSpace: "nowrap" }}>{o.tag?.text ?? "·"}</span>
     <button data-testid={`${id}-reset`} type="button" aria-label={bi(o.resetTitle ?? "手直しを元に戻す / Undo the hand change")} title={bi(o.resetTitle ?? "手直しを元に戻す / Undo the hand change")} disabled={!o.edited || o.disabled} onClick={() => o.onReset?.()}
-      style={{ width: cell, height: cell, padding: 0, border: "none", background: "transparent", color: "var(--nb-accent)", cursor: o.edited ? "pointer" : "default", visibility: o.edited ? "visible" : "hidden", fontSize: "var(--nb-font-body)", lineHeight: 1 }}>●</button>
+      style={{ width: cell, height: cell, padding: 0, border: "none", background: "transparent", color: "var(--nb-accent)", cursor: o.edited ? "pointer" : "default", visibility: o.edited ? "visible" : "hidden", fontSize: "var(--nb-font-body)", lineHeight: 1, display: "grid", placeItems: "center" }}><ResetIcon /></button>
     <span data-testid={`${id}-value`} style={{ textAlign: "right", fontFamily: "var(--nb-mono)", fontSize: "var(--nb-font-small)", color: "var(--nb-muted)", overflow: "hidden", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{o.value.toFixed(digits)}{o.unit ?? ""}</span>
   </div>;
 }

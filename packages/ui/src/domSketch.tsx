@@ -16,7 +16,7 @@ export interface DomSketchOptions {
   testId?: string;
   /** Told after every copy: whether the picture reached the clipboard. */ onCopy?(ok: boolean): void;
 }
-export interface DomSketch { /** The tools (Pen, Copy image; colours, widths, Eraser and Clear while the pen is on). Place it over the view. */ el: HTMLDivElement; strokes(): SketchStroke[]; clear(): void; /** The view with the notes as a PNG. */ picture(): Promise<Blob | null>; dispose(): void }
+export interface DomSketch { /** The tools (Pen, Copy image; colours, widths, Eraser and Clear while the pen is on). Place it over the view. */ el: HTMLDivElement; strokes(): SketchStroke[]; clear(): void; /** The view with the notes as a PNG. */ picture(): Promise<Blob | null>; /** Show or hide the tools (e.g. from a menu). Hiding also turns the pen off; the lines stay. */ show(visible: boolean): void; dispose(): void }
 
 const COLORS = ["rgb(236, 72, 153)", "rgb(250, 204, 21)", "rgb(56, 189, 248)", "rgb(255, 255, 255)", "rgb(17, 17, 17)"], WIDTHS = [2, 4, 8];
 
@@ -68,6 +68,7 @@ export function domSketch(o: DomSketchOptions): DomSketch {
   const api = { get pen() { return st.pen; }, get erase() { return st.erase; }, get color() { return st.color; }, get width() { return st.width; },
     set(p: Partial<typeof st>) { Object.assign(st, p); if (!st.pen) { cur = null; erasing = false; } host.style.cursor = st.pen ? "crosshair" : ""; }, clear() { strokes = []; cur = null; paint(); }, copy };
   const el = document.createElement("div"); const root = createRoot(el); root.render(<Tools api={api} o={o} />);
-  return { el, strokes: () => strokes, clear: api.clear, picture,
+  const draw = () => root.render(<Tools api={api} o={o} />);
+  return { el, strokes: () => strokes, clear: api.clear, picture, show(v) { el.hidden = !v; if (!v) { api.set({ pen: false, erase: false }); draw(); } },
     dispose() { ro.disconnect(); host.removeEventListener("pointerdown", down, true); host.removeEventListener("pointermove", move, true); host.removeEventListener("pointerup", up, true); host.removeEventListener("pointercancel", up, true); layer.remove(); queueMicrotask(() => root.unmount()); } };
 }

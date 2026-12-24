@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { ResetIcon } from "./icons";
 import { ContextMenu, type ContextItem } from "./ContextMenu";
 import { tr } from "./i18n";
 
@@ -62,6 +63,6 @@ export function NumberBox({ defaultValue, onReset, isDefault, resetButton = true
   return <div data-testid={testId ?? "number-box"} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) var(--nb-ctl-h)", columnGap: "var(--nb-space-1)", alignItems: "center", width: "100%", minWidth: 0 }}>
     <NumberCore {...p} onReset={reset} />
     <button type="button" data-testid="number-reset" disabled={off} aria-label={tr("既定値に戻す", "Reset to default")} title={off ? tr("既定値と同じ", "Already the default") : tr(`既定値に戻す (${defaultValue ?? ""})`, `Reset to default (${defaultValue ?? ""})`)}
-      onClick={() => reset?.()} style={{ background: "none", border: "none", cursor: off ? "default" : "pointer", padding: 0, width: "var(--nb-ctl-h)", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", justifyContent: "center", color: "var(--nb-muted)", opacity: off ? 0.35 : 1 }}>↺</button>
+      onClick={() => reset?.()} style={{ background: "none", border: "none", cursor: off ? "default" : "pointer", padding: 0, width: "var(--nb-ctl-h)", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", justifyContent: "center", color: "var(--nb-muted)", opacity: off ? 0.35 : 1 }}><ResetIcon /></button>
   </div>;
 }
