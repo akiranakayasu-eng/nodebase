@@ -3,6 +3,8 @@
 ## ui 0.106.0 — Command rows in the overlay menu / オーバーレイのメニューにコマンドの行
 - **日本語:** `domOverlayMenu()` の行に `action: true` を足しました。切り替えではなく押して実行する 1 行の行（例「ファイルを読み込む…」）になり、押すと `onAction(id)` が呼ばれます。メニューは開いたままです。ほかの行と同じ文字の大きさ・行の高さで、メニューの大きさは変わりません。
 - **English:** Rows of `domOverlayMenu()` can now be commands (`action: true`): a one-line row that is pressed, not switched (for example "Load a file…"); pressing it calls `onAction(id)`. The menu stays open. Same text size and row height as the other rows, so the menu keeps its size.
+- **日本語（子メニューの初期値）:** `groups` の各項目に `defaults: true` を足すと、その子メニューのいちばん下に「初期値に戻す」の行が出て、その組の行だけを `defaults` の値に戻します。行は常にあり、違いがあるときだけ押せます（子メニューの大きさは変わりません）。
+- **English (defaults of a sub-menu):** A group with `defaults: true` gets a "Defaults" row at the bottom of its sub-menu that puts back only that group's rows (the values of `defaults`). The row is always there and is enabled only while something differs, so the sub-menu keeps its size.
 
 ## app-kit: Areas keep a usable height in a short window / 低い窓でも領域が使える高さを保つ
 - **日本語:** 窓を低くすると、ui-core の下限（ドラッグ用）が効かず、下のタブ領域などが高さほぼ 0 に潰れることがありました。レイアウトの割合を、各領域の最小の高さ（そのパネルの `minSize.h`、無ければ 160px。Header と畳んだ領域は対象外）に合わせて引き上げるようにしました（`fitMinHeights`、窓のリサイズ時と配置の切り替え時）。両方の最小が入らない低さでは、必要な高さに比例して分けます。ユーザーが大きくした領域は小さくしません。単体試験 7 件と criteria MINAREA（領域が 100px 以上）。**注意**: 既定のアプリでは再現せず、潰れる配置の画面試験はまだありません。

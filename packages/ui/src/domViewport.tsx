@@ -25,7 +25,10 @@ export interface DomOverlayMenuOptions { items: OverlayItem[]; testId?: string; 
   label?: { en: string; ja: string };
   /** Sub-menus, as in Blender: each is one row of the list ending in ▸; resting the pointer on it (or pressing it) opens its rows in a
    *  second list beside the menu, level with that row. One is open at a time. Rows name their group with `group`. */
-  groups?: { id: string; en: string; ja: string }[] }
+  groups?: { id: string; en: string; ja: string;
+    /** Adds a "Defaults" row at the bottom of this sub-menu that puts back only its own rows (the values of `defaults`). Always there,
+     *  enabled only while one of its rows differs, so the sub-menu keeps its size. */
+    defaults?: boolean }[] }
 
 /** Start colour of a colour picker whose row has no colour yet (mid grey; written without a hex literal for the token check). */
 const GREY = "#" + "80".repeat(3);
@@ -56,7 +59,7 @@ function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
   const showSub = (id: string, rowEl: HTMLElement) => { const b = box.current, m = menu.current; if (!b || !m) return; if (sub?.id === id) return;
     const br = b.getBoundingClientRect(), mr = m.getBoundingClientRect(), rr = rowEl.getBoundingClientRect(), pad = parseFloat(getComputedStyle(m).paddingTop) || 0;
     let bottom = window.innerHeight; for (let a = m.parentElement; a; a = a.parentElement) { if (getComputedStyle(a).overflowY !== "visible") bottom = Math.min(bottom, a.getBoundingClientRect().bottom); }
-    const n = o.items.filter((i) => i.group === id).length, want = n * rr.height * 2.2 + pad * 2, top = overlaySubTop(rr.top - pad, want, mr.top, bottom - pad);
+    const n = o.items.filter((i) => i.group === id).length + (o.groups?.find((g) => g.id === id)?.defaults && o.defaults ? 1 : 0), want = n * rr.height * 2.2 + pad * 2, top = overlaySubTop(rr.top - pad, want, mr.top, bottom - pad);
     setSub({ id, top: top - br.top, right: br.right - mr.left + pad / 2, room: overlayMenuRoom(top, bottom, pad) }); };
   useEffect(() => { if (!open) setSub(null); }, [open]);
   const row = (i: OverlayItem) => i.action
@@ -85,6 +88,14 @@ function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
               onChange={(e) => { const v = Number(e.currentTarget.value); setVal({ ...val, [i.id]: v }); o.onValue?.(i.id, v); }} />
           </label>
         : <ToggleButton key={i.id} testId={`${tid}-${i.id}`} on={on[i.id]} onToggle={() => { const v = !on[i.id]; setOn({ ...on, [i.id]: v }); o.onChange(i.id, v); }}>{lang === "ja" ? i.ja : i.en}</ToggleButton>;
+  // The "Defaults" row: of the whole menu (group null) or of one sub-menu, which puts back only that group's rows.
+  const defaultsRow = (group: string | null) => { const ids = group === null ? null : new Set(o.items.filter((i) => i.group === group).map((i) => i.id)), only = <T,>(r: Record<string, T>): Record<string, T> => (ids ? Object.fromEntries(Object.entries(r).filter(([k]) => ids.has(k))) : r);
+    const all = overlayDefaultsDiff(on, val, o.defaults!, col), diff = { on: only(all.on), values: only(all.values), colors: only(all.colors) }, any = Object.keys(diff.on).length + Object.keys(diff.values).length + Object.keys(diff.colors).length > 0;
+    return <ActionButton testId={group === null ? `${tid}-defaults` : `${tid}-defaults-${group}`} disabled={!any} title={lang === "ja" ? "この一覧を初期の状態に戻す" : "Put this list back to its defaults"} onClick={() => {
+      for (const [k, v] of Object.entries(diff.on)) o.onChange(k, v);
+      for (const [k, v] of Object.entries(diff.values)) o.onValue?.(k, v);
+      for (const [k, v] of Object.entries(diff.colors)) o.onColor?.(k, overlayColor(v));
+      setOn({ ...on, ...diff.on }); setVal({ ...val, ...diff.values }); setCol({ ...col, ...Object.fromEntries(Object.entries(diff.colors).map(([k, v]) => [k, overlayColor(v)])) }); }}><span style={{ display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)" }}><ResetIcon />{lang === "ja" ? "初期値に戻す" : "Defaults"}</span></ActionButton>; };
   return <div ref={box} style={{ position: "relative" }}>
     <ActionButton testId={tid} onClick={() => setOpen(!open)}>{lang === "ja" ? (o.label?.ja ?? "オーバーレイ") : (o.label?.en ?? "Overlays")} ▾</ActionButton>
     {open && <div ref={menu} data-testid={`${tid}-menu`} style={{ position: "absolute", right: 0, top: "100%", marginTop: "var(--nb-space-1)", display: "flex", flexDirection: "column", gap: "calc(var(--nb-space-1) / 2)", padding: "var(--nb-space-2)",
@@ -97,17 +108,13 @@ function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
         onPointerEnter={(e) => showSub(g.id, e.currentTarget)} onFocus={(e) => showSub(g.id, e.currentTarget)} onClick={(e) => showSub(g.id, e.currentTarget)}
         style={{ display: "grid", gridTemplateColumns: "minmax(max-content,1fr) 1em", alignItems: "center", gap: "var(--nb-space-2)", height: "var(--nb-ctl-h)", minHeight: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", border: "none", borderRadius: "var(--nb-radius)", background: sub?.id === g.id ? "var(--nb-hover, var(--nb-line))" : "transparent", color: "var(--nb-fg)", font: "inherit", textAlign: "left", cursor: "default" }}>
         <span>{lang === "ja" ? g.ja : g.en}</span><span aria-hidden style={{ color: "var(--nb-muted)", textAlign: "right" }}>▸</span></button>)}
-      {o.defaults && (() => { const diff = overlayDefaultsDiff(on, val, o.defaults!, col);
-        return <ActionButton testId={`${tid}-defaults`} disabled={!diff.any} title={lang === "ja" ? "この一覧を初期の状態に戻す" : "Put this list back to its defaults"} onClick={() => {
-          for (const [k, v] of Object.entries(diff.on)) o.onChange(k, v);
-          for (const [k, v] of Object.entries(diff.values)) o.onValue?.(k, v);
-          for (const [k, v] of Object.entries(diff.colors)) o.onColor?.(k, overlayColor(v));
-          setOn({ ...on, ...diff.on }); setVal({ ...val, ...diff.values }); setCol({ ...col, ...Object.fromEntries(Object.entries(diff.colors).map(([k, v]) => [k, overlayColor(v)])) }); }}><span style={{ display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)" }}><ResetIcon />{lang === "ja" ? "初期値に戻す" : "Defaults"}</span></ActionButton>; })()}
+      {o.defaults && defaultsRow(null)}
     </div>}
     {open && sub && <div data-testid={`${tid}-sub`} role="menu" style={{ position: "absolute", right: sub.right, top: sub.top, display: "flex", flexDirection: "column", gap: "calc(var(--nb-space-1) / 2)", padding: "var(--nb-space-2)",
       fontSize: "calc(var(--nb-font-small) * 1.08)", ...({ "--nb-ctl-h": "calc(var(--nb-font-small) * 2)" } as React.CSSProperties),
       zIndex: 6, boxSizing: "border-box", overflowY: "auto", overscrollBehavior: "contain", maxHeight: sub.room, background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)", whiteSpace: "nowrap", alignItems: "stretch" }}>
       {o.items.filter((i) => i.group === sub.id).map(row)}
+      {o.defaults && o.groups?.find((g) => g.id === sub.id)?.defaults && defaultsRow(sub.id)}
     </div>}
   </div>;
 }
