@@ -8,15 +8,16 @@ import { defaultUnitDef, type UnitDef } from "./unit";
 /** Provenance of a value (reference-first rule): "sourced" = from a named source; "estimate" = rough estimate from a source with large error; "none" = no source (shown in orange). */
 export type Provenance = "sourced" | "estimate" | "none";
 export interface DesignField { key: string; ja: string; en: string; min: number; max: number; step: number; unit?: string; prov: Provenance; source: string }
-const SURVEY = "nagi-actuator-survey（Tentacles Fever の構造調査）/ structure survey";
+const SURVEY = "Tentacles Fever 論文 §2.2 / Parasitic Finger 論文 §3.1 (paper)";
+const POSTER = "多関節ポスター §2: 1〜3 節を吊り下げで検証 / multi-segment poster §2, verified hung at 1–3 segments";
 const VIDEO = "動画 1 本からの推定、誤差 ±30〜50%、実測なし / estimate from 1 video, ±30–50%, not measured";
 export const designFields: DesignField[] = [
-  { key: "segments", ja: "節の数", en: "Segments", min: 1, max: 3, step: 1, prov: "sourced", source: `${SURVEY}: 1/2/3 節で吊り下げ確認 / verified hung at 1/2/3` },
-  { key: "segLenMm", ja: "1 節の長さ", en: "Segment length", min: 5, max: 300, step: 1, unit: "mm", prov: "estimate", source: `${SURVEY}: チューブ長 110 mm。1 節の長さは未確認 / tube 110 mm; per-segment length unconfirmed` },
-  { key: "diaMm", ja: "直径", en: "Diameter", min: 1, max: 30, step: 0.5, unit: "mm", prov: "sourced", source: `${SURVEY}: シリコンチューブ径 5 mm / silicone tube 5 mm` },
-  { key: "wireCount", ja: "SMA の本数", en: "SMA wires", min: 2, max: 8, step: 1, prov: "sourced", source: `${SURVEY}: 4 本を 90° 間隔 / 4 wires at 90°` },
+  { key: "segments", ja: "節の数", en: "Segments", min: 1, max: 3, step: 1, prov: "sourced", source: POSTER },
+  { key: "segLenMm", ja: "1 節の長さ", en: "Segment length", min: 5, max: 300, step: 1, unit: "mm", prov: "none", source: `${SURVEY}: 1 本のチューブ長 110 mm。節に分けた長さはどの資料にも数値なし / tube 110 mm total; no source gives a per-segment length` },
+  { key: "diaMm", ja: "直径", en: "Diameter", min: 1, max: 30, step: 0.5, unit: "mm", prov: "sourced", source: `${SURVEY}: シリコンチューブ径 5 mm（ChoreoSurf §2.2 も同じ） / silicone tube 5 mm` },
+  { key: "wireCount", ja: "SMA の本数", en: "SMA wires", min: 2, max: 8, step: 1, prov: "sourced", source: `${SURVEY}: BioMetal Fiber 4 本（Flora は 3 方向で別機種） / 4 BioMetal Fiber wires (Flora has 3, a different model)` },
   { key: "maxMm", ja: "1 節の曲げ量", en: "Bend per segment", min: 0, max: 100, step: 0.5, unit: "mm", prov: "estimate", source: `約 11〜20 mm。${VIDEO}` },
-  { key: "tauOn", ja: "立ち上がり時定数", en: "Rise time constant", min: 0.05, max: 10, step: 0.05, unit: "s", prov: "estimate", source: `立ち上がり 0.6〜2.0 s。${VIDEO}` },
+  { key: "tauOn", ja: "立ち上がり時定数", en: "Rise time constant", min: 0.05, max: 10, step: 0.05, unit: "s", prov: "estimate", source: `立ち上がり 0.6〜2.0 s。論文の指令は 2 秒曲げ＋2 秒戻し（半サイン波）。${VIDEO}` },
   { key: "tauOff", ja: "戻り時定数", en: "Return time constant", min: 0.05, max: 10, step: 0.05, unit: "s", prov: "estimate", source: `戻り 0.9〜2.0 s。${VIDEO}` },
   { key: "tauMech", ja: "機械応答（イーズ）", en: "Mechanical response (ease)", min: 0, max: 2, step: 0.05, unit: "s", prov: "none", source: "出典なし。基盤の既定値 0.25 s / no source; base default 0.25 s" },
 ];
