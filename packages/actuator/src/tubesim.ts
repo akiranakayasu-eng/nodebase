@@ -12,13 +12,13 @@ export function tubeResult(values: Record<string, number>, drive: [number, numbe
 }
 /** Readout lines (fixed count so the layout never moves). */
 export function tubeLines(values: Record<string, number>, o: TubeBendOut): string[] {
-  const f = (v: number, d = 1) => v.toFixed(d);
+  const f = (v: number, d = 1) => v.toFixed(d), W = (g: (i: number) => string) => WIRES.map((w, i) => `${w} ${g(i)}`).join("  ");
   return [
     `⌀ ${f(values.diaMm)} mm · L ${f(values.segLenMm, 0)} mm · r ${f(values.wireOffsetMm)} mm`,
-    `縮み / strain  ${WIRES.map((w, i) => `${w} ${f(o.strainPct[i])}%`).join("  ")}`,
-    `縮み量 / contraction  ${WIRES.map((w, i) => `${w} ${f(o.contractMm[i], 2)}`).join("  ")} mm`,
-    `曲げ角 / angle ${f(o.angleDeg)}° · 向き / dir ${f(o.dirDeg, 0)}°`,
-    `先端 / tip  横 ${f(o.tipLatMm)} mm · 高さ ${f(o.tipHeightMm)} mm`,
+    `縮み率 ${W((i) => `${f(o.strainPct[i])}%`)} / strain ${W((i) => `${f(o.strainPct[i])}%`)}`,
+    `縮み量 ${W((i) => f(o.contractMm[i], 2))} mm / contraction ${W((i) => f(o.contractMm[i], 2))} mm`,
+    `曲げ角 ${f(o.angleDeg)}° 向き ${f(o.dirDeg, 0)}° / angle ${f(o.angleDeg)}° dir ${f(o.dirDeg, 0)}°`,
+    `先端 横 ${f(o.tipLatMm)} mm 高さ ${f(o.tipHeightMm)} mm / tip lateral ${f(o.tipLatMm)} mm height ${f(o.tipHeightMm)} mm`,
   ];
 }
 
@@ -32,8 +32,8 @@ export const tubeSimPanel: PanelDef = {
   mount(container, api: PanelApi) {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";
     const drive: [number, number, number, number] = [0, 0, 0, 0];
-    const note = doc.createElement("div"); note.style.fontSize = "11px"; note.textContent = "幾何だけ（チューブの剛性・摩擦・熱は含まない）/ Geometry only: no tube stiffness, friction or heat."; host.appendChild(note);
-    const orange = doc.createElement("div"); orange.style.fontSize = "11px"; orange.style.color = provColor("none"); orange.style.minHeight = "28px"; host.appendChild(orange);
+    const note = doc.createElement("div"); note.style.fontSize = "11px"; note.textContent = "幾何だけ（チューブの剛性・摩擦・熱は含まない） / Geometry only: no tube stiffness, friction or heat."; host.appendChild(note);
+    const OR = ["segLenMm", "wireOffsetMm", "epsPct"], orange: El[] = OR.map(() => { const d = doc.createElement("div"); d.style.fontSize = "11px"; d.style.color = provColor("none"); d.style.minHeight = "14px"; host.appendChild(d); return d; });
     for (let i = 0; i < 4; i++) {
       const row = doc.createElement("label"); row.style.display = "grid"; row.style.gridTemplateColumns = "24px 1fr 40px"; row.style.gap = "6px"; row.style.alignItems = "center"; host.appendChild(row);
       const n = doc.createElement("span"); n.textContent = WIRES[i]; row.appendChild(n);
@@ -48,7 +48,7 @@ export const tubeSimPanel: PanelDef = {
     const el = (tag: string, a: Record<string, string>) => { const e = doc.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
     const refresh = () => {
       const v = ctl.values(), o = tubeResult(v, drive);
-      orange.textContent = designFields.filter((f) => f.prov !== "sourced" && ["wireOffsetMm", "epsPct", "segLenMm"].includes(f.key)).map((f) => `${f.ja}: ${f.prov === "none" ? "出典なし" : "推定"}`).join(" / ");
+      OR.forEach((k, i) => { const f = designFields.find((x) => x.key === k)!; orange[i].textContent = f.prov === "sourced" ? "" : `${f.ja}: ${f.prov === "none" ? "出典なし" : "推定"} / ${f.en}: ${f.prov === "none" ? "no source" : "estimate"}`; });
       tubeLines(v, o).forEach((t, i) => { lines[i].textContent = t; });
       // cross-section: tube circle (to scale, 12 px/mm), wires at r, size by strain
       cs.textContent = ""; const sc = 12, R = (v.diaMm / 2) * sc, cx = 100, cy = 80;
