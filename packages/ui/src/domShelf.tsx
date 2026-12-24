@@ -3,17 +3,39 @@
 // never moves anything else. Neutral: ids, names and pictures only.
 import { createRoot } from "react-dom/client";
 import { bi, useLang } from "./i18n";
+import { ActionButton } from "./Controls";
 
 /** One card. `name`: "日本語 / English" or one string. `picture`: an image URL (data: URL is fine) or a short text / emoji drawn large; `mark`: a small note in the corner (e.g. "★"). */
 export interface ShelfItem { id: string; name: string; picture?: string; mark?: string; title?: string }
 export interface DomShelfOptions { items: ShelfItem[]; selected?: string | null; testId?: string; ariaLabel?: string; onPick(id: string): void; onContext?(id: string, e: MouseEvent): void;
   /** Shown instead of the cards while there is none. */
-  empty?: string }
+  empty?: string;
+  /** Tabs above the cards (kinds of card; one is chosen, like the catalogues of an asset shelf). The caller filters `items` for the
+   *  chosen tab. The tab row has one fixed height and the tabs keep their places. */
+  tabs?: { id: string; en: string; ja: string }[]; tab?: string; onTab?(id: string): void;
+  /** Buttons at the right end of the tab row (e.g. a menu button); `onClick` gets the button, to open a menu under it. */
+  /** Rows of cards (1 or 2; default 1). With 2, the cards read left to right, the first half above and the rest below, and the shelf still scrolls sideways only. */
+  rows?: 1 | 2;
+  actions?: { id: string; en: string; ja: string; title?: string; onClick(button: HTMLElement): void }[] }
 
 const isUrl = (s: string) => /^(data:|blob:|https?:|\/|\.)/.test(s);
 function Shelf({ o }: { o: DomShelfOptions }) {
-  useLang();
-  return <div data-testid={o.testId ?? "shelf"} role="listbox" aria-label={o.ariaLabel ?? "Shelf"} aria-orientation="horizontal" style={{ display: "flex", gap: "var(--nb-space-2)", padding: "var(--nb-space-2)", overflowX: "auto", overflowY: "hidden", alignItems: "flex-start", boxSizing: "border-box", height: "calc(var(--nb-ctl-h) * 3.5 + var(--nb-space-2) * 2 + var(--nb-space-3))" }}>
+  const lang = useLang(), tid = o.testId ?? "shelf", bar = !!(o.tabs?.length || o.actions?.length);
+  return <>
+    {bar && <div data-testid={`${tid}-bar`} style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-1)", boxSizing: "border-box", height: "calc(var(--nb-ctl-h) + var(--nb-space-1))", padding: "0 var(--nb-space-2)", minWidth: 0, overflow: "hidden" }}>
+      <div role="tablist" aria-label={o.ariaLabel ?? "Shelf"} style={{ display: "flex", flex: "1 1 auto", minWidth: 0, overflow: "hidden" }}>
+        {(o.tabs ?? []).map((t) => { const on = t.id === o.tab; return <button key={t.id} role="tab" type="button" aria-selected={on} data-testid={`${tid}-tab-${t.id}`} onClick={() => o.onTab?.(t.id)}
+          style={{ boxSizing: "border-box", flex: "0 0 auto", height: "var(--nb-ctl-h)", padding: "0 var(--nb-space-3)", border: "none", borderBottom: `calc(var(--nb-border-w) * 2) solid ${on ? "var(--nb-accent)" : "transparent"}`, background: "transparent", color: on ? "var(--nb-fg)" : "var(--nb-muted)", font: "inherit", fontSize: "var(--nb-font-small)", cursor: "pointer", whiteSpace: "nowrap" }}>
+          {/* both weights are laid out, so choosing a tab never changes its width */}
+          <span style={{ display: "inline-grid" }}><span style={{ gridArea: "1 / 1", fontWeight: 700, visibility: on ? "visible" : "hidden" }}>{lang === "ja" ? t.ja : t.en}</span><span aria-hidden="true" style={{ gridArea: "1 / 1", visibility: on ? "hidden" : "visible" }}>{lang === "ja" ? t.ja : t.en}</span></span></button>; })}
+      </div>
+      {(o.actions ?? []).map((a) => <span key={a.id} style={{ flex: "0 0 auto" }}><ActionButton testId={`${tid}-action-${a.id}`} title={a.title ? bi(a.title) : undefined} onClick={() => { const b = document.querySelector(`[data-testid="${tid}-action-${a.id}"]`); if (b) a.onClick(b as HTMLElement); }}>{lang === "ja" ? a.ja : a.en}</ActionButton></span>)}
+    </div>}
+    <ShelfCards o={o} />
+  </>;
+}
+function ShelfCards({ o }: { o: DomShelfOptions }) {
+  return <div data-testid={o.testId ?? "shelf"} role="listbox" aria-label={o.ariaLabel ?? "Shelf"} aria-orientation="horizontal" style={o.rows === 2 ? { display: "grid", gridTemplateRows: "repeat(2, calc(var(--nb-ctl-h) * 3.5))", gridTemplateColumns: `repeat(${Math.max(1, Math.ceil(o.items.length / 2))}, calc(var(--nb-ctl-h) * 3.5))`, justifyContent: "start", gap: "var(--nb-space-2)", padding: "var(--nb-space-2)", overflowX: "auto", overflowY: "hidden", boxSizing: "border-box", height: "calc(var(--nb-ctl-h) * 7 + var(--nb-space-2) * 3 + var(--nb-space-3))" } : { display: "flex", gap: "var(--nb-space-2)", padding: "var(--nb-space-2)", overflowX: "auto", overflowY: "hidden", alignItems: "flex-start", boxSizing: "border-box", height: "calc(var(--nb-ctl-h) * 3.5 + var(--nb-space-2) * 2 + var(--nb-space-3))" }}>
     {o.items.length === 0 && o.empty && <EmptyNote text={o.empty} />}
     {o.items.map((it) => { const on = it.id === o.selected, name = bi(it.name);
       return <button key={it.id} role="option" aria-selected={on} data-testid={`${o.testId ?? "shelf"}-${it.id}`} title={it.title ? bi(it.title) : name} onClick={() => o.onPick(it.id)} onContextMenu={o.onContext ? (e) => { e.preventDefault(); o.onContext!(it.id, e.nativeEvent); } : undefined}

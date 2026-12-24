@@ -34,3 +34,12 @@ describe("room for an overlay list", () => {
     expect(overlayMenuRoom(100, 500, 8)).toBe(392); expect(overlayMenuRoom(100.4, 500, 8)).toBe(391); expect(overlayMenuRoom(450, 500, 8)).toBe(96); expect(overlayMenuRoom(450, 500, 8, 40)).toBe(42);
   });
 });
+
+import { overlaySubTop } from "../src/overlayDefaults";
+describe("where a sub-menu opens", () => {
+  it("level with its row; moved up when it would not fit; never above the menu", () => {
+    expect(overlaySubTop(200, 100, 50, 600)).toBe(200);
+    expect(overlaySubTop(550, 100, 50, 600)).toBe(500);
+    expect(overlaySubTop(100, 900, 50, 600)).toBe(50);
+  });
+});
