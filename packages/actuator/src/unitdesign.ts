@@ -5,14 +5,24 @@ import type { PanelApi, PanelDef } from "../../core/src";
 import { unitCenterline } from "./unitgeom";
 import { defaultUnitDef, type UnitDef } from "./unit";
 
-export interface DesignField { key: string; ja: string; en: string; min: number; max: number; step: number; unit?: string }
+/** Provenance of a value (reference-first rule): "sourced" = from a named source; "estimate" = rough estimate from a source with large error; "none" = no source (shown in orange). */
+export type Provenance = "sourced" | "estimate" | "none";
+export interface DesignField { key: string; ja: string; en: string; min: number; max: number; step: number; unit?: string; prov: Provenance; source: string }
+const SURVEY = "nagi-actuator-survey（Tentacles Fever の構造調査）/ structure survey";
+const VIDEO = "動画 1 本からの推定、誤差 ±30〜50%、実測なし / estimate from 1 video, ±30–50%, not measured";
 export const designFields: DesignField[] = [
-  { key: "segments", ja: "節の数", en: "Segments", min: 1, max: 3, step: 1 },
-  { key: "segLenMm", ja: "1 節の長さ", en: "Segment length", min: 5, max: 300, step: 1, unit: "mm" },
-  { key: "diaMm", ja: "直径", en: "Diameter", min: 1, max: 30, step: 0.5, unit: "mm" },
-  { key: "wireCount", ja: "SMA の本数", en: "SMA wires", min: 2, max: 8, step: 1 },
-  { key: "maxMm", ja: "1 節の曲げ量（仮）", en: "Bend per segment (provisional)", min: 0, max: 100, step: 0.5, unit: "mm" },
+  { key: "segments", ja: "節の数", en: "Segments", min: 1, max: 3, step: 1, prov: "sourced", source: `${SURVEY}: 1/2/3 節で吊り下げ確認 / verified hung at 1/2/3` },
+  { key: "segLenMm", ja: "1 節の長さ", en: "Segment length", min: 5, max: 300, step: 1, unit: "mm", prov: "estimate", source: `${SURVEY}: チューブ長 110 mm。1 節の長さは未確認 / tube 110 mm; per-segment length unconfirmed` },
+  { key: "diaMm", ja: "直径", en: "Diameter", min: 1, max: 30, step: 0.5, unit: "mm", prov: "sourced", source: `${SURVEY}: シリコンチューブ径 5 mm / silicone tube 5 mm` },
+  { key: "wireCount", ja: "SMA の本数", en: "SMA wires", min: 2, max: 8, step: 1, prov: "sourced", source: `${SURVEY}: 4 本を 90° 間隔 / 4 wires at 90°` },
+  { key: "maxMm", ja: "1 節の曲げ量", en: "Bend per segment", min: 0, max: 100, step: 0.5, unit: "mm", prov: "estimate", source: `約 11〜20 mm。${VIDEO}` },
+  { key: "tauOn", ja: "立ち上がり時定数", en: "Rise time constant", min: 0.05, max: 10, step: 0.05, unit: "s", prov: "estimate", source: `立ち上がり 0.6〜2.0 s。${VIDEO}` },
+  { key: "tauOff", ja: "戻り時定数", en: "Return time constant", min: 0.05, max: 10, step: 0.05, unit: "s", prov: "estimate", source: `戻り 0.9〜2.0 s。${VIDEO}` },
+  { key: "tauMech", ja: "機械応答（イーズ）", en: "Mechanical response (ease)", min: 0, max: 2, step: 0.05, unit: "s", prov: "none", source: "出典なし。基盤の既定値 0.25 s / no source; base default 0.25 s" },
 ];
+/** Colour for a provenance: orange = needs a source. */
+export const provColor = (p: Provenance): string => (p === "sourced" ? "inherit" : "#e08a00");
+export const provLabel = (p: Provenance): string => (p === "sourced" ? "出典あり / sourced" : p === "estimate" ? "推定 / estimate" : "出典なし / no source");
 const clamp = (f: DesignField, v: number) => Math.max(f.min, Math.min(f.max, f.step >= 1 ? Math.round(v) : v));
 
 /** DOM-free logic (testable): reads the target node's params and sets one field. */
@@ -22,7 +32,7 @@ export class UnitDesignController {
   nodeId(): string | null { const ns = this.api.getGraph().nodes; return (ns.find((n) => n.id === "unit" && n.type === this.nodeType) ?? ns.find((n) => n.type === this.nodeType))?.id ?? null; }
   values(): Record<string, number> {
     const n = this.api.getGraph().nodes.find((x) => x.id === this.nodeId()), out: Record<string, number> = {};
-    for (const f of designFields) out[f.key] = Number((n?.params as Record<string, unknown> | undefined)?.[f.key] ?? (f.key === "segLenMm" ? 110 : f.key === "diaMm" ? 5 : f.key === "wireCount" ? 4 : (defaultUnitDef as unknown as Record<string, number>)[f.key] ?? 1));
+    for (const f of designFields) out[f.key] = Number((n?.params as Record<string, unknown> | undefined)?.[f.key] ?? (f.key === "segLenMm" ? 110 : f.key === "diaMm" ? 5 : f.key === "wireCount" ? 4 : f.key === "tauMech" ? 0.25 : (defaultUnitDef as unknown as Record<string, number>)[f.key] ?? 1));
     return out;
   }
   set(key: string, value: number): boolean {
@@ -35,7 +45,7 @@ export class UnitDesignController {
   }
   /** The shape for the preview: a unit def from the values, and the centre line when a given wire of the first segment is driven. */
   preview(drive = 1): { def: UnitDef; line: [number, number, number][] } {
-    const v = this.values(), wc = Math.round(v.wireCount), def: UnitDef = { ...defaultUnitDef, segments: Math.round(v.segments), maxMm: v.maxMm, segLenMm: v.segLenMm, diaMm: v.diaMm, ...(wc === 4 ? {} : { wires: Array.from({ length: wc }, (_, k) => (360 * k) / wc) }) };
+    const v = this.values(), wc = Math.round(v.wireCount), def: UnitDef = { ...defaultUnitDef, segments: Math.round(v.segments), maxMm: v.maxMm, tauOn: v.tauOn, tauOff: v.tauOff, tauMech: v.tauMech, segLenMm: v.segLenMm, diaMm: v.diaMm, ...(wc === 4 ? {} : { wires: Array.from({ length: wc }, (_, k) => (360 * k) / wc) }) };
     const x = new Array(def.segments * wc).fill(0); x[0] = drive;
     return { def, line: unitCenterline(def, x) };
   }
@@ -48,15 +58,16 @@ interface Host extends El { ownerDocument: { createElement(tag: string): El; cre
 export const unitDesignPanel: PanelDef = {
   id: "actuator.design",
   title: "構造 / Structure",
-  slot: "side", maxInstances: 1, minSize: { w: 220, h: 160 },
+  slot: "side", maxInstances: 1, minSize: { w: 320, h: 200 },
   mount(container, api) {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api);
     const inputs = new Map<string, El>();
     for (const f of designFields) {
-      const row = doc.createElement("label"); row.style.display = "grid"; row.style.gridTemplateColumns = "1fr 72px 32px"; row.style.gap = "6px"; row.style.alignItems = "center"; host.appendChild(row);
-      const name = doc.createElement("span"); name.textContent = `${f.ja} / ${f.en}`; row.appendChild(name);
+      const row = doc.createElement("label"); row.style.display = "grid"; row.style.gridTemplateColumns = "1fr 72px 32px 96px"; row.style.gap = "6px"; row.style.alignItems = "center"; host.appendChild(row);
+      const name = doc.createElement("span"); name.textContent = `${f.ja} / ${f.en}`; name.style.color = provColor(f.prov); row.appendChild(name);
       const inp = doc.createElement("input"); inp.type = "number"; inp.setAttribute("data-testid", `design-${f.key}`); inp.setAttribute("min", String(f.min)); inp.setAttribute("max", String(f.max)); inp.setAttribute("step", String(f.step)); inp.style.width = "72px"; row.appendChild(inp);
       const u = doc.createElement("span"); u.textContent = f.unit ?? ""; row.appendChild(u);
+      const pv = doc.createElement("span"); pv.textContent = provLabel(f.prov); pv.style.color = provColor(f.prov); pv.style.fontSize = "10px"; pv.style.whiteSpace = "nowrap"; pv.setAttribute("title", f.source); pv.setAttribute("data-testid", `prov-${f.key}`); row.appendChild(pv);
       inp.addEventListener("change", () => { ctl.set(f.key, Number(inp.value)); });
       inputs.set(f.key, inp);
     }
