@@ -13,8 +13,11 @@ export interface OverlaySwatch { color: string | null; en: string; ja: string }
 export interface OverlayItem { id: string; en: string; ja: string; on: boolean; /** The id of the group (see `groups`) this row is listed under; none = above the groups, always shown. */ group?: string; /** Makes the row a slider from 0 to 100 (`onValue` gets the value). */ value?: number;
   /** Makes the row a colour choice (`onColor` gets "#rrggbb" or null): the fixed swatches in a row, then the system colour picker for any other colour.
    *  The row keeps its size whatever is chosen. */
-  color?: { value: string | null; swatches: OverlaySwatch[] } }
-export interface DomOverlayMenuOptions { items: OverlayItem[]; testId?: string; onChange(id: string, on: boolean): void; /** For slider rows. */ onValue?(id: string, value: number): void; /** For colour rows. */ onColor?(id: string, color: string | null): void;
+  color?: { value: string | null; swatches: OverlaySwatch[] };
+  /** Makes the row a command (`onAction` gets its id): a one-line row that is pressed, not switched, such as "Load a file…". The menu
+   *  stays open. `on` is not used. */
+  action?: boolean }
+export interface DomOverlayMenuOptions { items: OverlayItem[]; testId?: string; onChange(id: string, on: boolean): void; /** For slider rows. */ onValue?(id: string, value: number): void; /** For colour rows. */ onColor?(id: string, color: string | null): void; /** For command rows. */ onAction?(id: string): void;
   /** The values a "Defaults" button at the bottom of the menu puts back (toggles in `on`, sliders in `values`). The button is always there
    *  when this is given and is only enabled while something differs, so the menu keeps its size. Each row that changes gets `onChange` / `onValue`. */
   defaults?: OverlayDefaults;
@@ -56,7 +59,10 @@ function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
     const n = o.items.filter((i) => i.group === id).length, want = n * rr.height * 2.2 + pad * 2, top = overlaySubTop(rr.top - pad, want, mr.top, bottom - pad);
     setSub({ id, top: top - br.top, right: br.right - mr.left + pad / 2, room: overlayMenuRoom(top, bottom, pad) }); };
   useEffect(() => { if (!open) setSub(null); }, [open]);
-  const row = (i: OverlayItem) => i.color
+  const row = (i: OverlayItem) => i.action
+        ? <button key={i.id} type="button" role="menuitem" data-testid={`${tid}-${i.id}`} onClick={() => o.onAction?.(i.id)}
+            style={{ display: "block", width: "100%", minHeight: "var(--nb-ctl-h)", boxSizing: "border-box", padding: "0 var(--nb-space-2)", textAlign: "left", whiteSpace: "nowrap", border: "none", borderRadius: "var(--nb-radius)", background: "transparent", color: "var(--nb-fg)", font: "inherit", fontSize: "var(--nb-font-small)", cursor: "pointer" }}>{lang === "ja" ? i.ja : i.en}</button>
+        : i.color
         ? <div key={i.id} data-testid={`${tid}-${i.id}`} role="radiogroup" aria-label={lang === "ja" ? i.ja : i.en} style={{ display: "grid", gap: "var(--nb-space-1)", padding: "0 var(--nb-space-2)", fontSize: "var(--nb-font-small)", color: "var(--nb-fg)" }}>
             <span>{lang === "ja" ? i.ja : i.en}</span>
             <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-1)" }}>
