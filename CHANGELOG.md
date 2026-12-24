@@ -4,6 +4,8 @@
 
 - **日本語**: `domOverlayMenu()` の `groups` は、一覧の中で開け閉めする形をやめ、行の右端に ▸ の付いた行になりました。ポインターを乗せる（または押す）と、その行の高さに合わせて、メニューの横（ビューの内側）に子の一覧が開きます。開くのは 1 つ。メニュー本体の大きさと位置は変わりません。子の一覧も下にはみ出さず、入りきらないときは中でスクロールします（位置の計算は `overlaySubTop()`、試験つき）。
 - **English**: The `groups` of `domOverlayMenu()` no longer fold inside the list: each is a row ending in ▸, and resting the pointer on it (or pressing it) opens its rows in a second list beside the menu (toward the inside of the view), level with that row. One is open at a time; the menu itself keeps its size and place. The sub-menu never runs below what can be seen and scrolls inside when it has more rows than fit (`overlaySubTop()`, tested).
+- **日本語（棚）**: `domShelf()` に、札の上のタブ（`tabs` / `tab` / `onTab`。札の種類を 1 つ選ぶ。高さは固定で、選んでもタブの幅は変わらない）、タブの行の右端に置くボタン（`actions`。押したボタンを受け取り、その下にメニューを開ける）、札を 2 段に並べる `rows: 2`（左から右へ読み、横にだけスクロール）を足しました。指定しなければ今までどおりです。
+- **English (shelf)**: `domShelf()` gains tabs above the cards (`tabs` / `tab` / `onTab`: one kind of card is chosen; the row has a fixed height and choosing a tab never changes its width), buttons at the right end of the tab row (`actions`: the handler gets the pressed button, to open a menu under it) and `rows: 2` (cards read left to right in two rows; the shelf still scrolls sideways only). Nothing changes when they are not given.
 
 ## ui 0.103.0 — A drawn "put it back" arrow, sub-lists in the Overlays menu / 描いた「戻す」矢印、オーバーレイの一覧に小見出し
 
