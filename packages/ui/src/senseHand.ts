@@ -77,8 +77,10 @@ export const browserHandDeps = (deviceId = ""): HandDeps => ({
 /** One line per stage in the console ("[hand] …"), so a failure on a real machine can be read from the developer tools or the log. */
 export const handLog = (m: string, e?: unknown): void => { try { (e === undefined ? console.info : console.warn)(`[hand] ${m}${e === undefined ? "" : ": " + String((e as Error)?.message ?? e)}`); } catch { /* ignore */ } };
 export interface HandStats { /** frames given to the detector per second */ fps: number; /** detector time per frame, ms */ ms: number; /** share of the last frames in which a hand was found, 0..1 */ seen: number; frames: number }
-export interface HandTrackerOpts extends HandAssets { video: VideoLike; /** camera to use ("" = the browser's default) */ deviceId?: string; source?: HandSource; mirror?: boolean; /** most hands to look for at once (1..8, default 1) */ maxHands?: number; onStatus?(s: HandStatus, detail?: string): void; onStats?(st: HandStats): void; deps?: Partial<HandDeps> }
+export interface HandTrackerOpts extends HandAssets { video: VideoLike; /** camera to use ("" = the browser's default) */ deviceId?: string; source?: HandSource; mirror?: boolean; /** MediaPipe names the side as if the picture were mirrored (its docs: "if not, swap the handedness"). true = swap (what the MediaPipe docs say for an unmirrored picture); false (default) = use the name as it is. Real use showed the swapped names reversed, so the default is no swap. */ swapSides?: boolean; /** most hands to look for at once (1..8, default 1) */ maxHands?: number; onStatus?(s: HandStatus, detail?: string): void; onStats?(st: HandStats): void; deps?: Partial<HandDeps> }
 
+/** The person's side from the model's name: as it is by default; swapped when `swapSides` is on. */
+export const sideOf = (name: string | undefined, swap = false): { side?: "left" | "right" } => (name === "Left" || name === "Right" ? { side: (name === "Left") !== swap ? "left" : "right" } : {});
 /** Start the webcam and the hand tracker. Never throws; the result's `stop()` releases the camera. */
 export async function startHandTracker(o: HandTrackerOpts): Promise<{ stop(): void; status(): HandStatus }> {
   const d: HandDeps = { ...browserHandDeps(o.deviceId ?? ""), ...o.deps }, src = o.source ?? handSource;
@@ -104,9 +106,9 @@ export async function startHandTracker(o: HandTrackerOpts): Promise<{ stop(): vo
       if (o.video.readyState >= 2) {
         if (!firstFrame) { firstFrame = true; handLog("first video frame reaches the detector"); }
         const a = d.now(), r = lm.detectForVideo(o.video, a), hit = !!r.landmarks?.[0]; ms = ms * 0.8 + (d.now() - a) * 0.2; frames++; win.push(hit ? 1 : 0); if (win.length > 30) win.shift(); seen = win.reduce((x, y) => x + y, 0) / win.length;
-        if (hit && !firstHand) { firstHand = true; handLog("first hand found"); }
+        if (hit && !firstHand) { firstHand = true; const nm = r.handedness?.[0]?.[0]?.categoryName; handLog(`first hand found (model says ${nm ?? "?"}; ${nm ? `treated as the person's ${sideOf(nm, o.swapSides ?? false).side}` : "no side"})`); }
         // MediaPipe names the side as if the picture were mirrored; the camera picture here is not, so the person's own hand is the other name.
-        src.setAll((r.landmarks ?? []).map((lm, i): HandSample => { const n = r.handedness?.[i]?.[0]?.categoryName; return { f: handFeatures(lm, o.mirror ?? true), world: r.worldLandmarks?.[i] ?? null, image: lm, ...(n === "Left" ? { side: "right" as const } : n === "Right" ? { side: "left" as const } : {}) }; }).filter((h) => h.f.present));
+        src.setAll((r.landmarks ?? []).map((lm, i): HandSample => { const n = r.handedness?.[i]?.[0]?.categoryName; return { f: handFeatures(lm, o.mirror ?? true), world: r.worldLandmarks?.[i] ?? null, image: lm, ...sideOf(n, o.swapSides ?? false) }; }).filter((h) => h.f.present));
         const t = d.now(); if (t - t0 >= 1000) { o.onStats?.({ fps: Math.round((frames * 1000) / (t - t0)), ms: Math.round(ms), seen, frames }); frames = 0; t0 = t; }
       }
     } catch (e) { src.set(null); const m = String((e as Error)?.message ?? e); if (m !== lastErr) { lastErr = m; handLog("detection error", e); } }
@@ -136,12 +138,12 @@ export function createHandNode(src: HandSource = handSource): NodeTypeDef {
 }
 
 // ---- the shared hand camera: one state for the panel, the app's status display and the device choice ----
-export interface HandCameraState { status: HandStatus; detail: string; /** detector speed and hit rate, refreshed about once a second while running */ stats: HandStats; /** chosen camera ("" = default); kept across restarts of the app */ deviceId: string; /** most hands to look for at once, 1..8; kept across restarts */ maxHands: number }
+export interface HandCameraState { status: HandStatus; detail: string; /** detector speed and hit rate, refreshed about once a second while running */ stats: HandStats; /** chosen camera ("" = default); kept across restarts of the app */ deviceId: string; /** most hands to look for at once, 1..8; kept across restarts */ maxHands: number; /** swap the model's Left / Right (default false; see `HandTrackerOpts.swapSides`); kept across restarts */ swapSides: boolean }
 const hkey = "nodebase.sense.hand";
-const savedRaw = (): { deviceId?: string; maxHands?: number } => { try { return typeof window === "undefined" ? {} : JSON.parse(window.localStorage.getItem(hkey) ?? "{}"); } catch { return {}; } };
-const saveHand = () => { try { window.localStorage.setItem(hkey, JSON.stringify({ deviceId: hs.deviceId, maxHands: hs.maxHands })); } catch { /* ignore */ } };
+const savedRaw = (): { deviceId?: string; maxHands?: number; swapSides?: boolean } => { try { return typeof window === "undefined" ? {} : JSON.parse(window.localStorage.getItem(hkey) ?? "{}"); } catch { return {}; } };
+const saveHand = () => { try { window.localStorage.setItem(hkey, JSON.stringify({ deviceId: hs.deviceId, maxHands: hs.maxHands, swapSides: hs.swapSides })); } catch { /* ignore */ } };
 const NO_STATS: HandStats = { fps: 0, ms: 0, seen: 0, frames: 0 };
-const hs: HandCameraState = { status: "idle", detail: "", stats: NO_STATS, deviceId: String(savedRaw().deviceId ?? ""), maxHands: Math.min(8, Math.max(1, Math.round(Number(savedRaw().maxHands ?? 2)))) };
+const hs: HandCameraState = { status: "idle", detail: "", stats: NO_STATS, deviceId: String(savedRaw().deviceId ?? ""), swapSides: savedRaw().swapSides === true, maxHands: Math.min(8, Math.max(1, Math.round(Number(savedRaw().maxHands ?? 2)))) };
 let hver = 0; const hsubs = new Set<() => void>(); const hemit = () => { hver++; hsubs.forEach((f) => f()); };
 let liveGen = 0, live: { stop(): void } | null = null, liveArgs: { video: VideoLike; assets: HandAssets; deps?: Partial<HandDeps> } | null = null;
 /** The video element the running hand camera reads (null while off). */
@@ -162,7 +164,7 @@ function keeperVideo(): HTMLVideoElement {
 export async function startHandCamera(video: VideoLike | null, assets: HandAssets, deps?: Partial<HandDeps>): Promise<void> {
   video = video ?? keeperVideo(); stopHandCamera(); liveArgs = { video, assets, deps };
   const mine = { stop() { /* set below */ } }; live = mine; const gen = ++liveGen; const current = () => gen === liveGen;
-  const t = await startHandTracker({ video, ...assets, deviceId: hs.deviceId, maxHands: hs.maxHands, deps, onStatus: (st, detail) => { if (current()) { hs.status = st; hs.detail = detail ?? ""; if (st !== "running") hs.stats = NO_STATS; hemit(); } }, onStats: (x) => { if (current()) { hs.stats = x; hemit(); } } });
+  const t = await startHandTracker({ video, ...assets, deviceId: hs.deviceId, maxHands: hs.maxHands, swapSides: hs.swapSides, deps, onStatus: (st, detail) => { if (current()) { hs.status = st; hs.detail = detail ?? ""; if (st !== "running") hs.stats = NO_STATS; hemit(); } }, onStats: (x) => { if (current()) { hs.stats = x; hemit(); } } });
   if (current() && live === mine) live = t; else t.stop();
 }
 export function stopHandCamera(): void { liveGen++; const l = live; live = null; l?.stop(); hs.stats = NO_STATS; if (hs.status === "running" || hs.status === "starting") { hs.status = "stopped"; hemit(); } }
@@ -176,6 +178,11 @@ export function setHandDevice(id: string): void {
 /** The bones of the hand model (MediaPipe's 21 points), pairs of point numbers, for drawing the hand over the picture. */
 export const HAND_BONES: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
 
+/** Swap the model's Left / Right (default off: the names are used as they are). Turn it on if the person's left hand is shown as right. A running hand camera restarts. */
+export function setHandSwapSides(on: boolean): void {
+  hs.swapSides = on; saveHand(); const a = liveArgs, running = hs.status === "running" || hs.status === "starting"; hemit();
+  if (a && running) void startHandCamera(a.video, a.assets, a.deps);
+}
 /** How many hands to look for at once (1..8; kept). More hands cost more time per frame. A running hand camera restarts with the new number. */
 export function setHandMax(n: number): void {
   hs.maxHands = Math.min(8, Math.max(1, Math.round(n))); saveHand();
