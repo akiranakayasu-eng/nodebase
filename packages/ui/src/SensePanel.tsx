@@ -6,7 +6,8 @@ import { tr } from "./i18n";
 import { ResizableFrame } from "./ResizableFrame";
 import { SubTabs, type SubTab } from "./SubTabs";
 import { cameraMapper, cameraOverlays, cameraOverlayVersion, cameraView, overlayState, setCameraView, setOverlayOn, setOverlayOpacity, subscribeCameraOverlay } from "./cameraOverlay";
-import { handCameraVersion, handCameraVideo, setHandDevice, subscribeHandCamera } from "./senseHand";
+import { handCameraVersion, handCameraVideo, restartHandCamera, setHandDevice, subscribeHandCamera } from "./senseHand";
+import { cameraQuality, setCameraQuality, type CameraQuality } from "./cameraStream";
 
 const useSense = () => { useSyncExternalStore(subscribeSense, senseVersion, senseVersion); return senseState(); };
 const bar = (v: number): React.CSSProperties => ({ width: `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`, height: "100%", background: "var(--nb-accent)" });
@@ -153,12 +154,14 @@ export function notifyCameraAnalyses(): void { camEmit(); }
 const camList = (): CameraAnalysisDef[] => [...cameraAnalyses.values()];
 const useCamAnalyses = (): CameraAnalysisDef[] => { useSyncExternalStore((f) => { camSubs.add(f); return () => { camSubs.delete(f); }; }, () => camVer, () => camVer); return [...cameraAnalyses.values()].sort((a, b) => (a.order ?? 100) - (b.order ?? 100)); };
 
+/** Make a picture canvas as sharp as it is shown: its pixel size follows its shown size times the screen's pixel ratio (4:3, 160..1280 wide). */
+function fitCanvas(c: HTMLCanvasElement): void { const w = Math.min(1280, Math.max(160, Math.round(c.clientWidth * (window.devicePixelRatio || 1)))), h = Math.round((w * 3) / 4); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } }
 /** The overlay layer over the picture: every registered layer that is On, in order, drawn about 20 times a second through the picture's mapping (mirror, turn, fit) and its own opacity. */
 function OverlayLayer() {
   const cv = useRef<HTMLCanvasElement>(null);
-  useEffect(() => { const t = setInterval(() => { const c = cv.current, g = c?.getContext("2d"); if (!c || !g) return; g.clearRect(0, 0, c.width, c.height);
+  useEffect(() => { const t = setInterval(() => { const c = cv.current, g = c?.getContext("2d"); if (!c || !g) return; fitCanvas(c); g.clearRect(0, 0, c.width, c.height);
     const v = (cameraVideo() ?? handCameraVideo()) as HTMLVideoElement | null, m = cameraMapper(c.width, c.height, v?.videoWidth || 4, v?.videoHeight || 3);
-    for (const l of cameraOverlays()) { const o = overlayState(l.id); if (!o.on) continue; g.save(); g.globalAlpha = o.opacity; try { l.draw(g, m); } catch { /* one layer's error must not stop the others */ } g.restore(); } }, 50); return () => clearInterval(t); }, []);
+    for (const l of cameraOverlays()) { const o = overlayState(l.id); if (!o.on) continue; g.save(); g.globalAlpha = o.opacity; try { l.draw(g, m); } catch { /* one layer's error must not stop the others */ } g.restore(); } }, 33); return () => clearInterval(t); }, []);
   return <canvas ref={cv} width={320} height={240} data-testid="cam-overlay-layer" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", color: "var(--nb-accent)" }} />;
 }
 
@@ -168,9 +171,13 @@ function CameraTab() {
   useEffect(() => { let dead = false; const load = () => void listDevices("camera").then((d) => { if (!dead) setDevs(d); }); load(); navigator.mediaDevices?.addEventListener?.("devicechange", load); return () => { dead = true; navigator.mediaDevices?.removeEventListener?.("devicechange", load); }; }, [st.camera.on]);
   const opts = [{ value: "", label: tr("既定の機器", "Default device") }, ...devs.map((d) => ({ value: d.id, label: d.label }))];
   const cv = useRef<HTMLCanvasElement>(null);
-  useEffect(() => { const t = setInterval(() => { const v = (cameraVideo() ?? handCameraVideo()) as HTMLVideoElement | null, cnv = cv.current, g = cnv?.getContext("2d"); if (!cnv || !g) return; g.clearRect(0, 0, cnv.width, cnv.height);
-    if (v && v.videoWidth) { const m = cameraMapper(cnv.width, cnv.height, v.videoWidth, v.videoHeight); g.save(); m.apply(g); g.drawImage(v, -v.videoWidth / 2, -v.videoHeight / 2, v.videoWidth, v.videoHeight); g.restore(); } }, 100); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => { const v = (cameraVideo() ?? handCameraVideo()) as HTMLVideoElement | null, cnv = cv.current, g = cnv?.getContext("2d"); if (!cnv || !g) return; fitCanvas(cnv); g.clearRect(0, 0, cnv.width, cnv.height);
+    if (v && v.videoWidth) { const m = cameraMapper(cnv.width, cnv.height, v.videoWidth, v.videoHeight); g.save(); m.apply(g); g.drawImage(v, -v.videoWidth / 2, -v.videoHeight / 2, v.videoWidth, v.videoHeight); g.restore(); } }, 33); return () => clearInterval(t); }, []);
   const c = st.camera;
+  const [qBusy, setQBusy] = useState(false);
+  /** Change the camera quality: every reader lets go of the device, then they open it again at the new size (a reader left on the old base would keep the old picture). */
+  const changeQuality = async (q: CameraQuality) => { if (qBusy || q === cameraQuality()) return; setQBusy(true); const motionWas = c.on; try { if (motionWas) await switchInput("camera", false); setCameraQuality(q); await restartHandCamera(); if (motionWas) await switchInput("camera", true); } finally { setQBusy(false); } };
+  const qOpts = [{ value: "low", label: tr("低（320×240・15コマ）", "Low (320×240, 15 fps)") }, { value: "standard", label: tr("標準（640×480・30コマ）", "Standard (640×480, 30 fps)") }, { value: "high", label: tr("高（1280×720・30コマ・GPU）", "High (1280×720, 30 fps, GPU)") }];
   const motion: CameraAnalysisDef = { id: "motion", onTestId: "sense-camera-on", ja: "動き", en: "Motion", order: 0, on: () => c.on, setOn: (on) => void switchInput("camera", on), status: () => (c.on ? tr(`量 ${c.amount.toFixed(2)}`, `amount ${c.amount.toFixed(2)}`) : tr("切れています", "off")),
     render: () => <><div style={row}><span style={{ color: "var(--nb-muted)" }}>{tr("動き", "Motion")}</span><div style={track} data-testid="sense-motion"><div style={bar(c.amount)} /></div><MonoValue chars={5}>{c.amount.toFixed(2)}</MonoValue></div>
       <div style={row}><span style={{ color: "var(--nb-muted)" }}>{tr("感度", "Sensitivity")}</span><input type="range" min={0.25} max={4} step={0.05} value={c.sensitivity} aria-label="sensitivity" data-testid="sense-camera-sens" onChange={(e) => setSensitivity("camera", Number(e.target.value))} style={{ width: "100%", margin: 0, minWidth: 0 }} /><TextField mono value={c.sensitivity.toFixed(2)} onCommit={(v) => { const x = Number(v); if (Number.isFinite(x)) setSensitivity("camera", x); }} testId="sense-camera-sens-n" ariaLabel="sensitivity" /></div></>,
@@ -183,8 +190,12 @@ function CameraTab() {
       <IconButton pressed={view.mirror} testId="cam-view-mirror" icon="⇋" label={view.mirror ? tr("鏡のように表示（オン）", "Shown as in a mirror (on)") : tr("鏡のように表示（オフ）", "Shown as in a mirror (off)")} onClick={() => setCameraView({ mirror: !view.mirror })} />
       <IconButton pressed={view.rotate !== 0} testId="cam-view-rotate" icon="↻" label={tr(`映像を右に 90° 回す（今 ${view.rotate}°）`, `Turn the picture 90° clockwise (now ${view.rotate}°)`)} onClick={() => setCameraView({ rotate: ((view.rotate + 90) % 360) as 0 | 90 | 180 | 270 })} />
     </div>
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}>
+      <strong style={{ flex: "0 0 5.5rem" }}>{tr("画質", "Quality")}</strong>
+      <div style={{ minWidth: 0, flex: 1, overflow: "hidden" }}><ChoiceButton value={cameraQuality()} options={qOpts} onChange={(v) => void changeQuality(v as CameraQuality)} testId="sense-camera-quality" /></div>
+    </div>
     <ResizableFrame id="camera" testId="sense-preview">
-      <canvas ref={cv} width={160} height={120} style={{ width: "100%", height: "100%", display: "block" }} />
+      <canvas ref={cv} width={640} height={480} style={{ width: "100%", height: "100%", display: "block" }} />
       <OverlayLayer />
       {all.map((a) => <span key={a.id}>{a.on() ? a.overlay?.() : null}</span>)}
     </ResizableFrame>

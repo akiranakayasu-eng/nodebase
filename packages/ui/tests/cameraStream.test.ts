@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { acquireCamera, openCameras } from "../src/cameraStream";
+import { acquireCamera, openCameras, setCameraQuality, cameraQuality, QUALITY } from "../src/cameraStream";
 class Track { readyState = "live"; stopped = 0; stop() { this.readyState = "ended"; this.stopped++; } clone() { return new Track(); } }
 class FakeStream { constructor(public tracks: Track[] = []) {} getVideoTracks() { return this.tracks; } getTracks() { return this.tracks; } }
 beforeEach(() => { (globalThis as unknown as { MediaStream: unknown }).MediaStream = FakeStream; });
@@ -21,5 +21,12 @@ describe("shared camera", () => {
   it("opens again when the device was closed by someone else", async () => {
     const o = opener(), a = await acquireCamera("cam", o.open); o.made.base.tracks[0].stop(); const o2 = opener(), b = await acquireCamera("cam", o2.open);
     expect(o2.made.asked.length).toBe(1); a.release(); b.release();
+  });
+  it("asks the device for the chosen quality (ideal size and frame rate) when it opens", async () => {
+    for (const q of ["low", "high", "standard"] as const) {
+      setCameraQuality(q); expect(cameraQuality()).toBe(q);
+      const o = opener(), a = await acquireCamera("q", o.open); const v = (o.made.asked[0] as { video: Record<string, { ideal: number }> }).video;
+      expect([v.width.ideal, v.height.ideal, v.frameRate.ideal]).toEqual([QUALITY[q].width, QUALITY[q].height, QUALITY[q].frameRate]); a.release();
+    }
   });
 });

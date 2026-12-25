@@ -19,10 +19,10 @@ function drawHands(g: CanvasRenderingContext2D, m: CameraMapper): void {
   for (const h of handSource.hands()) {
     const p = h.points; if (p.length < 42) continue;
     const P = (i: number) => m.pt(p[i * 2], p[i * 2 + 1]), col = h.slot === 1 ? cs.color : cs.getPropertyValue("--nb-fg").trim() || cs.color;
-    g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 2;
+    g.strokeStyle = col; g.fillStyle = col; const k = Math.max(1, m.w / 320); g.lineWidth = 2 * k;
     for (const [a, b] of HAND_BONES) { const A = P(a), B = P(b); g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.stroke(); }
-    for (let i = 0; i < 21; i++) { const q = P(i); g.beginPath(); g.arc(q[0], q[1], i % 4 === 0 && i > 0 ? 4 : 2.5, 0, Math.PI * 2); g.fill(); }
-    const w = P(0); g.font = `${cs.fontSize} sans-serif`; g.fillText(`${h.slot}${h.side === "left" ? " L" : h.side === "right" ? " R" : ""}`, w[0] + 6, w[1] + 14);
+    for (let i = 0; i < 21; i++) { const q = P(i); g.beginPath(); g.arc(q[0], q[1], (i % 4 === 0 && i > 0 ? 4 : 2.5) * k, 0, Math.PI * 2); g.fill(); }
+    const w = P(0); g.font = `${parseFloat(cs.fontSize) * k}px sans-serif`; g.fillText(`${h.slot}${h.side === "left" ? " L" : h.side === "right" ? " R" : ""}`, w[0] + 6, w[1] + 14);
   }
 }
 const f2 = (v: number) => v.toFixed(2).padStart(5, " ");
