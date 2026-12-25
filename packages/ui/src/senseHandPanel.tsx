@@ -2,10 +2,10 @@
 // The picture area keeps the same height whether the camera runs or not, and the status line is always there, so nothing moves.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Plugin } from "../../core/src";
-import { ChoiceButton } from "./Controls";
+import { ChoiceButton, ToggleButton } from "./Controls";
 import { registerCameraAnalysis } from "./SensePanel";
 import { registerCameraOverlay, type CameraMapper } from "./cameraOverlay";
-import { createHandNode, HAND_BONES, handAssets, handCameraState, handCameraVersion, handSource, setHandMax, startHandCamera, stopHandCamera, subscribeHandCamera, type HandAssets, type HandStatus } from "./senseHand";
+import { createHandNode, HAND_BONES, handAssets, handCameraState, handCameraVersion, handSource, setHandMax, setHandSwapSides, startHandCamera, stopHandCamera, subscribeHandCamera, type HandAssets, type HandStatus } from "./senseHand";
 import { tr } from "./i18n";
 
 const MSG: Record<HandStatus, [string, string]> = {
@@ -44,6 +44,8 @@ function HandDetail() {
     <div style={{ minHeight: "var(--nb-ctl-h)", color: "var(--nb-muted)", fontVariantNumeric: "tabular-nums", whiteSpace: "pre", overflow: "hidden" }} data-testid="hand-stats">{s.status === "running" ? tr(`検出 ${String(s.stats.fps).padStart(2, " ")} コマ/秒 · ${String(s.stats.ms).padStart(3, " ")} ms · 手が見えた割合 ${String(Math.round(s.stats.seen * 100)).padStart(3, " ")}%`, `Detector ${String(s.stats.fps).padStart(2, " ")} fps · ${String(s.stats.ms).padStart(3, " ")} ms · hand found ${String(Math.round(s.stats.seen * 100)).padStart(3, " ")}%`) : ""}</div>
     <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}><span style={{ color: "var(--nb-muted)", flex: "0 0 5.5rem" }}>{tr("手の数", "Hands")}</span>
       <div style={{ minWidth: 0, flex: 1, overflow: "hidden" }}><ChoiceButton value={String(s.maxHands)} options={[1, 2, 3, 4, 6, 8].map((n) => ({ value: String(n), label: String(n) }))} onChange={(v) => setHandMax(Number(v))} testId="hand-max" /></div></div>
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", minHeight: "var(--nb-ctl-h)" }}><span style={{ color: "var(--nb-muted)", flex: "0 0 5.5rem" }}>{tr("左右", "Sides")}</span>
+      <ToggleButton testId="hand-swap" on={s.swapSides} onToggle={() => setHandSwapSides(!s.swapSides)} title={tr("モデルの Left / Right を入れ替える（既定: オン）。自分の左手が右と出るときは切り替える", "Swap the model's Left / Right (default off). Turn it on if your left hand shows as right")}>{tr("左右を入れ替え", "Swap L/R")}</ToggleButton></div>
     <HandNumbers rows={s.maxHands} />
   </>;
 }

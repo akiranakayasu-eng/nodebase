@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.100.0 — sense.hand: left/right as the model names them (+ "Swap L/R" switch)
+- 日本語: カメラの手の左右が逆に出る不具合を直した。モデルの Left / Right をそのまま自分の左手 / 右手として使う（入れ替えをやめた）。入れ替えが要る環境のため、手のパネルに「左右を入れ替え」スイッチ（既定オフ）と `swapSides` オプションを追加。試験を 2 件追加。
+- English: Fixed left/right coming out reversed for the camera hand. The model's Left / Right are now used as the person's left / right hand (the swap is gone). For setups that need it, the hand panel has a "Swap L/R" switch (default off) and a `swapSides` option. Two tests added.
+
 ## ui 0.106.0 — Command rows in the overlay menu / オーバーレイのメニューにコマンドの行
 - **日本語:** `domOverlayMenu()` の行に `action: true` を足しました。切り替えではなく押して実行する 1 行の行（例「ファイルを読み込む…」）になり、押すと `onAction(id)` が呼ばれます。メニューは開いたままです。ほかの行と同じ文字の大きさ・行の高さで、メニューの大きさは変わりません。
 - **English:** Rows of `domOverlayMenu()` can now be commands (`action: true`): a one-line row that is pressed, not switched (for example "Load a file…"); pressing it calls `onAction(id)`. The menu stays open. Same text size and row height as the other rows, so the menu keeps its size.
