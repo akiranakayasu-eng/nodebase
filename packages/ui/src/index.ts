@@ -75,3 +75,4 @@ export { setHints, clearHints, currentHints, useHints, HintBar, type Hint } from
 export { domShelf, domEmptyNote, type ShelfItem, type DomShelfOptions } from "./domShelf";
 export { domParamRow, type DomParamRowOptions, type ParamRange, type ParamTone } from "./domParamRow";
 export { ResetIcon } from "./icons";
+export { PointFigure, MapTable, mapRowEdited, type PointFigureProps, type MapTableProps, type MapRow } from "./MapTable";
