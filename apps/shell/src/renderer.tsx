@@ -4,7 +4,7 @@ import { demoGraph } from "../../../packages/testlab/src";
 import { useState } from "react";
 import { createHistory } from "../../../packages/core/src";
 import { createToolRegistry, type AssistantTransport, type Block } from "../../../packages/assistant/src";
-import { OutputView, createOutputController, registerStopHook, runStopHooks } from "../../../packages/ui/src";
+import { domShelf, domEmptyNote, domParamRow, OutputView, createOutputController, registerStopHook, runStopHooks } from "../../../packages/ui/src";
 import { createDemoRunner, DEMO_SCHEMA } from "../../../packages/demo/src";
 import { CueListPlayer, Player, createPlayerClock, timelineValuePlugin, type Composition } from "../../../packages/timeline-core/src";
 import { TimelinePanel, registerValueSteps, type DocumentOptions } from "../../../packages/ui/src";
@@ -262,14 +262,12 @@ if (location.hash.startsWith("#hdr-keep=")) {
 const registry = new Registry();
 registry.useAll(app.plugins, pluginsOff());
 if (location.search.includes("hintshelf")) { // test hook (criteria HINTBAR, SHELF): the hint bar on, and a box with a picture shelf and an empty note
-  const { domShelf, domEmptyNote } = await import("../../../packages/ui/src");
   const el = document.createElement("div"); el.style.cssText = "position:fixed;left:0;top:40%;width:30rem;z-index:5;background:var(--nb-panel)"; const put = () => { const app = document.querySelector(".nb-app"); if (app) app.appendChild(el); else setTimeout(put, 50); }; put(); // inside the app root, where the look tokens are defined
   let sel: string | null = null; let items = [{ id: "a", name: "あ / A", picture: "✋" }, { id: "b", name: "とても長い名前のカード / A card with a very long name", picture: "✊", mark: "!" }];
   const shelf = domShelf({ items, selected: sel, testId: "tshelf", onPick: (id) => { sel = id; shelf.update({ selected: sel }); } }); const note = domEmptyNote({ text: "ここに置く / Put one here" }); el.append(shelf.el, note.el);
   (window as unknown as { __shelfAdd: () => void }).__shelfAdd = () => { items = [...items, { id: `n${items.length}`, name: `N${items.length}`, picture: "🤚" }]; shelf.update({ items }); };
 }
 if (location.search.includes("paramrow")) { // test hook (criterion PARAMROW): two parameter rows in a fixed box, with switches for the marks, the tag and the "changed by hand" dot
-  const { domParamRow } = await import("../../../packages/ui/src");
   const el = document.createElement("div"); el.style.cssText = "position:fixed;left:0;top:40%;width:26rem;z-index:5;background:var(--nb-panel)"; el.dataset.testid = "trows"; const put = () => { const app = document.querySelector(".nb-app"); if (app) app.appendChild(el); else setTimeout(put, 50); }; put();
   const a = domParamRow({ label: "とても長い名前のつまみをここに置いた / A slider with a very long name put here", value: 10, min: -20, max: 90, unit: "°", testId: "trow-a", onInput: (v) => a.update({ value: v, edited: true }), onReset: () => a.update({ value: 10, edited: false }) });
   const b = domParamRow({ label: "B", value: 0.5, min: 0, max: 1, step: 0.01, digits: 2, testId: "trow-b", onInput: (v) => b.update({ value: v }) }); el.append(a.el, b.el);

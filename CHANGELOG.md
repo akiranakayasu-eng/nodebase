@@ -1,5 +1,9 @@
 # Changelog
 
+## shell — test hooks use static imports (one JS chunk)
+- 日本語: shell の試験用フックの動的 import をやめ、静的 import にした。本番ビルドの出力が 1 つの塊になり、1 ファイルに埋め込む web 版でも起動する（基盤側の依頼 43）。
+- English: The shell's test hooks no longer use dynamic import(); they import statically, so the production build is a single JS chunk and single-file web builds start (Bubble Display request 43).
+
 ## shell — test hooks import by relative path
 - 日本語: shell の試験用フックが `import("@nodebase/ui")` と名前で読み込んでいたため、アプリが基盤を node_modules に取り込んだ形ではビルドできなかった。ほかの import と同じ相対パスにした（基盤側の依頼 42）。
 - English: The shell's test hooks loaded `@nodebase/ui` by package name, which only resolves inside the base's own workspace, so an app embedding the base from node_modules could not build. They now use the same relative path as the other imports (Bubble Display request 42).
