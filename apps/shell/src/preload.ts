@@ -3,6 +3,9 @@ ipcRenderer.on("nb:prefs", () => { window.dispatchEvent(new Event("nodebase:pref
 contextBridge.exposeInMainWorld("nodebaseFile", {
   save: (text: string): Promise<boolean> => ipcRenderer.invoke("nb:save", text),
   open: (): Promise<string | null> => ipcRenderer.invoke("nb:open"),
+  saveDoc: (text: string, o: { path?: string; saveAs?: boolean }): Promise<{ path: string } | null> => ipcRenderer.invoke("nb:save-doc", text, o),
+  openDoc: (): Promise<{ text: string; path: string } | null> => ipcRenderer.invoke("nb:open-doc"),
+  openPath: (p: string): Promise<string | null> => ipcRenderer.invoke("nb:open-path", p),
 });
 contextBridge.exposeInMainWorld("nodebaseWindow", {
   setTheme: (theme: string): void => ipcRenderer.send("nb:theme", theme),
@@ -29,4 +32,11 @@ contextBridge.exposeInMainWorld("nodebaseApp", {
 contextBridge.exposeInMainWorld("nodebaseMenu", {
   set: (model: unknown): void => ipcRenderer.send("nb:menu-model", model),
   onRun: (cb: (id: string) => void): void => { ipcRenderer.on("nb:menu-run", (_e, id: unknown) => { if (typeof id === "string") cb(id); }); },
+});
+// LLM assistant bridge: the key stays in the main process (OS keychain); the page can only set, clear, ask whether one exists, and send a request.
+contextBridge.exposeInMainWorld("nodebaseAssistant", {
+  send: (req: unknown): Promise<unknown> => ipcRenderer.invoke("nb:assist-send", req),
+  hasKey: (): Promise<boolean> => ipcRenderer.invoke("nb:assist-has"),
+  setKey: (k: string): Promise<void> => ipcRenderer.invoke("nb:assist-set", k),
+  clearKey: (): Promise<void> => ipcRenderer.invoke("nb:assist-clear"),
 });

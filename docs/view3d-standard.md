@@ -10,6 +10,10 @@
 - 使い方（3D）: `const ctl = attachView3D(canvas, { base: () => 今の自動カメラ, size: () => 短辺px, onHome: () => … })`、描くとき `ctl.user() ?? 自動カメラ`。three.js なら `user()` を camera に反映する。
 - 試験: 基盤側の画面試験（lighting の STAGE3D）で、回転・見上げ・ズーム・パン・Home・ボタン不動を確かめる。アプリは 3D View を登録するだけで同じ操作になる。アプリ内に独自の視点操作を作らない（指示 8 項）。
 
+
+### Blender 風の操作（選んで使う。Akira さん 2026-12-21）
+`attachViewport3D`: 中ボタン・左・Alt＋左ドラッグ = 回転、Shift = パン、Ctrl = ズーム。トラックパッド 2 本指 = 回転（Shift パン、Ctrl／ピンチ ズーム）。ホイール = ズーム。ポインタが乗っている View で 1/3/7（Ctrl で反対側）、9 反転、4 6 8 2 で 15° 回転（Ctrl でパン）、5 平行／透視、+ − ズーム、Home／. で戻る。ダブルクリック = Home。右上は `domOverlayMenu` と `domViewGizmo`。
+
 ## English
 **Every 3D view behaves the same, whatever the app** (Akira's decision 12/19; common ui-core spec). Apps do not write camera controls; they call the base's `attachView3D` (`@nodebase/ui-model`).
 - Drag = orbit (drag down to look up; pitch ±89°). Wheel / pinch = zoom. Shift-drag / middle / right button / two fingers = pan. Double-click = Home.
@@ -18,3 +22,6 @@
 - A view that selects on click ignores the click that ends a drag with `consumeMoved()`.
 - Usage (3D): `const ctl = attachView3D(canvas, { base: () => currentAutoCamera, size: () => shortSidePx, onHome: () => … })`; draw with `ctl.user() ?? autoCamera`. With three.js, apply `user()` to the camera.
 - Tests: the base's browser test (lighting STAGE3D) checks orbit, look-up, zoom, pan, Home and fixed buttons. An app only registers its 3D view; no app-side camera code (instruction 8).
+
+### Blender-like operation (opt-in; Akira 2026-12-21)
+`attachViewport3D`: middle, left or Alt+left drag orbits, Shift pans, Ctrl zooms. Two-finger trackpad scroll orbits (Shift pans, Ctrl / pinch zooms). Mouse wheel zooms. On the view under the pointer: 1/3/7 (Ctrl = opposite side), 9 flip, 4 6 8 2 turn 15° (Ctrl pans), 5 ortho / perspective, + - zoom, Home / "." frame. Double-click = Home. Top-right corner: `domOverlayMenu` and `domViewGizmo`.

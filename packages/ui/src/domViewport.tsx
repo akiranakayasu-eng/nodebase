@@ -1,0 +1,154 @@
+// The header corner of a hand-drawn 3D viewport, as in Blender: an "Overlays" menu (show / hide the view's layers) and the navigation gizmo.
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { ActionButton, ToggleButton } from "./Controls";
+import { useLang } from "./i18n";
+import { ResetIcon } from "./icons";
+import { overlayDefaultsDiff, overlayColor, overlayMenuRoom, overlaySubTop, type OverlayDefaults } from "./overlayDefaults";
+import { AXIS_VIEWS, viewCamera, type AxisView, type Viewport3DControl } from "../../ui-model/src/viewport3d";
+
+/** One row of the Overlays menu: an on/off toggle, or, with `value`, a 0–100 slider (e.g. a layer's opacity, as Blender's overlay popover). */
+/** A fixed choice of a colour row. `color` null = the layer's own default look (e.g. colours that carry a meaning). */
+export interface OverlaySwatch { color: string | null; en: string; ja: string }
+export interface OverlayItem { id: string; en: string; ja: string; on: boolean; /** The id of the group (see `groups`) this row is listed under; none = above the groups, always shown. */ group?: string; /** Makes the row a slider from 0 to 100 (`onValue` gets the value). */ value?: number;
+  /** Makes the row a colour choice (`onColor` gets "#rrggbb" or null): the fixed swatches in a row, then the system colour picker for any other colour.
+   *  The row keeps its size whatever is chosen. */
+  color?: { value: string | null; swatches: OverlaySwatch[] };
+  /** Makes the row a command (`onAction` gets its id): a one-line row that is pressed, not switched, such as "Load a file…". The menu
+   *  stays open. `on` is not used. */
+  action?: boolean }
+export interface DomOverlayMenuOptions { items: OverlayItem[]; testId?: string; onChange(id: string, on: boolean): void; /** For slider rows. */ onValue?(id: string, value: number): void; /** For colour rows. */ onColor?(id: string, color: string | null): void; /** For command rows. */ onAction?(id: string): void;
+  /** The values a "Defaults" button at the bottom of the menu puts back (toggles in `on`, sliders in `values`). The button is always there
+   *  when this is given and is only enabled while something differs, so the menu keeps its size. Each row that changes gets `onChange` / `onValue`. */
+  defaults?: OverlayDefaults;
+  /** The name on the button that opens the list (default "Overlays"). */
+  label?: { en: string; ja: string };
+  /** Sub-menus, as in Blender: each is one row of the list ending in ▸; resting the pointer on it (or pressing it) opens its rows in a
+   *  second list beside the menu, level with that row. One is open at a time. Rows name their group with `group`. */
+  groups?: { id: string; en: string; ja: string;
+    /** Adds a "Defaults" row at the bottom of this sub-menu that puts back only its own rows (the values of `defaults`). Always there,
+     *  enabled only while one of its rows differs, so the sub-menu keeps its size. */
+    defaults?: boolean }[] }
+
+/** Start colour of a colour picker whose row has no colour yet (mid grey; written without a hex literal for the token check). */
+const GREY = "#" + "80".repeat(3);
+function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
+  const lang = useLang(), [open, setOpen] = useState(false), [on, setOn] = useState(() => Object.fromEntries(o.items.map((i) => [i.id, i.on]))), box = useRef<HTMLDivElement>(null);
+  const [val, setVal] = useState(() => Object.fromEntries(o.items.filter((i) => i.value !== undefined).map((i) => [i.id, i.value as number])));
+  const [col, setCol] = useState<Record<string, string | null>>(() => Object.fromEntries(o.items.filter((i) => i.color).map((i) => [i.id, overlayColor(i.color!.value)])));
+  useEffect(() => {
+    if (!open) return;
+    const out = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); }, esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("pointerdown", out, true); window.addEventListener("keydown", esc, true);
+    return () => { window.removeEventListener("pointerdown", out, true); window.removeEventListener("keydown", esc, true); };
+  }, [open]);
+  // The list never runs out of what can be seen: it is as tall as the room between its top and the bottom of the first ancestor that
+  // clips (or the window), and scrolls inside when it has more rows than that.
+  const menu = useRef<HTMLDivElement>(null), [room, setRoom] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!open) { setRoom(null); return; }
+    const fit = () => { const m = menu.current; if (!m) return; let bottom = window.innerHeight;
+      for (let a = m.parentElement; a; a = a.parentElement) { const f = getComputedStyle(a).overflowY; if (f !== "visible") bottom = Math.min(bottom, a.getBoundingClientRect().bottom); }
+      setRoom(overlayMenuRoom(m.getBoundingClientRect().top, bottom, parseFloat(getComputedStyle(m).paddingTop) || 0)); };
+    fit(); window.addEventListener("resize", fit); return () => window.removeEventListener("resize", fit);
+  }, [open]);
+  const tid = o.testId ?? "overlays";
+  // The open sub-menu and where it is drawn: beside the menu (toward the inside of the view), its top level with its row, never lower
+  // than the room under it allows.
+  const groups = o.groups ?? [], [sub, setSub] = useState<{ id: string; top: number; right: number; room: number } | null>(null);
+  const showSub = (id: string, rowEl: HTMLElement) => { const b = box.current, m = menu.current; if (!b || !m) return; if (sub?.id === id) return;
+    const br = b.getBoundingClientRect(), mr = m.getBoundingClientRect(), rr = rowEl.getBoundingClientRect(), pad = parseFloat(getComputedStyle(m).paddingTop) || 0;
+    let bottom = window.innerHeight; for (let a = m.parentElement; a; a = a.parentElement) { if (getComputedStyle(a).overflowY !== "visible") bottom = Math.min(bottom, a.getBoundingClientRect().bottom); }
+    const n = o.items.filter((i) => i.group === id).length + (o.groups?.find((g) => g.id === id)?.defaults && o.defaults ? 1 : 0), want = n * rr.height * 2.2 + pad * 2, top = overlaySubTop(rr.top - pad, want, mr.top, bottom - pad);
+    setSub({ id, top: top - br.top, right: br.right - mr.left + pad / 2, room: overlayMenuRoom(top, bottom, pad) }); };
+  useEffect(() => { if (!open) setSub(null); }, [open]);
+  const row = (i: OverlayItem) => i.action
+        ? <button key={i.id} type="button" role="menuitem" data-testid={`${tid}-${i.id}`} onClick={() => o.onAction?.(i.id)}
+            style={{ display: "block", width: "100%", minHeight: "var(--nb-ctl-h)", boxSizing: "border-box", padding: "0 var(--nb-space-2)", textAlign: "left", whiteSpace: "nowrap", border: "none", borderRadius: "var(--nb-radius)", background: "transparent", color: "var(--nb-fg)", font: "inherit", fontSize: "var(--nb-font-small)", cursor: "pointer" }}>{lang === "ja" ? i.ja : i.en}</button>
+        : i.color
+        ? <div key={i.id} data-testid={`${tid}-${i.id}`} role="radiogroup" aria-label={lang === "ja" ? i.ja : i.en} style={{ display: "grid", gap: "var(--nb-space-1)", padding: "0 var(--nb-space-2)", fontSize: "var(--nb-font-small)", color: "var(--nb-fg)" }}>
+            <span>{lang === "ja" ? i.ja : i.en}</span>
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-1)" }}>
+              {i.color.swatches.map((w, n) => { const c = overlayColor(w.color), picked = col[i.id] === c; const pick = () => { setCol({ ...col, [i.id]: c }); o.onColor?.(i.id, c); };
+                return <button key={n} type="button" role="radio" aria-checked={picked} data-testid={`${tid}-${i.id}-${n}`} title={lang === "ja" ? w.ja : w.en} aria-label={lang === "ja" ? w.ja : w.en} onClick={pick}
+                  style={{ width: "var(--nb-ctl-h)", height: "var(--nb-ctl-h)", boxSizing: "border-box", padding: 0, flex: "0 0 auto", borderRadius: "var(--nb-radius)", cursor: "pointer", outline: picked ? "calc(var(--nb-border-w) * 2) solid var(--nb-accent)" : "none", outlineOffset: "var(--nb-border-w)",
+                    border: "none", background: "transparent", color: "var(--nb-fg)", font: "inherit", fontSize: "var(--nb-font-small)" }}>
+                  {/* the fill is on a child: the app-wide rule that keeps buttons frameless at rest would take a fill off the button itself */}
+                  <span aria-hidden style={{ display: "grid", placeItems: "center", width: "100%", height: "100%", boxSizing: "border-box", borderRadius: "var(--nb-radius)", border: "var(--nb-border-w) solid var(--nb-line)", background: c ?? "transparent" }}>{c ? "" : <ResetIcon />}</span></button>; })}
+              {(() => { const fixed = i.color!.swatches.some((w) => overlayColor(w.color) === col[i.id]), own = !fixed && col[i.id] !== null;
+                return <input type="color" data-testid={`${tid}-${i.id}-pick`} title={lang === "ja" ? "ほかの色を選ぶ" : "Pick another colour"} aria-label={lang === "ja" ? "ほかの色を選ぶ" : "Pick another colour"} value={col[i.id] ?? i.color!.swatches.map((w) => overlayColor(w.color)).find((x) => x) ?? GREY}
+                  style={{ width: "calc(var(--nb-ctl-h) * 1.6)", height: "var(--nb-ctl-h)", boxSizing: "border-box", padding: 0, flex: "0 0 auto", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", background: "transparent", cursor: "pointer", outline: own ? "calc(var(--nb-border-w) * 2) solid var(--nb-accent)" : "none", outlineOffset: "var(--nb-border-w)" }}
+                  onChange={(e) => { const c = overlayColor(e.currentTarget.value); if (!c) return; setCol({ ...col, [i.id]: c }); o.onColor?.(i.id, c); }} />; })()}
+            </div>
+          </div>
+        : i.value !== undefined
+        ? <label key={i.id} style={{ display: "grid", gridTemplateColumns: "1fr 3.2em", alignItems: "center", gap: "var(--nb-space-1)", padding: "0 var(--nb-space-2)", font: "inherit", fontSize: "var(--nb-font-small)", color: "var(--nb-fg)" }}>
+            <span>{lang === "ja" ? i.ja : i.en}</span><span style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--nb-muted)" }}>{Math.round(val[i.id])}%</span>
+            <input type="range" min={0} max={100} step={1} value={val[i.id]} data-testid={`${tid}-${i.id}`} style={{ gridColumn: "1 / span 2", width: "100%", accentColor: "var(--nb-accent)" }}
+              onChange={(e) => { const v = Number(e.currentTarget.value); setVal({ ...val, [i.id]: v }); o.onValue?.(i.id, v); }} />
+          </label>
+        : <ToggleButton key={i.id} testId={`${tid}-${i.id}`} on={on[i.id]} onToggle={() => { const v = !on[i.id]; setOn({ ...on, [i.id]: v }); o.onChange(i.id, v); }}>{lang === "ja" ? i.ja : i.en}</ToggleButton>;
+  // The "Defaults" row: of the whole menu (group null) or of one sub-menu, which puts back only that group's rows.
+  const defaultsRow = (group: string | null) => { const ids = group === null ? null : new Set(o.items.filter((i) => i.group === group).map((i) => i.id)), only = <T,>(r: Record<string, T>): Record<string, T> => (ids ? Object.fromEntries(Object.entries(r).filter(([k]) => ids.has(k))) : r);
+    const all = overlayDefaultsDiff(on, val, o.defaults!, col), diff = { on: only(all.on), values: only(all.values), colors: only(all.colors) }, any = Object.keys(diff.on).length + Object.keys(diff.values).length + Object.keys(diff.colors).length > 0;
+    return <ActionButton testId={group === null ? `${tid}-defaults` : `${tid}-defaults-${group}`} disabled={!any} title={lang === "ja" ? "この一覧を初期の状態に戻す" : "Put this list back to its defaults"} onClick={() => {
+      for (const [k, v] of Object.entries(diff.on)) o.onChange(k, v);
+      for (const [k, v] of Object.entries(diff.values)) o.onValue?.(k, v);
+      for (const [k, v] of Object.entries(diff.colors)) o.onColor?.(k, overlayColor(v));
+      setOn({ ...on, ...diff.on }); setVal({ ...val, ...diff.values }); setCol({ ...col, ...Object.fromEntries(Object.entries(diff.colors).map(([k, v]) => [k, overlayColor(v)])) }); }}><span style={{ display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)" }}><ResetIcon />{lang === "ja" ? "初期値に戻す" : "Defaults"}</span></ActionButton>; };
+  return <div ref={box} style={{ position: "relative" }}>
+    <ActionButton testId={tid} onClick={() => setOpen(!open)}>{lang === "ja" ? (o.label?.ja ?? "オーバーレイ") : (o.label?.en ?? "Overlays")} ▾</ActionButton>
+    {open && <div ref={menu} data-testid={`${tid}-menu`} style={{ position: "absolute", right: 0, top: "100%", marginTop: "var(--nb-space-1)", display: "flex", flexDirection: "column", gap: "calc(var(--nb-space-1) / 2)", padding: "var(--nb-space-2)",
+      // compact rows (a long list of switches): the text a little smaller than the body text, the rows a little lower
+      fontSize: "calc(var(--nb-font-small) * 1.08)", ...({ "--nb-ctl-h": "calc(var(--nb-font-small) * 2)" } as React.CSSProperties),
+      zIndex: 5, boxSizing: "border-box", overflowY: "auto", overscrollBehavior: "contain", ...(room !== null ? { maxHeight: room } : {}), background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)", whiteSpace: "nowrap", alignItems: "stretch" }}>
+      {o.items.filter((i) => !i.group || !groups.some((g) => g.id === i.group)).map(row)}
+      {/* Sub-menus as in Blender: a row with ▸ at its end; resting the pointer on it (or pressing it) opens its rows in a list beside the menu. */}
+      {groups.map((g) => <button key={g.id} type="button" data-testid={`${tid}-group-${g.id}`} aria-haspopup="menu" aria-expanded={sub?.id === g.id}
+        onPointerEnter={(e) => showSub(g.id, e.currentTarget)} onFocus={(e) => showSub(g.id, e.currentTarget)} onClick={(e) => showSub(g.id, e.currentTarget)}
+        style={{ display: "grid", gridTemplateColumns: "minmax(max-content,1fr) 1em", alignItems: "center", gap: "var(--nb-space-2)", height: "var(--nb-ctl-h)", minHeight: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", border: "none", borderRadius: "var(--nb-radius)", background: sub?.id === g.id ? "var(--nb-hover, var(--nb-line))" : "transparent", color: "var(--nb-fg)", font: "inherit", textAlign: "left", cursor: "default" }}>
+        <span>{lang === "ja" ? g.ja : g.en}</span><span aria-hidden style={{ color: "var(--nb-muted)", textAlign: "right" }}>▸</span></button>)}
+      {o.defaults && defaultsRow(null)}
+    </div>}
+    {open && sub && <div data-testid={`${tid}-sub`} role="menu" style={{ position: "absolute", right: sub.right, top: sub.top, display: "flex", flexDirection: "column", gap: "calc(var(--nb-space-1) / 2)", padding: "var(--nb-space-2)",
+      fontSize: "calc(var(--nb-font-small) * 1.08)", ...({ "--nb-ctl-h": "calc(var(--nb-font-small) * 2)" } as React.CSSProperties),
+      zIndex: 6, boxSizing: "border-box", overflowY: "auto", overscrollBehavior: "contain", maxHeight: sub.room, background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)", whiteSpace: "nowrap", alignItems: "stretch" }}>
+      {o.items.filter((i) => i.group === sub.id).map(row)}
+      {o.defaults && o.groups?.find((g) => g.id === sub.id)?.defaults && defaultsRow(sub.id)}
+    </div>}
+  </div>;
+}
+
+export function domOverlayMenu(o: DomOverlayMenuOptions): { el: HTMLDivElement; dispose(): void } {
+  const el = document.createElement("div"); const root = createRoot(el); root.render(<OverlayMenu o={o} />);
+  return { el, dispose() { queueMicrotask(() => root.unmount()); } };
+}
+
+const ENDS: { view: AxisView; v: [number, number, number]; label: string; tone: string }[] = [
+  { view: "right", v: [1, 0, 0], label: "X", tone: "var(--nb-warn)" }, { view: "left", v: [-1, 0, 0], label: "", tone: "var(--nb-warn)" },
+  { view: "top", v: [0, 1, 0], label: "Y", tone: "var(--nb-accent)" }, { view: "bottom", v: [0, -1, 0], label: "", tone: "var(--nb-accent)" },
+  { view: "front", v: [0, 0, 1], label: "Z", tone: "var(--nb-muted)" }, { view: "back", v: [0, 0, -1], label: "", tone: "var(--nb-muted)" },
+];
+function Gizmo({ ctl }: { ctl: Viewport3DControl }) {
+  const lang = useLang(), drag = useRef<{ x: number; y: number; moved: boolean; view?: AxisView } | null>(null);
+  const c = viewCamera(ctl.state(), ctl.fovDeg), dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const ends = ENDS.map((e) => ({ ...e, x: dot(e.v, c.right) * 36, y: -dot(e.v, c.up) * 36, z: dot(e.v, c.back) })).sort((a, b) => a.z - b.z);
+  return <svg viewBox="-50 -50 100 100" data-testid="view-gizmo" style={{ width: "5.5em", height: "5.5em", cursor: "pointer", touchAction: "none", userSelect: "none" }}
+    onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, moved: false, view: (e.target as Element).closest("[data-view]")?.getAttribute("data-view") as AxisView | undefined }; }}
+    onPointerMove={(e) => { const d = drag.current; if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.hypot(dx, dy) < 3) return; d.moved = true; d.x = e.clientX; d.y = e.clientY; ctl.orbit(dx, dy); }}
+    onPointerUp={() => { const d = drag.current; drag.current = null; if (d && !d.moved && d.view) ctl.axis(d.view); }}>
+    <circle r="48" style={{ fill: "var(--nb-fg)", opacity: 0.07 }} />
+    {ends.map((e) => <g key={e.view} data-view={e.view} style={{ opacity: e.z < -0.01 ? 0.55 : 1 }}>
+      <title>{lang === "ja" ? AXIS_VIEWS[e.view].ja : AXIS_VIEWS[e.view].en}</title>
+      {e.label && <line x1="0" y1="0" x2={e.x} y2={e.y} style={{ stroke: e.tone, strokeWidth: 3 }} />}
+      <circle cx={e.x} cy={e.y} r="11" style={{ fill: e.label ? e.tone : "var(--nb-panel)", stroke: e.tone, strokeWidth: 2 }} />
+      {e.label && <text x={e.x} y={e.y} textAnchor="middle" dominantBaseline="central" style={{ fill: "var(--nb-panel)", fontSize: 13, fontWeight: 700 }}>{e.label}</text>}
+    </g>)}
+  </svg>;
+}
+
+/** `update()` after every camera change redraws the axes. */
+export function domViewGizmo(ctl: Viewport3DControl): { el: HTMLDivElement; update(): void; dispose(): void } {
+  const el = document.createElement("div"); el.style.lineHeight = "0"; const root = createRoot(el); const draw = () => root.render(<Gizmo ctl={ctl} />); draw();
+  return { el, update: draw, dispose() { queueMicrotask(() => root.unmount()); } };
+}

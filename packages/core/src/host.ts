@@ -5,7 +5,7 @@ const defer = (f: () => void) => (globalThis as unknown as { setTimeout(f: () =>
 
 export type JobFn = (args: unknown, emit: (progress: number, metrics?: Record<string, number>) => void, cancelled: () => boolean) => unknown | Promise<unknown>;
 
-export interface HostEngine { setParam(id: string, key: string, v: unknown): void; output(id: string, port: string): unknown }
+export interface HostEngine { setParam(id: string, key: string, v: unknown, o?: { record?: boolean }): void; output(id: string, port: string): unknown }
 
 /**
  * Host: gives panels a PanelApi, applies EngineMessages and runs jobs.
@@ -13,7 +13,9 @@ export interface HostEngine { setParam(id: string, key: string, v: unknown): voi
  * it sees `cancelled()` only between its own steps, and events are delivered when it returns or awaits.
  * Real-time cancel/progress for heavy jobs needs a Worker-based runner (follow-up).
  */
-export function createHost(graph: Graph, engine: HostEngine, jobs: Record<string, JobFn>) {
+/** What a host with a node selection (the app) lets panels do. */
+export interface HostSelection { select(nodes: string[], options?: { reveal?: boolean }): void; get(): string[] }
+export function createHost(graph: Graph, engine: HostEngine, jobs: Record<string, JobFn>, selection?: HostSelection) {
   const listeners = new Set<(e: HostEvent) => void>(); const tickListeners = new Set<(e: HostEvent) => void>();
   const cancelFlags = new Map<string, boolean>();
   let mode: "sim" | "device" | "both" = "sim";
@@ -22,7 +24,7 @@ export function createHost(graph: Graph, engine: HostEngine, jobs: Record<string
 
   function send(msg: EngineMessage) {
     switch (msg.type) {
-      case "setParam": engine.setParam(msg.node, msg.key, msg.value); emit({ type: "graphChanged" }); break;
+      case "setParam": if (msg.record === false) engine.setParam(msg.node, msg.key, msg.value, { record: false }); else engine.setParam(msg.node, msg.key, msg.value); emit({ type: "graphChanged" }); break;
       case "setMode": { const changed = mode !== msg.mode; mode = msg.mode; emit({ type: "mode", mode }); if (changed) emit({ type: "stop", reason: "mode" }); break; }
       case "stopAll": stopped = true; for (const k of cancelFlags.keys()) cancelFlags.set(k, true); emit({ type: "stop", reason: "stopAll" }); break;
       case "stopOutputs": emit({ type: "stop", reason: msg.reason ?? "output-off" }); break;
@@ -48,6 +50,8 @@ export function createHost(graph: Graph, engine: HostEngine, jobs: Record<string
     getOutput: (n, p) => engine.output(n, p),
     send,
     on(l, o) { if (o?.tick) { tickListeners.add(l); return () => tickListeners.delete(l); } listeners.add(l); return () => listeners.delete(l); },
+    select: (nodes, o) => selection?.select(nodes, o),
+    getSelection: () => selection?.get() ?? [],
   };
   return { api, send, emit, get mode() { return mode; }, get stopped() { return stopped; } };
 }

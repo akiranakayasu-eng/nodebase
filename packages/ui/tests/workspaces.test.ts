@@ -20,4 +20,8 @@ describe("workspaces store", () => {
     expect(W.activeWorkspace()).toBe("a"); expect(W.storedWorkspaceLayout("gone")).toBeUndefined(); expect(W.storedWorkspaceLayout("a")).toEqual({ v: 3 });
     mem["nodebase.workspaces.t"] = "{not json"; expect(() => W.registerWorkspaces("t", defs)).not.toThrow();
   });
+  it("a hidden mode can be selected but is a variant, not a choice of its own", () => {
+    W.registerWorkspaces("t", [...defs, { id: "c", ja: "う", en: "C", hidden: true, areas: { main: ["canvas"] } }]); W.selectWorkspace("c");
+    expect(W.activeWorkspace()).toBe("c"); expect(W.getWorkspaces().filter((d) => !d.hidden).map((d) => d.id)).toEqual(["a", "b"]);
+  });
 });

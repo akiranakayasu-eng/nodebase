@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { BANDS, cameraVideo, listDevices, loadSong, pauseSong, playSong, seekSong, senseState, senseVersion, setAudioSource, setDevice, setSensitivity, stopSong, subscribeSense, switchInput } from "./senseInputs";
+import { BANDS, cameraVideo, listDevices, loadSong, pauseSong, playSong, seekSong, senseState, senseVersion, setAudioSource, setDevice, setGainMode, setSensitivity, stopSong, subscribeSense, switchInput } from "./senseInputs";
 import { reactPanel } from "./reactPanel";
-import { ChoiceButton, IconButton, MonoValue, TextField } from "./Controls";
+import { ChoiceButton, IconButton, MonoValue, StatusButton, TextField } from "./Controls";
 import { tr } from "./i18n";
 import { ResizableFrame } from "./ResizableFrame";
 import { SubTabs, type SubTab } from "./SubTabs";
@@ -14,6 +14,13 @@ const bar = (v: number): React.CSSProperties => ({ width: `${Math.round(Math.max
 const track: React.CSSProperties = { height: "var(--nb-space-2)", background: "var(--nb-line)", borderRadius: "var(--nb-radius-sm)", overflow: "hidden" };
 const row: React.CSSProperties = { display: "grid", gridTemplateColumns: "5.5rem minmax(4rem,1fr) 4.5em", gap: "var(--nb-space-2)", alignItems: "center", minHeight: "var(--nb-ctl-h)" };
 
+/** Gain mode of the audio: Auto / Manual, and the gain in effect now. The Sensitivity row below is the manual value (dimmed in Auto). Fixed size, so nothing moves when it changes. */
+function GainRow() {
+  const a = useSense().audio, auto = a.gainMode === "auto";
+  return <div style={row}><span style={{ color: "var(--nb-muted)" }}>{tr("音量の調整", "Gain")}</span>
+    <StatusButton variant="toggle" on={auto} testId="sense-audio-gain-mode" labels={["Auto", "Manual"]} title={auto ? tr("自動: 曲は全体で、マイクは 10〜20 秒かけてゆっくり合わせる。押すと手動（下の感度）", "Auto: a song is levelled over its whole length, the microphone follows slowly (10-20 s). Press for Manual (the Sensitivity below)") : tr("手動: 下の感度の値で固定。押すと自動", "Manual: the Sensitivity below, fixed. Press for Auto")} onClick={() => setGainMode(auto ? "manual" : "auto")}>{auto ? "Auto" : "Manual"}</StatusButton>
+    <MonoValue chars={7} testId="sense-audio-gain">{`×${a.gain.toFixed(2)}`}</MonoValue></div>;
+}
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 /** Seek bar of the song: Stop, the bar (click or drag to move; the tempo and beats follow at once) and "now / total". Always drawn (disabled for the microphone) so the section never changes height. */
 function SeekRow() {
@@ -62,8 +69,9 @@ function Section({ kind, title, children }: { kind: "audio" | "camera"; title: s
       <div style={{ minWidth: 0, flex: 1, overflow: "hidden" }}><ChoiceButton value={s.deviceId} options={opts} onChange={(v) => setDevice(kind, v)} testId={`sense-${kind}-device`} /></div>
     </div>}
     {children}
+    {kind === "audio" && <GainRow />}
     <div style={row}><span style={{ color: "var(--nb-muted)" }}>{tr("感度", "Sensitivity")}</span>
-      <input type="range" min={0.25} max={4} step={0.05} value={s.sensitivity} aria-label="sensitivity" data-testid={`sense-${kind}-sens`} onChange={(e) => setSensitivity(kind, Number(e.target.value))} style={{ width: "100%", margin: 0, minWidth: 0 }} />
+      <input type="range" min={0.25} max={4} step={0.05} value={s.sensitivity} disabled={kind === "audio" && (s as { gainMode?: string }).gainMode === "auto"} aria-label="sensitivity" data-testid={`sense-${kind}-sens`} onChange={(e) => setSensitivity(kind, Number(e.target.value))} style={{ width: "100%", margin: 0, minWidth: 0 }} />
       <TextField mono value={s.sensitivity.toFixed(2)} onCommit={(v) => { const x = Number(v); if (Number.isFinite(x)) setSensitivity(kind, x); }} testId={`sense-${kind}-sens-n`} ariaLabel="sensitivity" /></div>
     <div data-testid={`sense-${kind}-error`} role="status" style={{ minHeight: "1.5em", color: "var(--nb-warn)", fontSize: "var(--nb-font-1)" }}>{s.error}</div>
   </section>;

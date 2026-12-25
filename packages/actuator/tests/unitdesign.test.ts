@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { UnitDesignController } from "../src/unitdesign";
+import { UnitDesignController, designFields, provColor } from "../src/unitdesign";
 const fakeApi = (params: Record<string, unknown>) => {
   const sent: unknown[] = [];
   return { sent, api: { getGraph: () => ({ nodes: [{ id: "swarm", type: "actuator.swarm", params }], edges: [] }), getOutput: () => undefined, send: (m: unknown) => { sent.push(m); }, on: () => () => {} } as never };
@@ -24,5 +24,15 @@ describe("unit design controller", () => {
     const { api } = fakeApi({ segments: 2, segLenMm: 40, wireCount: 3 });
     const p = new UnitDesignController(api).preview(0);
     expect(p.def.wires).toEqual([0, 120, 240]); expect(p.line[p.line.length - 1][2]).toBeCloseTo(80, 4);
+  });
+  it("every field names its source; values without a source are orange", () => {
+    for (const f of designFields) expect(f.source.length).toBeGreaterThan(5);
+    expect(provColor(designFields.find((f) => f.key === "tauMech")!.prov)).toBe("#e08a00");
+    expect(provColor(designFields.find((f) => f.key === "diaMm")!.prov)).toBe("inherit");
+  });
+  it("motion fields reach the preview def and the other nodes", () => {
+    const { api, sent } = fakeApi({ tauOn: 0.8, tauOff: 1.2 });
+    const c = new UnitDesignController(api); expect(c.preview().def.tauOn).toBe(0.8); expect(c.values().tauMech).toBe(0.25);
+    c.set("tauOff", 1.5); expect(sent[0]).toEqual({ type: "setParam", node: "swarm", key: "tauOff", value: 1.5 });
   });
 });

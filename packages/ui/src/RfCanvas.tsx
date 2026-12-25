@@ -6,7 +6,7 @@ import { tr, useLang } from "./i18n";
 //  - selection is owned by the host (`selection` / `onSelection`); viewport is owned by React Flow only (host just observes it)
 // 基盤は汎用の描画部品だけ。アプリ名は入れない（プラグインで色・ポート色・枠を足す）。
 import { nextId, freePos } from "./AddNodeMenu";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ReactFlow, MiniMap, Background, BackgroundVariant, Handle, Position, type Node, type Edge, type NodeChange, type EdgeChange, type Connection, type NodeProps, type ReactFlowInstance, NodeResizer, SelectionMode } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { groupPorts, connectProblem, GROUP_PREFIX, type Graph, type GroupDef } from "../../core/src";
@@ -23,6 +23,7 @@ import { IconButton } from "./Controls";
 import { useViewPrefs, getViewPrefs, setViewPrefs, visibleGap } from "./viewPrefs";
 import { autoLayout } from "./autolayout";
 import { NumberBox } from "./NumberBox";
+import { setOnSelection } from "./multiParams";
 
 /** What a plugin can add to the canvas (no app names in the base). */
 export interface RfPlugin {
@@ -46,20 +47,29 @@ export interface RfCanvasProps extends NodeCanvasProps {
 
 interface PinV { name: string; value: number | boolean; min?: number; max?: number; def?: number | boolean }
 interface PortV { name: string; color: string }
-interface NbData extends Record<string, unknown> { type: string; label?: string; ins: PortV[]; outs: PortV[]; headerColor?: string; family?: { name: string; icon: string }; group?: { count: number }; pins?: PinV[]; onParam?(id: string, name: string, v: number | boolean): void; missing: boolean; muted?: boolean }
+interface NbData extends Record<string, unknown> { type: string; label?: string; term?: { ja: string; en: string }; ins: PortV[]; outs: PortV[]; headerColor?: string; family?: { name: string; icon: string }; group?: { count: number }; pins?: PinV[]; onParam?(id: string, name: string, v: number | boolean): void; missing: boolean; muted?: boolean }
 interface FrameData extends Record<string, unknown> { label: string; color?: string }
 
 const nodeH = (d: { ins: unknown[]; outs: unknown[]; pins?: unknown[] }) => HEADER_H + Math.max(d.ins.length, d.outs.length, 1) * PORT_GAP + 8 + (d.pins?.length ? d.pins.length * PARAM_ROW_H + 4 : 0);
 
+/** Language of node terms (NodeTypeDef.term), switched by the 和/EN icon on a node, apart from the UI language; kept for all nodes. */
+const TERM_KEY = "nodebase.termLang";
+let termLang: "ja" | "en" = (() => { try { return localStorage.getItem(TERM_KEY) === "en" ? "en" : "ja"; } catch { return "ja"; } })();
+const termSubs = new Set<() => void>();
+export const getTermLang = (): "ja" | "en" => termLang;
+export function setTermLang(l: "ja" | "en"): void { termLang = l; try { localStorage.setItem(TERM_KEY, l); } catch { /* not kept */ } termSubs.forEach((f) => f()); }
+const useTermLang = () => useSyncExternalStore((f) => { termSubs.add(f); return () => termSubs.delete(f); }, getTermLang);
+
 const NbNode = memo(function NbNode({ id, data, selected }: NodeProps) {
   useLang(); // the drag hint on a parameter label follows the language
+  const tl = useTermLang();
   const d = data as NbData; const h = nodeH(d);
   return (
     <div className="nb-node" data-node={id} style={{ width: NODE_WIDTH, height: h, boxSizing: "border-box", position: "relative", background: "var(--nb-node)", color: "var(--nb-fg)", borderRadius: 6, opacity: d.muted ? 0.5 : 1,
       border: `${selected ? 3 : 1.5}px ${d.muted ? "dashed" : "solid"} ${d.missing ? "var(--nb-warn)" : selected ? "var(--nb-accent)" : d.group ? "var(--nb-accent)" : "var(--nb-node-line)"}`,
       // a group looks like a stack of nodes: two more plates peek out behind it
       ...(d.group ? { boxShadow: "var(--nb-space-1) var(--nb-space-1) 0 0 var(--nb-node), var(--nb-space-1) var(--nb-space-1) 0 var(--nb-border-w) var(--nb-node-line), var(--nb-space-2) var(--nb-space-2) 0 0 var(--nb-node), var(--nb-space-2) var(--nb-space-2) 0 var(--nb-border-w) var(--nb-node-line)" } : {}) }}>
-      <div className="nb-head" style={{ height: HEADER_H - 3, lineHeight: `${HEADER_H - 3}px`, padding: "0 var(--nb-space-3)", fontSize: "var(--nb-font-body)", fontWeight: 600, background: d.headerColor, color: d.headerColor ? "var(--nb-on-band)" : undefined, borderRadius: "var(--nb-radius-sm) var(--nb-radius-sm) 0 0", whiteSpace: "nowrap", overflow: "hidden", display: "flex", alignItems: "center", gap: "var(--nb-space-1)" }} title={d.family ? `${d.family.name} · ${d.label ? `${d.label} (${d.type})` : d.type}` : d.label ? `${d.label} (${d.type})` : d.type}>{d.missing ? "⚠ " : ""}{d.muted ? "⏸ " : ""}{d.family && <span aria-hidden data-testid="family-icon" style={{ opacity: 0.95 }}>{d.family.icon}</span>}<span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{d.label ?? d.type}</span>{d.group && <span data-testid="group-badge" style={{ marginLeft: "auto", fontSize: "var(--nb-font-small)", background: "rgb(0 0 0 / .3)", borderRadius: "var(--nb-radius-lg)", padding: "0 var(--nb-space-2)" }}>⊞ {d.group.count}</span>}</div>
+      <div className="nb-head" style={{ height: HEADER_H - 3, lineHeight: `${HEADER_H - 3}px`, padding: "0 var(--nb-space-3)", fontSize: "var(--nb-font-body)", fontWeight: 600, background: d.headerColor, color: d.headerColor ? "var(--nb-on-band)" : undefined, borderRadius: "var(--nb-radius-sm) var(--nb-radius-sm) 0 0", whiteSpace: "nowrap", overflow: "hidden", display: "flex", alignItems: "center", gap: "var(--nb-space-1)" }} title={d.family ? `${d.family.name} · ${d.label ? `${d.label} (${d.type})` : d.type}` : d.label ? `${d.label} (${d.type})` : d.type}>{d.missing ? "⚠ " : ""}{d.muted ? "⏸ " : ""}{d.family && <span aria-hidden data-testid="family-icon" style={{ opacity: 0.95 }}>{d.family.icon}</span>}<span style={{ overflow: "hidden", textOverflow: "ellipsis" }} title={d.term ? `${d.term.ja} / ${d.term.en}` : undefined}>{d.term ? d.term[tl] : d.label ?? d.type}</span>{d.term && <button className="nodrag" data-testid="term-lang" aria-label={tr("名前の言語（和／英）", "Name language (ja / en)")} title={tr("学術名を和英で切り替え（全ノード）", "Switch the scientific names between Japanese and English (all nodes)")} onClick={(e) => { e.stopPropagation(); setTermLang(tl === "ja" ? "en" : "ja"); }} style={{ marginLeft: "auto", flex: "0 0 auto", minWidth: 26, height: 16, lineHeight: 1, padding: "0 var(--nb-space-1)", fontSize: "var(--nb-font-small)", fontWeight: 600, fontFamily: "inherit", color: "inherit", background: "rgb(0 0 0 / .25)", border: "var(--nb-border-w) solid rgb(255 255 255 / .35)", borderRadius: 4, cursor: "pointer" }}>{tl === "ja" ? "和" : "EN"}</button>}{d.group && <span data-testid="group-badge" style={{ marginLeft: "auto", fontSize: "var(--nb-font-small)", background: "rgb(0 0 0 / .3)", borderRadius: "var(--nb-radius-lg)", padding: "0 var(--nb-space-2)" }}>⊞ {d.group.count}</span>}</div>
       {d.ins.map((p, i) => <span key={"il" + p.name} style={{ position: "absolute", left: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: "var(--nb-font-section)", color: "var(--nb-muted)" }}>{p.name}</span>)}
       {d.outs.map((p, i) => <span key={"ol" + p.name} style={{ position: "absolute", right: 10, top: HEADER_H + PORT_GAP * (i + 0.5) - 7, fontSize: "var(--nb-font-section)", color: "var(--nb-muted)" }}>{p.name}</span>)}
       {d.pins?.map((q, i) => <div key={"pm" + q.name} data-testid="node-param" className="nodrag nowheel" style={{ position: "absolute", left: 8, right: 8, top: HEADER_H + Math.max(d.ins.length, d.outs.length, 1) * PORT_GAP + 4 + i * PARAM_ROW_H, height: PARAM_ROW_H, display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.2fr)", columnGap: "var(--nb-space-2)", alignItems: "center", fontSize: "var(--nb-font-small)" }}>
@@ -117,7 +127,7 @@ export function RfCanvas(p: RfCanvasProps) {
   const edgeById = useRef(new Map<string, { from: [string, string]; to: [string, string] }>());
 
   const cacheGraph = useRef(p.graph);
-  const onParamCb = useRef((id: string, name: string, v: number | boolean) => { const { history, onChange } = pr.current; history.setParam(id, name, v); onChange(); }).current;
+  const onParamCb = useRef((id: string, name: string, v: number | boolean) => { const { history, onChange, graph, registry, selection } = pr.current; setOnSelection(history, registry, graph.nodes, selection, id, name, v); onChange(); }).current; // with several nodes selected, a control on one of them sets the same parameter on all of them (one undo step)
   const nodes = useMemo(() => {
     const out: Node[] = []; const seen = new Set<string>(); const c = cache.current; if (cacheGraph.current !== p.graph) { c.clear(); cacheGraph.current = p.graph; } // another level (inside a group): same ids, other nodes
     const pl = p.plugin;
@@ -143,7 +153,7 @@ export function RfCanvas(p: RfCanvasProps) {
       if (hit && hit.x === n.pos[0] && hit.y === n.pos[1] && hit.sel === sel && hit.sig === sigP) { out.push(hit.node); continue; }
       const fam = familyLook(p.registry, familyId(def, n.type));
       const colorOf = (side: "in" | "out", q: { name: string; type: string }) => pl?.portColor?.({ id: n.id, type: n.type }, side, q) ?? portColor[q.type] ?? portColor.bundle;
-      const data: NbData = { type: n.type, label: def?.label ? tr(def.label.ja, def.label.en) : undefined, ins: ins.map((q) => ({ name: q.name, color: colorOf("in", q) })), outs: outs.map((q) => ({ name: q.name, color: colorOf("out", q) })), headerColor: pl?.nodeColor?.(n.type) ?? fam.color, family: { name: fam.name, icon: fam.icon }, pins, onParam: onParamCb, ...(gp ? { group: { count: ((p.graph.groups as GroupDef[]).find((g) => `${GROUP_PREFIX}${g.id}` === n.type)?.nodes.length ?? 0) } } : {}), missing: !def && !gp, muted };
+      const data: NbData = { type: n.type, label: def?.label ? tr(def.label.ja, def.label.en) : undefined, term: def?.term, ins: ins.map((q) => ({ name: q.name, color: colorOf("in", q) })), outs: outs.map((q) => ({ name: q.name, color: colorOf("out", q) })), headerColor: pl?.nodeColor?.(n.type) ?? fam.color, family: { name: fam.name, icon: fam.icon }, pins, onParam: onParamCb, ...(gp ? { group: { count: ((p.graph.groups as GroupDef[]).find((g) => `${GROUP_PREFIX}${g.id}` === n.type)?.nodes.length ?? 0) } } : {}), missing: !def && !gp, muted };
       const node: Node = { id: n.id, type: "nb", position: { x: n.pos[0], y: n.pos[1] }, selected: sel, data, initialWidth: NODE_WIDTH, initialHeight: nodeH(data) };
       c.set(n.id, { x: n.pos[0], y: n.pos[1], sel, sig: sigP, node }); out.push(node);
     }
@@ -259,6 +269,12 @@ export function RfCanvas(p: RfCanvasProps) {
   }, []);
   // The host asks for a full view after the panel layout changed (the size settles a moment later).
   useEffect(() => { let t: number | undefined; const f = () => { window.clearTimeout(t); t = window.setTimeout(() => { auto.current = true; inst.current?.fitView(FIT); }, 250); }; window.addEventListener("nodebase:fit-view", f); return () => { window.clearTimeout(t); window.removeEventListener("nodebase:fit-view", f); }; }, []);
+  // A panel asked to reveal nodes (host.select(ids, { reveal: true })): centre the first one, keeping the zoom.
+  useEffect(() => {
+    const f = (e: Event) => { const ids = (e as CustomEvent<string[]>).detail ?? [], i = inst.current; if (!i || !ids.length) return; const n = i.getNode(ids[0]); if (!n) return;
+      const w = n.measured?.width ?? n.width ?? 160, h = n.measured?.height ?? n.height ?? 60; auto.current = false; void i.setCenter(n.position.x + w / 2, n.position.y + h / 2, { zoom: i.getZoom(), duration: 250 }); };
+    window.addEventListener("nodebase:reveal", f); return () => window.removeEventListener("nodebase:reveal", f);
+  }, []);
   const dragStart = useCallback(() => { pr.current.history.beginGesture(); }, []);
   const dragEnd = useCallback(() => { pr.current.history.endGesture(); }, []);
   const onNodeDragStop = useCallback((_: unknown, dragged: Node) => {

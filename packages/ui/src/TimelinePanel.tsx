@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { tr } from "./i18n";
+import { stepsFor, stepLabel } from "./valueSteps";
 import { seriesPalette, timelineLayout } from "./theme";
 import { ActionButton, IconButton, StatusButton, ToggleButton } from "./Controls";
 import { showContextMenu } from "./commands";
 import type { ContextItem } from "./ContextMenu";
-import { clock, fit, ppsToSlider, rulerGrid, sliderToPps, timecode, timeToX, xToTime, zoomAt, type TimeView } from "./timelineGeometry";
+import { parseTime, clock, fit, ppsToSlider, overviewResize, rulerGrid, sliderToPps, timecode, timeToX, xToTime, zoomAt, type TimeView } from "./timelineGeometry";
+import { EventLaneRow, type TimelineLane } from "./EventLanes";
 import { resolve, sampleValue, type Clip, type Composition, type Cue, type ValueTrack } from "../../timeline-core/src";
 
 /**
@@ -21,6 +23,8 @@ export interface TimelinePanelProps {
   time: number;
   playing: boolean;
   onSeek(t: number): void;
+  /** Make the time readouts editable: click the length or the frame rate, type, Enter to set (Esc undoes). The position is always editable through `onSeek`. `lengthLocked` (a reason) keeps the length read-only, e.g. when scenes decide it. */
+  onSetLength?(s: number): void; onSetFps?(fps: number): void; lengthLocked?: string;
   onJumpToCue(cueId: string): void;
   onTogglePlay(): void;
   onSelectClip?(clipId: string | null): void;
@@ -42,6 +46,10 @@ export interface TimelinePanelProps {
   moreItems?: ContextItem[];
   /** Scene order by dragging: grab a clip of lane 0 (the scenes) and drop it between others. `toIndex` is the new position in the sequence. Omit to turn dragging off. Lengths, Wait and names stay with the scene; the start times are laid out again with no gaps; markers keep their times. */
   onReorder?(clipId: string, toIndex: number): void;
+  /** Extra lanes the app fills (e.g. sound cues and light cues in separate rows on the same time axis), drawn under the scene lanes. See `TimelineLane`. Editing goes through each lane's callbacks. */
+  eventLanes?: TimelineLane[];
+  /** Tracks that share `group` appear under one expandable row (keys of all children shown together). Dragging that row sideways calls this once, on release, with the children and the shift in seconds (snapped to a frame). Omit to make the row read-only. */
+  onShiftGroup?(trackIds: string[], dt: number): void;
   testId?: string;
 }
 const { row: ROW, ruler: RULER, cueRow: CUE_ROW, labelW: LABEL_W, trackH: TRACK_H, overview: OV_H } = timelineLayout;
@@ -50,7 +58,7 @@ const line = "var(--nb-border-w) solid var(--nb-line)", softLine = "var(--nb-bor
 const num: React.CSSProperties = { fontVariantNumeric: "tabular-nums" };
 const cell: React.CSSProperties = { position: "absolute", left: 0, top: 0, width: LABEL_W, boxSizing: "border-box", zIndex: 1, background: "var(--nb-panel)", borderRight: line, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 var(--nb-space-2) 0 var(--nb-space-3)", overflow: "hidden", color: "var(--nb-muted)" };
 
-export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue, onTogglePlay, onSelectClip, selectedClip, clipText, timeFormat = "sec", onTimeFormat, go, loop, locked = false, onContext, moreItems, onReorder, testId = "timeline-panel" }: TimelinePanelProps) {
+export function TimelinePanel({ composition, time, playing, onSeek, onSetLength, onSetFps, lengthLocked, onJumpToCue, onTogglePlay, onSelectClip, selectedClip, clipText, timeFormat = "sec", onTimeFormat, go, loop, locked = false, onContext, moreItems, onReorder, eventLanes, onShiftGroup, testId = "timeline-panel" }: TimelinePanelProps) {
   const r = useMemo(() => resolve(composition), [composition]);
   const body = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
@@ -61,7 +69,13 @@ export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue,
   const lanes = Math.max(1, ...r.clips.map((c) => c.lane + 1));
   const tracks = composition.tracks;
   const trackH = (t: { kind: string }) => (t.kind === "value" ? TRACK_H : ROW);
-  const rowsH = lanes * ROW + tracks.reduce((a, t) => a + trackH(t), 0);
+  // Groups: one header row per group (at its first member), members follow only when the group is open. Closed (default): the header shows all children's keys.
+  const [openGroups, setOpenGroups] = useState<string[]>([]); const [gdrag, setGdrag] = useState<{ g: string; dx: number } | null>(null);
+  const rows = useMemo(() => { const out: ({ kind: "group"; name: string; ids: string[]; i: number } | { kind: "track"; t: Composition["tracks"][number]; i: number; indent: boolean })[] = []; const seen = new Set<string>();
+    tracks.forEach((t, i) => { if (!t.group) { out.push({ kind: "track", t, i, indent: false }); return; } if (seen.has(t.group)) return; seen.add(t.group); const ms = tracks.map((x, k) => [x, k] as const).filter(([x]) => x.group === t.group); out.push({ kind: "group", name: t.group, ids: ms.map(([x]) => x.id), i }); if (openGroups.includes(t.group)) for (const [x, k] of ms) out.push({ kind: "track", t: x, i: k, indent: true }); });
+    return out; }, [tracks, openGroups]);
+  const nEvt = eventLanes?.length ?? 0;
+  const rowsH = (lanes + nEvt) * ROW + rows.reduce((a, rw) => a + (rw.kind === "group" ? ROW : trackH(rw.t)), 0);
   const height = RULER + CUE_ROW + rowsH;
   const xT = (t: number) => LABEL_W + timeToX(view, t);
   // Scene drag (lane 0): the dragged clip follows the pointer (translateX only, nothing else moves); a drop line shows where it will land. Under 4 px it is still a click.
@@ -98,9 +112,16 @@ export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue,
       <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", padding: "var(--nb-space-1) var(--nb-space-2)", flex: "none", minHeight: "var(--nb-ctl-h)" }}>
         <IconButton onClick={() => onSeek(0)} disabled={locked} label={tr("先頭へ", "Go to start")} testId={`${testId}-rewind`} icon="⏮" />
         <IconButton onClick={onTogglePlay} disabled={locked} label={playing ? tr("一時停止", "Pause") : tr("再生", "Play")} testId={`${testId}-play`} pressed={playing} icon={playing ? "⏸" : "▶"} />
-        <span data-testid={`${testId}-clock`} title={timeFormat === "frames" ? tr("タイムコード 分:秒:フレーム", "Timecode min:sec:frame") : tr("時刻 分:秒.1/100", "Time min:sec.1/100")} style={{ ...num, display: "inline-block", minWidth: "8ch", textAlign: "right", fontSize: "calc(var(--nb-font-body) * 1.35)", fontWeight: 600, letterSpacing: "0.02em" }}>{stamp(time)}</span>
-        <span style={{ ...num, color: "var(--nb-muted)", display: "inline-block", minWidth: "9ch" }}>/ {stamp(r.duration)}</span>
-        <span style={{ ...num, color: "var(--nb-muted)", display: "inline-block", minWidth: "6ch" }}>{Math.round(fps)} fps</span>
+        <InlineValue testId={`${testId}-clock`} text={stamp(time)} width="8ch" align="right" big disabled={locked}
+          title={tr("クリックして位置を入力（秒 18.35 / 0:18.35 / タイムコード 0:18:10 / 550f）。Enter で確定、Esc で戻す", "Click to type the position (seconds 18.35, 0:18.35, timecode 0:18:10, or 550f). Enter sets, Esc undoes")}
+          onCommit={(v) => { const x = parseTime(v, fps); if (x === null) return false; onSeek(Math.min(r.duration, Math.max(0, x))); return true; }} />
+        <span style={{ ...num, color: "var(--nb-muted)" }}>/</span>
+        <InlineValue testId={`${testId}-length`} text={stamp(r.duration)} width="9ch" muted disabled={locked || !onSetLength || !!lengthLocked}
+          title={lengthLocked ?? tr("クリックして全体の長さを入力。Enter で確定、Esc で戻す", "Click to type the total length. Enter sets, Esc undoes")}
+          onCommit={(v) => { const x = parseTime(v, fps); if (x === null || x <= 0) return false; onSetLength?.(x); return true; }} />
+        <InlineValue testId={`${testId}-fps`} text={`${Math.round(fps)} fps`} edit={String(Math.round(fps))} width="6ch" muted disabled={locked || !onSetFps}
+          title={tr("クリックしてフレームレートを入力（1〜240）。Enter で確定、Esc で戻す", "Click to type the frame rate (1–240). Enter sets, Esc undoes")}
+          onCommit={(v) => { const x = Number(v.replace(/fps/i, "").trim()); if (!Number.isFinite(x) || x < 1 || x > 240) return false; onSetFps?.(x); return true; }} />
         {loop && <ToggleButton on={loop.on} onToggle={loop.onToggle} disabled={loop.disabled} testId={`${testId}-loop`} title={tr("範囲を繰り返す", "Repeat the range")}>Loop</ToggleButton>}
         {go && <ActionButton onClick={go.onGo} disabled={go.disabled} testId={`${testId}-go`} title={tr("次の場面へ進む／待ちを進める（Go）", "Go: next scene / continue after a wait")}>Go</ActionButton>}
         <span style={{ flex: 1 }} />
@@ -143,7 +164,7 @@ export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue,
             <div key={lane} style={{ position: "relative", height: ROW, borderBottom: softLine }}>
               <span style={{ ...cell, height: ROW, fontSize: "var(--nb-font-small)", borderLeft: `calc(var(--nb-border-w) * 3) solid ${laneColors[lane % laneColors.length]}` }}>{lane === 0 ? tr("シーン", "Scenes") : `${tr("重ね", "Layer")} ${lane}`}</span>
               {r.clips.filter((c) => c.lane === lane).map((c) => {
-                const sel = selectedClip === c.id, col = laneColors[lane % laneColors.length], x0 = xT(c.start), w = Math.max(2, c.duration * view.pxPerSec - 1);
+                const sel = selectedClip === c.id, col = c.color !== undefined ? laneColors[c.color % laneColors.length] : laneColors[lane % laneColors.length], x0 = xT(c.start), w = Math.max(2, c.duration * view.pxPerSec - 1);
                 return (
                   <button key={c.id} data-hit data-testid={`${testId}-clip-${c.id}`} data-selected={sel ? "1" : undefined} title={`${text(c)} · ${clock(c.start, 2)}–${clock(c.start + c.duration, 2)}`}
                     onClick={() => { if (suppressClick.current) return; onSelectClip?.(c.id); }} onDoubleClick={() => onSeek(c.start)} onContextMenu={onContext && c.lane === 0 ? (e) => onContext(e, { kind: "clip", id: c.id }) : undefined} onPointerDown={lane === 0 ? (e) => startDrag(e, c.id) : undefined}
@@ -155,14 +176,17 @@ export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue,
               {sceneDrag && lane === 0 && (() => { const others = lane0.filter((c) => c.id !== sceneDrag.id); const x = sceneDrag.to <= 0 ? (others[0] ? xT(others[0].start) : xT(0)) : xT(others[sceneDrag.to - 1].start + others[sceneDrag.to - 1].duration); return <div aria-hidden data-testid={`${testId}-droplane`} style={{ position: "absolute", left: x - 1, top: 0, width: 0, height: ROW, borderLeft: "calc(var(--nb-border-w) * 2) solid var(--nb-accent)", pointerEvents: "none", zIndex: 7 }} />; })()}
             </div>
           ))}
+          {/* event lanes the app fills */}
+          {eventLanes?.map((l, i) => <EventLaneRow key={l.id} lane={l} index={i} view={view} fps={fps} duration={r.duration} locked={locked} testId={testId} label={cell} />)}
           {/* track rows: value tracks as a filled curve with keyframes, flag tracks as flags */}
-          {tracks.map((t, i) => {
+          {rows.map((rw) => { if (rw.kind === "group") return <GroupRow key={`g:${rw.name}`} name={rw.name} ids={rw.ids} tracks={tracks} open={openGroups.includes(rw.name)} onToggle={() => setOpenGroups((o) => (o.includes(rw.name) ? o.filter((x) => x !== rw.name) : [...o, rw.name]))} col={laneColors[rw.i % laneColors.length]} xT={xT} view={view} fps={composition.fps} testId={testId} drag={gdrag?.g === rw.name ? gdrag.dx : 0} setDrag={(dx) => setGdrag(dx === null ? null : { g: rw.name, dx })} onShift={onShiftGroup} />;
+            const t = rw.t, i = rw.i;
             const h = trackH(t), col = laneColors[i % laneColors.length], val = t.kind === "value" ? sampleValue(t, time) : undefined;
             return (
               <div key={t.id} data-testid={`${testId}-track-${t.id}`} style={{ position: "relative", height: h, opacity: t.enabled ? 1 : 0.45, borderBottom: softLine }}>
-                <span title={t.target} style={{ ...cell, height: h, borderLeft: `calc(var(--nb-border-w) * 3) solid ${col}` }}>
+                <span title={t.target} style={{ ...cell, height: h, borderLeft: `calc(var(--nb-border-w) * 3) solid ${col}`, ...(rw.indent ? { paddingLeft: "var(--nb-space-5)" } : null) }}>
                   <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--nb-fg)", fontSize: "var(--nb-font-small)" }}>{t.enabled ? "" : "⊘ "}{t.name}</span>
-                  {t.kind === "value" ? <span data-testid={`${testId}-readout-${t.id}`} style={{ ...num, color: col, fontSize: "var(--nb-font-small)", display: "block", minWidth: "6ch" }}>{val === undefined ? "—" : val.toFixed(2)}</span>
+                  {t.kind === "value" ? <span data-testid={`${testId}-readout-${t.id}`} style={{ ...num, color: col, fontSize: "var(--nb-font-small)", display: "block", minWidth: "6ch", ...(stepsFor(t) ? { maxWidth: "6ch", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : null) }} title={val === undefined ? undefined : stepLabel(stepsFor(t), val, (n) => n.toFixed(2))}>{val === undefined ? "—" : stepLabel(stepsFor(t), val, (n) => n.toFixed(2))}</span>
                     : <span style={{ fontSize: "var(--nb-font-small)" }}>{t.flags.length} {tr("個", "flags")}</span>}
                 </span>
                 <svg width="100%" height={h} style={{ position: "absolute", left: 0, top: 0, overflow: "hidden" }}>
@@ -186,19 +210,29 @@ export function TimelinePanel({ composition, time, playing, onSeek, onJumpToCue,
 function loopEnd(q: Cue, cues: Cue[], dur: number): number { const n = cues.find((x) => x.t > q.t + 1e-9); return n ? n.t : dur; }
 
 function Overview({ r, view, width, time, setView, testId }: { r: ReturnType<typeof resolve>; view: TimeView; width: number; time: number; setView(f: (v: TimeView) => TimeView): void; testId: string }) {
-  const dur = Math.max(r.duration, 0.001), drag = useRef(false);
+  const dur = Math.max(r.duration, 0.001), drag = useRef<false | "move" | "start" | "end">(false), grabAt = useRef(0);
   const ox = (t: number) => LABEL_W + (t / dur) * width, spanT = width / view.pxPerSec;
-  const move = (e: React.PointerEvent) => { const box = (e.currentTarget as HTMLElement).getBoundingClientRect(), t = ((e.clientX - box.left - LABEL_W) / width) * dur; setView((v) => ({ ...v, scroll: Math.max(0, Math.min(Math.max(0, dur - spanT), t - spanT / 2)) })); };
+  const winX = ox(view.scroll), winW = Math.max(4, Math.min(width - (winX - LABEL_W), (spanT / dur) * width)), EDGE = 6;
+  const tAt = (e: React.PointerEvent) => { const box = (e.currentTarget as HTMLElement).getBoundingClientRect(); return { x: e.clientX - box.left, t: ((e.clientX - box.left - LABEL_W) / width) * dur }; };
+  // Drag inside the window (or anywhere else) to move it; drag one of its ends to change how much time is shown (as an editor's time navigator).
+  const move = (e: React.PointerEvent) => { const { t } = tAt(e), m = drag.current;
+    if (m === "start" || m === "end") setView((v) => overviewResize(v, width, dur, m, t));
+    else setView((v) => ({ ...v, scroll: Math.max(0, Math.min(Math.max(0, dur - spanT), t - grabAt.current)) })); };
+  const start = (e: React.PointerEvent) => { const { x, t } = tAt(e); drag.current = Math.abs(x - winX) <= EDGE ? "start" : Math.abs(x - (winX + winW)) <= EDGE ? "end" : "move";
+    grabAt.current = x > winX && x < winX + winW ? t - view.scroll : spanT / 2; };
   const lanes = Math.max(1, ...r.clips.map((c) => c.lane + 1)), laneH = (OV_H - 8) / lanes;
   return (
-    <div data-testid={testId} title={tr("全体表示。ドラッグで表示位置を動かす", "Overview. Drag to move the visible window")} style={{ flex: "none", position: "relative", height: OV_H, borderTop: line, background: "var(--nb-panel)", cursor: "ew-resize", touchAction: "none" }}
-      onPointerDown={(e) => { if (e.button !== 0) return; drag.current = true; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); move(e); }} onPointerMove={(e) => { if (drag.current) move(e); }} onPointerUp={() => { drag.current = false; }}>
+    <div data-testid={testId} title={tr("全体表示。枠をドラッグで表示位置、枠の両端をドラッグで表示する幅を変える", "Overview. Drag the window to move it; drag either end to show more or less time")} style={{ flex: "none", position: "relative", height: OV_H, borderTop: line, background: "var(--nb-panel)", cursor: "grab", touchAction: "none" }}
+      onPointerDown={(e) => { if (e.button !== 0) return; start(e); (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); move(e); }} onPointerMove={(e) => { if (drag.current) move(e); }} onPointerUp={() => { drag.current = false; }}>
       <span style={{ position: "absolute", left: 0, top: 0, width: LABEL_W, height: OV_H, boxSizing: "border-box", padding: "0 var(--nb-space-2) 0 var(--nb-space-3)", display: "flex", alignItems: "center", color: "var(--nb-muted)", fontSize: "var(--nb-font-small)", borderRight: line }}>{tr("全体", "Overview")}</span>
       <svg width="100%" height={OV_H} aria-hidden="true" style={{ position: "absolute", left: 0, top: 0 }}>
         {r.clips.map((c) => <rect key={c.id} x={ox(c.start)} width={Math.max(1, (c.duration / dur) * width - 1)} y={4 + c.lane * laneH} height={Math.max(2, laneH - 2)} rx="1.5" fill={laneColors[c.lane % laneColors.length]} opacity={0.65} />)}
         {r.cues.map((q) => <line key={q.id} x1={ox(q.t)} x2={ox(q.t)} y1={2} y2={OV_H - 2} stroke={q.type === "stop" ? "var(--nb-accent)" : "var(--nb-muted)"} strokeWidth="1" opacity={0.8} />)}
-        <rect data-testid={`${testId}-window`} x={ox(view.scroll)} width={Math.max(4, Math.min(width - (ox(view.scroll) - LABEL_W), (spanT / dur) * width))} y={1} height={OV_H - 2} rx="2" fill="var(--nb-accent)" fillOpacity={0.14} stroke="var(--nb-accent)" strokeWidth="1" />
+        <rect data-testid={`${testId}-window`} x={winX} width={winW} y={1} height={OV_H - 2} rx="2" fill="var(--nb-accent)" fillOpacity={0.14} stroke="var(--nb-accent)" strokeWidth="1" />
         <line x1={ox(time)} x2={ox(time)} y1={0} y2={OV_H} stroke="var(--nb-accent)" strokeWidth="2" />
+        {(["start", "end"] as const).map((k) => { const x = k === "start" ? winX : winX + winW; return <g key={k}>
+          <rect x={x - 1.5} width={3} y={4} height={OV_H - 8} rx="1.5" fill="var(--nb-accent)" />
+          <rect data-testid={`${testId}-${k}`} x={x - EDGE} width={EDGE * 2} y={0} height={OV_H} fill="transparent" style={{ cursor: "ew-resize" }} /></g>; })}
       </svg>
     </div>
   );
@@ -213,7 +247,7 @@ function CueMark({ cue, extra = [], x, x1, maxW, min, onJump, onContext, testId 
     {looping && <span aria-hidden="true" style={{ position: "absolute", left: Math.max(min, x), width: Math.max(0, x1 - Math.max(min, x)), top: CUE_ROW - 4, height: 3, borderRadius: 2, background: "var(--nb-accent)", opacity: 0.6 }} />}
     <button data-hit data-testid={testId} data-cue-type={cue.type} onContextMenu={onContext} title={`${tip} — ${stop ? tr("停止キュー", "Stop cue") : tr("マーカー", "Marker")}`} onClick={onJump}
       style={{ position: "absolute", left, top: 2, height: CUE_ROW - 6, maxWidth: maxW, padding: "0 var(--nb-space-2)", font: "inherit", fontSize: "var(--nb-font-small)", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)", boxSizing: "border-box",
-        border: `var(--nb-border-w) solid ${stop ? "var(--nb-accent)" : "var(--nb-line)"}`, borderRadius: "var(--nb-radius-sm)", background: stop ? "color-mix(in srgb, var(--nb-accent) 22%, var(--nb-panel))" : "var(--nb-panel)", color: stop ? "var(--nb-accent)" : "var(--nb-muted)", whiteSpace: "nowrap" }}>
+        border: `var(--nb-border-w) solid ${cue.color !== undefined ? laneColors[cue.color % laneColors.length] : stop ? "var(--nb-accent)" : "var(--nb-line)"}`, borderRadius: "var(--nb-radius-sm)", background: stop ? "color-mix(in srgb, var(--nb-accent) 22%, var(--nb-panel))" : "var(--nb-panel)", color: cue.color !== undefined ? laneColors[cue.color % laneColors.length] : stop ? "var(--nb-accent)" : "var(--nb-muted)", whiteSpace: "nowrap" }}>
       <span aria-hidden="true">{stop ? "■" : "◆"}</span><span style={{ color: "var(--nb-fg)", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
     </button>
   </>;
@@ -244,4 +278,33 @@ function valuePoints(tr_: ValueTrack, v: TimeView, width: number, dur: number): 
   const out: [number, number][] = [];
   for (const t of [...ts].sort((a, b) => a - b)) { const s = sampleValue(tr_, t); if (s !== undefined) out.push([t, (s - lo) / span]); }
   return out;
+}
+
+/** A value that reads as text and becomes a field of the SAME size when clicked, so nothing around it moves. Enter sets, Esc undoes; a value that cannot be read keeps the field open and marked. */
+function InlineValue({ text, edit, width, align, big, muted, disabled, title, testId, onCommit }: { text: string; edit?: string; width: string; align?: "right"; big?: boolean; muted?: boolean; disabled?: boolean; title: string; testId: string; onCommit(v: string): boolean }) {
+  const [on, setOn] = useState(false); const [v, setV] = useState(""); const [bad, setBad] = useState(false); const ref = useRef<HTMLInputElement>(null);
+  const font: React.CSSProperties = { ...num, fontSize: big ? "calc(var(--nb-font-body) * 1.35)" : "var(--nb-font-body)", fontWeight: big ? 600 : undefined, letterSpacing: big ? "0.02em" : undefined, width, boxSizing: "border-box", textAlign: align ?? "left", display: "inline-flex", alignItems: "center", justifyContent: align === "right" ? "flex-end" : "flex-start", height: "var(--nb-ctl-h)", minHeight: 24, padding: 0, margin: 0, border: 0, background: "transparent", };
+  useEffect(() => { if (on) { ref.current?.focus(); ref.current?.select(); } }, [on]);
+  const done = (ok: boolean) => { if (ok) { setOn(false); setBad(false); } else setBad(true); };
+  if (on) return <input ref={ref} data-testid={testId} value={v} aria-label={title} aria-invalid={bad || undefined} onChange={(e) => { setV(e.target.value); setBad(false); }} onBlur={() => { if (!bad) done(onCommit(v)); setOn(false); setBad(false); }}
+    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); done(onCommit(v)); } else if (e.key === "Escape") { e.preventDefault(); setOn(false); setBad(false); } e.stopPropagation(); }}
+    style={{ ...font, color: "var(--nb-fg)", background: "var(--nb-panel)", outline: `calc(var(--nb-border-w) * 2) solid ${bad ? "var(--nb-warn)" : "var(--nb-accent)"}`, borderRadius: "var(--nb-radius-sm)", fontFamily: "inherit" }} />;
+  return <button type="button" data-testid={testId} disabled={disabled} title={title} onClick={() => { setV(edit ?? text); setOn(true); }}
+    style={{ ...font, color: muted ? "var(--nb-muted)" : "var(--nb-fg)", cursor: disabled ? "default" : "text", fontFamily: "inherit", textDecoration: "none" }}>{text}</button>;
+}
+
+/** The header row of a group of tracks: ▸/▾ to open, the children's keys drawn together, and a sideways drag that shifts all of them (committed once, on release). */
+function GroupRow({ name, ids, tracks, open, onToggle, col, xT, view, fps, testId, drag, setDrag, onShift }: { name: string; ids: string[]; tracks: Composition["tracks"]; open: boolean; onToggle(): void; col: string; xT(t: number): number; view: TimeView; fps: number; testId: string; drag: number; setDrag(dx: number | null): void; onShift?(ids: string[], dt: number): void }) {
+  const times = useMemo(() => { const set = new Map<number, number>(); for (const t of tracks) if (ids.includes(t.id)) for (const x of t.kind === "value" ? t.keys.map((k) => k.t) : t.flags.map((f) => f.t)) set.set(Math.round(x * 1000), x); return [...set.values()].sort((a, b) => a - b); }, [tracks, ids]);
+  const down = (e: React.PointerEvent) => { if (!onShift || e.button !== 0) return; e.stopPropagation(); const x0 = e.clientX; let moved = false; // window listeners (the ruler/body may capture the pointer too)
+    const mv = (ev: PointerEvent) => { const dx = ev.clientX - x0; if (Math.abs(dx) > 3) moved = true; if (moved) setDrag(dx); };
+    const up = (ev: PointerEvent) => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); setDrag(null); if (!moved) return; const dt = Math.round(((ev.clientX - x0) / view.pxPerSec) * fps) / fps; if (dt) onShift(ids, dt); };
+    window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up); };
+  return <div data-testid={`${testId}-group-${name}`} style={{ position: "relative", height: ROW, borderBottom: softLine, background: "color-mix(in srgb, var(--nb-panel) 60%, transparent)" }}>
+    <button type="button" data-testid={`${testId}-group-toggle-${name}`} aria-expanded={open} title={open ? tr("グループを閉じる", "Close group") : tr("グループを開く", "Open group")} onClick={onToggle} style={{ ...cell, height: ROW, cursor: "pointer", font: "inherit", textAlign: "left", flexDirection: "row", alignItems: "center", gap: "var(--nb-space-1)", color: "var(--nb-fg)", borderLeft: `calc(var(--nb-border-w) * 3) solid ${col}`, borderTop: 0, borderBottom: 0 }}>
+      <span aria-hidden>{open ? "▾" : "▸"}</span><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: "var(--nb-font-small)", fontWeight: 600 }}>{name}</span><span style={{ marginLeft: "auto", color: "var(--nb-muted)", fontSize: "var(--nb-font-small)" }}>{ids.length}</span></button>
+    <svg width="100%" height={ROW} onPointerDown={down} style={{ position: "absolute", left: 0, top: 0, overflow: "hidden", cursor: onShift ? "ew-resize" : "default", touchAction: "none" }} data-testid={`${testId}-group-keys-${name}`}>
+      <g style={{ transform: `translateX(${drag}px)` }}>{times.map((t) => <path key={t} d={`M${xT(t)} ${ROW / 2 - 5} l5 5 l-5 5 l-5 -5 z`} fill={col} opacity={0.9} />)}</g>
+    </svg>
+  </div>;
 }

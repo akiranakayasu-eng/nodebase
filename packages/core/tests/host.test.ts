@@ -11,6 +11,9 @@ describe("host", () => {
     expect(calls).toEqual([["a", "k", 1]]); expect(h.mode).toBe("both");
     expect(ev.map((e) => e.type)).toEqual(["graphChanged", "mode", "stop"]); expect(h.api.getOutput("a", "o")).toBe(7);
   });
+  it("passes record:false on to the engine only when asked", () => {
+    const { h, calls } = mk({}); h.send({ type: "setParam", node: "a", key: "k", value: 2, record: false }); expect(calls).toEqual([["a", "k", 2, { record: false }]]);
+  });
   it("runs a job with progress and done", async () => {
     const { h, ev } = mk({ j: (_a: unknown, emit: any) => { emit(0.5, { x: 1 }); return { r: 1 }; } });
     h.send({ type: "runJob", job: "j" }); await wait(20);
@@ -37,5 +40,17 @@ describe("host", () => {
     expect(stops).toEqual(["mode", "output-off", "stopAll"]);
     expect(ev.some((e) => e.type === "tick")).toBe(false);
     expect(ticks.some((e) => e.type === "tick")).toBe(true);
+  });
+});
+
+describe("panel selection (ui 0.88.0)", () => {
+  it("passes select / getSelection to the host's selection and is a no-op without one", () => {
+    const g = { schemaVersion: 1, plugins: [], nodes: [], edges: [], groups: [], assets: [] } as never;
+    const eng = { setParam() {}, output() { return undefined; } };
+    let sel: string[] = []; const calls: unknown[] = [];
+    const h = createHost(g, eng, {}, { select: (ids, o) => { sel = ids; calls.push(o); }, get: () => sel });
+    h.api.select?.(["a", "b"], { reveal: true }); expect(h.api.getSelection?.()).toEqual(["a", "b"]); expect(calls[0]).toEqual({ reveal: true });
+    const seen: unknown[] = []; h.api.on((e) => seen.push(e)); h.emit({ type: "selection", nodes: ["a"] }); expect(seen).toEqual([{ type: "selection", nodes: ["a"] }]);
+    const bare = createHost(g, eng, {}); expect(() => bare.api.select?.(["x"])).not.toThrow(); expect(bare.api.getSelection?.()).toEqual([]);
   });
 });

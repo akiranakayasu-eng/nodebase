@@ -34,7 +34,7 @@ export interface SessionOptions {
   onEvent?(e: Event): void;
 }
 
-const SYSTEM = "You operate an application only through the tools you are given. Use them to carry out the person's instruction, then say briefly what you did. If a tool is refused or fails, say why; do not try to get around it. Never ask for or repeat secrets.";
+export const DEFAULT_SYSTEM = "You operate an application only through the tools you are given. Use them to carry out the person's instruction, then say briefly what you did. If a tool is refused or fails, say why; do not try to get around it. Never ask for or repeat secrets.";
 
 export function createSession(o: SessionOptions) {
   const messages: Message[] = [];
@@ -70,7 +70,7 @@ export function createSession(o: SessionOptions) {
       let calls = 0, edited = false;
       await o.batch(`Assistant: ${text.slice(0, 40)}`, async () => {
         for (let turn = 0; turn < maxTurns; turn++) {
-          const reply = await o.transport.send({ system: o.system ?? SYSTEM, messages, tools: o.registry.toApi() });
+          const reply = await o.transport.send({ system: o.system ?? DEFAULT_SYSTEM, messages, tools: o.registry.toApi() });
           messages.push({ role: "assistant", content: reply.content });
           for (const b of reply.content) if (b.type === "text" && b.text) emit({ kind: "assistant", text: b.text });
           const uses = reply.content.filter((b): b is Extract<Block, { type: "tool_use" }> => b.type === "tool_use");

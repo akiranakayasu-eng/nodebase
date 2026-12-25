@@ -1,11 +1,12 @@
 import { createRoot } from "react-dom/client";
+import { ResetIcon } from "./icons";
 import { ActionButton, ToggleButton, SectionHead, sectionBodyStyle } from "./Controls";
 
 /**
  * Base buttons for panels that draw by hand (plain DOM, no React). The same ActionButton / ToggleButton the rest of the app uses, so look, 24 px hit target and
  * position-invariance rules hold; the panel just gets an element to append and an `update` to change it.
  */
-export interface DomButtonOptions { label: string; title?: string; testId?: string; disabled?: boolean; onClick(): void }
+export interface DomButtonOptions { /** A drawn sign before the label ("reset" = the put-it-back arrow). */ icon?: "reset"; label: string; title?: string; testId?: string; disabled?: boolean; onClick(): void }
 export interface DomToggleOptions { label: string; title?: string; testId?: string; disabled?: boolean; on: boolean; onToggle(): void }
 export interface DomWidget<T> { el: HTMLSpanElement; update(patch: Partial<T>): void; dispose(): void }
 
@@ -17,7 +18,7 @@ function mount<T>(initial: T, view: (o: T) => React.ReactNode): DomWidget<T> {
 }
 
 export function domActionButton(o: DomButtonOptions): DomWidget<DomButtonOptions> {
-  return mount(o, (c) => <ActionButton onClick={c.onClick} testId={c.testId} title={c.title} disabled={c.disabled}>{c.label}</ActionButton>);
+  return mount(o, (c) => <ActionButton onClick={c.onClick} testId={c.testId} title={c.title} disabled={c.disabled}>{c.icon === "reset" ? <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)" }}><ResetIcon />{c.label}</span> : c.label}</ActionButton>);
 }
 export function domToggleButton(o: DomToggleOptions): DomWidget<DomToggleOptions> {
   return mount(o, (c) => <ToggleButton on={c.on} onToggle={c.onToggle} testId={c.testId} title={c.title} disabled={c.disabled}>{c.label}</ToggleButton>);

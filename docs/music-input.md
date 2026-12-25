@@ -11,7 +11,11 @@
 | `sense.audio.onset` | onset（打撃・音の立ち上がりで短く 1）、strength（強さ、減衰） |
 | `sense.audio.beat` | beat（拍で短く 1）、bpm（0 = 不明）、phase（拍の中の位置 0..1） |
 | `sense.audio.intensity` | 盛り上がり 0..1（数秒の長さで見た強さ。サビで上がり、間奏で下がる） |
-| `sense.audio.song` | playing、position、duration（秒） |
+| `sense.audio.accent` | strength（拍の強さ）、beatInBar（0〜3、0 = 小節頭）、barPhase、downbeat（小節頭のパルス） |
+| `sense.audio.envelope` | bass / mid / high の短い包絡、smooth（約 1 秒の緩やかな音量） |
+| `sense.audio.section` | section（0 静か / 1 通常 / 2 盛り上がり）、buildup（溜め）、drop（盛り上がり開始のパルス） |
+| `sense.audio.rest` | silent（ほぼ無音）、rest（0.5 秒以上新しい音が無い = ブレイク） |
+| `sense.audio.song` | playing、paused、position、duration（秒） |
 
 - 音源は Inputs パネルの「音」で選ぶ（マイク／曲ファイル）。曲は解析を 1 回だけ行い、再生位置に合わせて値を出す。マイクと曲は同時に動かさない。
 - 純関数: `@nodebase/analysis` の `analyzeMusic` / `musicFrameAt`（曲）、`LiveMusic`（ライブ）。アプリが自前で FFT・拍検出を書かない。
@@ -25,3 +29,7 @@
 - Pure functions: `analyzeMusic` / `musicFrameAt` (song) and `LiveMusic` (live) in `@nodebase/analysis`. Apps do not write their own FFT or beat detection.
 - Relation to existing analysers: app-side song analysis (e.g. an `input.music` node) is replaced by these nodes and deleted. LLM-oriented summaries (per-bar tables, key, sections) have a different purpose and may stay in the app (they can reuse `analyzeMusic` for bands and beats).
 - Not yet: key and sections (intro/build/peak/break), look-ahead (future beats are known for a file), real-microphone check on macOS (permission prompt).
+
+## 先読み / Look-ahead (ui 0.72.0)
+- 日本語: 曲ファイルは再生前に全体を解析済みなので、再生位置より先の値を取れる。`songLookahead(dt)`（再生位置 + dt 秒の特徴量。再生中でない・マイクでは `null`）、`songTimeline()`（解析済みの時系列全体）、ノード `sense.audio.ahead`（`ahead` 秒、出力 `available` = 0 のときは先読み不可）。マイクは先読みできないので、アプリは `available` を見て、遅れを許すモード（通常の `sense.audio.*`）に切り替える。
+- English: a song is analysed before playing, so values ahead of the position are available: `songLookahead(dt)` (features at position + dt s; `null` when not playing or for the microphone), `songTimeline()` (the whole analysed series) and node `sense.audio.ahead` (`ahead` seconds; `available` = 0 means no look-ahead). The microphone cannot look ahead, so apps read `available` and switch to a delay-tolerant mode (the normal `sense.audio.*`).

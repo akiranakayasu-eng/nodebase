@@ -10,6 +10,13 @@ export function zoomAt(v: TimeView, factor: number, anchorX: number): TimeView {
   return { pxPerSec: pps, scroll: Math.max(0, t - anchorX / pps) };
 }
 /** Fit [0, duration] into `width` px (a little room on the right). */
+/** The overview strip: the visible window after one of its ends is dragged to time `t` (the other end stays). `width` is the track area in px.
+ *  The window keeps a minimum span (the zoom limit) and stays inside 0…duration. */
+export function overviewResize(v: TimeView, width: number, duration: number, edge: "start" | "end", t: number): TimeView {
+  const dur = Math.max(duration, 0.001), a = v.scroll, b = v.scroll + width / v.pxPerSec, x = Math.max(0, Math.min(dur, t));
+  const lo = edge === "start" ? Math.min(x, b) : a, hi = edge === "start" ? b : Math.max(x, a), pps = clampPps(width / Math.max(hi - lo, 1e-6)), span = width / pps;
+  return { pxPerSec: pps, scroll: Math.max(0, edge === "start" ? hi - span : lo) };
+}
 export function fit(duration: number, width: number): TimeView { return { pxPerSec: clampPps((width - 16) / Math.max(duration, 0.001)), scroll: 0 }; }
 /** Ruler ticks: a major tick every nice step (1·2·5 × 10^n seconds) at least `minPx` apart. */
 export function rulerTicks(v: TimeView, width: number, minPx = 64): { t: number; major: boolean }[] {
@@ -40,3 +47,16 @@ export function timecode(t: number, fps: number): string {
 /** Zoom slider position (0–1, logarithmic) <-> pixels per second. */
 export const ppsToSlider = (pps: number) => (Math.log(clampPps(pps)) - Math.log(MIN_PPS)) / (Math.log(MAX_PPS) - Math.log(MIN_PPS));
 export const sliderToPps = (x: number) => clampPps(Math.exp(Math.log(MIN_PPS) + Math.min(1, Math.max(0, x)) * (Math.log(MAX_PPS) - Math.log(MIN_PPS))));
+
+/**
+ * Read a time the way people write it: seconds ("18.35", "18.35s"), minutes ("0:18.35"), timecode min:sec:frame ("0:18:10"), or frames ("550f").
+ * Returns seconds, or null when it is not a time. `fps` is needed for frames and timecode.
+ */
+export function parseTime(text: string, fps: number): number | null {
+  const x = text.trim().toLowerCase(); if (!x) return null; const f = Math.max(1, fps);
+  let m = /^(\d+(?:\.\d+)?)\s*f$/.exec(x); if (m) return Number(m[1]) / f;
+  m = /^(\d+(?:\.\d+)?)\s*s?$/.exec(x); if (m) return Number(m[1]);
+  m = /^(\d+):(\d+(?:\.\d+)?)$/.exec(x); if (m) return Number(m[1]) * 60 + Number(m[2]);
+  m = /^(\d+):(\d+):(\d+)$/.exec(x); if (m) return Number(m[1]) * 60 + Number(m[2]) + Number(m[3]) / f;
+  return null;
+}

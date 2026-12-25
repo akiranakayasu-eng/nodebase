@@ -8,6 +8,7 @@ import { tr, useLang, getLang } from "../../ui/src/i18n";
 import { canvasActions } from "../../ui/src/canvasActions";
 import { headerActions } from "../../ui/src/headerActions";
 import { panelMin } from "../../ui/src/theme";
+import { fitMinHeights } from "./layoutMin";
 import { panelSettingDefs } from "../../ui/src/panelPrefs";
 import { PANEL_SETTINGS_EVENT } from "../../ui/src/PanelSettings";
 import type { AppSlots } from "../../ui/src";
@@ -118,13 +119,13 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
   useEffect(() => { rend.current?.setLang?.(lang); }, [lang]);
   const [boxes, setBoxes] = useState<Record<string, HTMLElement[]>>({});
   const [failed, setFailed] = useState<string | null>(null);
-  // Plugin panels with slot "own" (OwnPanelSlot): each is a ui-core kind of its own, shown in its own area. One instance per kind.
+  // Plugin panels with slot "own" (OwnPanelSlot): each is a ui-core kind of its own, shown in its own area. One instance per kind unless the panel allows more (maxInstances): then each tab gets its own element (nodeFor).
   const ownList = slots.own ?? [], ownKey = ownList.map((o) => `${o.id}\u0000${o.title}`).join("|");
-  const panels = useMemo(() => new Map<string, PanelDef>([...SLOTS.map((k): [string, PanelDef] => [k, { id: k, title: TITLES[k], icon: ICONS[k], minSize: { ...panelMin[k] }, ...(k === "canvas" ? { actions: canvasActions } : {}), ...(k === "header" ? { actions: headerActions, tabNote: opts.headerNote ?? defaultHeaderNote, tabNoteChars: opts.headerNoteChars ?? DEFAULT_NOTE_CHARS } : {}), slot: "side", mount: (c) => { setBoxes((b) => ({ ...b, [k]: [...(b[k] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [k]: (b[k] ?? []).filter((x) => x !== c) })); } }]), ...ownList.map((o): [string, PanelDef] => [o.id, { id: o.id, title: o.title, icon: o.icon, minSize: o.minSize ?? { w: 240, h: 160 }, slot: "own", minInstances: 0, maxInstances: 1, mount: (c) => { const key = `own:${o.id}`; setBoxes((b) => ({ ...b, [key]: [...(b[key] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [key]: (b[key] ?? []).filter((x) => x !== c) })); } }])]),
+  const panels = useMemo(() => new Map<string, PanelDef>([...SLOTS.map((k): [string, PanelDef] => [k, { id: k, title: TITLES[k], icon: ICONS[k], minSize: { ...panelMin[k] }, ...(k === "canvas" ? { actions: canvasActions } : {}), ...(k === "header" ? { actions: headerActions, tabNote: opts.headerNote ?? defaultHeaderNote, tabNoteChars: opts.headerNoteChars ?? DEFAULT_NOTE_CHARS } : {}), slot: "side", mount: (c) => { setBoxes((b) => ({ ...b, [k]: [...(b[k] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [k]: (b[k] ?? []).filter((x) => x !== c) })); } }]), ...ownList.map((o): [string, PanelDef] => [o.id, { id: o.id, title: o.title, icon: o.icon, minSize: o.minSize ?? { w: 240, h: 160 }, slot: "own", minInstances: 0, maxInstances: o.maxInstances === undefined ? 1 : o.maxInstances, mount: (c, _api, inst) => { const key = `own:${o.id}`; if (inst?.tabId) (c as HTMLElement).dataset.nbTab = inst.tabId; setBoxes((b) => ({ ...b, [key]: [...(b[key] ?? []), c as HTMLElement] })); return () => setBoxes((b) => ({ ...b, [key]: (b[key] ?? []).filter((x) => x !== c) })); } }])]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ownKey]);
   useEffect(() => {
-    let dead = false; let ro: ResizeObserver | undefined; let mo: MutationObserver | undefined; let hro: ResizeObserver | undefined; let narrow = false; let saved: any = null; let r: { destroy(): void; setLayout(l: unknown): void } | undefined; let tooNew = false; let modeSync: () => void = () => {}; let unfit: (() => void) | undefined;
+    let fsFlush: (() => void) | undefined; let dead = false; let ro: ResizeObserver | undefined; let mo: MutationObserver | undefined; let hro: ResizeObserver | undefined; let narrow = false; let saved: any = null; let r: { destroy(): void; setLayout(l: unknown): void } | undefined; let tooNew = false; let modeSync: () => void = () => {}; let unfit: (() => void) | undefined;
     // ui-core's autosave: the arrangement survives a reload even before any file is saved (a layout stored in the opened file wins).
     const auto = createAutosave({ storage: (() => { try { return window.localStorage; } catch { return null; } })(), key: `nodebase.layout.${APP_ID}` });
     const reset = () => { if (!r) return; if (getWorkspaces().length) { resetWorkspace(); return; } const s = withHeader(core.loadLayout({ input: standard, registry: toUiCoreRegistry(panels, REG), standard }).layout, root.current?.clientHeight ?? 800); tooNew = false; saved = s; r.setLayout(narrow ? narrowLayout(s, root.current?.clientHeight ?? 800) : s); saveLayout(graph, APP_ID, s); auto.save(s); };
@@ -135,7 +136,7 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
     const onWsReg = () => { if (!r) return; modeSync(); r.setLayout((r as unknown as { layout: unknown }).layout); };
     window.addEventListener(WORKSPACES_REGISTERED_EVENT, onWsReg);
     // A file was opened into this graph: show the arrangement saved in it (or the standard one).
-    const reload = () => { if (!r) return; const l = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? standard, registry: toUiCoreRegistry(panels, REG), standard }); tooNew = !!l.tooNew; saved = withHeader(l.layout, root.current?.clientHeight ?? 800); r.setLayout(narrow ? narrowLayout(saved, root.current?.clientHeight ?? 800) : saved); };
+    const reload = () => { if (!r) return; if (getWorkspaces().length && workspaceDef(activeWorkspace())) { onWs(new CustomEvent(WORKSPACE_EVENT, { detail: { id: activeWorkspace() } })); return; } /* with working modes the screen after opening / restoring is the one choosing the current mode again shows (never another mode's arrangement) */ const l = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? standard, registry: toUiCoreRegistry(panels, REG), standard }); tooNew = !!l.tooNew; saved = withHeader(l.layout, root.current?.clientHeight ?? 800); r.setLayout(narrow ? narrowLayout(saved, root.current?.clientHeight ?? 800) : saved); };
     window.addEventListener("nodebase:graph-replaced", reload);
     (async () => {
       try {
@@ -150,6 +151,9 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
         tooNew = !!loaded.tooNew;
         r = rend.current = createRenderer({ lang: getLang(), core, registry: reg, context: ctx, panels: toHostPanels(panels, () => ({}) as never), root: root.current, layout: withHeader(loaded.layout, root.current.clientHeight || 800), extraItems: [{ id: "adjust-ui", icon: "⇄", ja: "UI を調整（Ctrl+Shift+E）", en: "Adjust UI (Ctrl+Shift+E)", onSelect: () => { root.current?.querySelector("details.uw-more[open]")?.removeAttribute("open"); window.dispatchEvent(new Event("nodebase:adjust-ui")); } }, { id: "panel-settings", icon: "⚙", ja: "このパネルの設定…", en: "Panel settings…", onSelect: (path: string) => { const lay = (rend.current as unknown as { layout?: { root: unknown } } | null)?.layout; let n = lay?.root as { tabs?: { kind: string }[]; active?: number; a?: unknown; b?: unknown } | undefined; for (const c of path) n = (n as Record<string, unknown>)?.[c] as typeof n; root.current?.querySelector("details.uw-more[open]")?.removeAttribute("open"); const kind = n?.tabs?.[n.active ?? 0]?.kind; const el = root.current?.querySelector(`[data-path="${path}"] .uw-tabs`) as HTMLElement | null; const b = el?.getBoundingClientRect(); if (kind) window.dispatchEvent(new CustomEvent(PANEL_SETTINGS_EVENT, { detail: { kind, x: (b?.right ?? 200) - 270, y: (b?.bottom ?? 60) + 2 } })); } }, { id: "reset-layout", icon: "⊞", ja: "配置を最初に戻す", en: "Reset layout", when: (_p: string, a: { tabs: { kind: string }[] }) => a.tabs.some((t) => t.kind === "header"), onSelect: () => window.dispatchEvent(new Event(RESET_EVENT)) }], onChange: (l: unknown, op?: { type?: string }) => { if (narrow) { /* the tab arrangement of a narrow window is derived: never stored */ } else if (!tooNew) { saved = l; saveLayout(graph, APP_ID, l); auto.save(l); if (getWorkspaces().length) rememberWorkspaceLayout(l); } /* a panel was moved/added/closed/folded: ask view panels to show everything (a manual divider drag keeps the zoom) */ if (op?.type && FIT_OPS.has(op.type)) window.dispatchEvent(new Event("nodebase:fit-view")); } });
         saved = loaded.layout;
+        // While something is full screen (a 3D view), ui-core must not re-attach panels: that would take the full-screen element out of the page and end full screen. Layout changes (window resize, mode change) wait and the latest one is applied once, after full screen ends.
+        { const inner = r!.setLayout.bind(r); let held: unknown; let has = false; r!.setLayout = (l: unknown) => { if (typeof document !== "undefined" && document.fullscreenElement) { held = l; has = true; return; } has = false; inner(l); };
+          fsFlush = () => { if (!document.fullscreenElement && has) { has = false; inner(held); window.dispatchEvent(new Event("nodebase:fit-view")); } }; document.addEventListener("fullscreenchange", fsFlush); }
         const rr = r!, el = root.current;
         const sync = () => {
           const w = el.clientWidth, h = el.clientHeight || 800;
@@ -175,19 +179,22 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
           const next = { ...lay, root: { ...rt, ratio } }; saved = next; rr.setLayout(next);
           if (!fits && retries++ < 4) setTimeout(sched, 120); // the bar may still be settling (fonts, the mode bar): look again
         };
-        const sched = () => { if (!raf) raf = requestAnimationFrame(growHeader); };
+        // A short window must not squeeze an area (e.g. the bottom tab row) to nothing: ui-core's drag limits do not apply to a window resize, so raise the split ratios where an area is below its panel's minimum (see layoutMin.ts).
+        const minByKind = new Map<string, number>((reg as any[]).map((k) => [k.kind, Number(k.minSize?.h ?? 0)]));
+        const fitMins = () => { if (narrow || dead || (typeof document !== "undefined" && document.fullscreenElement)) return; const lay = (rr as any).layout; if (!lay?.root || !el.clientHeight) return; const next = fitMinHeights(lay, el.clientHeight, (k) => minByKind.get(k) ?? 0); if (next !== lay) { saved = next; rr.setLayout(next); } };
+        const sched = () => { if (!raf) raf = requestAnimationFrame(() => { growHeader(); fitMins(); }); };
         ro = new ResizeObserver(() => { sync(); sched(); }); ro.observe(el); sync(); sched();
         mo = new MutationObserver(sched); mo.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
         window.addEventListener("nodebase:header-fit", sched); unfit = () => window.removeEventListener("nodebase:header-fit", sched);
       } catch (e) { setFailed(String(e)); }
     })();
-    return () => { dead = true; unfit?.(); ro?.disconnect(); mo?.disconnect(); hro?.disconnect(); rend.current = null; window.removeEventListener(RESET_EVENT, reset); window.removeEventListener(WORKSPACE_EVENT, onWs); window.removeEventListener(WORKSPACES_REGISTERED_EVENT, onWsReg); window.removeEventListener("nodebase:graph-replaced", reload); r?.destroy(); };
+    return () => { dead = true; unfit?.(); ro?.disconnect(); mo?.disconnect(); hro?.disconnect(); rend.current = null; window.removeEventListener(RESET_EVENT, reset); window.removeEventListener(WORKSPACE_EVENT, onWs); window.removeEventListener(WORKSPACES_REGISTERED_EVENT, onWsReg); window.removeEventListener("nodebase:graph-replaced", reload); if (fsFlush) document.removeEventListener("fullscreenchange", fsFlush); r?.destroy(); };
   }, [graph, core, panels]);
   return <>
     <style>{CSS}</style>
     <div ref={root} data-testid="uicore-root" style={{ position: "absolute", inset: 0, display: "flex" }} />
     {failed && <div role="alert" style={{ position: "absolute", top: 8, left: 8, color: "var(--nb-warn)" }}>配置を読み込めませんでした / Layout failed: {failed}</div>}
-    {ownList.flatMap((o) => (boxes[`own:${o.id}`] ?? []).map((box, i) => createPortal(<div style={{ position: "absolute", inset: 0 }}>{o.node}</div>, box, `own-${o.id}-${i}`)))}
+    {ownList.flatMap((o) => (boxes[`own:${o.id}`] ?? []).map((box, i) => createPortal(<div style={{ position: "absolute", inset: 0 }}>{o.nodeFor && box.dataset.nbTab ? o.nodeFor(box.dataset.nbTab) : o.node}</div>, box, `own-${o.id}-${box.dataset.nbTab ?? i}`)))}
     {SLOTS.flatMap((k) => (boxes[k] ?? []).map((box, i) => createPortal(<div style={{ position: "absolute", inset: 0, overflow: k === "canvas" ? "hidden" : "auto" }}>{slots[k]}</div>, box, `${k}-${i}`)))}
   </>;
 }

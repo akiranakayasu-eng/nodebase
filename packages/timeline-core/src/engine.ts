@@ -1,19 +1,56 @@
-import type { Composition, Cue, FlagTrack, OutEvent, Project, ValueTrack } from "./types";
+import type { Composition, Cue, FlagTrack, Hill, Keyframe, OutEvent, Project, ValueTrack } from "./types";
 import { materialize } from "./sequence";
 import { editComposition, type TimelineEdit } from "./edit";
 
 const EPS = 1e-9;
 /** Is this track output? Enabled, and when some track is solo, only the solo ones. */
 export const trackActive = (tracks: { enabled: boolean; solo?: boolean }[], tr: { enabled: boolean; solo?: boolean }) => tr.enabled && (!tracks.some((x) => x.solo) || !!tr.solo);
+/** Progress (0..1) of a segment at time u (0..1) under its easing. */
+function progress(a: Keyframe, u: number): number { return a.interp === "bezier" && a.ease ? easeAt(a.ease, u) : a.interp === "hills" ? hillsAt(a.hills, u) : u; }
 export function sampleValue(tr: ValueTrack, t: number): number | undefined {
   const k = tr.keys; if (!k.length) return undefined;
   if (t <= k[0].t) return k[0].v;
   if (t >= k[k.length - 1].t) return k[k.length - 1].v;
   let i = 0; while (k[i + 1].t <= t) i++;
-  const a = k[i], b = k[i + 1];
-  if ((a.interp ?? "linear") === "step" || b.t === a.t) return a.v;
-  return a.v + ((b.v - a.v) * (t - a.t)) / (b.t - a.t);
+  // Via keys: widen the segment to the non-via keys around it (the first and last key always anchor).
+  let lo = i, hi = i + 1; while (lo > 0 && k[lo].via) lo--; while (hi < k.length - 1 && k[hi].via) hi++;
+  const a = k[lo], b = k[hi];
+  if (hi - lo === 1) { if ((a.interp ?? "linear") === "step" || b.t === a.t) return a.v; return a.v + (b.v - a.v) * progress(a, (t - a.t) / (b.t - a.t)); }
+  if ((a.interp ?? "linear") === "step" || b.t === a.t) return k[i].v;
+  return throughAt(k, lo, hi, a.t + (b.t - a.t) * progress(a, (t - a.t) / (b.t - a.t)));
 }
+const BELL = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (10 - 15 * x + 6 * x * x));
+/** Progress under speed hills (see Hill): the area under the hills up to u, over the whole area. No hills = one hill over the whole segment. Pure, never decreasing. */
+export function hillsAt(hills: readonly Hill[] | undefined, u: number): number {
+  if (u <= 0) return 0; if (u >= 1) return 1;
+  const hs = (hills ?? []).filter((h) => h.width > 0 && (h.weight ?? 1) > 0 && Number.isFinite(h.at)); if (!hs.length) return BELL(u);
+  let got = 0, all = 0;
+  for (const h of hs) { const w = h.weight ?? 1, x0 = (0 - h.at) / h.width + 0.5, f0 = BELL(x0), f1 = BELL((1 - h.at) / h.width + 0.5); got += w * (BELL((u - h.at) / h.width + 0.5) - f0); all += w * (f1 - f0); }
+  return all > 0 ? Math.min(1, Math.max(0, got / all)) : u;
+}
+/** The speed (d progress / d u) of hillsAt at u, for drawing the hills. */
+export function hillsSpeed(hills: readonly Hill[] | undefined, u: number): number { const e = 1e-4, a = Math.max(0, u - e), b = Math.min(1, u + e); return (hillsAt(hills, b) - hillsAt(hills, a)) / (b - a); }
+/** Value at time x on the smooth curve through keys lo..hi (monotone cubic, Fritsch–Carlson: no overshoot beyond the keys). */
+function throughAt(k: readonly Keyframe[], lo: number, hi: number, x: number): number {
+  const n = hi - lo, h: number[] = [], d: number[] = [];
+  for (let j = 0; j < n; j++) { h.push(k[lo + j + 1].t - k[lo + j].t); d.push(h[j] > 0 ? (k[lo + j + 1].v - k[lo + j].v) / h[j] : 0); }
+  const m: number[] = [d[0]]; for (let j = 1; j < n; j++) m.push(d[j - 1] * d[j] <= 0 ? 0 : (h[j - 1] + h[j]) * 3 / ((2 * h[j] + h[j - 1]) / d[j - 1] + (h[j] + 2 * h[j - 1]) / d[j])); m.push(d[n - 1]);
+  let j = 0; while (j < n - 1 && x >= k[lo + j + 1].t) j++;
+  if (h[j] <= 0) return k[lo + j].v;
+  const s = Math.min(1, Math.max(0, (x - k[lo + j].t) / h[j])), s2 = s * s, s3 = s2 * s;
+  return (2 * s3 - 3 * s2 + 1) * k[lo + j].v + (s3 - 2 * s2 + s) * h[j] * m[j] + (-2 * s3 + 3 * s2) * k[lo + j + 1].v + (s3 - s2) * h[j] * m[j + 1];
+}
+/** y of a CSS-style cubic-bezier easing at x = u (0..1). Monotone x is solved by Newton with a bisection fallback; pure and deterministic. */
+export function easeAt(e: readonly [number, number, number, number], u: number): number {
+  const [x1, y1, x2, y2] = e; if (u <= 0) return 0; if (u >= 1) return 1;
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const X = (s: number) => ((ax * s + bx) * s + cx) * s, Y = (s: number) => ((ay * s + by) * s + cy) * s, dX = (s: number) => (3 * ax * s + 2 * bx) * s + cx;
+  let s = u; for (let i = 0; i < 8; i++) { const err = X(s) - u; if (Math.abs(err) < 1e-7) return Y(s); const d = dX(s); if (Math.abs(d) < 1e-6) break; s -= err / d; }
+  let lo = 0, hi = 1; s = u; for (let i = 0; i < 40; i++) { const x = X(s); if (Math.abs(x - u) < 1e-7) break; if (x < u) lo = s; else hi = s; s = (lo + hi) / 2; }
+  return Y(s);
+}
+/** Ready-made easings (CSS names). */
+export const EASE_PRESETS = { "ease-in": [0.42, 0, 1, 1], "ease-out": [0, 0, 0.58, 1], "ease-in-out": [0.42, 0, 0.58, 1], "ease": [0.25, 0.1, 0.25, 1] } as const satisfies Record<string, readonly [number, number, number, number]>;
 
 interface CueState { passes: number }          // completed passes of a looping region
 export interface CompState { at?: string; id: string; time: number; playing: boolean; cueStates: Record<string, CueState>; loopRegion?: { cue: string; from: number; to: number } }

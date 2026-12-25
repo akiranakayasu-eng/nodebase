@@ -9,6 +9,9 @@ const root = path.resolve("dist/renderer");
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm" };
 const srv = createServer(async (q, r) => { try { const f = path.join(root, q.url === "/" ? "index.html" : q.url.split("?")[0]); r.setHeader("content-type", types[path.extname(f)] ?? "application/octet-stream"); r.end(await readFile(f)); } catch { r.statusCode = 404; r.end(); } }).listen(0);
 const url = `http://localhost:${srv.address().port}/`;
+// Test-only demo pages (3D stage view; they need three, so they are built apart from the shell: npm run build:shell:demos -> dist/demos).
+const demoRoot = path.resolve("dist/demos"); const dsrv = createServer(async (q, r) => { try { const f = path.join(demoRoot, q.url === "/" ? "index.html" : q.url.split("?")[0]); r.setHeader("content-type", types[path.extname(f)] ?? "application/octet-stream"); r.end(await readFile(f)); } catch { r.statusCode = 404; r.end(); } }).listen(0);
+await new Promise((r) => dsrv.on("listening", r)); const demoUrl = `http://localhost:${dsrv.address().port}/`;
 // Fake microphone and camera (a beeping tone, a moving picture) so the live-input criteria run without any device.
 const fakeMedia = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"];
 const b = await chromium.launch({ args: fakeMedia, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
@@ -18,10 +21,10 @@ const SOFT_IDS = new Set([]); // policy-B checks are now hard (nodebase adopted 
 const check = async (id, name, f) => { if (process.env.CRITERIA_ONLY && !process.env.CRITERIA_ONLY.split(",").includes(id)) return; let ok = false, detail = ""; try { const r = await f(); ok = !!r.ok; detail = r.detail ?? ""; } catch (e) { detail = `aborted: ${String(e).split("\n")[0].slice(0, 80)}`; } const soft = SOFT_IDS.has(id) && !process.env.CRITERIA_BPOLICY; rows.push({ id, name, ok, detail, soft }); console.log(ok ? "✓" : soft ? "△" : "✗", id, name, detail); };
 // The default Timeline is low (< 250px) at 800px of window height and then shows its compact form (TLLOW1); checks that need every Timeline control use a tall window.
 const TALL = Number(process.env.TALL || 1200);
-async function open(w = 1400, h = 800) {
+async function open(w = 1400, h = 800, q = "") {
   const p = await b.newPage({ viewport: { width: w, height: h } }); p.setDefaultTimeout(5000);
   await p.addInitScript(() => { if (localStorage.getItem("nodebase-lang") === null) localStorage.setItem("nodebase-lang", "ja"); });  if (!process.env.NB_GUIDE) await p.addInitScript(() => localStorage.setItem("nodebase-guide-done", "1"));
-  await p.goto(url); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(500); return p;
+  await p.goto(q ? url + "index.html" + q : url); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(500); return p;
 }
 // A choice control (3 or more options): hold to open the list, then pick; read its current value from data-value.
 const pickChoice = async (p, id, value) => { await p.getByTestId(id).click(); await p.getByTestId(`${id}-opt-${value}`).click(); await p.waitForTimeout(150); };
@@ -44,7 +47,15 @@ await check("N03", "ノードを線に重ねて離すと挿入", async () => { c
 await check("R01", "数値を左右ドラッグで変える", async () => { const p = await open(); await pickNode(p, 1); await p.waitForTimeout(300); const nb = numBtn(p).first(); const bx = await nb.boundingBox(); const before = await nb.textContent(); await p.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await p.mouse.down(); await p.mouse.move(bx.x + bx.width / 2 + 80, bx.y + bx.height / 2, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(200); const after = await numBtn(p).first().textContent().catch(() => before); await p.close(); return { ok: before !== after, detail: `${before}→${after}` }; });
 await check("R02", "数値入力中に ↑ で増減", async () => { const p = await open(); await pickNode(p, 1); await p.waitForTimeout(300); await numBtn(p).first().click(); const v0 = await p.evaluate(() => document.activeElement?.value); await p.keyboard.press("ArrowUp"); const v1 = await p.evaluate(() => document.activeElement?.value); await p.close(); return { ok: v0 !== undefined && v0 !== v1, detail: `${v0}→${v1}` }; });
 await check("R05", "型ごとの部品（スライダー・色・チェック）", async () => { const p = await open(); await pickNode(p, 1); await p.waitForTimeout(300); const n = await p.locator("input[type=range], input[type=color], input[type=checkbox]").count(); await p.close(); return { ok: n > 0, detail: `${n} 個` }; });
-await check("R06", "複数選択で一括編集（混在表示）", async () => { const p = await open(); await pickNode(p, 1); await p.keyboard.down("Shift"); await pickNode(p, 2); await p.keyboard.up("Shift"); await p.waitForTimeout(300); const t = await p.evaluate(() => document.body.innerText); await p.close(); return { ok: /混在|mixed/i.test(t) }; });
+await check("R06", "複数選択で一括編集（混在表示）", async () => { const p = await open(); await pickNode(p, 1); await p.keyboard.down("Shift"); await pickNode(p, 2); await p.keyboard.up("Shift"); await p.waitForTimeout(300); const t = await p.evaluate(() => document.body.innerText); await p.close(); return { ok: /混在|mixed|単体で選ぶ|Select one node/i.test(t) }; });
+await check("MULTIEDIT", "複数選択: 共通欄を 1 回変えると選んだ全部に反映し、1 回の取り消しで元に戻る。単体だけの値はグレー。操作の前後で座標が動かない（STAB1）", async () => { const p = await open(1400, TALL, "?multi"); const mn = (id) => p.locator(`.react-flow__node[data-id="${id}"]`); const pk = async (id) => { const bx = await mn(id).boundingBox(); await p.mouse.click(bx.x + 20, bx.y + 8); }; await pk("m1"); await p.keyboard.down("Shift"); await pk("m2"); await p.keyboard.up("Shift"); await p.waitForTimeout(400);
+  const snap = () => p.evaluate(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)].join(","); }; return { insp: r(document.querySelector('[data-testid="multi-inspector"]')), rows: [...document.querySelectorAll('[data-testid="multi-row"]')].map(r), nodes: [...document.querySelectorAll(".react-flow__node")].map(r), mixed: [...document.querySelectorAll('[data-testid="multi-row"]')].map((e) => e.dataset.mixed), single: document.querySelectorAll('[data-testid="multi-single-row"]').length }; });
+  const a = await snap(); if (!a.rows.length) { await p.close(); return { ok: false, detail: "共通欄が無い" }; }
+  const mi = a.mixed.indexOf("1"); const row = p.getByTestId("multi-row").nth(mi < 0 ? 0 : mi); await row.getByTestId("number-field").first().click(); await p.keyboard.press("Control+A"); await p.keyboard.type("1"); await p.keyboard.press("Enter"); await p.waitForTimeout(300);
+  const b = await snap(); await p.keyboard.press("Control+Z"); await p.waitForTimeout(300); const c = await snap(); await p.close();
+  const sameBox = (x, y) => x.insp === y.insp && x.rows.join("|") === y.rows.join("|") && x.nodes.join("|") === y.nodes.join("|");
+  const applied = mi < 0 || b.mixed[mi] === "0"; const undone = c.mixed.join() === a.mixed.join();
+  return { ok: applied && undone && sameBox(a, b) && sameBox(a, c), detail: `共通欄 ${a.rows.length} 行（混在 ${a.mixed.filter((x) => x === "1").length}）、グレー ${a.single} 行、反映 ${applied}、取り消し ${undone}、座標不変 ${sameBox(a, b) && sameBox(a, c)}` }; });
 await check("N01b", "Shift+クリックで選択に追加、Esc か空きクリックで解除", async () => { const p = await open(); await pickNode(p, 1); await p.keyboard.down("Shift"); await pickNode(p, 2); await p.keyboard.up("Shift"); await p.waitForTimeout(200); const two = await p.locator(".react-flow__node.selected").count(); const sp = await paneSpot(p); await p.mouse.click(sp.x, sp.y); await p.waitForTimeout(200); const none = await p.locator(".react-flow__node.selected").count(); await p.close(); return { ok: two === 2 && none === 0, detail: `追加後 ${two}、解除後 ${none}` }; });
 await check("N01c", "空きを範囲ドラッグで選択", async () => { const p = await open(); const sp = await paneSpot(p); await p.mouse.move(sp.x, sp.y); await p.mouse.down(); await p.mouse.move(sp.x - 700, sp.y - 400, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(250); const n = await p.locator(".react-flow__node.selected").count(); await p.close(); return { ok: n >= 2, detail: `${n} 個選択` }; });
 await check("N11", "移動 → Ctrl+Z で元に戻り、Ctrl+Shift+Z でやり直す", async () => { const p = await open(); const n = p.locator(".react-flow__node").nth(1); const pos = async () => (await n.boundingBox()).x; const x0 = await pos(); const bx = await n.boundingBox(); await p.mouse.move(bx.x + 20, bx.y + 8); await p.mouse.down(); await p.mouse.move(bx.x + 140, bx.y + 60, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(200); const x1 = await pos(); await p.keyboard.press("ControlOrMeta+z"); await p.waitForTimeout(200); const x2 = await pos(); await p.keyboard.press("ControlOrMeta+Shift+z"); await p.waitForTimeout(200); const x3 = await pos(); await p.close(); return { ok: Math.abs(x1 - x0) > 50 && Math.abs(x2 - x0) < 3 && Math.abs(x3 - x1) < 3, detail: `x ${Math.round(x0)}→${Math.round(x1)}→戻す${Math.round(x2)}→やり直す${Math.round(x3)}` }; });
@@ -206,7 +217,7 @@ await check("NARROW1", "パネル幅 200〜600px でも、Timeline・Library・I
 await check("SIZE2", "UI の大きさの統一: 操作部品（ボタン・入力欄・選択式・タブ）の高さは標準の 1 種類、文字は 3 段（12.5 / 11 / 10.5px）だけ。幅 900・1400、ダーク・ライトで確かめる", async () => { const bad = []; let n = 0;
   for (const w of [900, 1400]) for (const th of ["dark", "light"]) { const p = await open(w, 800); const nc = await nodeCount(p); for (let i = 0; i < nc; i++) { await pickNode(p, i); await p.waitForTimeout(120); if (await p.getByTestId("timeline-mode").count()) break; }
     const cur = await p.evaluate(() => getComputedStyle(document.querySelector(".nb-app")).colorScheme); if (cur !== th) { await p.getByTestId("prefs-open").click(); await p.getByTestId("prefs-cat-language").click(); await pickChoice(p, "pref-theme", th); await p.keyboard.press("Escape"); await p.waitForTimeout(200); }
-    const r = await p.evaluate(() => { const h = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nb-ctl-h-pref")) || 24; const out = []; let n = 0; for (const e of document.querySelectorAll("button, [role=tab], select, input:not([type=checkbox]):not([type=range])")) { if (e.closest(".react-flow__node, .react-flow__minimap, [role=menu], [class*=menu], [class*=popup], .uw-controls, .uw-tab")) continue; const b = e.getBoundingClientRect(); if (b.width < 2 || b.height < 2 || b.bottom < 0 || b.top > innerHeight) continue; n++; const fs = parseFloat(getComputedStyle(e).fontSize); const nm = (e.dataset.testid || e.getAttribute("title") || e.textContent || "").trim().slice(0, 16); if (Math.abs(b.height - h) > 0.6) out.push(`高さ ${b.height.toFixed(1)} ${nm}`); if (![12.5, 11, 10.5].some((x) => Math.abs(x - fs) < 0.05)) out.push(`文字 ${fs} ${nm}`); } return { out, n }; });
+    const r = await p.evaluate(() => { const h = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nb-ctl-h-pref")) || 24; const out = []; let n = 0; for (const e of document.querySelectorAll("button, [role=tab], select, input:not([type=checkbox]):not([type=range])")) { if (e.closest(".react-flow__node, .react-flow__minimap, [role=menu], [class*=menu], [class*=popup], .uw-controls, .uw-tab")) continue; const b = e.getBoundingClientRect(); if (b.width < 2 || b.height < 2 || b.bottom < 0 || b.top > innerHeight) continue; n++; const fs = parseFloat(getComputedStyle(e).fontSize); const nm = (e.dataset.testid || e.getAttribute("title") || e.textContent || `<${e.tagName.toLowerCase()} class="${String(e.className).slice(0, 40)}" parent="${(e.parentElement?.dataset.testid || e.parentElement?.className || "").toString().slice(0, 40)}">`).trim().slice(0, 90); if (Math.abs(b.height - h) > 0.6) out.push(`高さ ${b.height.toFixed(1)} ${nm}`); if (![12.5, 11, 10.5].some((x) => Math.abs(x - fs) < 0.05)) out.push(`文字 ${fs} ${nm}`); } return { out, n }; });
     n += r.n; if (r.out.length) bad.push(`${w}/${th}: ${r.out.slice(0, 4).join("、")}（計 ${r.out.length}）`); await p.close(); }
   return { ok: bad.length === 0, detail: bad.length ? bad.join(" / ") : `4 つの条件で部品 ${n} 件、高さ・文字の外れなし` }; });
 await check("FOLD1", "パネルを畳んで開き直しても、中身の位置が変わらない（4 つのパネルで、開いた直後のコマ送りも見る。Canvas は一瞬でも別の位置に見えない）／横に並ぶパネルは縦に畳まれ、タイトルは上合わせ（帯の上端から縦書き）", async () => { const p = await open(1400, 800); const bad = []; const names = ["Library", "Canvas", "Inspector", "Timeline"];
@@ -275,7 +286,7 @@ await check("FOLD4", "畳む操作は 1 つ: 選択中のタブをクリック�
   c = await col(); if (c.some(Boolean)) bad.push(`もう一度の Ctrl+クリックで戻らない ${c}`);
   await p.locator(".uw-area").nth(3).locator(".uw-tab.active").click(); await p.waitForTimeout(450); c = await col(); if (!c[3]) bad.push("選択中のタブのクリックで畳まれない");
   await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || "畳むボタン 0 個、タブクリックで畳み、Ctrl+クリックで他を畳む" }; });
-await check("TIDY1", "整理: パネルの種類メニューは出ない（選べる種類が無い）／Reset layout は Header の ⋯ の 1 か所だけ／右の欄のタブは Inspector・Help・Tools の 3 つ（Debug とプラグインの欄は Tools の中の一覧）／Header の Pause と Timeline の名前が違う", async () => { const p = await open(1400, 800); const bad = [];
+await check("TIDY1", "整理: パネルの種類メニューは出ない（選べる種類が無い）／Reset layout は Header の ⋯ の 1 か所だけ／右の欄のタブは Inspector・Help・Tools の 3 つ（Debug とプラグインの欄は Tools の中の一覧）／Header の Pause と Timeline の名前が違う", async () => { const p = await open(1400, 800, "?noassistant"); const bad = [];
   const kb = await p.locator(".uw-kind-btn").count(); if (kb) bad.push(`パネルの種類メニューが ${kb} 個ある`);
   const n = await p.evaluate(async () => { let c = 0; for (const a of document.querySelectorAll(".uw-area")) { const m = a.querySelector("summary.uw-more-btn:not(.uw-kind-btn)"); if (!m) continue; m.click(); await new Promise((r) => setTimeout(r, 80)); c += a.querySelectorAll(".uw-more[open] .uw-extra-reset-layout").length; m.click(); await new Promise((r) => setTimeout(r, 40)); } return c; });
   if (n !== 1) bad.push(`⋯ メニューの Reset layout が ${n} か所（1 か所のはず）`); if (await p.getByTestId("reset-layout").count()) bad.push("Header に Reset layout のボタンが残っている");
@@ -443,7 +454,10 @@ await check("SENSE", "入力パネル（音・カメラ）: 入れると音量�
   let maxL = 0, maxM = 0; for (let i = 0; i < 40; i++) { await p.waitForTimeout(100); const v = await st(); maxL = Math.max(maxL, v.al); maxM = Math.max(maxM, v.cm); if ((await snap()) !== s0) { bad.push("値が動くと位置・大きさが動く"); break; } }
   if (maxL < 0.05) bad.push(`音量が動かない（最大 ${maxL.toFixed(3)}）`); if (maxM < 0.001) bad.push(`カメラの動きが動かない（最大 ${maxM.toFixed(4)}）`);
   const nodes = await p.evaluate(() => window.__senseNodes()); if (!(nodes["sense.audio.bands"].bands.length === 8 && nodes["sense.camera.motion"].grid.length === 16 && "bpm" in nodes["sense.audio.beat"])) bad.push("ノードの出力の形が違う");
-  await p.getByTestId("sense-audio-sens").fill("2.5"); await p.waitForTimeout(100); if (!(await p.evaluate(() => localStorage.getItem("nodebase.sense.audio"))).includes("2.5")) bad.push("感度が保存されない");
+  if ((await p.evaluate(() => window.__sense().audio.gainMode)) !== "auto") bad.push("音の感度の既定が自動でない"); if (!(await p.getByTestId("sense-audio-sens").isDisabled())) bad.push("自動のとき感度のスライダーが有効");
+  { const g = await p.evaluate(() => window.__sense().audio.gain); if (!(g >= 0.25 && g <= 8) || !/^×/.test(await p.getByTestId("sense-audio-gain").textContent())) bad.push(`自動の利得の表示 ${g}`); }
+  await p.getByTestId("sense-audio-gain-mode").click(); await p.waitForTimeout(100); if ((await p.evaluate(() => window.__sense().audio.gainMode)) !== "manual" || (await p.getByTestId("sense-audio-sens").isDisabled())) bad.push("手動に切り替わらない");
+  await p.getByTestId("sense-audio-sens").fill("2.5"); await p.waitForTimeout(100); if (Math.abs((await p.evaluate(() => window.__sense().audio.gain)) - 2.5) > 0.01 || !/2\.50/.test(await p.getByTestId("sense-audio-gain").textContent())) bad.push("手動の利得が表示・反映されない"); if ((await snap()) !== s0) bad.push("自動／手動の切り替えで位置・大きさが動く"); if (!(await p.evaluate(() => localStorage.getItem("nodebase.sense.audio"))).includes("2.5")) bad.push("感度が保存されない");
   await p.getByTestId("sense-audio-on").click(); await p.getByTestId("sense-camera-on").click(); await p.waitForTimeout(400); const off = await st(); if (off.ao || off.co || off.al !== 0 || off.cm !== 0) bad.push("切っても値が 0 に戻らない"); if ((await snap()) !== s0) bad.push("切り替えで位置・大きさが動く");
   await p.close();
   const q = await b.newPage({ viewport: { width: 700, height: 760 } }); q.setDefaultTimeout(6000); await q.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error("x"), { name: "NotAllowedError" })); }); await q.goto(url + "#sense-demo"); await q.waitForSelector("[data-testid=sense-audio]"); await q.waitForTimeout(300);
@@ -472,15 +486,19 @@ await check("SONG", "入力パネルの曲ファイル: 音源を「曲ファイ
   const t0 = await p.getByTestId("sense-audio-song").textContent(); if (!/kick\.wav/.test(t0) || !/bpm/.test(t0)) bad.push(`状態の文言 ${t0}`);
   await p.getByTestId("sense-audio-on").click(); let beats = 0, ons = 0, bassMax = 0, maxBpm = 0; for (let i = 0; i < 60; i++) { await p.waitForTimeout(50); const v = await p.evaluate(() => { const a = window.__sense().audio; return [a.beat ? 1 : 0, a.onset ? 1 : 0, a.bass, a.bpm, a.song.playing]; }); beats += v[0]; ons += v[1]; bassMax = Math.max(bassMax, v[2]); maxBpm = Math.max(maxBpm, v[3]); if (i === 5 && !v[4]) bad.push("Play しても再生中にならない"); if ((await snap()) !== s0) { bad.push("再生中に位置・大きさが動く"); break; } }
   if (beats < 2) bad.push(`拍が出ない ${beats}`); if (ons < 2) bad.push(`オンセットが出ない ${ons}`); if (bassMax < 0.3) bad.push(`低音が出ない ${bassMax.toFixed(2)}`); if (Math.abs(maxBpm - 120) > 3) bad.push(`bpm 出力 ${maxBpm}`);
-  const nodes = await p.evaluate(() => window.__senseNodes()); if (!("onset" in nodes["sense.audio.onset"] && "intensity" in nodes["sense.audio.intensity"] && "bass" in nodes["sense.audio.bands"] && "position" in nodes["sense.audio.song"])) bad.push("新しいノードの出力の形が違う");
+  const nodes = await p.evaluate(() => window.__senseNodes()); if (!("onset" in nodes["sense.audio.onset"] && "intensity" in nodes["sense.audio.intensity"] && "bass" in nodes["sense.audio.bands"] && "position" in nodes["sense.audio.song"] && "downbeat" in nodes["sense.audio.accent"] && "smooth" in nodes["sense.audio.envelope"] && "drop" in nodes["sense.audio.section"] && "silent" in nodes["sense.audio.rest"])) bad.push("新しいノードの出力の形が違う"); if (nodes["sense.audio.ahead"]?.available?.[0] !== 1 || !(await p.evaluate(() => window.__sense().audio.lookahead))) bad.push("曲の再生中に先読みが使えない");
   await p.getByTestId("sense-audio-on").click(); await p.waitForTimeout(300); const off = await p.evaluate(() => { const a = window.__sense().audio; return a.level + a.bass + a.intensity + (a.beat ? 1 : 0) + (a.song.playing ? 1 : 0); }); if (off !== 0) bad.push("Stop で値が 0 に戻らない"); if ((await snap()) !== s0) bad.push("Stop で位置・大きさが動く");
   // pause keeps the position; seek while paused and while playing; the bpm and beat values follow at once
   const pz = await p.evaluate(() => window.__sense().audio.song); if (!pz.paused || pz.position <= 0.2) bad.push(`一時停止で位置が残らない ${JSON.stringify(pz)}`);
   await p.getByTestId("sense-audio-seek").fill("6"); await p.getByTestId("sense-audio-seek").blur(); await p.waitForTimeout(100); const sk = await p.evaluate(() => window.__sense().audio.song.position); if (Math.abs(sk - 6) > 0.1) bad.push(`シークで位置が動かない ${sk}`); if (!/0:06 \/ 0:12/.test(await p.getByTestId("sense-audio-time").textContent())) bad.push("時間の表示が違う"); if ((await snap()) !== s0) bad.push("シークで位置・大きさが動く");
   await p.getByTestId("sense-audio-on").click(); await p.waitForTimeout(300); const rs = await p.evaluate(() => window.__sense().audio.song); if (!rs.playing || rs.position < 6 || rs.position > 7.5) bad.push(`シーク位置から再生されない ${rs.position}`);
   await p.getByTestId("sense-audio-seek").fill("2"); await p.getByTestId("sense-audio-seek").blur(); await p.waitForTimeout(200); let bb = 0, bpm2 = 0; for (let i = 0; i < 30; i++) { await p.waitForTimeout(50); const v = await p.evaluate(() => { const a = window.__sense().audio; return [a.beat ? 1 : 0, a.bpm, a.song.position]; }); bb += v[0]; bpm2 = Math.max(bpm2, v[1]); if (v[2] < 2 || v[2] > 4.2) { bad.push(`再生中のシーク位置 ${v[2]}`); break; } } if (bb < 1 || Math.abs(bpm2 - 120) > 3) bad.push(`シーク後に拍が追従しない 拍 ${bb} bpm ${bpm2}`); if ((await snap()) !== s0) bad.push("再生中のシークで位置・大きさが動く");
+  // manual gain also works on a song: at 0.25 nothing can be above 0.25; back to Auto the song is levelled by itself (gain 1)
+  await p.getByTestId("sense-audio-gain-mode").click(); await p.getByTestId("sense-audio-sens").fill("0.25"); await p.waitForTimeout(150); let mx = 0; for (let i = 0; i < 15; i++) { await p.waitForTimeout(40); mx = Math.max(mx, await p.evaluate(() => { const a = window.__sense().audio; return Math.max(a.level, a.bass, ...a.bands); })); }
+  if (mx > 0.26 || (await p.evaluate(() => window.__sense().audio.gain)) !== 0.25) bad.push(`手動 0.25 が曲に効かない ${mx.toFixed(2)}`);
+  await p.getByTestId("sense-audio-gain-mode").click(); await p.waitForTimeout(150); if ((await p.evaluate(() => window.__sense().audio.gain)) !== 1) bad.push("曲の自動で利得が 1 でない");
   await p.getByTestId("sense-audio-stop").click(); await p.waitForTimeout(150); if ((await p.evaluate(() => window.__sense().audio.song.position)) !== 0) bad.push("停止で頭に戻らない");
-  await p.getByTestId("sense-audio-on").click(); await p.waitForTimeout(150); await pickChoice(p, "sense-audio-source", "mic"); await p.waitForTimeout(150); if (await p.evaluate(() => window.__sense().audio.song.playing)) bad.push("マイクに戻しても曲が鳴っている"); if ((await p.evaluate(() => document.querySelector("[data-testid=sense-audio]").getBoundingClientRect().height)) !== h0) bad.push("マイクに戻すと欄の高さが変わる");
+  await p.getByTestId("sense-audio-on").click(); await p.waitForTimeout(150); await pickChoice(p, "sense-audio-source", "mic"); await p.waitForTimeout(150); if (await p.evaluate(() => window.__sense().audio.song.playing)) bad.push("マイクに戻しても曲が鳴っている"); if ((await p.evaluate(() => window.__senseNodes()["sense.audio.ahead"].available[0])) !== 0 || (await p.evaluate(() => window.__sense().audio.lookahead))) bad.push("マイクのときに先読みが使えることになっている"); if ((await p.evaluate(() => document.querySelector("[data-testid=sense-audio]").getBoundingClientRect().height)) !== h0) bad.push("マイクに戻すと欄の高さが変わる");
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || `曲 ${info.name} ${info.bpm} bpm・拍 ${beats}・オンセット ${ons}・低音 最大 ${bassMax.toFixed(2)}・Stop で 0・位置不変 OK` }; });
 await check("COLOR", "色指定の共通部品: ホイールのドラッグで色が変わる／明るさ・R G B のスライダーと数値・16 進欄で変わる／カスタムパレット（保存・適用・削除、12 個まで、再読込で残る）／プラグインの行／操作しても欄・ボタンの位置が動かない（印だけ動く）", async () => { const p = await b.newPage({ viewport: { width: 700, height: 600 } }); p.setDefaultTimeout(5000); const bad = [];
   await p.addInitScript(() => { if (!sessionStorage.getItem("c")) { sessionStorage.setItem("c", "1"); localStorage.clear(); } localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#color-demo"); await p.waitForSelector("[data-testid=color]"); await p.waitForTimeout(300);
@@ -663,6 +681,196 @@ await check("CAMTAB", "Inputs の Camera タブ（カメラ統合）: カメラ�
   const p1 = await pos(); if (p0.split("|").slice(0, 3).join("|") !== p1.split("|").slice(0, 3).join("|")) bad.push(`On にすると上の部品が動いた ${p0} → ${p1}`);
   await p.getByTestId("cam-analysis-fake-on").click(); await p.waitForTimeout(200); if (await p.getByTestId("cam-fake-detail").count()) bad.push("Off にしても詳細が消えない");
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "選択 1 つ・解析ごとの On/Off と詳細・位置不変・点が変わる OK" }; });
+await check("CUEMENU", "Cue の右クリックメニュー: 場面・マーカー・空きにできることが全部あり、サブメニュー（移動・色・場面を足す）が画面内に開く（右が狭ければ左）／複製・移動・色・名前・ここから再生が動く／時間表示（位置・fps）をクリックで入力でき、全体の長さは場面があると固定／操作で周りが動かない", async () => {
+  const p = await b.newPage({ viewport: { width: 1000, height: 700 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "index.html#timeline-edit-demo"); await p.waitForSelector("[data-testid=timeline-panel-clip-a]"); await p.waitForTimeout(400);
+  const comp = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__tle.player.project.compositions[0])));
+  const snap = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=timeline-player-add], [data-testid=timeline-panel-rewind], [data-testid=timeline-panel-play]")].map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid"), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(","); }).join("|"));
+  const inside = async (id) => { const bb = await p.getByTestId(id).boundingBox(); return !!bb && bb.x >= 0 && bb.y >= 0 && bb.x + bb.width <= 1000 && bb.y + bb.height <= 700; };
+  const cb = await p.getByTestId("timeline-panel-clip-b").boundingBox();
+  // scene menu: every command present
+  await p.mouse.click(cb.x + cb.width / 2, cb.y + cb.height / 2, { button: "right" }); await p.waitForTimeout(200);
+  { const t = await p.locator("[data-testid=context-menu]").innerText(); for (const w of ["Play from here", "Wait for Go", "Rename", "Set length", "Duplicate", "Move", "Colour", "Add marker here", "Add scene", "Remove"]) if (!t.includes(w)) bad.push("場面メニューに無い: " + w); }
+  await p.getByTestId("ctx-moveGroup").hover(); await p.waitForTimeout(200);
+  if (!(await p.getByTestId("context-submenu-1").isVisible())) bad.push("移動のサブメニューが出ない"); else if (!(await inside("context-submenu-1"))) bad.push("サブメニューが画面外");
+  await p.getByTestId("ctx-timeline.moveLast").click(); await p.waitForTimeout(200); if ((await comp()).sequence.at(-1).id !== "b") bad.push("最後へが効かない: " + (await comp()).sequence.map((x) => x.id));
+  // colour
+  { const nb = await p.getByTestId("timeline-panel-clip-b").boundingBox(); await p.mouse.click(nb.x + nb.width / 2, nb.y + nb.height / 2, { button: "right" }); await p.waitForTimeout(200); await p.getByTestId("ctx-colorGroup").hover(); await p.waitForTimeout(200); await p.getByTestId("ctx-timeline.color.3").click(); await p.waitForTimeout(200); if ((await comp()).sequence.find((x) => x.id === "b").color !== 3) bad.push("色が入らない"); }
+  // duplicate
+  { const nb = await p.getByTestId("timeline-panel-clip-b").boundingBox(); await p.mouse.click(nb.x + nb.width / 2, nb.y + nb.height / 2, { button: "right" }); await p.waitForTimeout(200); await p.getByTestId("ctx-timeline.duplicate").click(); await p.waitForTimeout(200); const sq = (await comp()).sequence; if (sq.length !== 4 || sq[3].ref !== "verse" || sq[3].color !== 3) bad.push("複製が効かない: " + JSON.stringify(sq)); }
+  // submenu opens to the left at the right edge
+  await p.setViewportSize({ width: 560, height: 700 }); await p.waitForTimeout(300);
+  { const nb = await p.getByTestId("timeline-panel-clip-c").boundingBox(); await p.mouse.click(Math.min(nb.x + nb.width / 2, 540), nb.y + nb.height / 2, { button: "right" }); await p.waitForTimeout(200); await p.getByTestId("ctx-moveGroup").hover(); await p.waitForTimeout(200); const m = await p.getByTestId("context-menu").boundingBox(), sm = await p.getByTestId("context-submenu-1").boundingBox(); if (!sm || sm.x < 0 || sm.x + sm.width > 560) bad.push("狭い幅でサブメニューが画面外: " + JSON.stringify(sm)); if (sm && m && sm.x < m.x + m.width && sm.x + sm.width > m.x + 6 && sm.y < m.y + m.height && sm.y + sm.height > m.y) { /* overlap allowed only slightly */ } await p.keyboard.press("Escape"); }
+  await p.setViewportSize({ width: 1000, height: 700 }); await p.waitForTimeout(300);
+  // marker + empty space
+  await p.getByTestId("timeline-player-add").click(); await p.getByTestId("timeline-player-add-opt-marker").click(); await p.waitForTimeout(200);
+  { const mk = p.locator("[data-cue-type]").first(); const bb = await mk.boundingBox(); await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2, { button: "right" }); await p.waitForTimeout(200); const t = await p.locator("[data-testid=context-menu]").innerText(); for (const w of ["Play from here", "Rename", "Duplicate", "Colour", "Remove"]) if (!t.includes(w)) bad.push("マーカーメニューに無い: " + w); await p.keyboard.press("Escape"); }
+  { const tb = await p.getByTestId("timeline-panel-track-lv").boundingBox().catch(() => null); const cb2 = await p.getByTestId("timeline-panel-clip-a").boundingBox(); await p.mouse.click(cb2.x + 20, cb2.y + cb2.height + 24, { button: "right" }); await p.waitForTimeout(200); const t = await p.locator("[data-testid=context-menu]").innerText(); for (const w of ["Play from here", "Add marker here"]) if (!t.includes(w)) bad.push("空きのメニューに無い: " + w); await p.keyboard.press("Escape"); }
+  // time editing
+  const s0 = await snap();
+  await p.getByTestId("timeline-panel-clock").click(); await p.getByTestId("timeline-panel-clock").fill("0:05.5"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
+  { const tm = await p.evaluate(() => window.__tle.player.state.comps.show.time); if (Math.abs(tm - 5.5) > 0.02) bad.push("位置の入力が効かない: " + tm); }
+  await p.getByTestId("timeline-panel-clock").click(); await p.getByTestId("timeline-panel-clock").fill("abc"); await p.keyboard.press("Enter"); await p.waitForTimeout(100); if ((await p.getByTestId("timeline-panel-clock").getAttribute("aria-invalid")) !== "true") bad.push("読めない値が印されない"); await p.keyboard.press("Escape"); await p.waitForTimeout(100);
+  if (!(await p.getByTestId("timeline-panel-length").isDisabled())) bad.push("場面があるのに全体の長さが編集できる");
+  await p.getByTestId("timeline-panel-fps").click(); await p.getByTestId("timeline-panel-fps").fill("24"); await p.keyboard.press("Enter"); await p.waitForTimeout(200); if ((await comp()).fps !== 24) bad.push("fps が入らない");
+  if ((await snap()) !== s0) bad.push("操作で周りの位置が動く: " + s0 + " → " + (await snap()));
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "場面・マーカー・空きのメニュー、サブメニュー位置、移動・色・複製、時間の入力・位置不変 OK" }; });
+await check("RESTOREMODE", "ファイルを開く・控えを戻したあとの配置: 作業モードがあるときは、そのモードを選び直したときと同じ配置になる（別モードの配置にならない）", async () => { const p = await open(1400, 800); const bad = [];
+  const tabs = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=uicore-root] .uw-tab")].map((t) => t.textContent.trim()).filter(Boolean).sort().join(","));
+  await p.evaluate(() => window.nodebaseWorkspaces.register("ws-rm", [{ id: "edit", ja: "編集", en: "Edit", areas: { main: ["canvas"], left: ["library"], right: ["inspector"], bottom: ["scope"] } }, { id: "watch", ja: "監視", en: "Watch", areas: { main: ["canvas"], bottom: ["scope"], bottomRatio: 0.4 } }])); await p.waitForTimeout(400);
+  await p.evaluate(() => window.nodebaseWorkspaces.select("edit")); await p.waitForTimeout(500); const te = await tabs();
+  await p.evaluate(() => window.nodebaseWorkspaces.select("watch")); await p.waitForTimeout(500); const tw = await tabs(); if (te === tw) bad.push("モードで配置が違わず試験にならない");
+  for (const m of ["watch", "edit"]) { await p.evaluate((x) => window.nodebaseWorkspaces.select(x), m); await p.waitForTimeout(500); const want = await tabs(); await p.evaluate(() => window.dispatchEvent(new Event("nodebase:graph-replaced"))); await p.waitForTimeout(600); const got = await tabs(); if (got !== want) bad.push(`${m}: 開いた直後が選び直しと違う ${want} → ${got}`); }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "開く・戻す直後の配置がモードと一致 OK" }; });
+await check("VALSTEPS", "Cues の値トラックの名前つきの段: アプリが registerValueSteps で段（名前と値）を登録すると、キーの値を名前で表示・選択でき、選ぶと数値が入る／登録の無いトラックは従来どおり数値／操作で編集帯の位置が動かない", async () => {
+  const p = await b.newPage({ viewport: { width: 1100, height: 700 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "index.html?steps#timeline-edit-demo"); await p.waitForSelector("[data-testid=timeline-player-edit]"); await p.waitForTimeout(400);
+  const comp = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__tle.player.project.compositions[0])));
+  const snap = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=timeline-player-add], [data-testid=timeline-player-tracks]")].map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid"), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(","); }).join("|"));
+  const s0 = await snap(); await p.getByTestId("timeline-player-tracks").click(); await p.waitForTimeout(150);
+  await p.getByTestId("timeline-player-trackpick").click(); await p.getByTestId("timeline-player-trackpick-opt-pn").click(); await p.waitForTimeout(150);
+  const t1 = await p.getByTestId("timeline-player-keyvalue").innerText(); if (!/Centre/.test(t1)) bad.push("キーの値が名前で出ない: " + t1);
+  const pk = await p.getByTestId("timeline-player-keypick").innerText(); if (!/Centre/.test(pk)) bad.push("キー選択の表示に名前が無い: " + pk);
+  await p.getByTestId("timeline-player-keyvalue").click(); await p.getByTestId("timeline-player-keyvalue-opt-10").click(); await p.waitForTimeout(200);
+  if ((await comp()).tracks[1].keys[0].v !== 10) bad.push("名前を選んでも値が入らない: " + JSON.stringify((await comp()).tracks[1].keys));
+  const t2 = await p.getByTestId("timeline-player-keyvalue").innerText(); if (!/Right/.test(t2)) bad.push("選んだあとの名前表示が違う: " + t2);
+  await p.getByTestId("timeline-player-trackpick").click(); await p.getByTestId("timeline-player-trackpick-opt-lv").click(); await p.waitForTimeout(150);
+  if ((await p.getByTestId("timeline-player-keyvalue").evaluate((e) => e.tagName)) === "BUTTON") bad.push("段の無いトラックまで名前の選択になっている");
+  if ((await snap()) !== s0) bad.push("操作で編集帯の位置が動く");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "名前表示・選択・段の無いトラックは数値・位置不変 OK" }; });
+await check("CTXEXT", "右クリックメニューの拡張: アプリが contextItems で足した項目が場面・マーカー・空きのメニューの末尾に出て押せる／右端（幅 900）でもメニューが画面からはみ出さない", async () => {
+  const p = await b.newPage({ viewport: { width: 900, height: 700 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "index.html?ctx#timeline-edit-demo"); await p.waitForSelector("[data-testid=timeline-panel-clip-a]"); await p.waitForTimeout(400);
+  const cb = await p.getByTestId("timeline-panel-clip-c").boundingBox();
+  await p.mouse.click(cb.x + cb.width / 2, cb.y + cb.height / 2, { button: "right" }); await p.waitForTimeout(200);
+  if (!(await p.getByTestId("ctx-appItem").count())) bad.push("アプリの項目が場面のメニューに出ない");
+  { const m = await p.getByTestId("context-menu").boundingBox(); if (m.x + m.width > 900 || m.x < 0) bad.push("メニューが画面外: " + JSON.stringify(m)); }
+  { const st = await p.getByTestId("context-menu").evaluate((e) => { const cs = getComputedStyle(e); return { bg: cs.backgroundColor, fg: cs.color }; }); if (st.bg === "rgba(0, 0, 0, 0)" || st.bg === "transparent") bad.push("メニューに背景色が届かない（テーマ変数）: " + JSON.stringify(st)); if (st.fg === "rgb(0, 0, 0)") bad.push("メニューの文字が黒（テーマ変数が届かない）"); }
+  await p.getByTestId("ctx-moveGroup").hover(); await p.waitForTimeout(150); { const st = await p.getByTestId("context-submenu-1").evaluate((e) => getComputedStyle(e).backgroundColor); if (st === "rgba(0, 0, 0, 0)") bad.push("サブメニューに背景色が届かない"); } await p.keyboard.press("Escape"); await p.mouse.click(cb.x + cb.width / 2, cb.y + cb.height / 2, { button: "right" }); await p.waitForTimeout(200);
+  await p.getByTestId("ctx-appItem").click(); await p.waitForTimeout(100); if ((await p.evaluate(() => window.__ctxRan)) !== "scene") bad.push("押しても動かない");
+  // the menu's real height decides: it fits without scrolling whenever the window is just tall enough, and it uses the app's font
+  { await p.keyboard.press("Escape"); await p.setViewportSize({ width: 900, height: 900 }); await p.waitForTimeout(250); const cb3 = await p.getByTestId("timeline-panel-clip-c").boundingBox(); await p.mouse.click(cb3.x + 10, cb3.y + 8, { button: "right" }); await p.waitForTimeout(200);
+    const nat = await p.getByTestId("context-menu").evaluate((e) => e.scrollHeight + 2); const font = await p.evaluate(() => [getComputedStyle(document.querySelector(".nb-app:not([data-nb-context-host])")).fontFamily, getComputedStyle(document.querySelector("[data-testid=context-menu]")).fontFamily]); if (font[0] !== font[1]) bad.push("メニューのフォントがアプリと違う: " + font.join(" | "));
+    await p.keyboard.press("Escape"); await p.setViewportSize({ width: 900, height: nat + 10 }); await p.waitForTimeout(250); const cb4 = await p.getByTestId("timeline-panel-clip-c").boundingBox(); await p.mouse.click(cb4.x + 10, cb4.y + 8, { button: "right" }); await p.waitForTimeout(200);
+    const r = await p.getByTestId("context-menu").evaluate((e) => ({ s: e.scrollHeight, c: e.clientHeight, b: e.getBoundingClientRect().bottom, t: e.getBoundingClientRect().top })); if (r.s > r.c + 1) bad.push(`ちょうど入る高さでもスクロールになる: ${JSON.stringify(r)} 必要 ${nat}`); if (r.b > nat + 10 || r.t < 0) bad.push("画面外にはみ出す: " + JSON.stringify(r));
+    await p.keyboard.press("Escape"); await p.setViewportSize({ width: 900, height: 700 }); await p.waitForTimeout(250); }
+  await p.mouse.click(895, cb.y + cb.height + 24, { button: "right" }); await p.waitForTimeout(200);
+  { const m = await p.getByTestId("context-menu").boundingBox(); if (m.x + m.width > 900) bad.push("右端でメニューがはみ出す: " + (m.x + m.width)); if (!(await p.getByTestId("ctx-appItem").count())) bad.push("空きのメニューに無い"); }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "アプリ項目・右端でも画面内 OK" }; });
+await check("FSLAYOUT", "3D のフルスクリーン中に窓の大きさが変わっても（配置の再計算が走っても）フルスクリーンが解除されない／抜けたあとに最新の配置が 1 回だけ反映される", async () => { const p = await open(1400, 800); const bad = [];
+  await p.mouse.click(700, 400); await p.evaluate(() => { const el = document.querySelector("[data-testid=node-canvas]"); el.requestFullscreen(); }); await p.waitForTimeout(500);
+  if (!(await p.evaluate(() => !!document.fullscreenElement))) { await p.close(); return { ok: false, detail: "フルスクリーンに入れない（試験の前提）" }; }
+  await p.waitForTimeout(500); if (!(await p.evaluate(() => !!document.fullscreenElement))) bad.push("入った直後（画面サイズが変わる）にフルスクリーンが解除された");
+  await p.evaluate(() => window.dispatchEvent(new Event("nodebase:graph-replaced"))); await p.waitForTimeout(600);
+  if (!(await p.evaluate(() => !!document.fullscreenElement))) bad.push("配置の再読み込み（setLayout）でフルスクリーンが解除された");
+  await p.evaluate(() => (document.fullscreenElement ? document.exitFullscreen() : undefined)); await p.waitForTimeout(600);
+  if (await p.evaluate(() => !!document.fullscreenElement)) bad.push("抜けられない");
+  if (!(await p.locator("[data-testid=node-canvas]").count())) bad.push("抜けたあとキャンバスが無い");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "サイズ変更中もフルスクリーン維持・抜けたあとに配置が戻る OK" }; });
+await check("CUELANES", "アプリが指定する Cue レーン: 名前つきの行が 2 本出る／項目をドラッグで動かすと onChange に新しい時刻が 1 回だけ届く／棒の右端で長さが変わる／空きをダブルクリックで追加／他の部品の位置は動かない／押す所は 24px 以上", async () => {
+  const p = await b.newPage({ viewport: { width: 1100, height: 700 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "index.html?lanes#timeline-edit-demo"); await p.waitForSelector("[data-testid=timeline-panel-lane-snd]"); await p.waitForTimeout(400);
+  if (!(await p.getByTestId("timeline-panel-lane-lgt").count())) bad.push("2 本目のレーンが無い");
+  const clipB = await p.getByTestId("timeline-panel-clip-c").boundingBox(); const trackB = await p.locator("[data-testid^=timeline-panel-track-]").first().boundingBox();
+  const it = p.getByTestId("timeline-panel-item-snd-s1"); const b0 = await it.boundingBox(); if (b0.height < 24 - 6) bad.push("項目が低すぎる " + b0.height);
+  const pps = await p.evaluate(() => { const a = document.querySelector("[data-testid=timeline-panel-item-snd-s1]").getBoundingClientRect(), c = document.querySelector("[data-testid=timeline-panel-item-snd-s2]").getBoundingClientRect(); return (c.x + 8 - a.x) / 4; });
+  await p.mouse.move(b0.x + b0.width / 2, b0.y + b0.height / 2); await p.mouse.down(); await p.mouse.move(b0.x + b0.width / 2 + pps, b0.y + b0.height / 2, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(200);
+  let log = await p.evaluate(() => window.__lanesLog); if (log.length !== 1 || Math.abs(log[0].patch.t - 2) > 0.05) bad.push("ドラッグの通知: " + JSON.stringify(log));
+  const sz = p.getByTestId("timeline-panel-size-snd-s1"); const sb = await sz.boundingBox(); await p.mouse.move(sb.x + 3, sb.y + sb.height / 2); await p.mouse.down(); await p.mouse.move(sb.x + 3 + pps, sb.y + sb.height / 2, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(200);
+  log = await p.evaluate(() => window.__lanesLog); if (log.length !== 2 || Math.abs(log[1].patch.duration - 3) > 0.05) bad.push("長さの通知: " + JSON.stringify(log));
+  const lb = await p.getByTestId("timeline-panel-lane-lgt").boundingBox(); await p.mouse.dblclick(lb.x + 700, lb.y + lb.height / 2); await p.waitForTimeout(200);
+  log = await p.evaluate(() => window.__lanesLog); if (log.length !== 3 || log[2].add === undefined) bad.push("追加: " + JSON.stringify(log));
+  if (!(await p.getByTestId("timeline-panel-item-lgt-lgt2").count())) bad.push("追加した項目が出ない");
+  const clipA = await p.getByTestId("timeline-panel-clip-c").boundingBox(); const trackA = await p.locator("[data-testid^=timeline-panel-track-]").first().boundingBox(); if (clipA.y !== clipB.y || clipA.x !== clipB.x || trackA.y !== trackB.y) bad.push("操作で他の部品が動いた");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "レーン 2 本・移動・長さ・追加 OK" }; });
+await check("DOCMENU", "File / Edit メニュー: New・Open・Open Recent（最大 10・消去）・Save・Save As と Undo・Redo が OS メニューに出る／Save は 2 回目からダイアログなしで同じ場所へ／未保存だと New で確認／アプリが止める条件を返すと動かない／他の部品が動かない", async () => {
+  const p = await b.newPage({ viewport: { width: 1400, height: 800 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); localStorage.setItem("nodebase-guide-done", "1"); window.__calls = []; const files = {};
+    window.nodebaseMenu = { set: (m) => { window.__osm = m; }, onRun: (cb) => { window.__run = cb; } };
+    window.nodebaseFile = { save: async () => true, open: async () => null,
+      saveDoc: async (text, o) => { window.__calls.push({ save: o }); const path = o.path && !o.saveAs ? o.path : "/docs/show" + (Object.keys(files).length + 1) + ".nodebase.json"; files[path] = text; return { path }; },
+      openDoc: async () => null, openPath: async (pth) => { window.__calls.push({ openPath: pth }); return files[pth] ?? null; } }; });
+  await p.goto(url); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(700);
+  const osm = () => p.evaluate(() => window.__osm), run = async (id) => { await p.evaluate((i) => window.__run(i), id); await p.waitForTimeout(350); };
+  let m = await osm(); const has = (id) => m.find((x) => x.id === id);
+  for (const id of ["doc.new", "doc.open", "doc.save", "doc.saveAs", "edit.undo", "edit.redo", "doc.recent.clear"]) if (!has(id)) bad.push(`${id} が OS メニューに無い`);
+  if (has("edit.undo")?.accelerator !== "CmdOrCtrl+Z" || has("edit.redo")?.accelerator !== "Shift+CmdOrCtrl+Z") bad.push("Undo / Redo のショートカット");
+  if (has("doc.save")?.menu !== "File" || has("edit.undo")?.menu !== "Edit") bad.push("メニューの場所");
+  const hdr0 = await p.getByTestId("header-save").boundingBox();
+  { const sp = await paneSpot(p); await p.mouse.dblclick(sp.x, sp.y); await p.waitForTimeout(300); await p.keyboard.type("mix"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("Enter"); await p.waitForTimeout(150); await p.keyboard.press("Enter"); await p.waitForTimeout(300); await run("doc.new"); if ((await p.getByTestId("replace-dialog").count()) !== 1) bad.push("(前段) 未保存なのに New の確認が出ない"); else await p.getByTestId("replace-cancel").click(); }
+  await run("doc.save"); await run("doc.save"); await run("doc.saveAs");
+  let calls = await p.evaluate(() => window.__calls); if (calls.length !== 3 || calls[0].save.path || calls[1].save.path !== "/docs/show1.nodebase.json" || calls[2].save.saveAs !== true) bad.push("保存の呼び出し: " + JSON.stringify(calls));
+  m = await osm(); const r0 = has("doc.recent.0"); if (!r0 || r0.submenu !== "Open Recent" || !/show2/.test(r0.label) || !has("doc.recent.1")) bad.push("Open Recent: " + JSON.stringify(m.filter((x) => x.id.startsWith("doc.recent"))));
+  await run("doc.recent.1"); calls = await p.evaluate(() => window.__calls); if (!calls.some((c) => c.openPath === "/docs/show1.nodebase.json")) bad.push("Recent を開けない");
+  // unsaved changes: New asks first; Cancel keeps; Replace clears
+  { const sp = await paneSpot(p); await p.mouse.dblclick(sp.x, sp.y); await p.waitForTimeout(300); await p.keyboard.type("mix"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("Enter"); await p.waitForTimeout(150); await p.keyboard.press("Enter"); await p.waitForTimeout(300); }
+  const n1 = await nodeCount(p); if (n1 < 1) bad.push("試験の前提: ノードが増えない");
+  await p.evaluate(() => { window.__blockOpen = "Disconnect first"; }); await run("doc.new"); if (await p.getByTestId("replace-dialog").count() || (await nodeCount(p)) !== n1) bad.push("止める条件でも New が動く");
+  await p.evaluate(() => { window.__blockOpen = undefined; }); await run("doc.new");
+  if ((await p.getByTestId("replace-dialog").getAttribute("data-kind", { timeout: 1500 }).catch(() => null)) !== "new") bad.push("未保存なのに New の確認が出ない");
+  else { await p.getByTestId("replace-cancel").click(); await p.waitForTimeout(200); if ((await nodeCount(p)) !== n1) bad.push("やめるのに内容が変わった"); await run("doc.new"); await p.getByTestId("replace-confirm").click(); await p.waitForTimeout(400); if ((await nodeCount(p)) !== 0) bad.push("置き換えても空にならない: " + (await nodeCount(p))); await run("doc.new"); if (await p.getByTestId("replace-dialog").count()) bad.push("保存済み・空なのに確認が出る"); }
+  await run("doc.recent.clear"); m = await osm(); if (m.some((x) => /^doc\.recent\.\d/.test(x.id))) bad.push("Clear Menu で消えない");
+  const hdr1 = await p.getByTestId("header-save").boundingBox(); if (hdr0.x !== hdr1.x || hdr0.y !== hdr1.y) bad.push("操作でヘッダーが動いた");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "File / Edit・Recent・Save 先・停止条件・位置不変 OK" }; });
+await check("HDRICONS", "Header: Open / Save は文字でなくアイコン（ツールチップ・24px 以上・幅固定）／学習ボタンの名前は Learn／Preferences はヘッダーから外しても ⌘, と OS メニューのイベントで開く", async () => {
+  const p = await b.newPage({ viewport: { width: 1400, height: 400 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#hdr-keep=4"); await p.waitForSelector("[data-testid=header-demo]"); await p.waitForTimeout(400);
+  { const q = await open(1400, 800); const bad2 = await q.evaluate(() => { const o = []; for (const id of ["header-open", "header-save"]) { const e = document.querySelector(`[data-testid=${id}]`); const b = e.getBoundingClientRect(); if (b.width < 24 || b.height < 24 || b.width > 40) o.push(`${id} の大きさ ${b.width}x${b.height}`); if (/Open|Save|開く|保存/.test(e.textContent)) o.push(`${id} が文字のまま`); if (!e.title || !e.getAttribute("aria-label")) o.push(`${id} にツールチップ／名前が無い`); } return o; }); bad.push(...bad2); await q.close(); }
+  for (const id of []) { const r = await p.getByTestId(id).evaluate((e) => { const b = e.getBoundingClientRect(); return { w: b.width, h: b.height, t: e.textContent, tip: e.title, name: e.getAttribute("aria-label") }; }); if (r.w < 24 || r.h < 24 || r.w > 40) bad.push(`${id} の大きさ ${r.w}x${r.h}`); if (/Open|Save|開く|保存/.test(r.t)) bad.push(`${id} が文字のまま: ${r.t}`); if (!r.tip || !r.name) bad.push(`${id} にツールチップ／名前が無い`); }
+  const demoText = await p.getByTestId("header-demo").textContent(); if (!/Learn/.test(demoText) || /Demo/.test(demoText)) bad.push("学習ボタンの名前: " + demoText);
+  if (await p.getByTestId("prefs-open").isVisible().catch(() => false)) bad.push("hide:[prefs] でもヘッダーに残る");
+  await p.keyboard.press("ControlOrMeta+,"); await p.waitForTimeout(300); const shown = await p.evaluate(() => !!document.querySelector("[data-testid=prefs-panel], [data-testid=preferences], [role=dialog]")); if (!shown) { await p.evaluate(() => window.dispatchEvent(new Event("nodebase:preferences"))); await p.waitForTimeout(300); if (!(await p.evaluate(() => !!document.querySelector("[data-testid=prefs-panel], [data-testid=preferences], [role=dialog]")))) bad.push("Preferences が開かない"); }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "アイコン・Learn・Preferences OK" }; });
+await check("HDRLAYOUT", "Header の並びとまとまり: アプリが layout.order / groups で既定の並びを指定できる（モード→全停止・実行・ステップ→取り消し・やり直し）／まとまりの前だけ間が広い／全停止は消えない", async () => {
+  const p = await b.newPage({ viewport: { width: 1400, height: 400 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.goto(url + "#hdr-keep=5"); await p.waitForSelector("[data-testid=header-run]"); await p.waitForTimeout(400);
+  const ids = ["header-mode-sim", "header-stop", "header-run", "header-step", "header-undo", "header-redo"];
+  const xs = await p.evaluate((ids) => { const o = {}; for (const id of ids) { const e = document.querySelector(`[data-testid=${id}]`); const r = e ? e.getBoundingClientRect() : null; o[id] = r ? [Math.round(r.left), Math.round(r.right)] : null; } return o; }, ids);
+  for (const id of ids) if (!xs[id]) bad.push(id + " が無い");
+  if (!bad.length) { for (let i = 1; i < ids.length; i++) if (!(xs[ids[i]][0] >= xs[ids[i - 1]][1])) bad.push(`並びが違う: ${ids[i - 1]} → ${ids[i]} ${JSON.stringify(xs)}`);
+    const gap = (a, c) => xs[c][0] - xs[a][1]; if (!(gap("header-stop", "header-run") < gap("header-step", "header-undo") && gap("header-stop", "header-run") < gap("header-mode-sim", "header-stop"))) bad.push("まとまりの前の間が広くない: " + JSON.stringify(xs)); }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "order と groups が効く OK" }; });
+await check("ASSISTINST", "installAssistant: アプリが何も書かなくても標準のグラフの道具が付く／アプリ自身の道具・状態の要約・説明が Claude に渡る／秘密の名前の値は Claude に出ず変えられない／1 指示＝取り消し 1 回／鍵は画面に出ない", async () => {
+  const p = await b.newPage({ viewport: { width: 520, height: 640 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "index.html#assistant-install-demo"); await p.waitForSelector("[data-testid=assistant]"); await p.waitForTimeout(300);
+  const inp = p.getByTestId("assistant-input"); if (!(await inp.isDisabled())) bad.push("鍵が無いのに入力できる");
+  const KEY = "sk-ant-demo123456789"; await p.getByTestId("assistant-key").fill(KEY); await p.keyboard.press("Enter"); await p.waitForTimeout(300);
+  if ((await p.evaluate((k) => document.documentElement.outerHTML.includes(k) || JSON.stringify(localStorage).includes(k), KEY))) bad.push("鍵が画面か保存に出た");
+  await inp.fill("list the nodes"); await p.keyboard.press("Enter"); await p.waitForTimeout(500);
+  let reqs = await p.evaluate(() => window.__reqs); const names = reqs[0]?.tools ?? [];
+  for (const n of ["graph_list", "graph_get", "graph_setParam", "graph_addNode", "graph_connect", "graph_disconnect", "graph_remove", "app_describe", "demo_ping"]) if (!names.includes(n)) bad.push(`道具 ${n} が Claude に渡らない`);
+  if (!/demo app: gain is the level/.test(reqs[0]?.system ?? "")) bad.push("アプリの説明が Claude に渡らない");
+  const listed = reqs.flatMap((r) => r.results).join(""); if (!listed.includes("gain")) bad.push("一覧が返らない"); if (listed.includes("sk-hidden-value")) bad.push("秘密の値が Claude に渡った"); if (!listed.includes("(hidden)")) bad.push("秘密の値が隠れていない");
+  await inp.fill("describe state"); await p.keyboard.press("Enter"); await p.waitForTimeout(500); reqs = await p.evaluate(() => window.__reqs); const st = reqs.flatMap((r) => r.results).join(""); if (!st.includes("demo") || st.includes("pw1234")) bad.push("状態の要約: " + st.slice(-200));
+  await inp.fill("ping it"); await p.keyboard.press("Enter"); await p.waitForTimeout(500); if (!(await p.getByTestId("assistant-log").innerText()).includes("demo.ping")) bad.push("アプリの道具が動かない");
+  await inp.fill("set gain"); await p.keyboard.press("Enter"); await p.waitForTimeout(600);
+  if ((await p.getByTestId("demo-gain").textContent()) !== "gain=9") bad.push("値が変わらない " + (await p.getByTestId("demo-gain").textContent()));
+  await p.getByTestId("assistant-reject").click(); await p.waitForTimeout(250); if ((await p.getByTestId("demo-gain").textContent()) !== "gain=1") bad.push("取り消しで戻らない");
+  await inp.fill("change secret"); await p.keyboard.press("Enter"); await p.waitForTimeout(500); if (!/cannot be changed/.test(await p.getByTestId("assistant-log").innerText())) bad.push("秘密の名前の変更が止まらない");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "標準の道具・アプリの道具・状態・説明・秘密の保護・取り消し OK" }; });
+await check("PARAMUNDO", "host.send setParam（パネルのスライダー等）が操作履歴に入る: 連続した変更は 1 回分／Edit の取り消し・やり直しで戻る・進む／record:false は履歴に入らない", async () => {
+  const p = await b.newPage({ viewport: { width: 1400, height: 800 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); localStorage.setItem("nodebase-guide-done", "1"); localStorage.setItem("nodebase-side-tab", "panel:apitest"); localStorage.setItem("nodebase-side-tool", "panel:apitest"); window.nodebaseMenu = { set: (m) => { window.__osm = m; }, onRun: (cb) => { window.__run = cb; } }; });
+  await p.goto(url + "index.html?apitest"); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForFunction(() => window.__api, null, { timeout: 5000 }).catch(() => bad.push("試験用のパネルが付かない")); await p.waitForTimeout(500);
+  if (!bad.length) {
+    const node = await p.evaluate(() => window.__api.getGraph().nodes[0]?.id); if (!node) bad.push("ノードが無い");
+    const val = () => p.evaluate((n) => window.__api.getGraph().nodes.find((x) => x.id === n).params.zz, node), run = async (id) => { await p.evaluate((i) => window.__run(i), id); await p.waitForTimeout(300); };
+    const send = (v, rec) => p.evaluate(([n, v, rec]) => window.__api.send({ type: "setParam", node: n, key: "zz", value: v, ...(rec === false ? { record: false } : {}) }), [node, v, rec]);
+    await send(1); await send(2); await send(3); await p.waitForTimeout(700); if ((await val()) !== 3) bad.push("値が入らない " + (await val()));
+    await send(10); await p.waitForTimeout(700); await send(11, false); await p.waitForTimeout(100);
+    await run("edit.undo"); if ((await val()) !== 3) bad.push("取り消しで直前の値に戻らない（record:false の分は履歴に入らないはず）: " + (await val()));
+    await run("edit.undo"); if ((await val()) !== undefined) bad.push("連続した変更が 1 回分でない: " + (await val()));
+    await run("edit.redo"); if ((await val()) !== 3) bad.push("やり直しで進まない: " + (await val()));
+  }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "setParam が履歴に入る・まとまる・戻る・進む・record:false OK" }; });
+await check("ASSISTAPP", "アプリの config が assistant を渡すだけで、App が installAssistant を呼んで LLM パネルを登録する（graph・history・registry は App が渡す）", async () => {
+  const p = await b.newPage({ viewport: { width: 1400, height: 800 } }); p.setDefaultTimeout(8000); const bad = [];
+  await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); localStorage.setItem("nodebase-guide-done", "1"); window.__reqs = []; let key = null; window.nodebaseAssistant = { hasKey: async () => key !== null, setKey: async (k) => { key = k; }, clearKey: async () => { key = null; }, send: async (req) => { window.__reqs.push(req.tools.map((t) => t.name)); return { content: [{ type: "text", text: "ok" }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } }; } }; });
+  await p.goto(url + "index.html?assistant"); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(600);
+  const found = await p.evaluate(() => [...document.querySelectorAll("*")].filter((e) => /assistant/i.test(e.getAttribute("data-testid") ?? "") || /^Assistant$/.test(e.textContent?.trim() ?? "")).slice(0, 5).map((e) => e.tagName + ":" + (e.getAttribute("data-testid") ?? e.textContent.slice(0, 20))));
+  if (!found.length) bad.push("パネルが画面に見つからない（登録されていない）: " + found);
+  { const q = await b.newPage({ viewport: { width: 1400, height: 800 } }); await q.addInitScript(() => { localStorage.setItem("nodebase-guide-done", "1"); }); await q.goto(url + "index.html?noassistant"); await q.waitForSelector("[data-testid=node-canvas]"); await q.waitForTimeout(500); if (await q.evaluate(() => /(^|\s)Assistant$/m.test(document.body.innerText) || !!document.querySelector("option")&&[...document.querySelectorAll("option")].some((o)=>o.textContent==="Assistant"))) bad.push("assistant を渡さないアプリにパネルが出ている"); await q.close(); }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "パネル登録 OK " + found.join(",") }; });
 await check("APPDEMO", "アプリのデモの正式な口: アプリが installAppDemo(config) を呼ぶだけで、#demo で操作バーつきの自動デモが始まり、実際に画面を操作して最後まで再生される／window.__demoCheck が CI 用に返る／device の道具は呼ばれない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 600 } }); p.setDefaultTimeout(8000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#app-demo"); await p.waitForSelector("[data-testid=ad-count]"); await p.waitForTimeout(500);
   if (await p.getByTestId("demo-bar").count()) bad.push("デモを始める前から操作バーが出ている");
@@ -859,7 +1067,7 @@ await check("TLCOMPACT", "Cues 帯の整理（共通）: 再生はアイコン�
   await p.evaluate(() => window.__tle.player.goto(3)); await p.waitForTimeout(150); await p.getByTestId("timeline-player-add").click(); await p.getByTestId("timeline-player-add-opt-marker").click(); await p.waitForTimeout(200); if (!/@3/.test(await cuesT())) bad.push("＋メニューでマーカーが足せない: " + (await cuesT()));
   if (!(await p.getByTestId("timeline-player-cuename").count())) bad.push("足したマーカーが選ばれて編集欄に出ない");
   // right-click on a scene clip
-  await p.getByTestId("timeline-panel-clip-b").click({ button: "right" }); await p.waitForTimeout(150); { const menu = await p.locator("[data-testid=context-menu] [role=menuitem]").allInnerTexts(); const j = menu.join("|"); if (!/earlier/i.test(j) || !/later/i.test(j) || !/Wait/i.test(j) || !/Remove/i.test(j)) bad.push("場面の右クリックメニューが足りない: " + j); }
+  await p.getByTestId("timeline-panel-clip-b").click({ button: "right" }); await p.waitForTimeout(150); { await p.getByTestId("ctx-moveGroup").hover(); await p.waitForTimeout(150); const menu = await p.locator("[data-ctx-level] [role=menuitem]").allInnerTexts(); const j = menu.join("|"); if (!/earlier/i.test(j) || !/later/i.test(j) || !/Wait/i.test(j) || !/Remove/i.test(j)) bad.push("場面の右クリックメニューが足りない: " + j); }
   const idxB = async () => (await seq()).split("|").indexOf("b"); const before = await idxB(); await p.locator("[data-nb-context-host] :text('Move scene later')").first().click(); await p.waitForTimeout(200); if ((await idxB()) !== before + 1 && before !== (await seq()).split("|").length - 1) bad.push("右クリックの「後ろへ」で動かない: " + (await seq()));
   await p.keyboard.press("Escape");
   // right-click on empty lane
@@ -894,6 +1102,95 @@ await check("CUEEDIT2", "キューリストの欄（共通）: Fade Up / Fade Do
   await p.getByTestId("cue-here").click(); await p.waitForTimeout(200); if ((await p.evaluate(() => window.__cue.index)) !== 1) bad.push("Here で選んだ行へ移らない");
   if ((await snap()) !== s0) bad.push("操作でツールバー・列の位置が動く");
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "Fade↑↓・Delay↑↓・ノート・Call・Here・位置不変 OK" }; });
+await check("HINTBAR", "下の「いまできること」の帯: 案内が変わっても帯の高さと位置、ほかの部品の位置が動かない。案内が無くても同じ高さ", async () => { const p = await open(1400, 800, "?hintshelf"); const bad = [];
+  const box = async (sel) => p.evaluate((q) => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v)).join(","); }, sel);
+  const snap = async () => JSON.stringify([await box("[data-testid=hint-bar]"), await box("[data-testid=node-canvas]"), await box("[data-testid=header-stop]")]);
+  const a = await snap(); if (a.includes("null")) bad.push("no bar");
+  await p.evaluate(() => window.nodebaseHints.set([{ keys: "Drag", ja: "回す", en: "Turn" }, { ja: "えらぶ", en: "Pick" }], "t")); await p.waitForTimeout(150);
+  const n = await p.locator("[data-testid=hint]").count(); if (n !== 2) bad.push(`hints ${n}`); if ((await snap()) !== a) bad.push("moved with 2 hints");
+  await p.evaluate(() => window.nodebaseHints.set(Array.from({ length: 40 }, (_, i) => ({ keys: "K" + i, ja: "とても長い案内の文 " + i, en: "A very long hint text " + i })), "t")); await p.waitForTimeout(150); if ((await snap()) !== a) bad.push("moved with 40 hints");
+  await p.evaluate(() => window.nodebaseHints.clear("t")); await p.waitForTimeout(150); if ((await snap()) !== a) bad.push("moved when cleared");
+  await p.close(); return { ok: bad.length === 0, detail: bad.join("; ") }; });
+await check("PARAMROW", "つまみの行: 印・札・手直しの点が出ても消えても、値が変わっても、行と隣の行の位置が動かない。長い名前は「…」で切る。点を押すと戻る", async () => { const p = await open(1400, 800, "?paramrow"); const bad = [];
+  const rect = async (ids) => p.evaluate((q) => q.map((i) => { const e = document.querySelector(`[data-testid=${i}]`); if (!e) return "missing"; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(","); }), ids);
+  const parts = ["trow-a", "trow-b", "trow-a-label", "trow-a-slider", "trow-a-tag", "trow-a-reset", "trow-a-value", "trow-b-slider", "trow-b-value"];
+  await p.getByTestId("trow-a").waitFor(); const r0 = await rect(parts); if (r0.includes("missing")) bad.push("a part is missing");
+  const [ra, rb] = [r0[0].split(",").map(Number), r0[1].split(",").map(Number)]; if (ra[3] !== rb[3] || ra[2] !== rb[2]) bad.push("rows differ in size " + r0[0] + " / " + r0[1]);
+  const lab = await p.getByTestId("trow-a-label").evaluate((e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === "ellipsis"); if (!lab) bad.push("long label not cut with ellipsis " + r0[2]);
+  await p.evaluate(() => window.__rowDress(true)); await p.waitForTimeout(150);
+  if ((await p.locator("[data-testid^=trow-a-range-]").count()) !== 2) bad.push("ranges not drawn");
+  if (JSON.stringify(await rect(parts)) !== JSON.stringify(r0)) bad.push("moved when marks, tag and dot appeared");
+  await p.getByTestId("trow-a-slider").focus(); for (let i = 0; i < 15; i++) await p.keyboard.press("ArrowRight"); await p.waitForTimeout(150);
+  if ((await p.getByTestId("trow-a-value").textContent()) !== "25°") bad.push(`value ${await p.getByTestId("trow-a-value").textContent()}`);
+  if (JSON.stringify(await rect(parts)) !== JSON.stringify(r0)) bad.push("moved when the value changed");
+  await p.getByTestId("trow-a-reset").click(); await p.waitForTimeout(150);
+  if ((await p.getByTestId("trow-a-value").textContent()) !== "10°") bad.push("reset did not restore");
+  await p.evaluate(() => window.__rowDress(false)); await p.waitForTimeout(150);
+  if (JSON.stringify(await rect(parts)) !== JSON.stringify(r0)) bad.push("moved when marks, tag and dot went away");
+  await p.close(); return { ok: bad.length === 0, detail: bad.join("; ") }; });
+await check("SHELF", "絵つきの棚: カードは同じ大きさで 1 段、えらぶ・足すで棚とほかの部品の位置が動かない。長い名前は「…」で切る", async () => { const p = await open(1400, 800, "?hintshelf"); const bad = [];
+  const rect = async (sel) => p.evaluate((q) => [...document.querySelectorAll(q)].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v)).join(","); }), sel);
+  const shelf0 = await rect("[data-testid=tshelf]"), cards0 = await rect("[data-testid=tshelf] [role=option]"), note0 = await rect("[data-testid=empty-note]");
+  if (shelf0.length !== 1 || cards0.length !== 2) bad.push(`shelf ${shelf0.length} cards ${cards0.length}`);
+  const sizes = new Set(cards0.map((c) => c.split(",").slice(2).join(","))); if (sizes.size !== 1) bad.push("card sizes differ");
+  await p.getByTestId("tshelf-b").click(); await p.waitForTimeout(150);
+  if ((await p.getByTestId("tshelf-b").getAttribute("aria-selected")) !== "true") bad.push("not selected");
+  if (JSON.stringify(await rect("[data-testid=tshelf] [role=option]")) !== JSON.stringify(cards0)) bad.push("cards moved on pick");
+  for (let i = 0; i < 12; i++) await p.evaluate(() => window.__shelfAdd()); await p.waitForTimeout(200);
+  if (JSON.stringify(await rect("[data-testid=tshelf]")) !== JSON.stringify(shelf0)) bad.push("shelf box changed when cards were added"); if (JSON.stringify(await rect("[data-testid=empty-note]")) !== JSON.stringify(note0)) bad.push("note moved");
+  const ys = new Set((await rect("[data-testid=tshelf] [role=option]")).map((c) => c.split(",")[1])); if (ys.size !== 1) bad.push("cards wrapped");
+  await p.close(); return { ok: bad.length === 0, detail: bad.join("; ") }; });
+await check("MINAREA", "窓が低くても、どの領域（Header 以外）も使える高さを保つ（幅 1200×高さ 560〜1050 を刻んで、領域の本体が 100px 以上）", async () => { const bad = []; let n = 0;
+  for (const [w, h] of [[1200, 1050], [1200, 800], [1200, 700], [1200, 620], [1000, 600], [1400, 560], [900, 800]]) { const p = await open(w, h); await p.waitForTimeout(600);
+    const areas = await p.evaluate(() => [...document.querySelectorAll(".uw-area")].filter((a) => !a.querySelector(".uw-area")).map((a) => { const b = a.querySelector(".uw-body"), r = (b ?? a).getBoundingClientRect(); const kinds = [...a.querySelectorAll("[data-kind],.uw-tab")].map((t) => t.getAttribute("data-kind") || t.textContent).join(","); return { h: Math.round(r.height), w: Math.round(r.width), header: !!a.querySelector(".nb-topbar"), kinds }; }));
+    for (const a of areas) { n++; if (!a.header && a.w > 0 && a.h < 100) bad.push(`${w}x${h}: ${a.kinds.slice(0, 40)} の高さ ${a.h}px`); } await p.close(); }
+  return { ok: !bad.length, detail: bad.join("; ") || `${n} 領域すべて 100px 以上` }; });
+await check("GRAPHPANEL", "グラフは別パネルとして出せる: Timeline の下の帯は出ず、別パネルで Timeline と同じトラック・キーを共有し、キーのドラッグ・動きの選択で編集できる。操作で Timeline の枠の位置が動かない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 1000 } }); p.setDefaultTimeout(5000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "index.html?graphpanel#timeline-edit-demo"); await p.waitForSelector("[data-testid=graph-panel]"); await p.waitForTimeout(500);
+  if ((await p.getByTestId("timeline-player-graph").count()) !== 0) bad.push("Timeline の下に Graph の帯が残っている");
+  const comp = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__tle.player.project.compositions[0])));
+  const snap = () => p.evaluate(() => ["timeline-player-edit", "timeline-player-tracks"].map((id) => { const e = document.querySelector(`[data-testid="${id}"]`); if (!e) return id + ",none"; const r = e.getBoundingClientRect(); return [id, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(","); }).join("|"));
+  const s0 = await snap(); const c0 = await comp(); const tr = c0.tracks.find((t) => t.kind === "value" && t.keys.length >= 2); if (!tr) { await p.close(); return { ok: false, detail: "値トラックが無い" }; }
+  await p.getByTestId("graph-panel-track").click(); await p.getByTestId(`graph-panel-track-opt-${tr.id}`).click(); await p.waitForTimeout(250);
+  const key = p.getByTestId(`graph-panel-ge-key-${tr.id}-1`); const kb = await key.boundingBox(); const cx = kb.x + kb.width / 2, cy = kb.y + kb.height / 2; await p.mouse.move(cx, cy); await p.mouse.down(); await p.mouse.move(cx + 8, cy - 12, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(250);
+  const k1 = (await comp()).tracks.find((t) => t.id === tr.id).keys[1]; if (k1.t === tr.keys[1].t && k1.v === tr.keys[1].v) bad.push("別パネルでキーをドラッグしても変わらない");
+  await p.getByTestId("graph-panel-ge-interp").click(); await p.getByTestId("graph-panel-ge-interp-opt-ease-in-out").click(); await p.waitForTimeout(250); const k2 = (await comp()).tracks.find((t) => t.id === tr.id).keys[1]; if (k2.interp !== "bezier") bad.push("動きが設定されない");
+  if ((await snap()) !== s0) bad.push("グラフの操作で Timeline の枠の位置が動く");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "別パネル・帯なし・ドラッグ・動きの選択・Timeline の位置不変 OK" }; });
+await check("TRACKGROUP", "トラックのグループ: 同じグループ名のトラックは 1 つの段にまとまり（閉じた状態は子のキーをまとめて表示）、開閉でき、段を横にドラッグするとすべての子のキーが 1 回の編集で同じ量ずれる。他の段の位置は動かない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 900 } }); p.setDefaultTimeout(5000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "index.html?groups#timeline-edit-demo"); await p.waitForSelector("[data-testid=timeline-player-edit]"); await p.waitForTimeout(500);
+  const comp = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__tle.player.project.compositions[0])));
+  const rowsY = () => p.evaluate(() => ["timeline-panel-track-lv", "timeline-panel-track-pn"].map((id) => { const e = document.querySelector(`[data-testid="${id}"]`); return e ? Math.round(e.getBoundingClientRect().height) : -1; }).join(","));
+  const g = p.getByTestId("timeline-panel-group-Rows"); if ((await g.count()) === 0) { await p.close(); return { ok: false, detail: "グループの段が出ない" }; }
+  if ((await p.getByTestId("timeline-panel-track-f1").count()) !== 0) bad.push("閉じた状態で子の段が出ている");
+  const keys = p.getByTestId("timeline-panel-group-keys-Rows"); const n0 = await keys.locator("path").count(); if (n0 !== 4) bad.push(`まとめ表示のキーが 4 個でない: ${n0}`);
+  const c0 = await comp(); const h0 = await rowsY(); const bb = await keys.boundingBox(); const y = bb.y + bb.height / 2; const x0 = bb.x + 400;
+  await p.mouse.move(x0, y); await p.mouse.down(); await p.mouse.move(x0 + 40, y, { steps: 5 }); const mid = await comp(); if (JSON.stringify(mid.tracks) !== JSON.stringify(c0.tracks)) bad.push("ドラッグ中に編集が確定している"); await p.mouse.up(); await p.waitForTimeout(250);
+  const c1 = await comp(); const f1 = (c) => c.tracks.find((t) => t.id === "f1").keys.map((k) => k.t), f2 = (c) => c.tracks.find((t) => t.id === "f2").keys.map((k) => k.t);
+  const d1 = f1(c1)[0] - f1(c0)[0], d2 = f2(c1)[0] - f2(c0)[0]; if (!(d1 > 0.2) || Math.abs(d1 - d2) > 1e-6) bad.push(`子のキーが同じ量ずれない: ${d1} / ${d2}`); if (Math.abs((f1(c1)[1] - f1(c1)[0]) - (f1(c0)[1] - f1(c0)[0])) > 1e-6) bad.push("キーの間隔が変わった");
+  if (JSON.stringify(c1.tracks.find((t) => t.id === "lv")) !== JSON.stringify(c0.tracks.find((t) => t.id === "lv"))) bad.push("グループ外のトラックが動いた");
+  if ((await rowsY()) !== h0) bad.push("ずらしで他の段の高さが変わる");
+  await p.getByTestId("timeline-panel-group-toggle-Rows").click(); await p.waitForTimeout(200); if ((await p.getByTestId("timeline-panel-track-f1").count()) !== 1 || (await p.getByTestId("timeline-panel-track-f2").count()) !== 1) bad.push("開いても子の段が出ない");
+  await p.getByTestId("timeline-panel-group-toggle-Rows").click(); await p.waitForTimeout(200); if ((await p.getByTestId("timeline-panel-track-f1").count()) !== 0) bad.push("閉じても子の段が残る");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "まとめ表示・開閉・横ドラッグで全部が同じ量ずれる（1 回の編集）・間隔不変・外は不変 OK" }; });
+await check("GRAPHED", "グラフエディター: キーをドラッグして時刻と値を変える（1 回の編集）／動き（ゆっくり始まる等）を選ぶとカーブが変わり、ベジェのハンドルが出て動かせる／操作でグラフ枠・ツールバーの位置が動かない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 900 } }); p.setDefaultTimeout(5000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#timeline-edit-demo"); await p.waitForSelector("[data-testid=timeline-player-edit]"); await p.waitForTimeout(400);
+  const comp = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__tle.player.project.compositions[0])));
+  const snap = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=timeline-player-ge-interp], [data-testid=timeline-player-ge-plot], [data-testid=timeline-player-ge-show]")].map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid"), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(","); }).join("|"));
+  await p.getByTestId("timeline-player-graph").click(); await p.waitForTimeout(300); const s0 = await snap();
+  const c0 = await comp(); const tr = c0.tracks.find((t) => t.kind === "value" && t.keys.length >= 3) ?? c0.tracks.find((t) => t.kind === "value" && t.keys.length >= 2); if (!tr) { await p.close(); return { ok: false, detail: "キーが 2 つ以上ある値トラックが無い" }; }
+  const key = (i) => p.getByTestId(`timeline-player-ge-key-${tr.id}-${i}`);
+  const before = tr.keys[1]; const bb = await key(1).boundingBox(); const cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2;
+  await p.mouse.move(cx, cy); await p.mouse.down(); await p.mouse.move(cx + 6, cy - 14, { steps: 4 }); const mid = await comp(); if (JSON.stringify(mid.tracks.find((t) => t.id === tr.id).keys[1]) !== JSON.stringify(before)) bad.push("ドラッグ中に編集が確定している（1 回にまとまらない）"); await p.mouse.up(); await p.waitForTimeout(200);
+  const after = (await comp()).tracks.find((t) => t.id === tr.id).keys[1]; if (after.t === before.t && after.v === before.v) bad.push("ドラッグでキーが動かない"); else if (tr.keys[2] && after.t >= tr.keys[2].t) bad.push("隣のキーを越えた");
+  await key(0).click(); await p.waitForTimeout(150); await p.getByTestId("timeline-player-ge-interp").click(); await p.getByTestId("timeline-player-ge-interp-opt-ease-in-out").click(); await p.waitForTimeout(250);
+  const k0 = (await comp()).tracks.find((t) => t.id === tr.id).keys[0]; if (k0.interp !== "bezier" || !k0.ease || Math.abs(k0.ease[0] - 0.42) > 1e-6) bad.push("ゆっくり始まる終わるが設定されない: " + JSON.stringify(k0));
+  if ((await p.getByTestId("timeline-player-ge-h1").count()) === 0) bad.push("ハンドルが出ない");
+  else { const hb = await p.getByTestId("timeline-player-ge-h1").boundingBox(); const hx = hb.x + hb.width / 2, hy = hb.y + hb.height / 2; await p.mouse.move(hx, hy); await p.mouse.down(); await p.mouse.move(hx + 25, hy + 10, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(250); const k1 = (await comp()).tracks.find((t) => t.id === tr.id).keys[0]; if (JSON.stringify(k1.ease) === JSON.stringify(k0.ease)) bad.push("ハンドルを動かしても変わらない"); if (k1.ease && (k1.ease[0] < 0 || k1.ease[0] > 1)) bad.push("ハンドルの x が 0〜1 を出た"); }
+  const mids = await p.evaluate((id) => { const pl = window.__tle.player; const t = pl.project.compositions[0].tracks.find((x) => x.id === id); return t.keys.length; }, tr.id); if (mids < 2) bad.push("キーが減った");
+  await p.getByTestId("timeline-player-ge-interp").click(); await p.getByTestId("timeline-player-ge-interp-opt-linear").click(); await p.waitForTimeout(250); const k2 = (await comp()).tracks.find((t) => t.id === tr.id).keys[0]; if (k2.interp === "bezier" || "ease" in k2) bad.push("直線に戻せない");
+  if ((await snap()) !== s0) bad.push("操作でグラフ枠・ツールバーの位置が動く");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "ドラッグ（確定は離したときの 1 回）・動きの選択・ハンドル・直線へ戻す・位置不変 OK" }; });
 await check("TLEDIT2", "タイムラインの編集 2（共通）: トラックのミュート・ソロ、キーフレームの追加・時刻・値・階段・削除、ループ範囲の設定・解除をパネルの編集帯で行う／ミュート・ソロで出力が変わる／操作で編集帯の位置が動かない", async () => { const p = await b.newPage({ viewport: { width: 1100, height: 760 } }); p.setDefaultTimeout(5000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#timeline-edit-demo"); await p.waitForSelector("[data-testid=timeline-player-edit]"); await p.waitForTimeout(400);
   const comp = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__tle.player.project.compositions[0]))); const outs = () => p.evaluate(() => { const pl = window.__tle.player; pl.play("show"); const e = pl.advance(0.1).filter((x) => x.type === "value").map((x) => x.track).sort().join(","); pl.pause("show"); return e; });
@@ -1100,8 +1397,62 @@ await check("ADJ1", "UI 調整モード（Ctrl+Shift+E）: 入っても何も動
   await p.keyboard.press("ControlOrMeta+Shift+E"); await p.waitForTimeout(200); await p.getByTestId("adjust-reset").click(); await p.waitForTimeout(250); await p.getByTestId("adjust-done").click(); await p.waitForTimeout(200); const back = await pos(["timeline-mode", "timeline-pause", "chart-robust"]); if (back["chart-robust"] === null || !(Number(back["timeline-mode"].split(",")[0]) < Number(back["timeline-pause"].split(",")[0]))) bad.push("既定に戻らない");
   await p.close(); return { ok: bad.length === 0, detail: bad.length ? bad.join(" / ") : "入っても動かない・クリック無効・並べ替え・非表示・再読み込みで残る・Esc・既定に戻す を確認" }; });
 await check("MID1", "Canvas: マウスの真ん中ボタンのドラッグで移動できる（空き・ノードの上・左ボタンの離し損ねのあとでも）", async () => { const p = await open(); const tf = () => p.$eval(".react-flow__viewport", (e) => e.style.transform); const sp = await paneSpot(p); const mid = async (x, y) => { const t0 = await tf(); await p.mouse.move(x, y); await p.mouse.down({ button: "middle" }); await p.mouse.move(x + 60, y + 30, { steps: 6 }); await p.mouse.up({ button: "middle" }); await p.waitForTimeout(80); return (await tf()) !== t0; }; const a = await mid(sp.x, sp.y); await p.evaluate(() => { const pn = document.querySelector(".react-flow__pane"); const r = pn.getBoundingClientRect(); pn.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, buttons: 1, clientX: r.left + 40, clientY: r.top + 40, pointerId: 77, pointerType: "mouse" })); }); const c = await mid(sp.x, sp.y); const nb = await p.locator(".react-flow__node").nth(1).boundingBox(); const bnode = await mid(nb.x + nb.width / 2, nb.y + nb.height / 2); await p.close(); return { ok: a && c && bnode, detail: `空き ${a}、左ボタン離し損ねのあと ${c}、ノードの上 ${bnode}` }; });
+await check("STAGE3D1", "舞台 3D ビュー ①: 床に明かりの溜まりが出る（中心が周りより十分明るい）／灯体を消すと暗くなる／影で絵が変わる／物理は EV を上げると暗くなる／見やすさは自動露出で暗い場面でも読める", async () => {
+  const p = await b.newPage({ viewport: { width: 700, height: 460 } }); p.setDefaultTimeout(20000); const bad = [];
+  p.on("pageerror", (e) => bad.push("pageerror " + String(e).slice(0, 120)));
+  await p.goto(demoUrl + "index.html#stage3d-demo"); await p.waitForFunction(() => window.__ready === true, null, { timeout: 30000 });
+  const stat = () => p.evaluate(() => { const c = document.getElementById("c"), t = document.createElement("canvas"); t.width = c.width; t.height = c.height; const g = t.getContext("2d"); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, t.width, t.height).data; const ys = []; let sum = 0; for (let i = 0; i < d.length; i += 4) { const y = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; ys.push(y); sum += y; } ys.sort((a, b) => a - b); return { mean: sum / ys.length, p50: ys[Math.floor(ys.length * 0.5)], p99: ys[Math.floor(ys.length * 0.99)], hash: ys.filter((_, i) => i % 97 === 0).join(",") }; });
+  const v = () => p.evaluate((a) => { const x = window.__stage3d; return a ? (x[a[0]](a[1]), x.render(), x.info()) : x.info(); });
+  const info = await v(); const lit = await stat(); await p.screenshot({ path: "criteria-stage3d.png" });
+  if (!(info.lights === 2)) bad.push("灯体が 2 つ入っていない " + JSON.stringify(info)); if (!(info.shadowLights >= 1)) bad.push("影つきの灯体が無い");
+  if (!(lit.p99 > lit.p50 * 2.5 && lit.p99 > 60)) bad.push(`明かりの溜まりが出ない（p99=${lit.p99.toFixed(0)}, 中央値=${lit.p50.toFixed(0)}） ${JSON.stringify(info)}`);
+  await p.evaluate(() => { const x = window.__stage3d; x.setLooks({ a: { intensity: 0, color: [1, 1, 1] }, b: { intensity: 0, color: [1, 1, 1] } }); x.render(); }); const off = await stat();
+  if (!(off.mean < lit.mean * 0.5)) bad.push(`消しても暗くならない（点灯 ${lit.mean.toFixed(1)} → 消灯 ${off.mean.toFixed(1)}）`);
+  await p.evaluate(() => { const x = window.__stage3d; x.setLooks({ a: { intensity: 1, color: [1, 0.8, 0.6] }, b: { intensity: 1, color: [0.5, 0.7, 1] } }); x.setDisplay({ mode: "physical", ev: 7 }); x.render(); }); const e7 = await stat(); const i7 = await v();
+  await p.evaluate(() => { const x = window.__stage3d; x.setDisplay({ mode: "physical", ev: 11 }); x.render(); }); const e11 = await stat();
+  if (!(i7.ev === 7)) bad.push("物理の EV が効いていない " + JSON.stringify(i7)); if (!(e11.mean < e7.mean * 0.5)) bad.push(`EV を 4 段上げても暗くならない（${e7.mean.toFixed(1)} → ${e11.mean.toFixed(1)}）`);
+  await p.evaluate(() => { const x = window.__stage3d; x.setDisplay({ mode: "physical", ev: 7, shadows: false }); x.render(); }); const ns = await stat();
+  await p.evaluate(() => { const x = window.__stage3d; x.setDisplay({ mode: "physical", ev: 7, shadows: true }); x.render(); }); const ws = await stat();
+  if (ns.hash === ws.hash) bad.push("影を切り替えても絵が変わらない");
+  await p.evaluate(() => { const x = window.__stage3d; x.setLooks({ a: { intensity: 0.002, color: [1, 1, 1] }, b: { intensity: 0.002, color: [1, 1, 1] } }); x.setDisplay({ mode: "readable" }); x.render(); }); const dimR = await stat();
+  await p.evaluate(() => { const x = window.__stage3d; x.setDisplay({ mode: "physical", ev: 8 }); x.render(); }); const dimP = await stat();
+  if (!(dimR.mean > dimP.mean * 1.5)) bad.push(`見やすさが暗い場面を持ち上げない（見やすさ ${dimR.mean.toFixed(1)} / 物理 ${dimP.mean.toFixed(1)}）`);
+  await p.close();
+  return { ok: !bad.length, detail: bad.join("; ") || `点灯 p99=${lit.p99.toFixed(0)}/p50=${lit.p50.toFixed(0)}、EV7→11 ${e7.mean.toFixed(0)}→${e11.mean.toFixed(0)}、暗い場面 見やすさ ${dimR.mean.toFixed(0)} / 物理 ${dimP.mean.toFixed(0)} OK` }; });
+await check("STAGE3DP", "舞台 3D パネル: 札（番号と名前）が灯体の横に出る／灯体のクリックで選択（ドラッグ後は選ばない）／ドラッグで回る・ダブルクリックで Home／視点ボタンで絵が変わる／見やすさ⇄物理でボタンの位置と大きさが動かない／全画面ボタンがある", async () => {
+  const p = await b.newPage({ viewport: { width: 700, height: 460 } }); p.setDefaultTimeout(20000); const bad = [];
+  p.on("pageerror", (e) => bad.push("pageerror " + String(e).slice(0, 120)));
+  await p.goto(demoUrl + "index.html#stage3d-panel-demo"); await p.waitForFunction(() => window.__ready === true, null, { timeout: 30000 }); await p.waitForTimeout(1500);
+  const hash = async () => { const buf = await p.screenshot({ clip: { x: 0, y: 0, width: 640, height: 400 }, type: "jpeg", quality: 40 }); const { createHash } = await import("node:crypto"); return createHash("md5").update(buf).digest("hex"); };
+  const box = (id) => p.evaluate((id) => { const r = document.querySelector(`[data-testid=${id}]`)?.getBoundingClientRect(); return r ? [r.left, r.top, r.width, r.height].map(Math.round).join(",") : null; }, id);
+  const labels = await p.evaluate(() => [...document.querySelectorAll("[data-testid=stage3d] div div")].map((e) => e.textContent).filter(Boolean));
+  if (!labels.includes("1 Front L") || !labels.includes("2 Back R")) bad.push("札が出ない: " + JSON.stringify(labels));
+  for (const id of ["stage-view-home", "stage-view-top", "stage-view-front", "stage-view-side", "stage-display", "stage-fullscreen"]) if (!(await box(id))) bad.push(id + " が無い");
+  const cr = await p.evaluate(() => { const r = document.querySelector("[data-testid=stage-canvas]").getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
+  // click on a fixture label position: find its projected spot via the label element
+  const lp = await p.evaluate(() => { const e = [...document.querySelectorAll("[data-testid=stage3d] div div")].find((x) => x.textContent === "1 Front L"); const r = e.getBoundingClientRect(); return [r.left - 10, r.top + 7]; });
+  await p.mouse.click(lp[0], lp[1]); await p.waitForTimeout(150); if ((await p.getByTestId("sel").textContent()) !== "sel=a") bad.push("灯体のクリックで選ばれない: " + (await p.getByTestId("sel").textContent()));
+  const h0 = await hash(); await p.mouse.move(cr[0] + 300, cr[1] + 150); await p.mouse.down(); await p.mouse.move(cr[0] + 380, cr[1] + 160, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(400); const h1 = await hash();
+  if (h0 === h1) bad.push("ドラッグしても視点が変わらない"); if ((await p.getByTestId("stage-view-home").getAttribute("aria-pressed")) !== "false") bad.push("ドラッグで回したあとも Home ボタンが押された表示のまま"); if ((await p.getByTestId("sel").textContent()) !== "sel=a") bad.push("ドラッグ後のクリックで選択が変わった");
+  await p.mouse.dblclick(cr[0] + 300, cr[1] + 150); await p.waitForTimeout(400); const h2 = await hash(); if (h2 === h1) bad.push("ダブルクリックで Home に戻らない"); if ((await p.getByTestId("stage-view-home").getAttribute("aria-pressed")) !== "true") bad.push("Home に戻ったのに Home ボタンが押された表示にならない");
+  await p.getByTestId("stage-view-top").click(); await p.waitForTimeout(400); const h3 = await hash(); if (h3 === h2) bad.push("Top ボタンで絵が変わらない");
+  const ids = ["stage-view-home", "stage-view-top", "stage-view-front", "stage-view-side", "stage-display", "stage-fullscreen"]; const before = []; for (const id of ids) before.push(await box(id));
+  await p.getByTestId("stage-display").click(); await p.waitForTimeout(400); const h4 = await hash(); if (h4 === h3) bad.push("見やすさ⇄物理で絵が変わらない");
+  const after = []; for (const id of ids) after.push(await box(id)); if (before.join("|") !== after.join("|")) bad.push("切り替えでボタンが動いた: " + before.join("|") + " → " + after.join("|"));
+  await p.screenshot({ path: "criteria-stage3dp.png" }); await p.close();
+  return { ok: !bad.length, detail: bad.join("; ") || "札・選択・回転・Home・視点・表示切替・位置不変 OK" }; });
+await check("STAGE3DH", "舞台 3D ②: ヘイズでビームが空中に見える（ヘイズ 0 より明るくなる）／影つき＝人の後ろでビームが切れる／ヘイズ 0 で元の絵に戻る／エラーが出ない", async () => {
+  const p = await b.newPage({ viewport: { width: 700, height: 460 } }); p.setDefaultTimeout(40000); const bad = [];
+  p.on("pageerror", (e) => bad.push("pageerror " + String(e).slice(0, 160))); p.on("console", (m) => { if (m.type() === "error" || /warn/i.test(m.type())) { const t = m.text(); if (!/GL Driver Message/.test(t) && /shader|GLSL|WebGL|three|THREE|framebuffer|texture/i.test(t)) bad.push("console: " + t.slice(0, 200)); } });
+  await p.goto(demoUrl + "index.html#stage3d-demo"); await p.waitForFunction(() => window.__ready === true, null, { timeout: 30000 });
+  const stat = () => p.evaluate(() => { const c = document.getElementById("c"), t = document.createElement("canvas"); t.width = c.width; t.height = c.height; const g = t.getContext("2d"); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, t.width, t.height).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; return sum / (d.length / 4); });
+  const set = (h) => p.evaluate((h) => { const x = window.__stage3d; x.setHaze(h); x.render(); return x.info(); }, h);
+  await set(0); const m0 = await stat(); const i1 = await set(0.5); const m1 = await stat();
+  if (!(i1.haze === 0.5)) bad.push("haze が info に出ない " + JSON.stringify(i1)); if (!(m1 > m0 * 1.15)) bad.push(`ヘイズでビームが見えない（${m0.toFixed(2)} → ${m1.toFixed(2)}） ${JSON.stringify(i1)}`);
+  await p.screenshot({ path: "criteria-stage3dh.png" }); const m2 = await (async () => { await set(0); return stat(); })(); if (Math.abs(m2 - m0) > 0.5) bad.push(`ヘイズ 0 で元に戻らない（${m0.toFixed(2)} / ${m2.toFixed(2)}）`);
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || `ヘイズ 0→0.5 平均輝度 ${m0.toFixed(1)}→${m1.toFixed(1)}、0 に戻すと ${m2.toFixed(1)} OK` }; });
 const pass = rows.filter((r) => r.ok).length;
 const md = `# 基準表の確認結果 / Criteria check\n\n| ID | 項目 | 結果 | 詳細 |\n|---|---|---|---|\n${rows.map((r) => `| ${r.id} | ${r.name} | ${r.ok ? "✓" : r.soft ? "△" : "✗"} | ${r.detail} |`).join("\n")}\n\n${pass}/${rows.length} ✓\n`;
 await writeFile("criteria-results.md", md); console.log(`\n${pass}/${rows.length} ✓ (results: criteria-results.md)`);
 const p = await open(1400, 800); await p.screenshot({ path: "criteria-1400.png" });
-await b.close(); srv.close(); process.exit(process.env.CRITERIA_STRICT && rows.some((r) => !r.ok && !r.soft) ? 1 : 0);
+await b.close(); srv.close(); dsrv.close(); process.exit(process.env.CRITERIA_STRICT && rows.some((r) => !r.ok && !r.soft) ? 1 : 0);

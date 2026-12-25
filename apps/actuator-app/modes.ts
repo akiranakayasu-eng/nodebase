@@ -8,7 +8,7 @@ import { standardFourPanel, kindOf } from "../../packages/app-kit/src";
 /** The standard four panels, with the Swarm view and the unit Design panel as further tabs of the scope area, so every panel kind of this app is in use in the default arrangement (no kind menu). */
 export const unitLayout = (() => {
   const l = JSON.parse(JSON.stringify(standardFourPanel)) as { root: { b: { tabs: { id: string; kind: string }[] } } };
-  for (const id of ["actuator.view", "actuator.design"]) { const k = kindOf(id); l.root.b.tabs.push({ id: `t-${k}`, kind: k }); }
+  for (const id of ["actuator.view", "actuator.design", "actuator.tubesim"]) { const k = kindOf(id); l.root.b.tabs.push({ id: `t-${k}`, kind: k }); }
   return l;
 })();
 

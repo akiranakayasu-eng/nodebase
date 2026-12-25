@@ -63,6 +63,6 @@ describe("plugin", () => {
     expect(p.id).toBe("lighting");
     host.use(p);
     registerFixtureMode(host, "lighting.fixture.test", mode);
-    expect([...host.nodeTypes.keys()]).toEqual(["lighting.universe", "lighting.fixture.test"]);
+    expect([...host.nodeTypes.keys()]).toEqual(["lighting.universe", "lighting.rig", "lighting.fixture.test"]);
   });
 });

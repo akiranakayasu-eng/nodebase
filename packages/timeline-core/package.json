@@ -1,1 +1,1 @@
-{ "name": "@nodebase/timeline-core", "license": "MIT OR Apache-2.0", "version": "0.2.0", "type": "module", "main": "src/index.ts", "description": "App-neutral timeline engine: compositions, tracks, keyframes, cues (marker/stop/loop), queue. No UI, no I/O." }
+{ "name": "@nodebase/timeline-core", "license": "MIT OR Apache-2.0", "version": "0.3.0", "type": "module", "main": "src/index.ts", "description": "App-neutral timeline engine: compositions, tracks, keyframes, cues (marker/stop/loop), queue. No UI, no I/O." }

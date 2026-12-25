@@ -4,7 +4,9 @@ export interface ParamDef { name: string; default: unknown; min?: number; max?: 
   /** Shown inside the node by default (numbers and on/off switches only). If no param of a node is marked, its first two such params are shown. The user can change this per node in the Inspector. */
   primary?: boolean;
   /** Optional section name in the Inspector (e.g. "Timing"). Params without one go to "General". The Inspector shows section headers only when a node has two or more sections. */
-  group?: string }
+  group?: string;
+  /** Common key for multi-select: when several nodes are selected, params of the same kind with the same `shared` key (e.g. "mcp" on both "ring_mcp" and "little_mcp") are edited together. Without it the param name is the key. The plugin declares it; the base knows no app names. */
+  shared?: string }
 export interface EvalCtx {
   inputs: Record<string, unknown>;
   outputs: Record<string, unknown>;
@@ -22,6 +24,9 @@ export interface NodeTypeDef {
   type: string;
   /** The name people see (Library, node heading, search), in both languages; the type id stays the identity. Default: the type id. */
   label?: { ja: string; en: string };
+  /** A technical or scientific name shown on the node under its label (e.g. an anatomical term), in both languages.
+   *  Its language is switched by a small 和/EN icon on the node, apart from the UI language; the choice is kept for all nodes. */
+  term?: { ja: string; en: string };
   inputs(params: Record<string, unknown>): PortDef[];
   outputs(params: Record<string, unknown>): PortDef[];
   params: ParamDef[];
@@ -36,6 +41,9 @@ export interface NodeTypeDef {
   /** Description and example graphs shown in the Inspector. */
   help?: NodeHelp;
   evaluate(ctx: EvalCtx): void;
+  /** Parameters that follow one another (e.g. the same pose given two ways): called when `key` is set to `value` through the undo history;
+   *  returns the other parameters to set in the same undo step. Keep it pure; the base does not know what they mean. */
+  linkParams?(key: string, value: unknown, params: Record<string, unknown>): Record<string, unknown> | void;
 }
 export interface PortTypeDef { name: string }
 /** A family of nodes (e.g. "Math", "Time"). The app's plugin decides the names, colours and icons; the base only keeps a table of default colours. */
@@ -63,7 +71,8 @@ export type StopReason = "stopAll" | "mode" | "output-off" | "close" | "quit";
 export interface IOStopContext { reason: StopReason; send(payload: unknown): void }
 /** Messages a panel may send to the engine host. */
 export type EngineMessage =
-  | { type: "setParam"; node: string; key: string; value: unknown }
+  /** `record: false` keeps the change out of the undo history (use it for values the app drives itself, e.g. from a timeline or an LFO). Default: recorded; a drag of one value is ONE undo step. */
+  | { type: "setParam"; node: string; key: string; value: unknown; record?: boolean }
   | { type: "setMode"; mode: "sim" | "device" | "both" }
   | { type: "stopAll" }
   /** Silence outputs without stopping the engine (e.g. the output panel went OFF): runs every adapter's onStop. */
@@ -79,7 +88,9 @@ export type HostEvent =
   | { type: "stop"; reason: StopReason }
   | { type: "mode"; mode: "sim" | "device" | "both" }
   | { type: "jobProgress"; job: string; progress: number; metrics?: Record<string, number> }
-  | { type: "jobDone"; job: string; ok: boolean; result?: unknown };
+  | { type: "jobDone"; job: string; ok: boolean; result?: unknown }
+  /** The node selection changed (in the Canvas, the Library, the Inspector or by a panel's `select`). */
+  | { type: "selection"; nodes: string[] };
 /** What the host gives a panel. The panel never touches the engine directly. */
 export interface PanelApi {
   getGraph(): import("./graph").Graph;
@@ -87,6 +98,10 @@ export interface PanelApi {
   send(msg: EngineMessage): void;
   /** Listen to host events. Pass `{ tick: true }` to also get the per-tick event (for panels that draw live values). */
   on(listener: (e: HostEvent) => void, options?: { tick?: boolean }): () => void;
+  /** Select these nodes (as a click in the Canvas would). `reveal`: also move the Canvas so the first one is in the middle, keeping the zoom. A no-op in hosts without a selection. */
+  select?(nodes: string[], options?: { reveal?: boolean }): void;
+  /** The nodes selected now. */
+  getSelection?(): string[];
 }
 /** A panel is mounted into a host-provided element and returns a dispose function. DOM-free types: `container` is unknown here; ui casts it to HTMLElement. */
 /** Per-instance context a host gives a panel. The panel keeps its own view state in `state` (the host persists it); graphs are addressed by id. */
@@ -96,6 +111,8 @@ export interface PanelInstance {
   /** Opaque per-instance state (view, selection, folds), saved by the host under app.<appId>.spaces[tabId]. */
   state: Record<string, unknown>;
   setState(patch: Record<string, unknown>): void;
+  /** The layout tab this instance sits in (stable across reloads while the tab exists). A panel with maxInstances other than 1 can tell its copies apart by it. */
+  tabId?: string;
 }
 /**
  * A screen part. Shape follows ui-core's panel registration (kind = id, title, icon, minSize, regions, min/maxInstances, poll),

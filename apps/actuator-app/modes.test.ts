@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { modes, unitLayout } from "./modes";
 // Panel kinds that exist today: the four base parts and this app's own panels. A mode may only list kinds that exist.
-const known = new Set(["library", "canvas", "inspector", "scope", "actuator.train", "actuator.bench", "actuator.view", "actuator.design", "sense", "body", "show.timeline", "actuator.live"]);
+const known = new Set(["library", "canvas", "inspector", "scope", "actuator.train", "actuator.bench", "actuator.view", "actuator.design", "actuator.tubesim", "sense", "body", "show.timeline", "actuator.live"]);
 describe("working modes", () => {
   it("has the four modes, unique ids, Unit first", () => { expect(modes.map((m) => m.id)).toEqual(["unit", "install", "show", "live"]); });
   it("every mode has a canvas or scope in main and lists only existing panel kinds, each at most once", () => {
@@ -23,6 +23,6 @@ describe("every mode can be loaded", () => {
 describe("default arrangement", () => {
   it("the Swarm view is a tab of the scope area, so no panel kind is left unused (no kind menu)", () => {
     const b = (unitLayout as unknown as { root: { b: { tabs: { kind: string }[]; active: number } } }).root.b;
-    expect(b.tabs.map((t) => t.kind)).toEqual(["scope", "actuator.view", "actuator.design"]); expect(b.active).toBe(0);
+    expect(b.tabs.map((t) => t.kind)).toEqual(["scope", "actuator.view", "actuator.design", "actuator.tubesim"]); expect(b.active).toBe(0);
   });
 });

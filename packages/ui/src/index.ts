@@ -1,11 +1,12 @@
 export * from "./theme";
 export * from "./NodeCanvas";
-export { RfCanvas as NodeEditor, type RfCanvasProps, type RfPlugin } from "./RfCanvas";
+export { RfCanvas as NodeEditor, getTermLang, setTermLang, type RfCanvasProps, type RfPlugin } from "./RfCanvas";
 export * from "./Inspector";
 export * from "./TopBar";
 export * from "./App";
 export * from "./AddNodeMenu";
 export * from "./fileio";
+export * from "./documents";
 export * from "./DebugPanel";
 export * from "./Library";
 export * from "./Scope";
@@ -29,6 +30,7 @@ export { PanelSettings, PANEL_SETTINGS_EVENT, type PanelSettingsRequest } from "
 export * from "./outputModel";
 export { OutputView, makeOutputPanel } from "./OutputPanel";
 export { TimelinePanel, type TimelinePanelProps } from "./TimelinePanel";
+export type { TimelineLane, TimelineLaneItem } from "./EventLanes";
 export { timeToX, xToTime, zoomAt, rulerTicks, rulerGrid, timecode, ppsToSlider, sliderToPps, clock as timelineClock, fit as fitTimeline, type TimeView } from "./timelineGeometry";
 export * from "./workspaces";
 export * from "./CueListPanel";
@@ -40,6 +42,7 @@ export * from "./BodyPanel";
 export * from "./NumberBox";
 export * from "./SliderNumber";
 export * from "./TimelinePlayerPanel";
+export { graphPanel, selectGraphKey, useGraphSelection, type GraphPanelOptions } from "./GraphPanel";
 export { registerStopHook, runStopHooks } from "./stopHooks";
 export * from "./bodyFeatures";
 export * from "./linkNodes";
@@ -51,6 +54,7 @@ export { registerLiveShortcuts, type LiveShortcutOptions, type KeyEvent } from "
 
 export { registerLiveCheck, isLive, type CloseState } from "./closeGuard";
 export * from "./senseHand";
+export * from "./senseLeap";
 export * from "./senseHandPanel";
 export * from "./ResizableFrame";
 export * from "./cameraOverlay";
@@ -60,3 +64,14 @@ export { registerCommand, commandList, getCommand, commandItems, showContextMenu
 export * from "./cameraStream";
 export * from "./handLayer";
 export * from "./HandLayerButton";
+export * from "./valueSteps";
+export * from "./fullscreen";
+export { domOverlayMenu, domViewGizmo, type OverlayItem, type OverlaySwatch, type DomOverlayMenuOptions } from "./domViewport";
+export { overlayDefaultsDiff, overlayColor, overlayMenuRoom, overlaySubTop, type OverlayDefaults, type OverlayDefaultsDiff } from "./overlayDefaults";
+export { domSketch, type DomSketch, type DomSketchOptions } from "./domSketch";
+export { sketchPoint, sketchExtend, sketchErase, sketchDraw, type SketchStroke } from "./sketch";
+export { installAssistant, type InstallAssistantOptions, type AssistantBridge } from "./installAssistant";
+export { setHints, clearHints, currentHints, useHints, HintBar, type Hint } from "./hints";
+export { domShelf, domEmptyNote, type ShelfItem, type DomShelfOptions } from "./domShelf";
+export { domParamRow, type DomParamRowOptions, type ParamRange, type ParamTone } from "./domParamRow";
+export { ResetIcon } from "./icons";

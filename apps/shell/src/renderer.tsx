@@ -7,7 +7,7 @@ import { createToolRegistry, type AssistantTransport, type Block } from "../../.
 import { OutputView, createOutputController, registerStopHook, runStopHooks } from "../../../packages/ui/src";
 import { createDemoRunner, DEMO_SCHEMA } from "../../../packages/demo/src";
 import { CueListPlayer, Player, createPlayerClock, timelineValuePlugin, type Composition } from "../../../packages/timeline-core/src";
-import { TimelinePanel } from "../../../packages/ui/src";
+import { TimelinePanel, registerValueSteps, type DocumentOptions } from "../../../packages/ui/src";
 import { HeatChart } from "../../../packages/ui/src/HeatChart";
 import { registerCommand, runCommand, notifyCommands, commandItems, showContextMenu } from "../../../packages/ui/src/commands";
 import { IconButton } from "../../../packages/ui/src/Controls";
@@ -18,17 +18,20 @@ import { themes, tokens, colourAliases } from "../../../packages/ui/src/theme";
 import { registerInputSection, notifyInputSections, registerCameraAnalysis, notifyCameraAnalyses, sensePanel, senseNodeTypes, senseState, bodyPanel, bodyNodeTypes, bodyState } from "../../../packages/ui/src";
 import { ColorPicker } from "../../../packages/ui/src/ColorPicker";
 import { WorkspaceBar, registerWorkspaces, StatusButton as SB } from "../../../packages/ui/src";
-import { TopBar, installAppDemo, type AppDemoConfig, DemoOverlay, createDomDemoHost, timelinePanel, cueListPanel, CueStatus, assistantPanel, SliderNumber, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
+import { installAssistant, TopBar, installAppDemo, type AppDemoConfig, DemoOverlay, createDomDemoHost, timelinePanel, graphPanel, cueListPanel, CueStatus, assistantPanel, SliderNumber, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
 // The shell is app-neutral: the app it embeds is chosen by package.json "nodebaseApp" (aliased to "@app" in vite.config.ts).
 import * as app from "@app";
+/** An export the app config may leave out. Read by a variable key so the bundler does not warn about a missing export (and a config without it still builds). */
+const appOpt = (k: string): unknown => (app as unknown as Record<string, unknown>)[k];
 
 // Component demo for the UI criteria (SubTabs): a box whose width the test sets, with a neighbour underneath to check that nothing moves.
 if (location.hash.startsWith("#hdr-keep=")) {
   // Test route for the Header's `keepSpace`: 0 = every button, 1 = Group/Ungroup hidden, 2 = hidden but keeping their place.
   const v = location.hash.slice(10); document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
-  if (v === "3") { const bi = (t: string) => ({ en: t, ja: `日本語 ${t}` }); installAppDemo({ catalog: { tools: [], testids: ["header-save"] }, async callTool() { return { ok: true }; }, async snapshot() { return 0; }, async restore() {}, scenarios: [{ id: "tour", scenario: { schema: DEMO_SCHEMA, id: "tour", title: bi("Tour"), chapters: [{ id: "c1", title: bi("c1"), steps: [{ id: "a", depth: 1, say: bi("The Save button."), target: { testid: "header-save" }, hold: 300 }] }] } as never }] }); }
-  const options = v === "0" || v === "3" ? {} : v === "1" ? { hide: ["group", "ungroup"] } : { hide: ["group", "ungroup"], keepSpace: ["group", "ungroup"] };
-  createRoot(document.getElementById("root")!).render(<div className="nb-app" style={{ width: 1200 }}><TopBar options={options} onSave={() => {}} onOpen={() => {}} onStep={() => {}} onGroup={() => {}} onUngroup={() => {}} canGroup canUngroup host={{ send() {} } as never} mode="sim" theme="dark" running={false} onToggle={() => {}} onStopAll={() => {}} /></div>);
+  if (v === "3" || v === "4") { const bi = (t: string) => ({ en: t, ja: `日本語 ${t}` }); installAppDemo({ catalog: { tools: [], testids: ["header-save"] }, async callTool() { return { ok: true }; }, async snapshot() { return 0; }, async restore() {}, scenarios: [{ id: "tour", scenario: { schema: DEMO_SCHEMA, id: "tour", title: bi("Tour"), chapters: [{ id: "c1", title: bi("c1"), steps: [{ id: "a", depth: 1, say: bi("The Save button."), target: { testid: "header-save" }, hold: 300 }] }] } as never }] }); }
+  const options = v === "0" || v === "3" ? {} : v === "4" ? { hide: ["prefs"] } : v === "5" ? { layout: { order: ["mode", "stop", "run", "step", "undo", "redo"], groups: [["stop", "run", "step"], ["undo", "redo"]] } } : v === "1" ? { hide: ["group", "ungroup"] } : { hide: ["group", "ungroup"], keepSpace: ["group", "ungroup"] };
+  const hs = v === "5" ? Object.entries({ ...tokens, ...colourAliases, ...themes.dark }).reduce((a, [k, x]) => ({ ...a, [k]: x }), {} as Record<string, string>) : {};
+  createRoot(document.getElementById("root")!).render(<div className="nb-app" style={{ width: 1200, ...hs } as React.CSSProperties}><TopBar options={options} onUndo={v === "5" ? () => {} : undefined} onRedo={v === "5" ? () => {} : undefined} onSave={() => {}} onOpen={() => {}} onStep={() => {}} onGroup={() => {}} onUngroup={() => {}} canGroup canUngroup host={{ send() {} } as never} mode="sim" theme="dark" running={false} onToggle={() => {}} onStopAll={() => {}} /></div>);
 } else if (location.hash === "#subtabs-demo") {
   const T = [{ id: "controls", ja: "操作", en: "Controls" }, { id: "stage", ja: "ステージ", en: "Stage" }, { id: "layout", ja: "配置", en: "Layout" }, { id: "show", ja: "ショー", en: "Show" }, { id: "scenes", ja: "シーン", en: "Scenes" }, { id: "safety", ja: "安全", en: "Safety" }];
   document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
@@ -132,7 +135,7 @@ if (location.hash.startsWith("#hdr-keep=")) {
   document.getElementById("root")!.innerHTML = '<div class="nb-app" id="wrap" style="position:relative;width:900px;height:700px;background:var(--nb-bg)"><div id="va-swarm" data-testid="va-swarm" style="position:absolute;left:0;top:0;width:420px;height:300px;overflow:hidden"></div><div id="va-stage" data-testid="va-stage" style="position:absolute;left:440px;top:0;width:420px;height:300px;overflow:hidden"></div></div>';
   const wrap = document.getElementById("wrap")!; Object.entries(tstyle).forEach(([k, v]) => wrap.style.setProperty(k, v));
   const stubApi = { getGraph: () => ({ nodes: [], edges: [] }), getOutput: () => undefined, send: () => {}, on: () => () => {}, setParam: () => {}, select: () => {}, getSelection: () => [] } as never;
-  const vaPanels = (app as unknown as { viewAspectPanels?: () => { mount(el: unknown, api: unknown): void }[] }).viewAspectPanels?.() ?? [];
+  const vaPanels = (appOpt("viewAspectPanels") as (() => { mount(el: unknown, api: unknown): void }[]) | undefined)?.() ?? [];
   vaPanels.forEach((pd, i) => pd.mount(document.getElementById(i === 0 ? "va-swarm" : "va-stage"), stubApi));
 } else if (location.hash === "#body-demo") {
   // Demo for the BODY criterion: the Body input panel in a fixed box; window.__bodyNodes() reads what the nodes would output.
@@ -183,11 +186,17 @@ if (location.hash.startsWith("#hdr-keep=")) {
   document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
   const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
   const comp: Composition = { id: "show", name: "show", duration: 0, fps: 30, cues: [], tracks: [{ id: "lv", kind: "value", name: "Level", enabled: true, target: "level", keys: [{ t: 0, v: 0 }, { t: 10, v: 10 }] }, { id: "pn", kind: "value", name: "Pan", enabled: true, target: "pan", keys: [{ t: 0, v: 5 }] }], sequence: [{ id: "a", ref: "intro", duration: 4, label: "Intro" }, { id: "b", ref: "verse", duration: 6 }, { id: "c", ref: "end", duration: 3, hold: true }] };
+  if (location.search.includes("groups")) comp.tracks.push({ id: "f1", kind: "value", name: "Row A", group: "Rows", enabled: true, target: "a", keys: [{ t: 1, v: 0 }, { t: 5, v: 10 }] }, { id: "f2", kind: "value", name: "Row B", group: "Rows", enabled: true, target: "b", keys: [{ t: 2, v: 0 }, { t: 6, v: 10 }] }); // criterion TRACKGROUP: two tracks in one group
+  if (location.search.includes("steps")) registerValueSteps("pan", [{ value: 0, ja: "左", en: "Left" }, { value: 5, ja: "中央", en: "Centre" }, { value: 10, ja: "右", en: "Right" }]);
   const player = new Player({ schemaVersion: 1, compositions: [comp], queue: { enabled: false, loop: false } });
   (window as unknown as { __tle: unknown }).__tle = { player, edits: [] as unknown[] };
-  const def = timelinePanel({ player, timeFormatToggle: !location.search.includes("noframes"), scenes: () => [{ id: "intro", name: "Intro" }, { id: "verse", name: "Verse" }, { id: "end", name: "End" }], onEdit: (_c, e) => { ((window as unknown as { __tle: { edits: unknown[] } }).__tle).edits.push(e); } });
-  const box = document.createElement("div"); box.style.cssText = "width:1000px;height:420px;position:relative"; const host = document.createElement("div"); host.className = "nb-app"; Object.assign(host.style, tstyle, { colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)" }); host.appendChild(box); document.getElementById("root")!.appendChild(host);
+  // Event lanes (criterion CUELANES): two app lanes on the same time axis; items live in plain objects, edits arrive through onChange.
+  const lanesData = [{ id: "snd", name: "Sound", items: [{ id: "s1", t: 1, duration: 2, label: "Intro" }, { id: "s2", t: 5, label: "Hit" }] as { id: string; t: number; duration?: number; label?: string }[], sel: null as string | null }, { id: "lgt", name: "Light", items: [{ id: "l1", t: 2, duration: 1.5, label: "Warm" }] as { id: string; t: number; duration?: number; label?: string }[], sel: null as string | null }];
+  (window as unknown as { __lanes: unknown }).__lanes = lanesData; const lanesLog: unknown[] = []; (window as unknown as { __lanesLog: unknown }).__lanesLog = lanesLog;
+  const def = timelinePanel({ player, graph: !location.search.includes("graphpanel"), eventLanes: location.search.includes("lanes") ? () => lanesData.map((d) => ({ id: d.id, name: d.name, items: d.items, selectedId: d.sel, onSelect: (id: string | null) => { d.sel = id; }, onChange: (id: string, patch: { t?: number; duration?: number }) => { lanesLog.push({ lane: d.id, id, patch }); const it = d.items.find((x) => x.id === id); if (it) Object.assign(it, patch); }, onAdd: (t: number) => { lanesLog.push({ lane: d.id, add: t }); d.items.push({ id: d.id + (d.items.length + 1), t, label: "New" }); } })) : undefined, timeFormatToggle: !location.search.includes("noframes"), contextItems: location.search.includes("ctx") ? (tg) => [{ id: "appItem", label: `App item (${tg.kind})`, run: () => { (window as unknown as { __ctxRan: string }).__ctxRan = tg.kind; } }] : undefined, scenes: () => [{ id: "intro", name: "Intro" }, { id: "verse", name: "Verse" }, { id: "end", name: "End" }], onEdit: (_c, e) => { ((window as unknown as { __tle: { edits: unknown[] } }).__tle).edits.push(e); } });
+  const box = document.createElement("div"); box.style.cssText = "width:1000px;height:420px;position:relative"; const host = document.createElement("div"); host.className = "nb-app"; for (const [k, v] of Object.entries(tstyle)) host.style.setProperty(k, v); Object.assign(host.style, { colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)" }); host.appendChild(box); document.getElementById("root")!.appendChild(host);
   def.mount(box as never, { on: () => () => {} } as never);
+  if (location.search.includes("graphpanel")) { const gbox = document.createElement("div"); gbox.style.cssText = "width:1000px;height:300px;position:relative"; host.appendChild(gbox); graphPanel({ player }).mount(gbox as never, { on: () => () => {} } as never); } // criterion GRAPHPANEL: the graph as its own panel
 } else if (location.hash.startsWith("#timeline-demo")) {
   // Demo for the TLP criteria: the Timeline panel (scenes, overlays, cues, value and flag tracks) with a clock the test can set.
   const th = location.hash.endsWith("light") ? "light" : "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
@@ -225,6 +234,21 @@ if (location.hash.startsWith("#hdr-keep=")) {
   const def = assistantPanel({ registry: reg, transport, batch: (l, f) => hist.batchAsync(l, f), undo: () => hist.undo(), getDryRun: () => true, mode: () => "preview", modelName: () => "claude-demo", keyStore: { has: async () => key !== null, set: async (k) => { key = k; (window as unknown as { __key: string | null }).__key = k; }, clear: async () => { key = null; } } });
   const host = document.getElementById("root")!; host.innerHTML = '<div class="nb-app" style="position:relative;width:420px;height:520px;margin:8px"><div id="box" data-testid="demo-box" style="position:absolute;inset:0"></div></div><div id="nodes" data-testid="demo-nodes"></div>';
   def.mount(document.getElementById("box"), { getGraph: () => doc, getOutput: () => undefined, send: () => {}, on: () => () => {} } as never); setInterval(() => { document.getElementById("nodes")!.textContent = `nodes=${doc.nodes.length}`; }, 50);
+} else if (location.hash === "#assistant-install-demo") {
+  // Demo for the ASSISTINST criterion: installAssistant with a fake desktop bridge (no network): standard graph tools, the app's own tool and state summary, scrubbed results.
+  document.body.style.margin = "0";
+  const doc: Graph = { schemaVersion: 1, plugins: [], nodes: [{ id: "a", type: "demo.t", pos: [0, 0], params: { gain: 1, apiKey: "sk-hidden-value" } }, { id: "b", type: "demo.t", pos: [0, 0], params: {} }], edges: [], groups: [], assets: [] }; const hist = createHistory(doc);
+  const reqs: { tools: string[]; system: string; results: string[] }[] = []; (window as unknown as { __reqs: unknown }).__reqs = reqs; let key: string | null = null; let n = 0;
+  const reg2 = new Registry(); reg2.nodeTypes.set("demo.t", { type: "demo.t", inputs: () => [], outputs: () => [], defaultParams: () => ({}), run: () => ({}) } as never);
+  (window as unknown as { nodebaseAssistant: unknown }).nodebaseAssistant = { hasKey: async () => key !== null, setKey: async (k: string) => { key = k; }, clearKey: async () => { key = null; },
+    send: async (req: { system: string; messages: { role: string; content: unknown }[]; tools: { name: string }[] }) => { const last = req.messages.at(-1)!; const results = (Array.isArray(last.content) ? last.content : []).filter((b: { type: string }) => b.type === "tool_result").map((b: { content: string }) => b.content); reqs.push({ tools: req.tools.map((t) => t.name), system: req.system, results });
+      if (typeof last.content !== "string") return { content: [{ type: "text", text: "done" }], stop_reason: "end_turn", usage: { input_tokens: 10, output_tokens: 10 } };
+      const use = (name: string, input: Record<string, unknown>) => [{ type: "tool_use", id: `t${++n}`, name, input }]; const t = last.content;
+      return { content: /list/.test(t) ? use("graph_list", {}) : /set/.test(t) ? use("graph_setParam", { id: "a", key: "gain", value: 9 }) : /secret/.test(t) ? use("graph_setParam", { id: "a", key: "apiKey", value: "x" }) : /state/.test(t) ? use("app_describe", {}) : /ping/.test(t) ? use("demo_ping", {}) : [{ type: "text", text: "ok" }], stop_reason: "tool_use", usage: { input_tokens: 10, output_tokens: 10 } }; } };
+  const { panel } = installAssistant({ graph: () => doc, history: () => hist, registry: reg2, getDryRun: () => true, help: { en: "This is the demo app: gain is the level." }, describe: () => ({ mode: "demo", wifiPassword: "pw1234", selected: "a" }),
+    tools: [{ id: "demo.ping", ja: "ping", en: "Ping", description: "Ping the demo", schema: { type: "object", properties: {}, required: [] }, risk: "read", run: () => ({ ok: true, result: "pong" }) }] });
+  const host = document.getElementById("root")!; host.innerHTML = '<div class="nb-app" style="position:relative;width:420px;height:520px;margin:8px"><div id="box" data-testid="demo-box" style="position:absolute;inset:0"></div></div><div id="gain" data-testid="demo-gain"></div>';
+  panel.mount(document.getElementById("box"), { getGraph: () => doc, getOutput: () => undefined, send: () => {}, on: () => () => {} } as never); setInterval(() => { document.getElementById("gain")!.textContent = `gain=${doc.nodes[0].params.gain}`; }, 50);
 } else if (location.hash === "#fields-demo") {
   // Demo for the FieldRow / TextField / MonoValue / StatusButton criteria: a connection form whose values change without moving anything.
   const Demo = () => { const [ip, setIp] = useState("192.168.0.10"), [n, setN] = useState(0), [ok, setOk] = useState(false);
@@ -237,14 +261,34 @@ if (location.hash.startsWith("#hdr-keep=")) {
 } else {
 const registry = new Registry();
 registry.useAll(app.plugins, pluginsOff());
+if (location.search.includes("hintshelf")) { // test hook (criteria HINTBAR, SHELF): the hint bar on, and a box with a picture shelf and an empty note
+  const { domShelf, domEmptyNote } = await import("@nodebase/ui");
+  const el = document.createElement("div"); el.style.cssText = "position:fixed;left:0;top:40%;width:30rem;z-index:5;background:var(--nb-panel)"; const put = () => { const app = document.querySelector(".nb-app"); if (app) app.appendChild(el); else setTimeout(put, 50); }; put(); // inside the app root, where the look tokens are defined
+  let sel: string | null = null; let items = [{ id: "a", name: "あ / A", picture: "✋" }, { id: "b", name: "とても長い名前のカード / A card with a very long name", picture: "✊", mark: "!" }];
+  const shelf = domShelf({ items, selected: sel, testId: "tshelf", onPick: (id) => { sel = id; shelf.update({ selected: sel }); } }); const note = domEmptyNote({ text: "ここに置く / Put one here" }); el.append(shelf.el, note.el);
+  (window as unknown as { __shelfAdd: () => void }).__shelfAdd = () => { items = [...items, { id: `n${items.length}`, name: `N${items.length}`, picture: "🤚" }]; shelf.update({ items }); };
+}
+if (location.search.includes("paramrow")) { // test hook (criterion PARAMROW): two parameter rows in a fixed box, with switches for the marks, the tag and the "changed by hand" dot
+  const { domParamRow } = await import("@nodebase/ui");
+  const el = document.createElement("div"); el.style.cssText = "position:fixed;left:0;top:40%;width:26rem;z-index:5;background:var(--nb-panel)"; el.dataset.testid = "trows"; const put = () => { const app = document.querySelector(".nb-app"); if (app) app.appendChild(el); else setTimeout(put, 50); }; put();
+  const a = domParamRow({ label: "とても長い名前のつまみをここに置いた / A slider with a very long name put here", value: 10, min: -20, max: 90, unit: "°", testId: "trow-a", onInput: (v) => a.update({ value: v, edited: true }), onReset: () => a.update({ value: 10, edited: false }) });
+  const b = domParamRow({ label: "B", value: 0.5, min: 0, max: 1, step: 0.01, digits: 2, testId: "trow-b", onInput: (v) => b.update({ value: v }) }); el.append(a.el, b.el);
+  (window as unknown as { __rowDress: (on: boolean) => void }).__rowDress = (on) => a.update(on ? { ranges: [{ from: 0, to: 80, tone: "ok" }, { from: -10, to: 90, tone: "warn" }], tag: { text: "S", tone: "warn", title: "tag" }, edited: true } : { ranges: [], tag: null, edited: false });
+}
+if (location.search.includes("apitest")) registry.panels.set("apitest", { id: "apitest", title: "apitest", slot: "side", mount(el: HTMLElement, api: unknown) { (window as unknown as { __api: unknown }).__api = api; el.textContent = "apitest"; return () => {}; } } as never); // test hook: lets a criterion send setParam through the host like a panel slider
 const graph: Graph = demoGraph();
-app.extend?.(graph);
+if (location.search.includes("multi")) { // test hook (criterion MULTIEDIT): two node types whose params differ in name but share keys, to try multi-select editing
+  const mk = (t: string, a: string, b: string) => registry.registerNodeType({ type: t, params: [{ name: `${a}_mcp`, default: 10, shared: "mcp" }, { name: `${b}_pip`, default: 5 }, { name: "curl", default: 0 }, { name: "on", default: true }], inputs: () => [], outputs: () => [], evaluate() {} } as never);
+  mk("multi.a", "ring", "ring"); mk("multi.b", "little", "little");
+  graph.nodes.push({ id: "m1", type: "multi.a", pos: [40, 40], params: { ring_mcp: 11 } } as never, { id: "m2", type: "multi.b", pos: [340, 40], params: { little_mcp: 33, curl: 2 } } as never);
+}
+(appOpt("extend") as ((g: Graph) => void) | undefined)?.(graph);
 const runJobInWorker = createWorkerRunner(() => app.spawnWorker() as never);
 const jobs = Object.fromEntries(app.jobIds.map((id) => [id, runJobInWorker(id)]));
 const host = await app.makeHost(graph);
-createRoot(document.getElementById("root")!).render(<App graph={graph} registry={registry} jobs={jobs as never} layout={host.layout} toolbarExtra={host.toolbarExtra} historyFor={host.historyFor} undoRedo={host.undoRedo} undoState={(host as { undoState?: () => { canUndo: boolean; canRedo: boolean } }).undoState} unsavedState={(host as { unsavedState?: () => unknown }).unsavedState} readOnly={(host as { readOnly?: () => boolean }).readOnly} readOnlyAllow={(host as { readOnlyAllow?: never }).readOnlyAllow} headerOptions={(host as { headerOptions?: () => never }).headerOptions} />);
+createRoot(document.getElementById("root")!).render(<App graph={graph} registry={registry} jobs={jobs as never} layout={host.layout} toolbarExtra={host.toolbarExtra} historyFor={host.historyFor} undoRedo={host.undoRedo} undoState={(host as { undoState?: () => { canUndo: boolean; canRedo: boolean } }).undoState} unsavedState={(host as { unsavedState?: () => unknown }).unsavedState} readOnly={(host as { readOnly?: () => boolean }).readOnly} readOnlyAllow={(host as { readOnlyAllow?: never }).readOnlyAllow} headerOptions={(host as { headerOptions?: () => never }).headerOptions} hintBar={(host as { hintBar?: boolean | { ja: string; en: string } }).hintBar ?? (location.search.includes("hintshelf") ? true : undefined)} assistant={location.search.includes("noassistant") ? undefined : (host as { assistant?: never }).assistant ?? (location.search.includes("assistant") ? ((ctx: { graph(): Graph }) => ({ help: { en: "Shell test app." }, describe: () => ({ nodes: ctx.graph().nodes.length }), tools: [{ id: "shell.ping", ja: "ping", en: "Ping", description: "Ping", schema: { type: "object", properties: {}, required: [] }, risk: "read", run: () => ({ ok: true, result: "pong" }) }] })) as never : undefined)} documents={{ ...(host as { documents?: DocumentOptions }).documents, blockOpen: () => (host as { documents?: DocumentOptions }).documents?.blockOpen?.() ?? (window as unknown as { __blockOpen?: string }).__blockOpen }} />);
 // The app's config may export `demo` (an AppDemoConfig): scenarios, tools, sample snapshot. The shell then carries the auto demo: #demo or #demo=<id> opens it, window.__demoCheck serves CI.
 // An app that needs the running graph / registry / host to build its demo (callTool, snapshot, restore) exports `makeDemo(ctx)` instead: ctx = { registry, graph, host } (the live objects; `host` is what the app's own makeHost returned).
-const appDemo = (app as unknown as { demo?: AppDemoConfig; makeDemo?: (ctx: { registry: Registry; graph: Graph; host: unknown }) => AppDemoConfig }); const demoCfg = appDemo.makeDemo ? appDemo.makeDemo({ registry, graph, host }) : appDemo.demo;
+const appDemo = { demo: appOpt("demo") as AppDemoConfig | undefined, makeDemo: appOpt("makeDemo") as ((ctx: { registry: Registry; graph: Graph; host: unknown }) => AppDemoConfig) | undefined }; const demoCfg = appDemo.makeDemo ? appDemo.makeDemo({ registry, graph, host }) : appDemo.demo;
 if (demoCfg) setTimeout(() => installAppDemo(demoCfg), 300);
 }

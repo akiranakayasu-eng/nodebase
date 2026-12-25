@@ -69,3 +69,13 @@ describe("many hands", () => {
     expect(run({}).x[0]).toBeCloseTo(0.2); expect(run({ index: 2 }).x[0]).toBeCloseTo(0.8); expect(run({ side: 2 }).x[0]).toBeCloseTo(0.8); expect(run({ side: 1 }).count[0]).toBe(2);
   });
 });
+describe("sense.hand handedness side", () => {
+  const run = async (name: string, swapSides?: boolean) => {
+    const src = createHandSource(() => 0), r = runner(), lm = handLm();
+    const t = await startHandTracker({ video: video(), source: src, moduleUrl: "m", wasmBase: "w", modelUrl: "x", ...(swapSides === undefined ? {} : { swapSides }), deps: {
+      getStream: async () => stream(), loadModule: async () => ({ FilesetResolver: { forVisionTasks: async () => ({}) }, HandLandmarker: { createFromOptions: async () => ({ detectForVideo: () => ({ landmarks: [lm], handedness: [[{ categoryName: name }]] }) }) } }) as unknown as VisionModule, schedule: r.schedule, now: () => 0 } } as never);
+    r.step(); const side = src.hands()[0]?.side; t.stop(); return side;
+  };
+  it("default: the model's names are used as they are (Left -> left)", async () => { expect(await run("Left")).toBe("left"); expect(await run("Right")).toBe("right"); });
+  it("swapSides:true: the names are swapped", async () => { expect(await run("Left", true)).toBe("right"); expect(await run("Right", true)).toBe("left"); });
+});

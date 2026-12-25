@@ -1,4 +1,5 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, safeStorage } from "electron";
+import { createAnthropicTransport } from "../../../packages/assistant/src/anthropicTransport";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -49,11 +50,14 @@ function viewMenu(): Electron.MenuItemConstructorOptions {
 // The OS title bar follows the in-app theme (dark by default).
 nativeTheme.themeSource = "dark";
 // The build (commit · ui-core version) lives in the OS Window menu, not in the app's top bar. Clicking the item copies it. A trailing + means uncommitted changes.
-let buildInfo: { rev?: unknown; core?: unknown; name?: unknown } = {}; let cmdModel: { id: string; menu: string; group: number; label: string; accelerator?: string; enabled: boolean; checked: boolean }[] = [];
+let buildInfo: { rev?: unknown; core?: unknown; name?: unknown } = {}; let cmdModel: { id: string; menu: string; group: number; submenu?: string; label: string; accelerator?: string; enabled: boolean; checked: boolean }[] = [];
 // Menus that commands added (renderer → main): each becomes a top-level menu (or joins File / Edit / View / Window), items grouped, a line between groups. A click goes back to the renderer as the command id.
 function commandMenus(): { before: Electron.MenuItemConstructorOptions[]; into: Record<string, Electron.MenuItemConstructorOptions[]> } {
   const by = new Map<string, typeof cmdModel>(); for (const c of cmdModel) { if (!by.has(c.menu)) by.set(c.menu, []); by.get(c.menu)!.push(c); }
-  const sub = (list: typeof cmdModel): Electron.MenuItemConstructorOptions[] => { const out: Electron.MenuItemConstructorOptions[] = []; let g: number | null = null; for (const c of [...list].sort((a, b) => a.group - b.group)) { if (g !== null && c.group !== g) out.push({ type: "separator" }); g = c.group; out.push({ label: c.label, ...(c.accelerator ? { accelerator: c.accelerator } : {}), enabled: c.enabled, ...(c.checked ? { type: "checkbox" as const, checked: true } : {}), click: () => BrowserWindow.getFocusedWindow()?.webContents.send("nb:menu-run", c.id) }); } return out; };
+  const sub = (list: typeof cmdModel): Electron.MenuItemConstructorOptions[] => { const out: Electron.MenuItemConstructorOptions[] = []; let g: number | null = null; const subs = new Map<string, Electron.MenuItemConstructorOptions[]>();
+    for (const c of [...list].sort((a, b) => a.group - b.group)) { if (g !== null && c.group !== g) out.push({ type: "separator" }); g = c.group;
+      const it: Electron.MenuItemConstructorOptions = { label: c.label, ...(c.accelerator ? { accelerator: c.accelerator } : {}), enabled: c.enabled, ...(c.checked ? { type: "checkbox" as const, checked: true } : {}), click: () => BrowserWindow.getFocusedWindow()?.webContents.send("nb:menu-run", c.id) };
+      if (c.submenu) { let sm = subs.get(c.submenu); if (!sm) { sm = []; subs.set(c.submenu, sm); out.push({ label: c.submenu, submenu: sm }); } sm.push(it); } else out.push(it); } return out; };
   const own = ["File", "Edit", "View", "Window"]; const before: Electron.MenuItemConstructorOptions[] = []; const into: Record<string, Electron.MenuItemConstructorOptions[]> = {};
   for (const [m, list] of by) { if (own.includes(m)) into[m] = sub(list); else before.push({ label: m, submenu: sub(list) }); }
   return { before, into };
@@ -63,8 +67,8 @@ function buildAppMenu(): void {
   const label = `nodebase ${rev} · ui-core ${core}`; const dirty = rev.endsWith("+") || rev === "dev"; const cm = commandMenus(); const add = (m: string): Electron.MenuItemConstructorOptions[] => (cm.into[m] ? [{ type: "separator" }, ...cm.into[m]] : []);
   const tpl: Electron.MenuItemConstructorOptions[] = [
     ...(process.platform === "darwin" ? [{ role: "appMenu" } as Electron.MenuItemConstructorOptions] : []),
-    { label: "File", submenu: [{ label: "Preferences…", click: () => BrowserWindow.getFocusedWindow()?.webContents.send("nb:prefs") }, ...add("File"), { type: "separator" }, { role: "close" }] },
-    { label: "Edit", submenu: [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }, ...add("Edit")] },
+    { label: "File", submenu: [...(cm.into.File ? [...cm.into.File, { type: "separator" } as Electron.MenuItemConstructorOptions] : []), { label: "Preferences…", accelerator: "CmdOrCtrl+,", click: () => BrowserWindow.getFocusedWindow()?.webContents.send("nb:prefs") }, { type: "separator" }, { role: "close" }] },
+    { label: "Edit", submenu: cmdModel.some((c) => c.id === "edit.undo") ? [...(cm.into.Edit ?? []), { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }] : [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }, ...add("Edit")] },
     ...cm.before,
     (() => { const v = viewMenu(); return { ...v, submenu: [...(v.submenu as Electron.MenuItemConstructorOptions[]), ...add("View")] }; })(),
     { label: "Window", submenu: [{ role: "minimize" }, { role: "zoom" }, ...add("Window"), { type: "separator" }, { label: dirty ? `${label}  (uncommitted)` : label, toolTip: "Click to copy", click: () => clipboard.writeText(label) }, { type: "separator" }, { role: "close" }] },
@@ -83,12 +87,32 @@ ipcMain.handle("nb:autosave", async (_e, text: string) => { if (typeof text !== 
 ipcMain.handle("nb:autosave-read", async () => { try { const p = autosavePath(); const [text, st] = await Promise.all([fs.readFile(p, "utf8"), fs.stat(p)]); return { text, at: st.mtimeMs }; } catch { return null; } });
 ipcMain.handle("nb:autosave-clear", async () => { try { await fs.unlink(autosavePath()); } catch { /* none */ } });
 ipcMain.handle("nb:autosave-ask", async (e, at: number) => { const w = BrowserWindow.fromWebContents(e.sender); const opt = { type: "question" as const, buttons: ["Restore", "Discard"], defaultId: 0, cancelId: 1, title: "nodebase", message: "Restore the autosaved work?", detail: `Autosaved ${new Date(at).toLocaleString()}.` }; const r = w ? await dialog.showMessageBox(w, opt) : await dialog.showMessageBox(opt); return r.response === 0; });
+// LLM assistant: the API key lives only here, encrypted with the OS keychain (safeStorage) in the user-data folder; the page can set / clear / ask "is there one" but never read it.
+// The request to the Claude API is made here too. Without OS encryption the key is refused (nothing is stored in plain text).
+const keyPath = () => path.join(app.getPath("userData"), "assistant-key.bin");
+const readKey = async (): Promise<string | null> => { try { if (!safeStorage.isEncryptionAvailable()) return null; return safeStorage.decryptString(await fs.readFile(keyPath())); } catch { return null; } };
+const assistantTransport = createAnthropicTransport({ getKey: readKey });
+ipcMain.handle("nb:assist-has", async () => (await readKey()) !== null);
+ipcMain.handle("nb:assist-set", async (_e, k: unknown) => { if (typeof k !== "string" || k.trim().length < 8 || k.length > 400) throw new Error("That does not look like an API key"); if (!safeStorage.isEncryptionAvailable()) throw new Error("The OS keychain is not available, so the key cannot be stored safely"); await fs.writeFile(keyPath(), safeStorage.encryptString(k.trim()), { mode: 0o600 }); });
+ipcMain.handle("nb:assist-clear", async () => { try { await fs.unlink(keyPath()); } catch { /* none */ } });
+ipcMain.handle("nb:assist-send", async (_e, req: { system?: unknown; messages?: unknown; tools?: unknown }) => {
+  if (typeof req?.system !== "string" || !Array.isArray(req.messages) || !Array.isArray(req.tools) || JSON.stringify(req).length > 4 * 1024 * 1024) throw new Error("Bad assistant request");
+  return assistantTransport.send(req as never);
+});
 ipcMain.on("nb:theme", (_e, theme: string) => { nativeTheme.themeSource = theme === "light" ? "light" : "dark"; });
 ipcMain.handle("nb:save", async (_e, text: string) => {
   const r = await dialog.showSaveDialog({ defaultPath: "graph.nodebase.json", filters });
   if (r.canceled || !r.filePath) return false;
   await fs.writeFile(r.filePath, text, "utf8"); return true;
 });
+// Newer file API (remembers the path, Save writes to it, Open Recent reads a path). The renderer keeps the path; main only writes and reads what it is told, after the user picked it in a dialog (or a recent path the renderer remembered).
+ipcMain.handle("nb:save-doc", async (_e, text: string, o: { path?: string; saveAs?: boolean } | undefined) => {
+  if (typeof text !== "string") return null; let p = typeof o?.path === "string" && !o.saveAs ? o.path : "";
+  if (!p) { const r = await dialog.showSaveDialog({ defaultPath: typeof o?.path === "string" ? o.path : "graph.nodebase.json", filters }); if (r.canceled || !r.filePath) return null; p = r.filePath; }
+  await fs.writeFile(p, text, "utf8"); app.addRecentDocument(p); return { path: p };
+});
+ipcMain.handle("nb:open-doc", async () => { const r = await dialog.showOpenDialog({ properties: ["openFile"], filters }); if (r.canceled || !r.filePaths[0]) return null; app.addRecentDocument(r.filePaths[0]); return { text: await fs.readFile(r.filePaths[0], "utf8"), path: r.filePaths[0] }; });
+ipcMain.handle("nb:open-path", async (_e, p: string) => { if (typeof p !== "string" || !p.endsWith(".json")) return null; return fs.readFile(p, "utf8"); });
 ipcMain.handle("nb:open", async () => {
   const r = await dialog.showOpenDialog({ properties: ["openFile"], filters });
   if (r.canceled || !r.filePaths[0]) return null;
@@ -114,4 +138,4 @@ function loadAppMain() {
 ipcMain.on("nb:io", (_e, id: unknown, payload: unknown) => { if (typeof id !== "string") return; const h = Object.prototype.hasOwnProperty.call(ioHandlers, id) ? ioHandlers[id] : undefined; if (!h) return; try { h(payload); } catch (e) { console.error(`nodebase: IO handler ${id} failed:`, e); } });
 app.on("before-quit", () => { wantQuit = true; });
 app.whenReady().then(() => { for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, onSignal); loadAppMain(); createWindow(); try { startMain?.({ push }); } catch (e) { console.error("nodebase: the app's startMain failed:", e); } app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); });
-app.on("window-all-closed", () => { if (process.platform !== "darwin" || wantQuit || forceQuit) app.quit(); }); // on macOS a quit that the close guard held up is finished once the windows are gone
+app.on("window-all-closed", () => { app.quit(); }); // closing the (last) window quits the app on every OS, macOS too (Akira 2026-12-21). The close guard above still asks about unsaved / live work first; the renderer's pagehide stop runs on the way out.

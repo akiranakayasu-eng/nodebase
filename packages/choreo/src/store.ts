@@ -14,9 +14,9 @@ export const subscribeChoreo = (f: () => void): (() => void) => { subs.add(f); r
 
 export function setCursor(t: number): void { state.cursor = Math.max(0, t); emit(); }
 export function setRoom(room: Room | undefined): void { state.room = room; recompute(); }
-export function setCamera(cam: CameraPose): void { state.cam = cam; emit(); }
+export function setCamera(cam: CameraPose): void { state.cam = cam; recompute(); }
 const sources = new Map<string, string>(); // take name -> its JSONL text, so a room change can recompute
-function recompute(): void { state.takes = state.takes.map((t) => { const src = sources.get(t.name); return src ? takeFromJsonl(t.name, src, state.cam, state.room) : { ...t, room: state.room }; }); emit(); }
+function recompute(): void { state.takes = state.takes.map((t) => { if (t.origin === "synthetic") return t; /* synthetic takes carry their own room */ const src = sources.get(t.name); return src ? takeFromJsonl(t.name, src, state.cam, state.room) : { ...t, room: state.room }; }); emit(); }
 export function addJsonlTake(name: string, text: string): void {
   try { const t = takeFromJsonl(name, text, state.cam, state.room); if (!t.t.length) { state.error = "Empty recording"; emit(); return; } sources.set(name, text); state.takes = [...state.takes.filter((x) => x.name !== name), t]; state.error = ""; } catch (e) { state.error = String((e as Error).message ?? e); }
   emit();

@@ -1,0 +1,71 @@
+// B シミュレーション: シリコンチューブ × バイオメタル。断面図（直径・線の位置・縮み）と側面の曲がりを、線ごとの駆動 0〜1 で見る。
+// 値は構造パネル（actuator.design）と同じノードから読む。値の出典の状態（橙）はそちらと同じ。
+// B simulation panel: cross-section (diameter, wire positions, strain) and side bend for per-wire drive 0..1. Values come from the same node as the Structure panel.
+import type { PanelApi, PanelDef } from "../../core/src";
+import { UnitDesignController, designFields, provColor } from "./unitdesign";
+import { tubeBend, type TubeBendOut } from "./tubebend";
+
+const WIRES = ["E", "N", "W", "S"], ANG = [0, 90, 180, 270];
+/** DOM-free: the B result for the current design values and per-wire drive. */
+export function tubeResult(values: Record<string, number>, drive: [number, number, number, number]): TubeBendOut {
+  return tubeBend({ lengthMm: values.segLenMm, wireOffsetMm: values.wireOffsetMm, epsPct: values.epsPct, drive });
+}
+/** Readout lines (fixed count so the layout never moves). */
+export function tubeLines(values: Record<string, number>, o: TubeBendOut): string[] {
+  const f = (v: number, d = 1) => v.toFixed(d), W = (g: (i: number) => string) => WIRES.map((w, i) => `${w} ${g(i)}`).join("  ");
+  return [
+    `⌀ ${f(values.diaMm)} mm · L ${f(values.segLenMm, 0)} mm · r ${f(values.wireOffsetMm)} mm`,
+    `縮み率 ${W((i) => `${f(o.strainPct[i])}%`)} / strain ${W((i) => `${f(o.strainPct[i])}%`)}`,
+    `縮み量 ${W((i) => f(o.contractMm[i], 2))} mm / contraction ${W((i) => f(o.contractMm[i], 2))} mm`,
+    `曲げ角 ${f(o.angleDeg)}° 向き ${f(o.dirDeg, 0)}° / angle ${f(o.angleDeg)}° dir ${f(o.dirDeg, 0)}°`,
+    `先端 横 ${f(o.tipLatMm)} mm 高さ ${f(o.tipHeightMm)} mm / tip lateral ${f(o.tipLatMm)} mm height ${f(o.tipHeightMm)} mm`,
+  ];
+}
+
+interface El { textContent: string | null; style: Record<string, string>; value?: string; type?: string; appendChild(c: unknown): unknown; addEventListener(t: string, f: () => void): void; setAttribute(k: string, v: string): void }
+interface Host extends El { ownerDocument: { createElement(tag: string): El; createElementNS(ns: string, tag: string): El } }
+
+export const tubeSimPanel: PanelDef = {
+  id: "actuator.tubesim",
+  title: "チューブ × SMA / Tube × SMA",
+  slot: "own", maxInstances: 1, minSize: { w: 320, h: 200 },
+  mount(container, api: PanelApi) {
+    const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";
+    const drive: [number, number, number, number] = [0, 0, 0, 0];
+    const wrap = doc.createElement("div"); wrap.style.display = "flex"; wrap.style.gap = "12px"; wrap.style.alignItems = "flex-start"; wrap.style.padding = "6px"; host.appendChild(wrap);
+    const col = () => { const c = doc.createElement("div"); c.style.flex = "0 0 auto"; wrap.appendChild(c); return c; };
+    const c1 = col(), c2 = col(), c3 = col(), c4 = col(); c1.style.width = "280px"; c4.style.width = "420px";
+    const note = doc.createElement("div"); note.style.fontSize = "11px"; note.style.height = "28px"; note.textContent = "幾何だけ（チューブの剛性・摩擦・熱は含まない） / Geometry only: no tube stiffness, friction or heat."; c1.appendChild(note);
+    const OR = ["segLenMm", "wireOffsetMm", "epsPct"], orange: El[] = OR.map(() => { const d = doc.createElement("div"); d.style.fontSize = "11px"; d.style.color = provColor("none"); d.style.minHeight = "14px"; c1.appendChild(d); return d; });
+    for (let i = 0; i < 4; i++) {
+      const row = doc.createElement("label"); row.style.display = "grid"; row.style.gridTemplateColumns = "24px 1fr 40px"; row.style.gap = "6px"; row.style.alignItems = "center"; c1.appendChild(row);
+      const n = doc.createElement("span"); n.textContent = WIRES[i]; row.appendChild(n);
+      const r = doc.createElement("input"); r.type = "range"; r.setAttribute("min", "0"); r.setAttribute("max", "1"); r.setAttribute("step", "0.01"); r.value = "0"; r.setAttribute("data-testid", `tube-drive-${WIRES[i]}`); row.appendChild(r);
+      const v = doc.createElement("span"); v.textContent = "0.00"; row.appendChild(v);
+      r.addEventListener("change", () => { drive[i] = Number(r.value); v.textContent = drive[i].toFixed(2); refresh(); });
+      r.addEventListener("input", () => { drive[i] = Number(r.value); v.textContent = drive[i].toFixed(2); refresh(); });
+    }
+    const cs = doc.createElementNS(NS, "svg"); cs.setAttribute("viewBox", "0 0 200 160"); cs.style.width = "200px"; cs.style.height = "160px"; c2.appendChild(cs);
+    const sv = doc.createElementNS(NS, "svg"); sv.setAttribute("viewBox", "0 0 200 220"); sv.style.width = "200px"; sv.style.height = "210px"; c3.appendChild(sv);
+    const lines: El[] = []; for (let i = 0; i < 5; i++) { const d = doc.createElement("div"); d.style.fontFamily = "monospace"; d.style.fontSize = "11px"; d.style.whiteSpace = "pre-wrap"; d.style.minHeight = "30px"; c4.appendChild(d); lines.push(d); }
+    const el = (tag: string, a: Record<string, string>) => { const e = doc.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
+    const refresh = () => {
+      const v = ctl.values(), o = tubeResult(v, drive);
+      OR.forEach((k, i) => { const f = designFields.find((x) => x.key === k)!; orange[i].textContent = f.prov === "sourced" ? "" : `${f.ja}: ${f.prov === "none" ? "出典なし" : "推定"} / ${f.en}: ${f.prov === "none" ? "no source" : "estimate"}`; });
+      tubeLines(v, o).forEach((t, i) => { lines[i].textContent = t; });
+      // cross-section: tube circle (to scale, 12 px/mm), wires at r, size by strain
+      cs.textContent = ""; const sc = 12, R = (v.diaMm / 2) * sc, cx = 100, cy = 80;
+      cs.appendChild(el("circle", { cx: String(cx), cy: String(cy), r: String(R), fill: "none", stroke: "currentColor", "stroke-width": "1.5" }));
+      cs.appendChild(el("line", { x1: String(cx - R), y1: String(cy + R + 12), x2: String(cx + R), y2: String(cy + R + 12), stroke: "currentColor", "stroke-width": "1" }));
+      const dim = el("text", { x: String(cx), y: String(cy + R + 24), "text-anchor": "middle", "font-size": "9", fill: "currentColor" }); dim.textContent = `⌀ ${v.diaMm.toFixed(1)} mm`; cs.appendChild(dim);
+      for (let i = 0; i < 4; i++) { const a = (ANG[i] * Math.PI) / 180, k = o.strainPct[i] / Math.max(v.epsPct, 1e-6); cs.appendChild(el("circle", { cx: String(cx + Math.cos(a) * v.wireOffsetMm * sc), cy: String(cy - Math.sin(a) * v.wireOffsetMm * sc), r: String(2 + 2 * (isFinite(k) ? k : 0)), fill: k > 0.01 ? "#e05040" : "#888" })); }
+      // side view (to scale: fit the length into 200 px)
+      sv.textContent = ""; const s2 = 130 / Math.max(v.segLenMm, 1); /* fits the largest possible bend: lateral ≤ 0.73 L */
+      sv.appendChild(el("polyline", { fill: "none", stroke: "currentColor", "stroke-width": String(Math.max(2, v.diaMm * s2)), "stroke-opacity": "0.25", "stroke-linecap": "round", points: o.line.map((p) => `${100 + p[0] * s2},${190 - p[1] * s2}`).join(" ") }));
+      sv.appendChild(el("polyline", { fill: "none", stroke: "currentColor", "stroke-width": "1.5", points: o.line.map((p) => `${100 + p[0] * s2},${190 - p[1] * s2}`).join(" ") }));
+    };
+    refresh();
+    const off = api.on(() => refresh());
+    return () => off();
+  },
+};

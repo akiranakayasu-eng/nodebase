@@ -15,3 +15,4 @@ export { stagePanel, collectFixtures, createStagePanel, sceneFromGraph, looksFro
 export type { StagePanelOptions } from "./stagePanel";
 export { addGdtf } from "./library";
 export * from "./layers";
+export { registerRig, getRig, rigDirection, rigFootprint, rigStageLights, validateRig, rigFrames, publishRig, rigLooks, rigNodeType, type RigFixtureDef, type RigChannel } from "./rig";
