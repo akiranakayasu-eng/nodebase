@@ -1111,6 +1111,22 @@ await check("HINTBAR", "下の「いまできること」の帯: 案内が変わ
   await p.evaluate(() => window.nodebaseHints.set(Array.from({ length: 40 }, (_, i) => ({ keys: "K" + i, ja: "とても長い案内の文 " + i, en: "A very long hint text " + i })), "t")); await p.waitForTimeout(150); if ((await snap()) !== a) bad.push("moved with 40 hints");
   await p.evaluate(() => window.nodebaseHints.clear("t")); await p.waitForTimeout(150); if ((await snap()) !== a) bad.push("moved when cleared");
   await p.close(); return { ok: bad.length === 0, detail: bad.join("; ") }; });
+await check("MENUAIM", "サブメニューへ斜めに動かしても閉じない・切り替わらない（左に開くメニュー、左端に置いて右に開くメニュー、右クリックメニュー）。狭いビューでもサブメニューが切れない。真下へ動かすとすぐ切り替わり、斜めの途中で止まるとその行に切り替わる", async () => { const bad = [];
+  for (const kind of ["overlay", "left", "context"]) { const p = await b.newPage({ viewport: { width: 800, height: 500 } }); p.setDefaultTimeout(5000); await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#menuaim-demo");
+    const ov = kind !== "context", id = kind === "left" ? "ovl" : "ov", row = (g) => p.getByTestId(ov ? `${id}-group-${g}` : `ctx-${g}`), sub = p.getByTestId(ov ? `${id}-sub` : "context-submenu-1"), dir = kind === "overlay" ? -1 : 1;
+    await p.getByTestId("rc").waitFor(); if (ov) await p.getByTestId(id).click(); else await p.mouse.click(20, 20, { button: "right" });
+    const mid = async (l) => { const r = await l.boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, ...{ r } }; };
+    const openRow = async () => { for (const g of ["a", "b", "c"]) if ((await row(g).getAttribute("aria-expanded")) === "true") return g; return "none"; };
+    const go = async (from, to, ms) => { const n = Math.max(2, Math.round(ms / 16)); for (let i = 1; i <= n; i++) { await p.mouse.move(from.x + (to.x - from.x) * i / n, from.y + (to.y - from.y) * i / n); await p.waitForTimeout(12); } };
+    const start = async () => { const m = await mid(row("a")); await p.mouse.move(m.x, m.y); await p.waitForTimeout(400); return { x: m.x - dir * m.r.width * 0.3, y: m.y }; };
+    for (const ms of [80, 200, 500]) for (const at of [0.35, 0.65, 0.95]) { const s = await start(); await p.mouse.move(s.x, s.y); await p.waitForTimeout(60); const r = await sub.boundingBox(); const end = { x: dir > 0 ? r.x + 30 : r.x + r.width - 30, y: r.y + r.height * at };
+      await go(s, end, ms); await p.waitForTimeout(400); const g = await openRow(); if (g !== "a") bad.push(`${kind} ${ms}ms 高さ ${at}: a → ${g}`); }
+    { const s = await start(); const c = await mid(row("b")); await go(s, { x: s.x, y: c.y }, 60); await p.waitForTimeout(60); if ((await openRow()) !== "b") bad.push(`${kind}: 真下へ動かしても切り替わらない（${await openRow()}）`); }
+    { const s = await start(); const c = await mid(row("b")); await go(s, { x: s.x + dir * 14, y: c.y }, 60); await p.waitForTimeout(800); if ((await openRow()) !== "b") bad.push(`${kind}: 途中で止まっても切り替わらない（${await openRow()}）`); }
+    if (kind === "left") { const m = await p.getByTestId("ovl-menu").boundingBox(), r = await sub.boundingBox(); if (!(r.x >= m.x + m.width - 1)) bad.push("左端のメニューのサブメニューが右に開かない");
+      await p.keyboard.press("Escape"); await p.getByTestId("ovn").click(); await p.getByTestId("ovn-group-a").hover(); await p.waitForTimeout(200); const n = await p.getByTestId("narrow").boundingBox(), q = await p.getByTestId("ovn-sub").boundingBox(); if (q.x < n.x - 1 || q.x + q.width > n.x + n.width + 1) bad.push(`狭いビューでサブメニューが切れる ${JSON.stringify(q)}`); }
+    await p.close(); }
+  return { ok: !bad.length, detail: bad.join("; ") }; });
 await check("MAPTABLE", "割り当ての絵と表: 点を押すと行が光る。値・見失い・手直しの矢印で位置が動かない。矢印で既定に戻る", async () => { const p = await b.newPage({ viewport: { width: 900, height: 700 } }); p.setDefaultTimeout(5000); const bad = [];
   await p.addInitScript(() => localStorage.setItem("nodebase-lang", "ja")); await p.goto(url + "#maptable-demo");
   await p.getByTestId("map-table-a").waitFor(); const rects = () => p.evaluate(() => ["point-figure", "map-table-a", "map-table-a-source", "map-table-a-offset", "map-table-a-gain", "map-table-a-value", "map-table-b", "below"].map((i) => { const r = document.querySelector(`[data-testid=${i}]`)?.getBoundingClientRect(); return r ? [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(",") : "missing " + i; }).join(" | "));

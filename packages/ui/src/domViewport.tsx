@@ -1,4 +1,5 @@
 // The header corner of a hand-drawn 3D viewport, as in Blender: an "Overlays" menu (show / hide the view's layers) and the navigation gizmo.
+import { useMenuAim } from "./menuAim";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ActionButton, ToggleButton } from "./Controls";
@@ -21,6 +22,8 @@ export interface DomOverlayMenuOptions { items: OverlayItem[]; testId?: string; 
   /** The values a "Defaults" button at the bottom of the menu puts back (toggles in `on`, sliders in `values`). The button is always there
    *  when this is given and is only enabled while something differs, so the menu keeps its size. Each row that changes gets `onChange` / `onValue`. */
   defaults?: OverlayDefaults;
+  /** The side of the view the button stands on (default "right"). "left": the list is level with the button's left edge and the sub-menus open to the right. */
+  align?: "left" | "right";
   /** The name on the button that opens the list (default "Overlays"). */
   label?: { en: string; ja: string };
   /** Sub-menus, as in Blender: each is one row of the list ending in ▸; resting the pointer on it (or pressing it) opens its rows in a
@@ -55,13 +58,14 @@ function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
   const tid = o.testId ?? "overlays";
   // The open sub-menu and where it is drawn: beside the menu (toward the inside of the view), its top level with its row, never lower
   // than the room under it allows.
-  const groups = o.groups ?? [], [sub, setSub] = useState<{ id: string; top: number; right: number; room: number } | null>(null);
+  const groups = o.groups ?? [], [sub, setSub] = useState<{ id: string; top: number; beside: number; room: number } | null>(null), side = o.align ?? "right";
   const showSub = (id: string, rowEl: HTMLElement) => { const b = box.current, m = menu.current; if (!b || !m) return; if (sub?.id === id) return;
     const br = b.getBoundingClientRect(), mr = m.getBoundingClientRect(), rr = rowEl.getBoundingClientRect(), pad = parseFloat(getComputedStyle(m).paddingTop) || 0;
     let bottom = window.innerHeight; for (let a = m.parentElement; a; a = a.parentElement) { if (getComputedStyle(a).overflowY !== "visible") bottom = Math.min(bottom, a.getBoundingClientRect().bottom); }
     const n = o.items.filter((i) => i.group === id).length + (o.groups?.find((g) => g.id === id)?.defaults && o.defaults ? 1 : 0), want = n * rr.height * 2.2 + pad * 2, top = overlaySubTop(rr.top - pad, want, mr.top, bottom - pad);
-    setSub({ id, top: top - br.top, right: br.right - mr.left + pad / 2, room: overlayMenuRoom(top, bottom, pad) }); };
+    setSub({ id, top: top - br.top, beside: (side === "left" ? mr.right - br.left : br.right - mr.left) + pad / 2, room: overlayMenuRoom(top, bottom, pad) }); };
   useEffect(() => { if (!open) setSub(null); }, [open]);
+  const aim = useMenuAim(), subBox = useRef<HTMLDivElement>(null), [shift, setShift] = useState(0);   // a slanted move to the open sub-menu does not switch it (menuAim.ts)
   const row = (i: OverlayItem) => i.action
         ? <button key={i.id} type="button" role="menuitem" data-testid={`${tid}-${i.id}`} onClick={() => o.onAction?.(i.id)}
             style={{ display: "block", width: "100%", minHeight: "var(--nb-ctl-h)", boxSizing: "border-box", padding: "0 var(--nb-space-2)", textAlign: "left", whiteSpace: "nowrap", border: "none", borderRadius: "var(--nb-radius)", background: "transparent", color: "var(--nb-fg)", font: "inherit", fontSize: "var(--nb-font-small)", cursor: "pointer" }}>{lang === "ja" ? i.ja : i.en}</button>
@@ -89,6 +93,10 @@ function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
           </label>
         : <ToggleButton key={i.id} testId={`${tid}-${i.id}`} on={on[i.id]} onToggle={() => { const v = !on[i.id]; setOn({ ...on, [i.id]: v }); o.onChange(i.id, v); }}>{lang === "ja" ? i.ja : i.en}</ToggleButton>;
   // The "Defaults" row: of the whole menu (group null) or of one sub-menu, which puts back only that group's rows.
+  // A sub-menu that would run out of a narrow view is moved back over the menu just enough to be seen whole.
+  useLayoutEffect(() => { const el = subBox.current; if (!sub || !el) return; const r = el.getBoundingClientRect(); let lo = 0, hi = window.innerWidth;
+    for (let a = el.parentElement; a; a = a.parentElement) { if (getComputedStyle(a).overflowX !== "visible") { const c = a.getBoundingClientRect(); lo = Math.max(lo, c.left); hi = Math.min(hi, c.right); } }
+    setShift(Math.max(0, side === "left" ? r.right + shift - hi : lo - (r.left - shift))); }, [sub?.id, lang]);
   const defaultsRow = (group: string | null) => { const ids = group === null ? null : new Set(o.items.filter((i) => i.group === group).map((i) => i.id)), only = <T,>(r: Record<string, T>): Record<string, T> => (ids ? Object.fromEntries(Object.entries(r).filter(([k]) => ids.has(k))) : r);
     const all = overlayDefaultsDiff(on, val, o.defaults!, col), diff = { on: only(all.on), values: only(all.values), colors: only(all.colors) }, any = Object.keys(diff.on).length + Object.keys(diff.values).length + Object.keys(diff.colors).length > 0;
     return <ActionButton testId={group === null ? `${tid}-defaults` : `${tid}-defaults-${group}`} disabled={!any} title={lang === "ja" ? "この一覧を初期の状態に戻す" : "Put this list back to its defaults"} onClick={() => {
@@ -98,19 +106,20 @@ function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
       setOn({ ...on, ...diff.on }); setVal({ ...val, ...diff.values }); setCol({ ...col, ...Object.fromEntries(Object.entries(diff.colors).map(([k, v]) => [k, overlayColor(v)])) }); }}><span style={{ display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)" }}><ResetIcon />{lang === "ja" ? "初期値に戻す" : "Defaults"}</span></ActionButton>; };
   return <div ref={box} style={{ position: "relative" }}>
     <ActionButton testId={tid} onClick={() => setOpen(!open)}>{lang === "ja" ? (o.label?.ja ?? "オーバーレイ") : (o.label?.en ?? "Overlays")} ▾</ActionButton>
-    {open && <div ref={menu} data-testid={`${tid}-menu`} style={{ position: "absolute", right: 0, top: "100%", marginTop: "var(--nb-space-1)", display: "flex", flexDirection: "column", gap: "calc(var(--nb-space-1) / 2)", padding: "var(--nb-space-2)",
+    {open && <div ref={menu} {...aim.menu} data-testid={`${tid}-menu`} style={{ position: "absolute", [side]: 0, top: "100%", marginTop: "var(--nb-space-1)", display: "flex", flexDirection: "column", gap: "calc(var(--nb-space-1) / 2)", padding: "var(--nb-space-2)",
       // compact rows (a long list of switches): the text a little smaller than the body text, the rows a little lower
       fontSize: "calc(var(--nb-font-small) * 1.08)", ...({ "--nb-ctl-h": "calc(var(--nb-font-small) * 2)" } as React.CSSProperties),
       zIndex: 5, boxSizing: "border-box", overflowY: "auto", overscrollBehavior: "contain", ...(room !== null ? { maxHeight: room } : {}), background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)", whiteSpace: "nowrap", alignItems: "stretch" }}>
       {o.items.filter((i) => !i.group || !groups.some((g) => g.id === i.group)).map(row)}
       {/* Sub-menus as in Blender: a row with ▸ at its end; resting the pointer on it (or pressing it) opens its rows in a list beside the menu. */}
       {groups.map((g) => <button key={g.id} type="button" data-testid={`${tid}-group-${g.id}`} aria-haspopup="menu" aria-expanded={sub?.id === g.id}
-        onPointerEnter={(e) => showSub(g.id, e.currentTarget)} onFocus={(e) => showSub(g.id, e.currentTarget)} onClick={(e) => showSub(g.id, e.currentTarget)}
+        onPointerEnter={(e) => { const el = e.currentTarget; aim.enter(e, () => subBox.current, () => showSub(g.id, el)); }} onPointerLeave={aim.cancel}
+        onFocus={(e) => { aim.cancel(); showSub(g.id, e.currentTarget); }} onClick={(e) => { aim.cancel(); showSub(g.id, e.currentTarget); }}
         style={{ display: "grid", gridTemplateColumns: "minmax(max-content,1fr) 1em", alignItems: "center", gap: "var(--nb-space-2)", height: "var(--nb-ctl-h)", minHeight: "var(--nb-ctl-h)", padding: "0 var(--nb-space-2)", border: "none", borderRadius: "var(--nb-radius)", background: sub?.id === g.id ? "var(--nb-hover, var(--nb-line))" : "transparent", color: "var(--nb-fg)", font: "inherit", textAlign: "left", cursor: "default" }}>
         <span>{lang === "ja" ? g.ja : g.en}</span><span aria-hidden style={{ color: "var(--nb-muted)", textAlign: "right" }}>▸</span></button>)}
       {o.defaults && defaultsRow(null)}
     </div>}
-    {open && sub && <div data-testid={`${tid}-sub`} role="menu" style={{ position: "absolute", right: sub.right, top: sub.top, display: "flex", flexDirection: "column", gap: "calc(var(--nb-space-1) / 2)", padding: "var(--nb-space-2)",
+    {open && sub && <div ref={subBox} data-testid={`${tid}-sub`} role="menu" style={{ position: "absolute", [side]: sub.beside - shift, top: sub.top, display: "flex", flexDirection: "column", gap: "calc(var(--nb-space-1) / 2)", padding: "var(--nb-space-2)",
       fontSize: "calc(var(--nb-font-small) * 1.08)", ...({ "--nb-ctl-h": "calc(var(--nb-font-small) * 2)" } as React.CSSProperties),
       zIndex: 6, boxSizing: "border-box", overflowY: "auto", overscrollBehavior: "contain", maxHeight: sub.room, background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)", whiteSpace: "nowrap", alignItems: "stretch" }}>
       {o.items.filter((i) => i.group === sub.id).map(row)}
