@@ -38,3 +38,7 @@ export function cameraMapper(w: number, h: number, vw = 4, vh = 3, view: CameraV
     pt(x, y) { const p = (x - 0.5) * vw * mx * k, q = (y - 0.5) * vh * k; return [p * c - q * s + w / 2, p * s + q * c + h / 2]; },
     apply(g) { g.translate(w / 2, h / 2); g.rotate(r); g.scale(mx * k, k); } };
 }
+/** Where a picture point (0..1, y down, not mirrored) is in the picture as shown (0..1 of the shown picture, after its mirror and turn). */
+export function cameraShown(x: number, y: number, view: CameraView = cameraView()): [number, number] { return cameraMapper(1, 1, 1, 1, view).pt(x, y); }
+/** Width ÷ height of the picture as shown. */
+export const cameraAspect = (vw = 4, vh = 3, view: CameraView = cameraView()): number => (view.rotate === 90 || view.rotate === 270 ? vh / vw : vw / vh);

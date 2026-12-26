@@ -1,6 +1,36 @@
 // Following a live, noisy row of numbers (tracked angles, positions, faders …) and settling on a stored row when the live one comes near it.
 // Pure and app-neutral: numbers in, numbers out; the caller gives the time in seconds.
 
+const median = (v: number[]): number => { const s = v.slice().sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const NOISE_SHORT = 0.07;   // seconds: the least time looked at while moving fast (two or three pictures of a 30 a second camera); design value
+const shortOf = (window: number): number => Math.min(window, Math.max(window / 3, NOISE_SHORT));
+/** About how late a fast movement comes out of `createNoiseWindow` (seconds): half the short time. A slow drift comes up to half the whole window late. */
+export const noiseWindowDelay = (window: number): number => (window > 0 ? shortOf(window) / 2 : 0);
+/**
+ * Noise reduction over the last `window` seconds, for a row of live numbers read now and then (a camera's pictures) and drawn more often.
+ * Each value is the average of its last `window` seconds without the outliers (Tukey's biweight round the median, 3 robust deviations), so one bad
+ * reading does nothing. While the last third of the window has clearly left the rest (a real movement, not noise), that third is used, to lag less.
+ * window 0 = the last reading, untouched. The window may change at any time.
+ */
+export function createNoiseWindow(): { push(t: number, x: ArrayLike<number>): void; at(t: number, window: number): number[]; reset(): void } {
+  const KEEP = 2; let h: { t: number; x: number[] }[] = [];
+  // each reading counts for as long as it was the newest one inside the window
+  const even = (k: number, t: number, w: number): number => { const v: number[] = [], len: number[] = [];
+    for (let i = h.length - 1; i >= 0; i--) { const to = i === h.length - 1 ? t : h[i + 1].t; if (to <= t - w && v.length) break; v.push(h[i].x[k]); len.push(Math.max(1e-6, to - Math.max(h[i].t, t - w))); }
+    const m = median(v), dev = Math.max(1e-9, 1.4826 * median(v.map((q) => Math.abs(q - m)))); let s = 0, n = 0;
+    for (let i = 0; i < v.length; i++) { const u = v.length < 3 ? 0 : (v[i] - m) / (3 * dev), g = Math.abs(u) < 1 ? (1 - u * u) ** 2 * len[i] : 0; s += v[i] * g; n += g; } return n > 0 ? s / n : m; };
+  return {
+    push(t, x) { if (h.length && (h[0].x.length !== x.length || t < h[h.length - 1].t)) h = []; if (h.length && h[h.length - 1].t === t) h.pop(); h.push({ t, x: Array.from(x) }); while (h.length > 2 && h[1].t < t - KEEP) h.shift(); },
+    at(t, window) {
+      if (!h.length) return []; const last = h[h.length - 1].x, w = Math.min(KEEP, window); if (!(w > 0)) return [...last]; const s = shortOf(w), from = h.findIndex((q) => q.t > t - w), a = from < 0 ? h.length : Math.max(1, from);
+      return last.map((_, k) => { const all = even(k, t, w); if (s >= w) return all; const step: number[] = []; for (let i = a; i < h.length; i++) step.push(Math.abs(h[i].x[k] - h[i - 1].x[k]));
+        // how far the newest part has moved, against the usual change from one reading to the next
+        const now = even(k, t, s), gap = Math.abs(now - all); if (gap === 0) return all; const usual = step.length ? median(step) : 0, u = Math.min(1, Math.max(0, (usual > 0 ? gap / usual : Infinity) - 1) / 1.5); return all + (now - all) * u * u * u * (10 - 15 * u + 6 * u * u); });
+    },
+    reset() { h = []; },
+  };
+}
+
 export interface OneEuroOptions { /** Hz; lower = steadier while still */ minCutoff: number; /** how fast the cutoff rises with speed; higher = less lag while moving */ beta: number; /** Hz, cutoff of the speed estimate (default 1) */ dCutoff?: number }
 /** The 1€ filter (Casiez, Roussel, Vogel, CHI 2012, doi 10.1145/2207676.2208639) for a row of numbers: strong smoothing while slow, little lag while fast. */
 export function createOneEuro(): { step(t: number, x: ArrayLike<number>, o: OneEuroOptions): number[]; reset(): void } {

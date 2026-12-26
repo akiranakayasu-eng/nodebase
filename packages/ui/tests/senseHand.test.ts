@@ -79,3 +79,26 @@ describe("sense.hand handedness side", () => {
   it("default: the model's names are used as they are (Left -> left)", async () => { expect(await run("Left")).toBe("left"); expect(await run("Right")).toBe("right"); });
   it("swapSides:true: the names are swapped", async () => { expect(await run("Left", true)).toBe("right"); expect(await run("Right", true)).toBe("left"); });
 });
+
+import { CAMERA_BODY_ARMS, createCameraBodySource } from "../src/cameraBody";
+import { cameraAspect, cameraShown } from "../src/cameraOverlay";
+describe("the body next to the hands", () => {
+  const bodyLm = () => Array.from({ length: 33 }, (_, i) => ({ x: i / 33, y: 0.5, z: -0.1, visibility: i === 13 ? 0.9 : 0.1 }));
+  const setup = (o: { model?: boolean } = {}) => { const r = runner(), states: string[] = [], body = createCameraBodySource(() => 0); let want = false, made = 0, ran = 0, closed = 0;
+    const mod: VisionModule = { FilesetResolver: { forVisionTasks: async () => ({}) }, HandLandmarker: { createFromOptions: async () => ({ detectForVideo: () => ({ landmarks: [handLm()], worldLandmarks: [handLm()] }) }) },
+      PoseLandmarker: { createFromOptions: async () => { made++; if (o.model === false) throw new Error("404"); return { detectForVideo: () => { ran++; return { landmarks: [bodyLm()], worldLandmarks: [bodyLm()] }; }, close: () => { closed++; } }; } } };
+    const b = base({ bodyModelUrl: "p", body: () => want, bodyOut: body, onBody: (s: string) => states.push(s), deps: { getStream: async () => stream(), loadModule: async () => mod, schedule: r.schedule, now: () => 0 } });
+    return { b, r, body, states, want: (v: boolean) => { want = v; }, n: () => ({ made, ran, closed }), tick: async (n: number) => { for (let i = 0; i < n; i++) { r.step(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); } } }; };
+  it("is found only while asked for, without restarting the camera; the model loads once; every second frame", async () => {
+    const x = setup(), t = await startHandTracker(x.b.opts); await x.tick(4); expect(x.n().made).toBe(0); expect(x.body.get()).toBeNull();
+    x.want(true); await x.tick(10); expect(x.n().made).toBe(1); expect(x.states).toEqual(["starting", "running"]); expect(x.n().ran).toBeLessThanOrEqual(5); const v = x.body.get()!; expect(v.points.length).toBe(66); expect(v.world.length).toBe(99); expect(v.visible[CAMERA_BODY_ARMS.left[1]]).toBeCloseTo(0.9, 5);
+    x.want(false); await x.tick(2); expect(x.body.get()).toBeNull(); x.want(true); await x.tick(4); expect(x.n().made).toBe(1); expect(x.body.get()).not.toBeNull(); expect(x.b.src.count()).toBe(1); t.stop(); expect(x.n().closed).toBe(1); expect(x.body.get()).toBeNull(); expect(x.states.at(-1)).toBe("off");
+  });
+  it("its model missing: says so once and the hands go on", async () => { const x = setup({ model: false }), t = await startHandTracker(x.b.opts); x.want(true); await x.tick(8); expect(x.states).toEqual(["starting", "no-model"]); expect(x.n().made).toBe(1); expect(t.status()).toBe("running"); expect(x.b.src.count()).toBe(1); t.stop(); });
+  it("both detectors get the picture made ready for them, not the raw video", async () => {
+    const got: unknown[] = [], pic = { picture: true }, r = runner(), see = { detectForVideo: (v: unknown) => { got.push(v); return { landmarks: [], worldLandmarks: [] }; } }, mod = { FilesetResolver: { forVisionTasks: async () => ({}) }, HandLandmarker: { createFromOptions: async () => see }, PoseLandmarker: { createFromOptions: async () => see } } as unknown as VisionModule;
+    const t = await startHandTracker(base({ bodyModelUrl: "p", body: () => true, bodyOut: createCameraBodySource(() => 0), deps: { getStream: async () => stream(), loadModule: async () => mod, schedule: r.schedule, now: () => 0, frame: () => pic } }).opts);
+    for (let i = 0; i < 6; i++) { r.step(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); } expect(got.length).toBeGreaterThan(6); expect(got.every((v) => v === pic)).toBe(true); t.stop();
+  });
+  it("picture points as shown: mirrored and turned with the picture", () => { const at = (r: 0 | 90, m: boolean) => cameraShown(0.25, 0.1, { mirror: m, rotate: r }).map((v) => +v.toFixed(3)); expect(at(0, false)).toEqual([0.25, 0.1]); expect(at(0, true)).toEqual([0.75, 0.1]); expect(at(90, false)).toEqual([0.9, 0.25]); expect(cameraAspect(640, 480, { mirror: true, rotate: 90 })).toBeCloseTo(0.75); });
+});
