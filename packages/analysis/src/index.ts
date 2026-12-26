@@ -163,3 +163,4 @@ export * from "./hand";
 
 export * from "./music";
 export * from "./handJoints";
+export * from "./follow";

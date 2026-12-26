@@ -69,6 +69,8 @@ export interface OwnPanelSlot { id: string; title: string; icon?: string; minSiz
 export interface AppSlots { library: ReactNode; canvas: ReactNode; inspector: ReactNode; scope: ReactNode; /** The top bar as a panel (only given to a layout that has a header panel). */ header?: ReactNode; own?: OwnPanelSlot[] }
 
 /** Whole editor: top bar, node canvas, inspector, and the registered panels (slot "side" or "bottom": both are listed under the inspector, so a plugin panel is always reachable). */
+/** True where typing goes into a text: there the keys belong to the text. A checkbox, slider or other pressable input holds no text, so ⌘Z after pressing one undoes the graph. */
+export const typesText = (t: { tagName: string; type?: string; isContentEditable?: boolean } | null | undefined): boolean => !!t && (t.tagName === "TEXTAREA" || !!t.isContentEditable || (t.tagName === "INPUT" && !["checkbox", "radio", "range", "button", "submit", "reset", "color", "file"].includes(t.type ?? "text")));
 export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: themeProp = "dark", layout, toolbarExtra, contextItems, historyFor, undoRedo, undoState, unsavedState, documents, assistant, hintBar, readOnly, readOnlyAllow, headerOptions }: AppProps) {
   useLang(); useEffect(() => { startDomTranslation(); }, []);
   const [theme, setTheme] = useState<ThemeName>(themeProp);
@@ -191,7 +193,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   const [recent, setRecent] = useState(() => getRecent(documents?.recentKey)); useEffect(() => { const f = () => setRecent(getRecent(documents?.recentKey)); window.addEventListener("nodebase:recent", f); return () => window.removeEventListener("nodebase:recent", f); }, [documents?.recentKey]);
   const lang = useLang(); const sig2 = JSON.stringify(recent);
   useEffect(() => {
-    const off: (() => void)[] = []; const typing = () => { const t = document.activeElement as HTMLElement | null; return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable); };
+    const off: (() => void)[] = []; const typing = () => { const t = document.activeElement as HTMLElement | null; return typesText(t); };
     off.push(registerCommand({ id: "doc.new", menu: "File", group: 0, ja: "新規", en: "New", accelerator: "CmdOrCtrl+N", run: () => acts.current.doNew() }));
     off.push(registerCommand({ id: "doc.open", menu: "File", group: 0, ja: "開く…", en: "Open…", accelerator: "CmdOrCtrl+O", run: () => void acts.current.doOpen() }));
     if (canOpenPath()) {
@@ -213,7 +215,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   const closeGuide = () => { setGuide(false); try { localStorage.setItem("nodebase-guide-done", "1"); } catch { /* private mode */ } };
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return; // typing must not delete nodes or undo the graph
+      const t = e.target as HTMLElement | null; if (typesText(t) || (t?.tagName === "INPUT" && !((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z"))) return; // typing must not delete nodes or undo the graph
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); doUndo(e.shiftKey); }
       if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "m" && selection.size) { const ids = [...selection]; const mute = !ids.every((id) => graph.nodes.find((n) => n.id === id)?.params["$mute"] === true); history.batch("mute", () => { for (const id of ids) history.setParam(id, "$mute", mute ? true : false); }); force(); say(mute ? "ミュートしました（M で戻す） / Muted (M to undo)" : "ミュートを解除しました / Unmuted"); }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "c" && selection.size) { e.preventDefault(); copySelection(graph, selection); say("コピーしました / Copied"); }

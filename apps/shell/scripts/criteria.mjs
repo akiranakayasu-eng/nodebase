@@ -1111,6 +1111,20 @@ await check("HINTBAR", "下の「いまできること」の帯: 案内が変わ
   await p.evaluate(() => window.nodebaseHints.set(Array.from({ length: 40 }, (_, i) => ({ keys: "K" + i, ja: "とても長い案内の文 " + i, en: "A very long hint text " + i })), "t")); await p.waitForTimeout(150); if ((await snap()) !== a) bad.push("moved with 40 hints");
   await p.evaluate(() => window.nodebaseHints.clear("t")); await p.waitForTimeout(150); if ((await snap()) !== a) bad.push("moved when cleared");
   await p.close(); return { ok: bad.length === 0, detail: bad.join("; ") }; });
+await check("MAPTABLE", "割り当ての絵と表: 点を押すと行が光る。値・見失い・手直しの矢印で位置が動かない。矢印で既定に戻る", async () => { const p = await b.newPage({ viewport: { width: 900, height: 700 } }); p.setDefaultTimeout(5000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "ja")); await p.goto(url + "#maptable-demo");
+  await p.getByTestId("map-table-a").waitFor(); const rects = () => p.evaluate(() => ["point-figure", "map-table-a", "map-table-a-source", "map-table-a-offset", "map-table-a-gain", "map-table-a-value", "map-table-b", "below"].map((i) => { const r = document.querySelector(`[data-testid=${i}]`)?.getBoundingClientRect(); return r ? [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(",") : "missing " + i; }).join(" | "));
+  const r0 = await rects(); if (r0.includes("missing")) bad.push(r0);
+  await p.getByTestId("point-figure-1").click(); if ((await p.getByTestId("map-table-b").getAttribute("data-selected")) !== "true") bad.push("pressing a point does not light its row");
+  for (const n of [-1, -123, 0, 104]) { await p.evaluate((v) => window.__mapLive(v), n); await p.waitForTimeout(80); if ((await rects()) !== r0) bad.push(`moved at live ${n}`); }
+  if ((await p.getByTestId("map-table-a-value").textContent()) !== "104°") bad.push("value not shown");
+  await p.getByTestId("map-table-a-on").click(); await p.waitForTimeout(80); if ((await rects()) !== r0) bad.push("moved when a row was switched off");
+  if ((await p.getByTestId("map-table-a-reset").evaluate((e) => getComputedStyle(e).visibility)) !== "visible") bad.push("no put-back arrow on a changed row");
+  await p.getByTestId("map-table-a-reset").click(); await p.waitForTimeout(80); if (!(await p.getByTestId("map-table-a-on").isChecked())) bad.push("put back did not restore"); if ((await rects()) !== r0) bad.push("moved after put back");
+  const over = await p.evaluate(() => { const e = document.querySelector("[data-testid=map-table]"); return e.scrollWidth - e.clientWidth; }); if (over > 0) bad.push(`table wider than its panel by ${over}`);
+  const cut = await p.evaluate(() => { const b = document.querySelector("[data-testid=map-table-b-source]").getBoundingClientRect(), o = document.querySelector("[data-testid=map-table-b-offset]").getBoundingClientRect(), a = [...document.querySelectorAll("[data-testid=map-table-b-source] > span")].pop().getBoundingClientRect(); return b.right <= o.left + 0.5 && a.right <= b.right + 0.5; }); if (!cut) bad.push("a long source name pushes the ▾ or the next column away");
+  if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
+  await p.close(); return { ok: bad.length === 0, detail: bad.join("; ") }; });
 await check("PARAMROW", "つまみの行: 印・札・手直しの点が出ても消えても、値が変わっても、行と隣の行の位置が動かない。長い名前は「…」で切る。点を押すと戻る", async () => { const p = await open(1400, 800, "?paramrow"); const bad = [];
   const rect = async (ids) => p.evaluate((q) => q.map((i) => { const e = document.querySelector(`[data-testid=${i}]`); if (!e) return "missing"; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(","); }), ids);
   const parts = ["trow-a", "trow-b", "trow-a-label", "trow-a-slider", "trow-a-tag", "trow-a-reset", "trow-a-value", "trow-b-slider", "trow-b-value"];

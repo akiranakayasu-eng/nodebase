@@ -18,7 +18,7 @@ import { themes, tokens, colourAliases } from "../../../packages/ui/src/theme";
 import { registerInputSection, notifyInputSections, registerCameraAnalysis, notifyCameraAnalyses, sensePanel, senseNodeTypes, senseState, bodyPanel, bodyNodeTypes, bodyState } from "../../../packages/ui/src";
 import { ColorPicker } from "../../../packages/ui/src/ColorPicker";
 import { WorkspaceBar, registerWorkspaces, StatusButton as SB } from "../../../packages/ui/src";
-import { installAssistant, TopBar, installAppDemo, type AppDemoConfig, DemoOverlay, createDomDemoHost, timelinePanel, graphPanel, cueListPanel, CueStatus, assistantPanel, SliderNumber, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
+import { installAssistant, TopBar, installAppDemo, type AppDemoConfig, DemoOverlay, createDomDemoHost, timelinePanel, graphPanel, cueListPanel, CueStatus, assistantPanel, SliderNumber, PointFigure, MapTable, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
 // The shell is app-neutral: the app it embeds is chosen by package.json "nodebaseApp" (aliased to "@app" in vite.config.ts).
 import * as app from "@app";
 /** An export the app config may leave out. Read by a variable key so the bundler does not warn about a missing export (and a config without it still builds). */
@@ -32,6 +32,14 @@ if (location.hash.startsWith("#hdr-keep=")) {
   const options = v === "0" || v === "3" ? {} : v === "4" ? { hide: ["prefs"] } : v === "5" ? { layout: { order: ["mode", "stop", "run", "step", "undo", "redo"], groups: [["stop", "run", "step"], ["undo", "redo"]] } } : v === "1" ? { hide: ["group", "ungroup"] } : { hide: ["group", "ungroup"], keepSpace: ["group", "ungroup"] };
   const hs = v === "5" ? Object.entries({ ...tokens, ...colourAliases, ...themes.dark }).reduce((a, [k, x]) => ({ ...a, [k]: x }), {} as Record<string, string>) : {};
   createRoot(document.getElementById("root")!).render(<div className="nb-app" style={{ width: 1200, ...hs } as React.CSSProperties}><TopBar options={options} onUndo={v === "5" ? () => {} : undefined} onRedo={v === "5" ? () => {} : undefined} onSave={() => {}} onOpen={() => {}} onStep={() => {}} onGroup={() => {}} onUngroup={() => {}} canGroup canUngroup host={{ send() {} } as never} mode="sim" theme="dark" running={false} onToggle={() => {}} onStopAll={() => {}} /></div>);
+} else if (location.hash === "#maptable-demo") {
+  // Demo for the MAPTABLE criterion: a point figure and its table, with switches for the live values and the empty figure.
+  document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";
+  const Demo = () => { const base = { a: { source: "p1", on: true, offset: 0, gain: 1 }, b: { source: "p2", on: true, offset: 0, gain: 1 } }, [m, setM] = useState<Record<string, typeof base.a>>(base), [sel, setSel] = useState(0), [live, setLive] = useState(0);
+    (window as unknown as { __mapLive: (n: number) => void }).__mapLive = setLive; const ids = Object.keys(m);
+    return <div className="nb-app" style={{ ...tokens, ...colourAliases, ...themes.dark, padding: 8, width: 380, background: "var(--nb-panel)", color: "var(--nb-fg)", font: "var(--nb-font-ui, 13px sans-serif)" } as Record<string, string | number>}><PointFigure label="figure" empty="何もない / nothing" points={live < 0 ? [] : [[0.2, 0.8], [0.5, 0.4], [0.8, 0.2]]} links={[[0, 1], [1, 2]]} names={{ 0: "A", 1: "B" }} selected={sel} lit={[sel, sel + 1]} onPick={setSel} />
+      <MapTable unit="°" rows={ids.map((id, i) => ({ id, name: `とても長い関節の名前 / A long target name ${i}`, defaultSource: `p${i + 1}`, value: live < 0 ? null : live, ...m[id] }))} sources={[{ value: "p1", label: "1" }, { value: "p2", label: "A source with a long name" }]} selected={ids[sel]} onSelect={(id) => setSel(ids.indexOf(id))} onChange={(id, x) => setM({ ...m, [id]: { ...m[id], ...x } })} onReset={(id) => setM({ ...m, [id]: base[id as "a"] })} /><div data-testid="below">below</div></div>; };
+  createRoot(document.getElementById("root")!).render(<Demo />);
 } else if (location.hash === "#subtabs-demo") {
   const T = [{ id: "controls", ja: "操作", en: "Controls" }, { id: "stage", ja: "ステージ", en: "Stage" }, { id: "layout", ja: "配置", en: "Layout" }, { id: "show", ja: "ショー", en: "Show" }, { id: "scenes", ja: "シーン", en: "Scenes" }, { id: "safety", ja: "安全", en: "Safety" }];
   document.documentElement.dataset.theme ??= "dark"; document.body.style.margin = "0";

@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.107.0, analysis 0.4.0 — A point figure, a mapping table, follow / snap maths; ⌘Z after a checkbox
+- 日本語: 動く入力を相手に割り当てる部品を足した。`PointFigure`（点と線の絵。点を押して選ぶ）と `MapTable`（相手ごとに 1 行: 使う点・入り切り・ずれ・倍率・今の値・戻す矢印）。値が変わっても、見失っても、位置と大きさは変わらない（試験 MAPTABLE）。analysis に `createOneEuro`（1€ フィルター、Casiez 2012）、`groupedDistance`、`createSnapFollower`（近い形に移り、離れたら追従。ヒステリシスつき、飛ばない）、`twoPointFit`（2 点で合わせるずれと倍率）。幅を決めた `ChoiceButton` は長い名前を「…」で切り、▾ が隠れない。チェックボックスやスライダーを押した直後の ⌘Z / Ctrl+Z がグラフの取り消しとして効く（前は文字欄と同じ扱いで何も起きなかった）。
+- English: Parts for mapping a live input onto targets: `PointFigure` (points and links; press a point to pick it) and `MapTable` (one row per target: source, on / off, offset, gain, value now, put back). Nothing moves or resizes when values change or the input is lost (criterion MAPTABLE). In analysis: `createOneEuro` (1€ filter, Casiez 2012), `groupedDistance`, `createSnapFollower` (move to a near stored row, follow otherwise, with hysteresis and no jumps), `twoPointFit`. A `ChoiceButton` with a fixed width cuts a long name with "…" and keeps its ▾ visible. ⌘Z / Ctrl+Z right after pressing a checkbox or slider now undoes the graph (it was taken for typing and did nothing).
+
 ## shell — test hooks use static imports (one JS chunk)
 - 日本語: shell の試験用フックの動的 import をやめ、静的 import にした。本番ビルドの出力が 1 つの塊になり、1 ファイルに埋め込む web 版でも起動する（基盤側の依頼 43）。
 - English: The shell's test hooks no longer use dynamic import(); they import statically, so the production build is a single JS chunk and single-file web builds start (Bubble Display request 43).
