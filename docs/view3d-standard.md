@@ -12,7 +12,7 @@
 
 
 ### Blender 風の操作（選んで使う。Akira さん 2026-12-21）
-`attachViewport3D`: 中ボタン・左・Alt＋左ドラッグ = 回転、Shift = パン、Ctrl = ズーム。トラックパッド 2 本指 = 回転（Shift パン、Ctrl／ピンチ ズーム）。ホイール = ズーム。ポインタが乗っている View で 1/3/7（Ctrl で反対側）、9 反転、4 6 8 2 で 15° 回転（Ctrl でパン）、5 平行／透視、+ − ズーム、Home／. で戻る。ダブルクリック = Home。右上は `domOverlayMenu` と `domViewGizmo`。
+`attachViewport3D`: 中ボタン・左・Alt＋左ドラッグ = 回転、Shift = パン、Ctrl = ズーム。トラックパッド 2 本指 = 回転（Shift パン、Ctrl／ピンチ ズーム）。ホイール = ズーム。ポインタが乗っている View で 1/3/7（Ctrl で反対側）、9 反転、4 6 8 2 で 15° 回転（Ctrl でパン）、5 平行／透視、+ − ズーム、Home／. で戻る。ダブルクリック = Home。隅は `domOverlayMenu` と `domViewGizmo`（既定は右上。`align: "left"` で左上に置ける）。
 
 ## English
 **Every 3D view behaves the same, whatever the app** (Akira's decision 12/19; common ui-core spec). Apps do not write camera controls; they call the base's `attachView3D` (`@nodebase/ui-model`).
@@ -24,4 +24,4 @@
 - Tests: the base's browser test (lighting STAGE3D) checks orbit, look-up, zoom, pan, Home and fixed buttons. An app only registers its 3D view; no app-side camera code (instruction 8).
 
 ### Blender-like operation (opt-in; Akira 2026-12-21)
-`attachViewport3D`: middle, left or Alt+left drag orbits, Shift pans, Ctrl zooms. Two-finger trackpad scroll orbits (Shift pans, Ctrl / pinch zooms). Mouse wheel zooms. On the view under the pointer: 1/3/7 (Ctrl = opposite side), 9 flip, 4 6 8 2 turn 15° (Ctrl pans), 5 ortho / perspective, + - zoom, Home / "." frame. Double-click = Home. Top-right corner: `domOverlayMenu` and `domViewGizmo`.
+`attachViewport3D`: middle, left or Alt+left drag orbits, Shift pans, Ctrl zooms. Two-finger trackpad scroll orbits (Shift pans, Ctrl / pinch zooms). Mouse wheel zooms. On the view under the pointer: 1/3/7 (Ctrl = opposite side), 9 flip, 4 6 8 2 turn 15° (Ctrl pans), 5 ortho / perspective, + - zoom, Home / "." frame. Double-click = Home. Corner: `domOverlayMenu` and `domViewGizmo` (top right by default; `align: "left"` for the top left).

@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { Registry, createWorkerRunner, type Graph } from "../../../packages/core/src";
 import { demoGraph } from "../../../packages/testlab/src";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createHistory } from "../../../packages/core/src";
 import { createToolRegistry, type AssistantTransport, type Block } from "../../../packages/assistant/src";
 import { domShelf, domEmptyNote, domParamRow, OutputView, createOutputController, registerStopHook, runStopHooks } from "../../../packages/ui/src";
@@ -18,7 +18,7 @@ import { themes, tokens, colourAliases } from "../../../packages/ui/src/theme";
 import { registerInputSection, notifyInputSections, registerCameraAnalysis, notifyCameraAnalyses, sensePanel, senseNodeTypes, senseState, bodyPanel, bodyNodeTypes, bodyState } from "../../../packages/ui/src";
 import { ColorPicker } from "../../../packages/ui/src/ColorPicker";
 import { WorkspaceBar, registerWorkspaces, StatusButton as SB } from "../../../packages/ui/src";
-import { installAssistant, TopBar, installAppDemo, type AppDemoConfig, DemoOverlay, createDomDemoHost, timelinePanel, graphPanel, cueListPanel, CueStatus, assistantPanel, SliderNumber, PointFigure, MapTable, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton } from "../../../packages/ui/src";
+import { installAssistant, TopBar, installAppDemo, type AppDemoConfig, DemoOverlay, createDomDemoHost, timelinePanel, graphPanel, cueListPanel, CueStatus, assistantPanel, SliderNumber, PointFigure, MapTable, App, pluginsOff, SubTabs, FieldRow, TextField, MonoValue, StatusButton, domOverlayMenu } from "../../../packages/ui/src";
 // The shell is app-neutral: the app it embeds is chosen by package.json "nodebaseApp" (aliased to "@app" in vite.config.ts).
 import * as app from "@app";
 /** An export the app config may leave out. Read by a variable key so the bundler does not warn about a missing export (and a config without it still builds). */
@@ -39,6 +39,16 @@ if (location.hash.startsWith("#hdr-keep=")) {
     (window as unknown as { __mapLive: (n: number) => void }).__mapLive = setLive; const ids = Object.keys(m);
     return <div className="nb-app" style={{ ...tokens, ...colourAliases, ...themes.dark, padding: 8, width: 380, background: "var(--nb-panel)", color: "var(--nb-fg)", font: "var(--nb-font-ui, 13px sans-serif)" } as Record<string, string | number>}><PointFigure label="figure" empty="何もない / nothing" points={live < 0 ? [] : [[0.2, 0.8], [0.5, 0.4], [0.8, 0.2]]} links={[[0, 1], [1, 2]]} names={{ 0: "A", 1: "B" }} selected={sel} lit={[sel, sel + 1]} onPick={setSel} />
       <MapTable unit="°" rows={ids.map((id, i) => ({ id, name: `とても長い関節の名前 / A long target name ${i}`, defaultSource: `p${i + 1}`, value: live < 0 ? null : live, ...m[id] }))} sources={[{ value: "p1", label: "1" }, { value: "p2", label: "A source with a long name" }]} selected={ids[sel]} onSelect={(id) => setSel(ids.indexOf(id))} onChange={(id, x) => setM({ ...m, [id]: { ...m[id], ...x } })} onReset={(id) => setM({ ...m, [id]: base[id as "a"] })} /><div data-testid="below">below</div></div>; };
+  createRoot(document.getElementById("root")!).render(<Demo />);
+} else if (location.hash === "#menuaim-demo") {
+  // Demo for the MENUAIM criterion: an overlay menu whose sub-menus open to its left, and a right-click menu whose submenu opens to its right.
+  const Demo = () => { const at = useRef<HTMLDivElement>(null);
+    useEffect(() => { const make = (testId: string, align?: "left" | "right") => domOverlayMenu({ testId, align, onChange() {}, groups: ["a", "b", "c", "d"].map((id) => ({ id, en: `Group ${id}`, ja: `組 ${id}` })), items: ["a", "b", "c", "d"].flatMap((g) => Array.from({ length: 8 }, (_, i) => ({ id: `${g}${i}`, en: `Row ${g}${i}`, ja: `行 ${g}${i}`, on: false, group: g }))) });
+      const m = [make("ov"), make("ovl", "left"), make("ovn", "left")]; m.forEach((x, i) => at.current!.querySelector(`[data-at="${i}"]`)!.append(x.el)); return () => m.forEach((x) => x.dispose()); }, []);
+    const kids = (g: string) => Array.from({ length: 8 }, (_, i) => ({ id: `${g}${i}`, label: `Row ${g}${i}`, run() {} }));
+    return <div className="nb-app" style={{ position: "relative", width: 800, height: 500 }}><div ref={at}><div data-at="0" style={{ position: "absolute", right: 0, top: 0 }} /><div data-at="1" style={{ position: "absolute", left: 220, top: 0 }} />
+        <div data-testid="narrow" style={{ position: "absolute", left: 0, top: 220, width: 170, height: 280, overflow: "hidden" }}><div data-at="2" /></div></div>
+      <div data-testid="rc" style={{ position: "absolute", left: 0, top: 0, width: 200, height: 200 }} onContextMenu={(e) => showContextMenu(e.nativeEvent, [{ id: "a", label: "Group a", run() {}, children: kids("a") }, { id: "b", label: "Group b", run() {}, children: kids("b") }, { id: "plain", label: "A plain row", run() {} }, { id: "c", label: "Group c", run() {}, children: kids("c") }])} /></div>; };
   createRoot(document.getElementById("root")!).render(<Demo />);
 } else if (location.hash === "#subtabs-demo") {
   const T = [{ id: "controls", ja: "操作", en: "Controls" }, { id: "stage", ja: "ステージ", en: "Stage" }, { id: "layout", ja: "配置", en: "Layout" }, { id: "show", ja: "ショー", en: "Show" }, { id: "scenes", ja: "シーン", en: "Scenes" }, { id: "safety", ja: "安全", en: "Safety" }];
