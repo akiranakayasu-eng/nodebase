@@ -54,6 +54,7 @@ export { registerLiveShortcuts, type LiveShortcutOptions, type KeyEvent } from "
 
 export { registerLiveCheck, isLive, type CloseState } from "./closeGuard";
 export * from "./senseHand";
+export * from "./cameraBody";
 export * from "./senseLeap";
 export * from "./senseHandPanel";
 export * from "./ResizableFrame";
