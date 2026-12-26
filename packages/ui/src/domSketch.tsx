@@ -14,6 +14,7 @@ export interface DomSketchOptions {
   /** Pen colours (CSS colours); the first is the start colour. */ colors?: string[];
   /** Pen widths in CSS pixels; the middle one is the start width. */ widths?: number[];
   testId?: string;
+  /** The side of the view the tools stand on (default "right"): the pen's own tools open from that edge toward the inside of the view. */ align?: "left" | "right";
   /** Told after every copy: whether the picture reached the clipboard. */ onCopy?(ok: boolean): void;
 }
 export interface DomSketch { /** The tools (Pen, Copy image; colours, widths, Eraser and Clear while the pen is on). Place it over the view. */ el: HTMLDivElement; strokes(): SketchStroke[]; clear(): void; /** The view with the notes as a PNG. */ picture(): Promise<Blob | null>; /** Show or hide the tools (e.g. from a menu). Hiding also turns the pen off; the lines stay. */ show(visible: boolean): void; dispose(): void }
@@ -28,7 +29,7 @@ function Tools({ api, o }: { api: { pen: boolean; erase: boolean; color: string;
   const ring = (on: boolean) => ({ outline: on ? "calc(var(--nb-border-w) * 2) solid var(--nb-accent)" : "none", outlineOffset: "var(--nb-border-w)" });
   return <div style={{ position: "relative", display: "flex", gap: "var(--nb-space-1)", alignItems: "center", padding: "var(--nb-space-1)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)" }}>
     {/* The pen's own tools open above the two buttons as an overlay, so nothing in the view moves when the pen goes on or off. */}
-    {api.pen && <div data-testid={`${tid}-tools`} style={{ position: "absolute", right: 0, bottom: "100%", marginBottom: "var(--nb-space-1)", display: "flex", alignItems: "center", gap: "var(--nb-space-1)", padding: "var(--nb-space-1)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)", whiteSpace: "nowrap" }}>
+    {api.pen && <div data-testid={`${tid}-tools`} style={{ position: "absolute", [o.align ?? "right"]: 0, bottom: "100%", marginBottom: "var(--nb-space-1)", display: "flex", alignItems: "center", gap: "var(--nb-space-1)", padding: "var(--nb-space-1)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", boxShadow: "var(--nb-shadow)", whiteSpace: "nowrap" }}>
       {colors.map((c, n) => <button key={c} type="button" data-testid={`${tid}-color-${n}`} aria-label={`${ja ? "ペンの色" : "Pen colour"} ${n + 1}`} aria-pressed={!api.erase && api.color === c} onClick={() => set({ color: c, erase: false })} style={{ ...cell, ...ring(!api.erase && api.color === c) }}>
         <span aria-hidden style={{ width: "70%", height: "70%", borderRadius: "50%", background: c, border: "var(--nb-border-w) solid var(--nb-line)", boxSizing: "border-box" }} /></button>)}
       <span aria-hidden style={{ width: "var(--nb-border-w)", alignSelf: "stretch", background: "var(--nb-line)" }} />
