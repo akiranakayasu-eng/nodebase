@@ -48,7 +48,7 @@ export function approxBendMm(p: { lengthMm: number; wireOffsetMm: number; epsPct
 }
 /** The wire contraction (%) at which B gives the bend `tipMm` (bisection; the bend grows with the contraction). Used to compare B with an A value or a measurement. */
 export function epsForBend(p: { lengthMm: number; wireOffsetMm: number }, tipMm: number): number {
-  let lo = 0, hi = 30;
+  let lo = 0, hi = (2.3 * 2 * p.wireOffsetMm * 100) / p.lengthMm; // the lateral tip bend grows up to about 130° of bend (1/k scale), so search only below that
   for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (approxBendMm({ ...p, epsPct: mid }) < tipMm) lo = mid; else hi = mid; }
   return (lo + hi) / 2;
 }
