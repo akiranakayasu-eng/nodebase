@@ -41,3 +41,14 @@ export function tubePoints3D(p: TubeBendIn & { diaMm: number }, rings = 10, seg 
   const wires = [0, 90, 180, 270].map((deg) => Array.from({ length: n + 1 }, (_, i) => at((Le * i) / n, (deg * Math.PI) / 180, p.wireOffsetMm)));
   return { rings: ringList, wires, centre: Array.from({ length: n + 1 }, (_, i) => centreAt((Le * i) / n)) };
 }
+
+/** B → A: the approximation used by the many-unit simulation (A) is the tip lateral bend of ONE segment with one wire fully driven (E). */
+export function approxBendMm(p: { lengthMm: number; wireOffsetMm: number; epsPct: number }): number {
+  return tubeBend({ ...p, drive: [1, 0, 0, 0] }).tipLatMm;
+}
+/** The wire contraction (%) at which B gives the bend `tipMm` (bisection; the bend grows with the contraction). Used to compare B with an A value or a measurement. */
+export function epsForBend(p: { lengthMm: number; wireOffsetMm: number }, tipMm: number): number {
+  let lo = 0, hi = (2.3 * 2 * p.wireOffsetMm * 100) / p.lengthMm; // the lateral tip bend grows up to about 130° of bend (1/k scale), so search only below that
+  for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (approxBendMm({ ...p, epsPct: mid }) < tipMm) lo = mid; else hi = mid; }
+  return (lo + hi) / 2;
+}
