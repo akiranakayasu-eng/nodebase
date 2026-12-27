@@ -8,6 +8,8 @@ export const nagiScenario: DemoScenario = {
     { id: "unit", title: bi("Unit: one tentacle", "単体: 1 本の触手"), steps: [
       { id: "unit-view", depth: 1, say: bi("One tentacle with four SMA wires (E, N, W, S), drawn at true scale.", "SMA 線 4 本（東西南北）の触手 1 本を実寸で描きます。"), target: { panel: "actuator.view" }, hold: 1500 },
       { id: "unit-design", depth: 2, say: bi("The Structure panel sets length, diameter and bend. Every tentacle of the show follows.", "構造パネルで長さ・直径・曲げ量を決めます。演出の全部の触手に反映されます。"), target: { panel: "actuator.design" }, hold: 1500 },
+      { id: "unit-tube", depth: 2, say: bi("The Tube × SMA panel shows how each wire's contraction bends the silicone tube, as a cross-section and a side view.", "Tube × SMA パネルは、各線の縮みがシリコンチューブをどう曲げるかを、断面図と側面図で見せます。"), target: { panel: "actuator.tubesim" }, hold: 1500 },
+      { id: "unit-tube3d", depth: 2, say: bi("The same tube in 3D: drag to orbit, wheel to zoom. Wires turn red as they contract.", "同じチューブを 3D で見ます。ドラッグで回転、ホイールで拡大。縮んだ線は赤くなります。"), target: { panel: "actuator.tube3d" }, hold: 1500 },
       { id: "unit-bench", depth: 2, say: bi("The Bench drives one wire at a time, like the real board.", "Bench は実機と同じく 1 度に 1 本だけ動かします。"), target: { panel: "actuator.bench" }, hold: 1500 },
       { id: "unit-prov", depth: 3, say: bi("Bend per segment and response times are provisional until measured on the real unit.", "1 節の曲げ量と応答時間は、実機で測るまで仮の値です。"), target: { panel: "actuator.design" }, note: bi("Provisional values", "仮の値"), hold: 1800 },
     ] },

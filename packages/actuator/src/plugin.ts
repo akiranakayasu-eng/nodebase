@@ -14,6 +14,7 @@ import { benchPanel } from "./bench";
 import { swarmViewPanel } from "./swarmview";
 import { unitDesignPanel } from "./unitdesign";
 import { tubeSimPanel } from "./tubesim";
+import { tube3dPanel } from "./tube3d";
 import { defaultPlatform, solvePlatform } from "./mechanism";
 import { mlpForward, paramCount } from "./mlp";
 import { SendGuard } from "./virtualrig";
@@ -308,5 +309,5 @@ export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
   name: "Soft actuator", description: "Actuator nodes, drivers and the bench / training panels.", requires: ["std"],
-  register(host: PluginHost) { [sma, joint, joint4, platformNode, swarmNode, wave4, motionNode, trackNode, realizeNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(unitDesignPanel); host.registerPanel(tubeSimPanel); host.registerPanel(liveOutputPanel); },
+  register(host: PluginHost) { [sma, joint, joint4, platformNode, swarmNode, wave4, motionNode, trackNode, realizeNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(unitDesignPanel); host.registerPanel(tubeSimPanel); host.registerPanel(tube3dPanel); host.registerPanel(liveOutputPanel); },
 };
