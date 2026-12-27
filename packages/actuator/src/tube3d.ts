@@ -29,11 +29,11 @@ export const tube3dPanel: PanelDef = {
   slot: "own",
   minSize: { w: 240, h: 200 },
   maxInstances: 1,
-  actions() { return fsCtl?.supported() ? [{ id: "fullscreen", icon: "⛶", ja: "フルスクリーン（F、Esc で戻る）", en: "Full screen (F; Esc leaves)", pressed: fsCtl.active(), run() { fsCtl?.toggle(); } }] : []; },
+  actions() { return fsCtl?.supported() ? [{ id: "fullscreen", icon: "⛶", ja: "フルスクリーン（F、Esc で戻る）", en: "Full screen (F; Esc leaves)", pressed: fsCtl.on(), run() { fsCtl?.toggle(); } }] : []; },
   mount(container, api: PanelApi) {
     const host = container as unknown as Host, ctl = new UnitDesignController(api);
     const cv = host.ownerDocument.createElement("canvas") as CanvasEl; cv.style.display = "block"; host.appendChild(cv);
-    const el: ViewElement = { style: cv.style, addEventListener: (t, f, o) => cv.addEventListener(t, f as never, o), setPointerCapture: () => {}, releasePointerCapture: () => {}, getBoundingClientRect: () => cv.getBoundingClientRect() } as never;
+    const el: ViewElement = { style: cv.style as unknown as Record<string, string>, addEventListener: (t, f, o) => cv.addEventListener(t, f as never, o), setPointerCapture: () => {}, releasePointerCapture: () => {}, ...(({ getBoundingClientRect: () => (cv as unknown as { getBoundingClientRect(): { left: number; top: number } }).getBoundingClientRect() }) as object) };
     const size = () => Math.min(cv.width, cv.height) || 400;
     const fs = attachFullscreen(host as never, { onChange: () => draw() }); fsCtl = fs;
     const cam = attachView3D(el, { base: () => ({ ...HOME_TUBE_CAM, target: [...HOME_TUBE_CAM.target] }), size, onHome: () => draw(), fullscreen: fs });
