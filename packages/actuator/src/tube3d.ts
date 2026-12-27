@@ -4,8 +4,8 @@
 import type { PanelApi, PanelDef } from "../../core/src";
 import { attachFullscreen, attachView3D, type FullscreenControl, type OrbitState, type ViewElement } from "@nodebase/ui-model";
 import { UnitDesignController } from "./unitdesign";
-import { tubeBend, tubePoints3D } from "./tubebend";
-import { tubeDrive, onTubeDrive } from "./tubesim";
+import { tubeBend, tubePoints3D, chainBend, applyFrame } from "./tubebend";
+import { tubeDrives, onTubeDrive } from "./tubesim";
 import { domWidgets } from "./widgets";
 
 export const HOME_TUBE_CAM: OrbitState = { yawDeg: -34, pitchDeg: 14, distance: 1.7, target: [0, 0.45, 0] };
@@ -44,15 +44,18 @@ export const tube3dPanel: PanelDef = {
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = `${w}px`; cv.style.height = `${h}px`; }
       const g = cv.getContext("2d"); if (!g) return; g.clearRect(0, 0, w, h);
       const v = ctl.values(), c = cam.user() ?? HOME_TUBE_CAM, L = v.segLenMm;
-      const input = { lengthMm: L, wireOffsetMm: v.wireOffsetMm, epsPct: v.epsPct, drive: tubeDrive }, o = tubeBend(input), pts = tubePoints3D({ ...input, diaMm: v.diaMm }, 12, 20, 28);
-      const poly = (line: number[][], style: string, lw: number) => { g.strokeStyle = style; g.lineWidth = lw; g.beginPath(); line.forEach((p, i) => { const [x, y] = projectTubePoint(p, L, c, w, h); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); };
-      // floor line at the base, then the tube rings, then the wires on top
+      const nSeg = Math.max(1, Math.min(3, Math.round(v.segments))), base = { lengthMm: L, wireOffsetMm: v.wireOffsetMm, epsPct: v.epsPct }, drives = tubeDrives.slice(0, nSeg), chain = chainBend(base, drives);
+      const poly = (line: number[][], style: string, lw: number) => { g.strokeStyle = style; g.lineWidth = lw; g.beginPath(); line.forEach((p, i) => { const [x, y] = projectTubePoint(p, L * nSeg, c, w, h); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); };
+      // floor cross at the base, then for each segment its rings and wires (placed by the chain frames), then the centre line
       poly([[-L * 0.3, 0, 0], [L * 0.3, 0, 0]], "#666", 1); poly([[0, 0, -L * 0.3], [0, 0, L * 0.3]], "#666", 1);
-      for (const ring of pts.rings) poly(ring, "rgba(120,170,255,0.45)", 1);
-      pts.wires.forEach((wire, i) => poly(wire, o.strainPct[i] > 0.01 ? `hsl(${10 - 10 * (o.strainPct[i] / Math.max(v.epsPct, 1e-6))},85%,55%)` : "#999", 2));
-      poly(pts.centre, "rgba(255,255,255,0.35)", 1);
+      drives.forEach((d, si) => {
+        const o = tubeBend({ ...base, drive: d }), pts = tubePoints3D({ ...base, diaMm: v.diaMm, drive: d }, 12, 20, 28), f = chain.starts[si];
+        for (const ring of pts.rings) poly(ring.map((q) => applyFrame(f, q)), "rgba(120,170,255,0.45)", 1);
+        pts.wires.forEach((wire, i) => poly(wire.map((q) => applyFrame(f, q)), o.strainPct[i] > 0.01 ? `hsl(${10 - 10 * (o.strainPct[i] / Math.max(v.epsPct, 1e-6))},85%,55%)` : "#999", 2));
+      });
+      poly(chain.centre, "rgba(255,255,255,0.35)", 1);
       g.fillStyle = "#888"; g.font = "11px sans-serif";
-      g.fillText(`⌀ ${v.diaMm.toFixed(1)} mm · L ${L.toFixed(0)} mm · ${o.angleDeg.toFixed(1)}° · tip ${o.tipLatMm.toFixed(1)} / ${o.tipHeightMm.toFixed(1)} mm`, 8, h - 8);
+      g.fillText(`⌀ ${v.diaMm.toFixed(1)} mm · L ${L.toFixed(0)} mm · ${nSeg} seg · Σ${chain.totalAngleDeg.toFixed(0)}° · tip ${chain.tipDistMm.toFixed(1)} / ${chain.tipHeightMm.toFixed(1)} mm`, 8, h - 8);
       g.fillText("E→ (x) · N (z) · ↑", 8, 16);
     }
     const offDrive = onTubeDrive(draw);

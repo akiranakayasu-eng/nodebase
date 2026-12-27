@@ -30,7 +30,7 @@ export function tubePoints3D(p: TubeBendIn & { diaMm: number }, rings = 10, seg 
     const th = k * s, c = Math.cos(th), sn = Math.sin(th);
     const rot = (a: number[]) => { // Rodrigues about v = (vx, 0, vz), angle th (z-up tilts toward u)
       const d = vx * a[0] + vz * a[2], cx = 0 * a[2] - vz * a[1], cy = vz * a[0] - vx * a[2], cz = vx * a[1] - 0 * a[0];
-      return [a[0] * c + cx * sn + vx * d * (1 - c), a[1] * c + cy * sn, a[2] * c + cz * sn + vz * d * (1 - c)];
+      return [a[0] * c - cx * sn + vx * d * (1 - c), a[1] * c - cy * sn, a[2] * c - cz * sn + vz * d * (1 - c)]; // rotation by -th about v tilts the up axis toward u (the bend direction)
     };
     return { ex: rot([1, 0, 0]), ez: rot([0, 0, 1]) };
   };
@@ -51,4 +51,27 @@ export function epsForBend(p: { lengthMm: number; wireOffsetMm: number }, tipMm:
   let lo = 0, hi = (2.3 * 2 * p.wireOffsetMm * 100) / p.lengthMm; // the lateral tip bend grows up to about 130° of bend (1/k scale), so search only below that
   for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (approxBendMm({ ...p, epsPct: mid }) < tipMm) lo = mid; else hi = mid; }
   return (lo + hi) / 2;
+}
+
+type V3 = [number, number, number];
+/** Where a segment starts: its base point and its local axes (East, up = tangent, North) in world. */
+export interface SegFrame { pos: number[]; ex: number[]; ey: number[]; ez: number[] }
+export const applyFrame = (f: SegFrame, v: number[]): number[] => [f.pos[0] + f.ex[0] * v[0] + f.ey[0] * v[1] + f.ez[0] * v[2], f.pos[1] + f.ex[1] * v[0] + f.ey[1] * v[1] + f.ez[1] * v[2], f.pos[2] + f.ex[2] * v[0] + f.ey[2] * v[1] + f.ez[2] * v[2]];
+const mat = (a: V3, b: V3, c: V3) => ({ a, b, c }); // columns: local East, up (tangent), North in world
+/** Multi-segment chain (A→多関節): segments joined end to end, each with its own four wire drives. A segment starts where the previous one ends, along its end tangent, so bends add up in 3D. Returns the centre line of the whole chain and the end of each segment (mm; x East, y up, z North at the base). */
+export function chainBend(p: { lengthMm: number; wireOffsetMm: number; epsPct: number }, drives: [number, number, number, number][], n = 20): { centre: number[][]; ends: number[][]; starts: SegFrame[]; tipHeightMm: number; tipDistMm: number; totalAngleDeg: number } {
+  let pos: V3 = [0, 0, 0], R = mat([1, 0, 0], [0, 1, 0], [0, 0, 1]);
+  const toWorld = (v: number[]): V3 => [R.a[0] * v[0] + R.b[0] * v[1] + R.c[0] * v[2], R.a[1] * v[0] + R.b[1] * v[1] + R.c[1] * v[2], R.a[2] * v[0] + R.b[2] * v[1] + R.c[2] * v[2]];
+  const centre: number[][] = [], ends: number[][] = [], starts: SegFrame[] = []; let totalAngle = 0;
+  drives.forEach((drive, si) => {
+    starts.push({ pos: [...pos], ex: [...R.a], ey: [...R.b], ez: [...R.c] });
+    const o = tubeBend({ ...p, drive }, n), k = o.curvature, Le = o.effLenMm, phi = (o.dirDeg * Math.PI) / 180, ux = Math.cos(phi), uz = Math.sin(phi), th = k * Le, c = Math.cos(th), sn = Math.sin(th);
+    const rot = (a: number[]) => { const vx = -uz, vz = ux, d = vx * a[0] + vz * a[2], cx = -vz * a[1], cy = vz * a[0] - vx * a[2], cz = vx * a[1]; return [a[0] * c - cx * sn + vx * d * (1 - c), a[1] * c - cy * sn, a[2] * c - cz * sn + vz * d * (1 - c)]; };
+    for (let i = si === 0 ? 0 : 1; i <= n; i++) { const s = (Le * i) / n, loc = k < 1e-9 ? [0, s, 0] : [(ux * (1 - Math.cos(k * s))) / k, Math.sin(k * s) / k, (uz * (1 - Math.cos(k * s))) / k], w = toWorld(loc); centre.push([pos[0] + w[0], pos[1] + w[1], pos[2] + w[2]]); }
+    const endLoc = k < 1e-9 ? [0, Le, 0] : [(ux * (1 - Math.cos(th))) / k, Math.sin(th) / k, (uz * (1 - Math.cos(th))) / k], we = toWorld(endLoc);
+    const ex = toWorld(rot([1, 0, 0])), ez = toWorld(rot([0, 0, 1])), ey = toWorld(k < 1e-9 ? [0, 1, 0] : [ux * Math.sin(th), Math.cos(th), uz * Math.sin(th)]);
+    pos = [pos[0] + we[0], pos[1] + we[1], pos[2] + we[2]]; R = mat(ex, ey, ez); ends.push([...pos]); totalAngle += o.angleDeg;
+  });
+  const tip = centre[centre.length - 1] ?? [0, 0, 0];
+  return { centre, ends, starts, tipHeightMm: tip[1], tipDistMm: Math.hypot(tip[0], tip[2]), totalAngleDeg: totalAngle };
 }
