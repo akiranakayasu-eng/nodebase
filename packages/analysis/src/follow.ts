@@ -1,36 +1,6 @@
 // Following a live, noisy row of numbers (tracked angles, positions, faders …) and settling on a stored row when the live one comes near it.
 // Pure and app-neutral: numbers in, numbers out; the caller gives the time in seconds.
 
-const median = (v: number[]): number => { const s = v.slice().sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
-const NOISE_SHORT = 0.07;   // seconds: the least time looked at while moving fast (two or three pictures of a 30 a second camera); design value
-const shortOf = (window: number): number => Math.min(window, Math.max(window / 3, NOISE_SHORT));
-/** About how late a fast movement comes out of `createNoiseWindow` (seconds): half the short time. A slow drift comes up to half the whole window late. */
-export const noiseWindowDelay = (window: number): number => (window > 0 ? shortOf(window) / 2 : 0);
-/**
- * Noise reduction over the last `window` seconds, for a row of live numbers read now and then (a camera's pictures) and drawn more often.
- * Each value is the average of its last `window` seconds without the outliers (Tukey's biweight round the median, 3 robust deviations), so one bad
- * reading does nothing. While the last third of the window has clearly left the rest (a real movement, not noise), that third is used, to lag less.
- * window 0 = the last reading, untouched. The window may change at any time.
- */
-export function createNoiseWindow(): { push(t: number, x: ArrayLike<number>): void; at(t: number, window: number): number[]; reset(): void } {
-  const KEEP = 2; let h: { t: number; x: number[] }[] = [];
-  // each reading counts for as long as it was the newest one inside the window
-  const even = (k: number, t: number, w: number): number => { const v: number[] = [], len: number[] = [];
-    for (let i = h.length - 1; i >= 0; i--) { const to = i === h.length - 1 ? t : h[i + 1].t; if (to <= t - w && v.length) break; v.push(h[i].x[k]); len.push(Math.max(1e-6, to - Math.max(h[i].t, t - w))); }
-    const m = median(v), dev = Math.max(1e-9, 1.4826 * median(v.map((q) => Math.abs(q - m)))); let s = 0, n = 0;
-    for (let i = 0; i < v.length; i++) { const u = v.length < 3 ? 0 : (v[i] - m) / (3 * dev), g = Math.abs(u) < 1 ? (1 - u * u) ** 2 * len[i] : 0; s += v[i] * g; n += g; } return n > 0 ? s / n : m; };
-  return {
-    push(t, x) { if (h.length && (h[0].x.length !== x.length || t < h[h.length - 1].t)) h = []; if (h.length && h[h.length - 1].t === t) h.pop(); h.push({ t, x: Array.from(x) }); while (h.length > 2 && h[1].t < t - KEEP) h.shift(); },
-    at(t, window) {
-      if (!h.length) return []; const last = h[h.length - 1].x, w = Math.min(KEEP, window); if (!(w > 0)) return [...last]; const s = shortOf(w), from = h.findIndex((q) => q.t > t - w), a = from < 0 ? h.length : Math.max(1, from);
-      return last.map((_, k) => { const all = even(k, t, w); if (s >= w) return all; const step: number[] = []; for (let i = a; i < h.length; i++) step.push(Math.abs(h[i].x[k] - h[i - 1].x[k]));
-        // how far the newest part has moved, against the usual change from one reading to the next
-        const now = even(k, t, s), gap = Math.abs(now - all); if (gap === 0) return all; const usual = step.length ? median(step) : 0, u = Math.min(1, Math.max(0, (usual > 0 ? gap / usual : Infinity) - 1) / 1.5); return all + (now - all) * u * u * u * (10 - 15 * u + 6 * u * u); });
-    },
-    reset() { h = []; },
-  };
-}
-
 export interface OneEuroOptions { /** Hz; lower = steadier while still */ minCutoff: number; /** how fast the cutoff rises with speed; higher = less lag while moving */ beta: number; /** Hz, cutoff of the speed estimate (default 1) */ dCutoff?: number }
 /** The 1€ filter (Casiez, Roussel, Vogel, CHI 2012, doi 10.1145/2207676.2208639) for a row of numbers: strong smoothing while slow, little lag while fast. */
 export function createOneEuro(): { step(t: number, x: ArrayLike<number>, o: OneEuroOptions): number[]; reset(): void } {
@@ -45,6 +15,46 @@ export function createOneEuro(): { step(t: number, x: ArrayLike<number>, o: OneE
       last = { t, x: out, dx: d }; return [...out];
     },
     reset() { last = null; },
+  };
+}
+
+/** The settings of the calm row and the glide for one time (seconds). Design values (no source), chosen on readings of a real picture turned and moved with camera noise:
+ *  at 0.3 s the steps between two drawn frames are about a quarter, and their unevenness about a tenth, of what a moving average of the same time leaves. */
+const calmOf = (time: number) => ({ minCutoff: 0.135 / time, beta: 0.0045 / time, dCutoff: 1, glide: time * 0.2 });
+/** About how late a fast movement comes out of `createCalmRow` and `createGlide` together, for a time (seconds). A slow drift comes about half as much later again. */
+export const calmDelay = (time: number): number => (time > 0 ? time * 0.37 : 0);
+/**
+ * Noise reduction for a row of live numbers that comes in now and then (a camera's readings), by one time in seconds (0 = the readings as they are; it may change at any time).
+ * A single stray reading is held back until the next one agrees with it, then the 1€ filter evens the row out. Draw its value through `createGlide` with the same time: a row
+ * that is only averaged still moves in steps, one per reading, and that is seen as shaking.
+ * `unit` = the size of one degree-like step in the row's own numbers (1 for degrees).
+ */
+export function createCalmRow(unit = 1): { /** a new reading, taken at time `t` */ push(t: number, x: ArrayLike<number>, time: number): void; at(): number[]; reset(): void } {
+  const STRAY = 6; let f = createOneEuro(), out: number[] = [], last: number[] = [], odd: (number | null)[] = [], usual: number[] = [], pt = -Infinity;
+  const reset = () => { f = createOneEuro(); out = []; last = []; odd = []; usual = []; pt = -Infinity; };
+  return {
+    push(t, x, time) {
+      if (last.length !== x.length || t < pt) { reset(); last = Array.from(x); odd = last.map(() => null); usual = last.map(() => 0); } if (t === pt) return; pt = t;
+      const row = Array.from(x, (v, i) => { const step = Math.abs(v - last[i]), far = step > STRAY * Math.max(usual[i], unit), was = odd[i];
+        // far from the last one, and the one before was not already near here: wait for the next reading
+        if (far && (was === null || Math.abs(v - was) > step / 2)) { odd[i] = v; return last[i]; }
+        odd[i] = null; usual[i] += (Math.min(step, STRAY * Math.max(usual[i], unit)) - usual[i]) * 0.15; last[i] = v; return v; });
+      if (!(time > 0)) { f.reset(); out = Array.from(x); return; } const c = calmOf(time); out = f.step(t, row, { minCutoff: c.minCutoff, beta: c.beta / unit, dCutoff: c.dCutoff });
+    },
+    at: () => [...out], reset,
+  };
+}
+/** Goes after a row of targets without a corner in its movement (a critically damped spring, exact for any frame time): what is drawn between two readings, and across a
+ *  switch of the target. `time` as in `createCalmRow`; 0 = the target itself. */
+export function createGlide(): { step(t: number, to: ArrayLike<number>, time: number): number[]; reset(): void } {
+  let y: number[] | null = null, v: number[] = [], pt = 0;
+  return {
+    step(t, to, time) {
+      if (!y || y.length !== to.length || t < pt || !(time > 0)) { y = Array.from(to); v = y.map(() => 0); pt = t; return [...y]; }
+      const dt = t - pt, w = 2 / calmOf(time).glide, e = Math.exp(-w * dt); pt = t;
+      y = y.map((q, i) => { const c = q - to[i], k = v[i] + w * c; v[i] = (v[i] - w * k * dt) * e; return to[i] + (c + k * dt) * e; }); return [...y];
+    },
+    reset() { y = null; },
   };
 }
 

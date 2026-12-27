@@ -37,3 +37,5 @@ export const panelMin = { library: { w: 200, h: 120 }, canvas: { w: 320, h: 200 
 /** Fixed row heights (px) of the timeline panel: they never depend on the data or the selection (rule STAB1). */
 export const timelineLayout = { row: 28, ruler: 24, cueRow: 30, labelW: 132, trackH: 52, overview: 24 } as const;
 export const layoutPx = { narrow: 1200, fitV: 28, fitSide: 24, rowFold: 28, rowOpen: 220, colName: 70, colValue: 64, portHit: 22, connectRadius: 36, ghostW: 160, ghostH: 64 } as const;
+/** The colour behind the person in the camera's picture until the person picks one (cameraBackdrop.ts). It is painted into a picture, so it is a value and not a CSS token. */
+export const backdropColour = "#1f8f4e";
