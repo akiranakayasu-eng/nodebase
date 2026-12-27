@@ -6,6 +6,8 @@ import { handFeatures, NO_HAND, type HandFeatures, type Landmark } from "../../a
 import type { NodeTypeDef, Plugin, PortDef } from "../../core/src";
 import { acquireCamera, cameraQuality } from "./cameraStream";
 import { cameraBody, type CameraBodySource } from "./cameraBody";
+import { cameraBackdrop } from "./cameraBackdrop";
+import { onNewPicture, startVision, type VisionAnswer, type VisionWorkerLike } from "./visionClient";
 
 export type HandStatus = "idle" | "starting" | "running" | "no-camera" | "unavailable" | "no-model" | "stopped";
 /** Which hand a reader wants: the person's `side`, or the stable slot number `index` (1 = the first hand seen; a hand keeps its slot while it stays in view). Nothing given: slot 1. */
@@ -21,12 +23,12 @@ export const FINGER_NAMES: FingerName[] = ["thumb", "index", "middle", "ring", "
 /** Per-bone orientation of a hand. `fingers[name]` has 4 bones in order metacarpal, proximal, intermediate, distal (a zero-length first bone for the thumb where the tracker has none). Axes: x to the person's right, y up, z toward the person (the tracker's own frame), units mm. */
 export interface HandBones { fingers: Record<FingerName, BoneFrame[]>; palm?: { position: Vec3; basis: [Vec3, Vec3, Vec3] }; wrist?: Vec3 }
 /** One hand now in view: its stable slot (1-based), the side, the numbers, the 21 points in the picture (x,y,x,y,… not mirrored, y down) and the 21 world points (x,y,z in metres). */
-export interface HandView { slot: number; side: "left" | "right" | ""; f: HandFeatures; points: Float32Array; joints: Float32Array; bones: HandBones | null }
+export interface HandView { slot: number; side: "left" | "right" | ""; f: HandFeatures; points: Float32Array; joints: Float32Array; bones: HandBones | null; /** when the picture was taken, seconds on the page's clock */ time: number }
 export interface HandSource {
   /** One hand (the older form): the same as `setAll` with one sample, or none for null. */
   set(f: HandFeatures | null, world?: Landmark[] | null, image?: Landmark[] | null): void;
-  /** All hands of the latest frame. Each keeps its slot by nearest-neighbour tracking. */
-  setAll(hands: HandSample[]): void;
+  /** All hands of the latest frame. Each keeps its slot by nearest-neighbour tracking, and its side until the detector has named the other one for a few pictures running. `taken` = when the picture was taken (seconds; default now). */
+  setAll(hands: HandSample[], taken?: number): void;
   /** The selected hand's numbers (NO_HAND while it is not in view). Default: slot 1. */
   get(sel?: HandSel): HandFeatures;
   /** the 21 hand points in the picture, as x,y,x,y,… in 0..1 (not mirrored, y down); length 0 when no hand */ points(sel?: HandSel): Float32Array;
@@ -36,25 +38,29 @@ export interface HandSource {
   /** How many hands are in view now. */ count(): number;
 }
 const flat = (lm: Landmark[] | null | undefined, n: number, pick: (p: Landmark) => number[]): Float32Array => lm && lm.length >= 21 ? Float32Array.from({ length: 21 * n }, (_, i) => pick(lm[(i / n) | 0])[i % n]) : new Float32Array(0);
+/** Design values: pictures running before a hand's side may change, and how far (of the picture) it may have moved to be the same hand. */
+const SIDE_AFTER = 8, SIDE_NEAR = 0.2;
 /** Holds the latest hands between the camera loop (writes) and the nodes (read). A hand not refreshed for `staleSec` counts as gone. */
 export function createHandSource(now: () => number = () => performance.now() / 1000, staleSec = 0.5, maxSlots = 8): HandSource {
-  type Slot = { f: HandFeatures; t: number; side: "left" | "right" | ""; pts: Float32Array; world: Float32Array; bones: HandBones | null };
+  type Slot = { f: HandFeatures; t: number; time: number; side: "left" | "right" | ""; other: number; pts: Float32Array; world: Float32Array; bones: HandBones | null };
   const slots: (Slot | null)[] = Array.from({ length: maxSlots }, () => null);
   const fresh = (): { slot: number; s: Slot }[] => { const t = now(), r: { slot: number; s: Slot }[] = []; slots.forEach((s, i) => { if (s && t - s.t <= staleSec) r.push({ slot: i + 1, s }); else slots[i] = null; }); return r; };
   const pick = (sel?: HandSel) => { const l = fresh(); return sel?.side ? l.find((h) => h.s.side === sel.side) : l.find((h) => h.slot === (sel?.index ?? 1)); };
-  const setAll = (hands: HandSample[]) => {
+  const setAll = (hands: HandSample[], taken_?: number) => {
     const t = now(), live = fresh(), taken = new Set<number>(), used = new Set<number>(), pairs: { d: number; si: number; hi: number }[] = [];
     hands.forEach((h, hi) => live.forEach(({ slot, s }) => pairs.push({ d: Math.hypot(h.f.x - s.f.x, h.f.y - s.f.y), si: slot - 1, hi })));
     pairs.sort((x, y) => x.d - y.d); const assign = new Map<number, number>();
     for (const q of pairs) if (!taken.has(q.si) && !used.has(q.hi)) { taken.add(q.si); used.add(q.hi); assign.set(q.hi, q.si); }
     hands.forEach((h, hi) => { let si = assign.get(hi); if (si === undefined) { si = slots.findIndex((x, i) => !x && !taken.has(i)); if (si < 0) return; taken.add(si); }
-      slots[si] = { f: h.f, t, side: h.side ?? "", pts: flat(h.image, 2, (p) => [p.x, p.y]), world: flat(h.world, 3, (p) => [p.x, p.y, p.z ?? 0]), bones: h.bones ?? null }; });
+      // the same hand cannot change its side: a different name counts only after SIDE_AFTER pictures, or when it is somewhere else (another hand)
+      const was = assign.has(hi) ? slots[si] : null, near = !!was && Math.hypot(h.f.x - was.f.x, h.f.y - was.f.y) < SIDE_NEAR, other = near && was!.side && h.side && h.side !== was!.side ? was!.other + 1 : 0, side = other > 0 && other < SIDE_AFTER ? was!.side : h.side ?? "";
+      slots[si] = { f: h.f, t, time: taken_ ?? t, side, other: other < SIDE_AFTER ? other : 0, pts: flat(h.image, 2, (p) => [p.x, p.y]), world: flat(h.world, 3, (p) => [p.x, p.y, p.z ?? 0]), bones: h.bones ?? null }; });
     slots.forEach((x, i) => { if (x && !taken.has(i)) slots[i] = null; });
   };
   return {
     setAll, set(f, w, im) { setAll(f && f.present ? [{ f, world: w, image: im }] : []); },
     get(sel) { return pick(sel)?.s.f ?? NO_HAND; }, joints(sel) { return pick(sel)?.s.world ?? new Float32Array(0); }, points(sel) { return pick(sel)?.s.pts ?? new Float32Array(0); }, bones(sel) { return pick(sel)?.s.bones ?? null; },
-    hands() { return fresh().map(({ slot, s }) => ({ slot, side: s.side, f: s.f, points: s.pts, joints: s.world, bones: s.bones })); }, count() { return fresh().length; },
+    hands() { return fresh().map(({ slot, s }) => ({ slot, side: s.side, f: s.f, points: s.pts, joints: s.world, bones: s.bones, time: s.time })); }, count() { return fresh().length; },
   };
 }
 export const handSource: HandSource = createHandSource();
@@ -64,10 +70,10 @@ export interface LandmarkerLike { detectForVideo(video: unknown, timeMs: number)
 export interface VisionModule { FilesetResolver: { forVisionTasks(wasmBase: string): Promise<unknown> }; HandLandmarker: { createFromOptions(fileset: unknown, o: unknown): Promise<LandmarkerLike> }; /** finds the body (33 points); only needed when the body is asked for */ PoseLandmarker?: { createFromOptions(fileset: unknown, o: unknown): Promise<LandmarkerLike> } }
 /** A camera stream; `release` (when given) lets go of the shared camera instead of stopping the tracks one by one. */
 export type HandStream = { getTracks(): { stop(): void }[]; release?(): void };
-export interface HandDeps { getStream(): Promise<HandStream>; loadModule(url: string): Promise<VisionModule>; schedule(cb: () => void): () => void; now(): number; /** the picture given to the detectors (default: the video itself) */ frame?(video: VideoLike): unknown }
-export interface HandAssets { moduleUrl: string; wasmBase: string; modelUrl: string; /** the Pose Landmarker model, for apps that also ask for the body */ bodyModelUrl?: string }
+export interface HandDeps { getStream(): Promise<HandStream>; loadModule(url: string): Promise<VisionModule>; schedule(cb: () => void): () => void; now(): number; /** the picture given to the detectors (default: the video itself) */ frame?(video: VideoLike): unknown; /** the worker the detectors run in; without it, or when it does not start, they run in the page */ worker?(): VisionWorkerLike; /** a copy of the video's picture now, to give to the worker */ grab?(video: VideoLike): Promise<ImageBitmap> }
+export interface HandAssets { moduleUrl: string; wasmBase: string; modelUrl: string; /** the Selfie Segmenter model, for the blurred or plain backdrop */ personModelUrl?: string; /** the Pose Landmarker model, for apps that also ask for the body */ bodyModelUrl?: string }
 /** The MediaPipe files sit next to the page: `mediapipe/vision_bundle.mjs`, `mediapipe/wasm/`, `models/hand_landmarker.task` (and `models/pose_landmarker_full.task` for the body). Full URLs (a relative import() would resolve against the script's folder). */
-export const handAssets = (base: string): HandAssets => ({ moduleUrl: new URL("mediapipe/vision_bundle.mjs", base).href, wasmBase: new URL("mediapipe/wasm", base).href, modelUrl: new URL("models/hand_landmarker.task", base).href, bodyModelUrl: new URL("models/pose_landmarker_full.task", base).href });
+export const handAssets = (base: string): HandAssets => ({ moduleUrl: new URL("mediapipe/vision_bundle.mjs", base).href, wasmBase: new URL("mediapipe/wasm", base).href, modelUrl: new URL("models/hand_landmarker.task", base).href, bodyModelUrl: new URL("models/pose_landmarker_full.task", base).href, personModelUrl: new URL("models/selfie_segmenter.tflite", base).href });
 /** The video's picture at its own size, as a canvas. A browser may keep a camera's full-size frame and only scale it when it is drawn; given the video itself, MediaPipe then reads a corner of the big frame and every point lands off the hand (seen in Chromium with a 960×720 camera asked for 640×480). */
 const pictureOf = () => { let c: HTMLCanvasElement | null = null; return (video: VideoLike): unknown => { const v = video as unknown as HTMLVideoElement; if (typeof document === "undefined" || !v.videoWidth) return video;
   c ??= document.createElement("canvas"); if (c.width !== v.videoWidth || c.height !== v.videoHeight) { c.width = v.videoWidth; c.height = v.videoHeight; } const g = c.getContext("2d"); if (!g) return video; g.drawImage(v, 0, 0, c.width, c.height); return c; }; };
@@ -78,13 +84,15 @@ export const browserHandDeps = (deviceId = ""): HandDeps => ({
   schedule: (cb) => { const id = setTimeout(cb, 8); return () => clearTimeout(id); },
   now: () => performance.now(),
   frame: pictureOf(),
+  worker: () => new Worker(new URL("./visionWorker.ts", import.meta.url), { type: "module" }) as unknown as VisionWorkerLike,
+  grab: (() => { const draw = pictureOf(); return (v: VideoLike) => createImageBitmap(draw(v) as ImageBitmapSource); })(),
 });
 /** One line per stage in the console ("[hand] …"), so a failure on a real machine can be read from the developer tools or the log. */
 export const handLog = (m: string, e?: unknown): void => { try { (e === undefined ? console.info : console.warn)(`[hand] ${m}${e === undefined ? "" : ": " + String((e as Error)?.message ?? e)}`); } catch { /* ignore */ } };
 /** The body detector next to the hands: off, loading, running, or its model file (or this MediaPipe build's support) is missing. */
 export type CameraBodyStatus = "off" | "starting" | "running" | "no-model";
 export interface HandStats { /** frames given to the detector per second */ fps: number; /** detector time per frame, ms */ ms: number; /** share of the last frames in which a hand was found, 0..1 */ seen: number; frames: number }
-export interface HandTrackerOpts extends HandAssets { video: VideoLike; /** camera to use ("" = the browser's default) */ deviceId?: string; source?: HandSource; mirror?: boolean; /** MediaPipe names the side as if the picture were mirrored (its docs: "if not, swap the handedness"). true = swap (what the MediaPipe docs say for an unmirrored picture); false (default) = use the name as it is. Real use showed the swapped names reversed, so the default is no swap. */ swapSides?: boolean; /** most hands to look for at once (1..8, default 1) */ maxHands?: number; /** Also find the body? Asked at every frame, so it can be switched while the camera runs; the body model loads the first time it is true. */ body?(): boolean; bodyOut?: CameraBodySource; onBody?(s: CameraBodyStatus): void; /** try the GPU for the detector first (falls back to the CPU) */ gpu?: boolean; onStatus?(s: HandStatus, detail?: string): void; onStats?(st: HandStats): void; deps?: Partial<HandDeps> }
+export interface HandTrackerOpts extends HandAssets { video: VideoLike; /** camera to use ("" = the browser's default) */ deviceId?: string; source?: HandSource; mirror?: boolean; /** MediaPipe names the side as if the picture were mirrored (its docs: "if not, swap the handedness"). true = swap (what the MediaPipe docs say for an unmirrored picture); false (default) = use the name as it is. Real use showed the swapped names reversed, so the default is no swap. */ swapSides?: boolean; /** most hands to look for at once (1..8, default 1) */ maxHands?: number; /** Also find the body? Asked at every frame, so it can be switched while the camera runs; the body model loads the first time it is true. */ body?(): boolean; bodyOut?: CameraBodySource; onBody?(s: CameraBodyStatus): void; /** try the GPU for the detector first (falls back to the CPU) */ gpu?: boolean; /** each picture the hands were looked for in, with the backdrop asked for (`setCameraBackdrop`); the receiver closes it. Null = the detectors run in the page and give no pictures */ onPicture?(p: ImageBitmap | null): void; /** the person finder for the backdrop */ onPerson?(s: CameraBodyStatus): void; onStatus?(s: HandStatus, detail?: string): void; onStats?(st: HandStats): void; deps?: Partial<HandDeps> }
 
 /** The person's side from the model's name: as it is by default; swapped when `swapSides` is on. */
 export const sideOf = (name: string | undefined, swap = false): { side?: "left" | "right" } => (name === "Left" || name === "Right" ? { side: (name === "Left") !== swap ? "left" : "right" } : {});
@@ -100,9 +108,34 @@ export async function startHandTracker(o: HandTrackerOpts): Promise<{ stop(): vo
   let stream: HandStream;
   try { stream = await d.getStream(); } catch (e) { handLog("camera failed", e); set("no-camera", String(e)); return { stop, status: () => status }; }
   lease = stream; tracks = stream.getTracks(); handLog(`camera open (${tracks.length} track)`);
+  const hands = Math.min(8, Math.max(1, Math.round(o.maxHands ?? 1)));
+  const show = (landmarks: Landmark[][], world: Landmark[][], sides: (string | undefined)[], taken?: number) => src.setAll(landmarks.map((l, i): HandSample => ({ f: handFeatures(l, o.mirror ?? true), world: world[i] ?? null, image: l, ...sideOf(sides[i], o.swapSides ?? false) })).filter((h) => h.f.present), taken);
+  // The detectors run in a worker of their own where there is one: a picture takes tens of milliseconds, and in the page every one of them would hold up the drawing.
+  if (d.worker && d.grab) try {
+    const w = await startVision(d.worker, { moduleUrl: o.moduleUrl, wasmBase: o.wasmBase, modelUrl: o.modelUrl, bodyModelUrl: o.bodyModelUrl, personModelUrl: o.personModelUrl, hands, gpu: !!o.gpu });
+    if (stopped) { w.terminate(); return { stop, status: () => status }; }
+    handLog(`detectors ready in their own worker${o.gpu ? " (GPU asked for)" : ""}`); o.video.srcObject = stream; try { await o.video.play(); } catch { /* autoplay refused: frames just do not arrive */ }
+    let id = 0, busy = 0, sentAt = 0, next: number | null = null, asked = { body: false, person: false }, said = new Set<string>(), n = 0, sum = 0, from = d.now(), last30: number[] = [], bodyIs: CameraBodyStatus = "starting";
+    const taken = new Map<number, number>(), grab = d.grab;
+    const send = async () => { if (stopped || busy || next === null || o.video.readyState < 2) return; const at = next, me = ++id; next = null; busy = me; sentAt = d.now(); taken.set(me, at);
+      asked.body = o.body?.() ?? false; const backdrop = cameraBackdrop(); if (!asked.body && bodyState !== "off") { bodyOut.set(null); setBody("off"); } else if (asked.body) setBody(bodyIs); if ((backdrop.mode !== "none") !== asked.person) { asked.person = !asked.person; if (!asked.person) o.onPerson?.("off"); else o.onPerson?.(personIs); }
+      try { const picture = await grab(o.video); if (stopped) { picture.close(); return; } w.postMessage({ type: "look", id: me, t: sentAt, picture, body: asked.body, backdrop }, [picture]); } catch (e) { taken.delete(me); busy = 0; trouble(String(e)); } };
+    let personIs: CameraBodyStatus = "starting"; const trouble = (m: string) => { if (!said.has(m)) { said.add(m); handLog("detection error", m); } };
+    w.onmessage = ({ data: m }: { data: VisionAnswer }) => { if (stopped) { if (m.type === "hands") m.picture?.close(); return; }
+      if (m.type === "hands") { show(m.landmarks, m.world, m.sides, (taken.get(m.id) ?? d.now()) / 1000); o.onPicture?.(m.picture); n++; sum += m.ms; last30.push(m.landmarks.length ? 1 : 0); if (last30.length > 30) last30.shift();
+        const t = d.now(); if (t - from >= 1000) { o.onStats?.({ fps: Math.round((n * 1000) / (t - from)), ms: Math.round(sum / n), seen: last30.reduce((a, b) => a + b, 0) / last30.length, frames: n }); n = 0; sum = 0; from = t; } }
+      else if (m.type === "body") { if (asked.body) bodyOut.set(m.landmarks, m.world, (taken.get(m.id) ?? d.now()) / 1000); }
+      else if (m.type === "part") { if (m.part === "body") { bodyIs = m.state; if (asked.body) setBody(m.state); } else { personIs = m.state; if (asked.person) o.onPerson?.(m.state); } if (m.state !== "starting") handLog(`${m.part} finder ${m.state}`, m.detail); }
+      else if (m.type === "trouble") trouble(m.detail);
+      else if (m.type === "done") { taken.delete(m.id); if (m.id === busy) { busy = 0; void send(); } } };
+    w.onerror = (e) => { trouble(String((e as { message?: string })?.message ?? e)); busy = 0; };   // an answer that will not come must not stop the next picture
+    const offPictures = onNewPicture(o.video as never, (at) => { next = at; void send(); }, d.now);
+    cancel = () => { offPictures(); w.terminate(); o.onPicture?.(null); o.onPerson?.("off"); }; set("running"); return { stop, status: () => status };
+  } catch (e) { handLog("no worker for the detectors; they run in the page", e); if (stopped) return { stop, status: () => status }; }
+  o.onPicture?.(null);
   try {
     const mod = await d.loadModule(o.moduleUrl); handLog("MediaPipe module loaded"); const fileset = await mod.FilesetResolver.forVisionTasks(o.wasmBase); handLog(`wasm ready (${o.wasmBase})`);
-    const opts = (delegate: "CPU" | "GPU") => ({ baseOptions: { modelAssetPath: o.modelUrl, delegate }, runningMode: "VIDEO", numHands: Math.min(8, Math.max(1, Math.round(o.maxHands ?? 1))) });
+    const opts = (delegate: "CPU" | "GPU") => ({ baseOptions: { modelAssetPath: o.modelUrl, delegate }, runningMode: "VIDEO", numHands: hands });
     loadBody = async () => {
       if (!mod.PoseLandmarker || !o.bodyModelUrl) throw new Error("no body model");
       const make = (delegate: "CPU" | "GPU") => mod.PoseLandmarker!.createFromOptions(fileset, { baseOptions: { modelAssetPath: o.bodyModelUrl, delegate }, runningMode: "VIDEO", numPoses: 1 });
@@ -127,15 +160,18 @@ export async function startHandTracker(o: HandTrackerOpts): Promise<{ stop(): vo
     setBody("running"); if (turn++ % 2) return;
     try { const r = body.detectForVideo(pic, d.now()); bodyOut.set(r.landmarks?.[0] ?? null, r.worldLandmarks?.[0] ?? null); } catch (e) { bodyOut.set(null); const m = String((e as Error)?.message ?? e); if (m !== lastErr) { lastErr = m; handLog("body detection error", e); } }
   };
+  let pictureAt: number | undefined;
   const loop = () => {
     if (stopped || !lm) return; let pic: unknown = o.video;
+    // the same picture is not looked at twice
+    const at = (o.video as { currentTime?: number }).currentTime; if (at !== undefined && at === pictureAt) { cancel = d.schedule(loop); return; } pictureAt = at;
     try {
       if (o.video.readyState >= 2) {
         if (!firstFrame) { firstFrame = true; handLog("first video frame reaches the detector"); }
         pic = d.frame?.(o.video) ?? o.video; const a = d.now(), r = lm.detectForVideo(pic, a), hit = !!r.landmarks?.[0]; ms = ms * 0.8 + (d.now() - a) * 0.2; frames++; win.push(hit ? 1 : 0); if (win.length > 30) win.shift(); seen = win.reduce((x, y) => x + y, 0) / win.length;
         if (hit && !firstHand) { firstHand = true; const nm = r.handedness?.[0]?.[0]?.categoryName; handLog(`first hand found (model says ${nm ?? "?"}; ${nm ? `treated as the person's ${sideOf(nm, o.swapSides ?? false).side}` : "no side"})`); }
         // MediaPipe names the side as if the picture were mirrored; the camera picture here is not, so the person's own hand is the other name.
-        errRun = 0; src.setAll((r.landmarks ?? []).map((lm, i): HandSample => { const n = r.handedness?.[i]?.[0]?.categoryName; return { f: handFeatures(lm, o.mirror ?? true), world: r.worldLandmarks?.[i] ?? null, image: lm, ...sideOf(n, o.swapSides ?? false) }; }).filter((h) => h.f.present));
+        errRun = 0; show(r.landmarks ?? [], r.worldLandmarks ?? [], (r.handedness ?? []).map((h) => h[0]?.categoryName));
         const t = d.now(); if (t - t0 >= 1000) { o.onStats?.({ fps: Math.round((frames * 1000) / (t - t0)), ms: Math.round(ms), seen, frames }); frames = 0; t0 = t; }
       }
     } catch (e) { src.set(null); if (usingGpu && ++errRun >= 3 && toCpu) { const f = toCpu; toCpu = null; void f().catch((x) => handLog("CPU detector failed", x)); } const m = String((e as Error)?.message ?? e); if (m !== lastErr) { lastErr = m; handLog("detection error", e); } }
@@ -166,12 +202,12 @@ export function createHandNode(src: HandSource = handSource): NodeTypeDef {
 }
 
 // ---- the shared hand camera: one state for the panel, the app's status display and the device choice ----
-export interface HandCameraState { status: HandStatus; detail: string; /** detector speed and hit rate, refreshed about once a second while running */ stats: HandStats; /** chosen camera ("" = default); kept across restarts of the app */ deviceId: string; /** most hands to look for at once, 1..8; kept across restarts */ maxHands: number; /** the body detector (see `setHandBody`) */ body: CameraBodyStatus; /** swap the model's Left / Right (default false; see `HandTrackerOpts.swapSides`); kept across restarts */ swapSides: boolean }
+export interface HandCameraState { status: HandStatus; detail: string; /** detector speed and hit rate, refreshed about once a second while running */ stats: HandStats; /** chosen camera ("" = default); kept across restarts of the app */ deviceId: string; /** most hands to look for at once, 1..8; kept across restarts */ maxHands: number; /** the body detector (see `setHandBody`) */ body: CameraBodyStatus; /** the person finder for the backdrop: "off" while no backdrop is asked for; "no-model" also when the detectors run in the page, where there is no backdrop */ person: CameraBodyStatus; /** swap the model's Left / Right (default false; see `HandTrackerOpts.swapSides`); kept across restarts */ swapSides: boolean }
 const hkey = "nodebase.sense.hand";
 const savedRaw = (): { deviceId?: string; maxHands?: number; swapSides?: boolean } => { try { return typeof window === "undefined" ? {} : JSON.parse(window.localStorage.getItem(hkey) ?? "{}"); } catch { return {}; } };
 const saveHand = () => { try { window.localStorage.setItem(hkey, JSON.stringify({ deviceId: hs.deviceId, maxHands: hs.maxHands, swapSides: hs.swapSides })); } catch { /* ignore */ } };
 const NO_STATS: HandStats = { fps: 0, ms: 0, seen: 0, frames: 0 };
-const hs: HandCameraState = { status: "idle", detail: "", stats: NO_STATS, body: "off", deviceId: String(savedRaw().deviceId ?? ""), swapSides: savedRaw().swapSides === true, maxHands: Math.min(8, Math.max(1, Math.round(Number(savedRaw().maxHands ?? 2)))) };
+const hs: HandCameraState = { status: "idle", detail: "", stats: NO_STATS, body: "off", person: "off", deviceId: String(savedRaw().deviceId ?? ""), swapSides: savedRaw().swapSides === true, maxHands: Math.min(8, Math.max(1, Math.round(Number(savedRaw().maxHands ?? 2)))) };
 let hver = 0; const hsubs = new Set<() => void>(); const hemit = () => { hver++; hsubs.forEach((f) => f()); };
 let wantBody = false;
 /** Also look for the body (shoulders, elbows, wrists, …; read it from `cameraBody`) while the hand camera runs. No restart: the camera stays open. Costs time per frame, so ask only while it is used. */
@@ -179,6 +215,11 @@ export function setHandBody(on: boolean): void { wantBody = on; }
 let liveGen = 0, live: { stop(): void } | null = null, liveArgs: { video: VideoLike; assets: HandAssets; deps?: Partial<HandDeps> } | null = null;
 /** The video element the running hand camera reads (null while off). */
 export const handCameraVideo = (): VideoLike | null => (live && liveArgs ? liveArgs.video : null);
+let picture: ImageBitmap | null = null, fromWorker = false;
+/** The picture to show, of the running hand camera: the one the hands of this moment were found in, so points drawn on it sit on the hand, and with the backdrop asked for
+ *  (`setCameraBackdrop`). Null = none now; while a backdrop is asked for and not ready, never the bare picture. A bitmap is replaced (and closed) by the next one: draw it at once, do not keep it. */
+export const handCameraPicture = (): ImageBitmap | HTMLVideoElement | null => (fromWorker ? picture : cameraBackdrop().mode === "none" ? (handCameraVideo() as HTMLVideoElement | null) : null);
+const setPicture = (p: ImageBitmap | null) => { picture?.close(); picture = p; };
 export const handCameraState = (): HandCameraState => hs;
 /** The hand camera's state: "idle" / "starting" / "running" / "stopped" or the reason it failed ("no-camera", "unavailable", "no-model"). */
 export const handStatus = (): HandStatus => hs.status;
@@ -195,10 +236,10 @@ function keeperVideo(): HTMLVideoElement {
 export async function startHandCamera(video: VideoLike | null, assets: HandAssets, deps?: Partial<HandDeps>): Promise<void> {
   video = video ?? keeperVideo(); stopHandCamera(); liveArgs = { video, assets, deps };
   const mine = { stop() { /* set below */ } }; live = mine; const gen = ++liveGen; const current = () => gen === liveGen;
-  const t = await startHandTracker({ video, ...assets, deviceId: hs.deviceId, maxHands: hs.maxHands, swapSides: hs.swapSides, gpu: cameraQuality() === "high", deps, body: () => wantBody, onBody: (b) => { if (current() || b === "off") { hs.body = b; hemit(); } }, onStatus: (st, detail) => { if (current()) { hs.status = st; hs.detail = detail ?? ""; if (st !== "running") hs.stats = NO_STATS; hemit(); } }, onStats: (x) => { if (current()) { hs.stats = x; hemit(); } } });
+  const t = await startHandTracker({ video, ...assets, deviceId: hs.deviceId, maxHands: hs.maxHands, swapSides: hs.swapSides, gpu: cameraQuality() === "high", deps, body: () => wantBody, onPicture: (p) => { if (!current()) { p?.close(); return; } if (p) fromWorker = true; setPicture(p); }, onPerson: (b) => { if (current()) { hs.person = b; hemit(); } }, onBody: (b) => { if (current() || b === "off") { hs.body = b; hemit(); } }, onStatus: (st, detail) => { if (current()) { hs.status = st; hs.detail = detail ?? ""; if (st !== "running") hs.stats = NO_STATS; hemit(); } }, onStats: (x) => { if (current()) { hs.stats = x; hemit(); } } });
   if (current() && live === mine) live = t; else t.stop();
 }
-export function stopHandCamera(): void { liveGen++; const l = live; live = null; l?.stop(); hs.stats = NO_STATS; if (hs.status === "running" || hs.status === "starting") { hs.status = "stopped"; hemit(); } }
+export function stopHandCamera(): void { liveGen++; const l = live; live = null; l?.stop(); setPicture(null); fromWorker = false; hs.person = "off"; hs.stats = NO_STATS; if (hs.status === "running" || hs.status === "starting") { hs.status = "stopped"; hemit(); } }
 /** Choose the camera ("" = default). The choice is kept; a running hand camera restarts on the new one without leaving the page. */
 export function setHandDevice(id: string): void {
   hs.deviceId = id; saveHand();

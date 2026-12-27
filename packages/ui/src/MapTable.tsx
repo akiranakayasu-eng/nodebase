@@ -19,26 +19,26 @@ export interface PointFigureProps {
   /** Points drawn in the warning colour (e.g. not trusted now). */ warn?: readonly number[];
   /** Points switched off: drawn hollow, their links thin. */ off?: readonly number[];
   /** Width ÷ height of the place the points are in (default 1). With a picture: the picture's, as shown (`cameraAspect`), and the points as `cameraShown` gives them. */ aspect?: number;
-  /** A live picture behind the points (asked about 30 times a second; null = none now). It follows the camera view's mirror and turn. */ picture?(): unknown;
+  /** A live picture behind the points (a video, a bitmap or a canvas; asked about 30 times a second; null = none now). It follows the camera view's mirror and turn. */ picture?(): unknown;
   onPick(point: number): void;
   /** Shown in the middle while `points` is empty. */ empty?: string;
-  /** Height in control heights (default 9). */ rows?: number; testId?: string; label: string;
+  /** Height in control heights (default 9). */ rows?: number; /** and never higher than this (a CSS length, e.g. "34vh"), so that what stands under it stays in view in a low window */ maxHeight?: string; testId?: string; label: string;
 }
 /** The live picture, fitted in the box. The box does not change when the picture comes or goes. */
 function Picture({ video, testId }: { video(): unknown; testId: string }) {
   const cv = useRef<HTMLCanvasElement>(null), get = useRef(video); get.current = video;
-  useEffect(() => { const t = setInterval(() => { const c = cv.current, g = c?.getContext("2d"); if (!c || !g) return; const v = get.current() as HTMLVideoElement | null, k = window.devicePixelRatio || 1, w = Math.min(1600, Math.max(1, Math.round(c.clientWidth * k))), h = Math.min(1200, Math.max(1, Math.round(c.clientHeight * k)));
-    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } else g.clearRect(0, 0, w, h); const on = !!v?.videoWidth; c.dataset.on = on ? "1" : "0"; if (!on) return;
-    const m = cameraMapper(w, h, v.videoWidth, v.videoHeight, cameraView()); g.save(); m.apply(g); g.drawImage(v, -v.videoWidth / 2, -v.videoHeight / 2, v.videoWidth, v.videoHeight); g.restore(); }, 33); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => { const c = cv.current, g = c?.getContext("2d"); if (!c || !g) return; const v = get.current() as (HTMLVideoElement & ImageBitmap) | null, vw = v?.videoWidth ?? v?.width ?? 0, vh = v?.videoHeight ?? v?.height ?? 0, k = window.devicePixelRatio || 1, w = Math.min(1600, Math.max(1, Math.round(c.clientWidth * k))), h = Math.min(1200, Math.max(1, Math.round(c.clientHeight * k)));
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } else g.clearRect(0, 0, w, h); const on = vw > 0; c.dataset.on = on ? "1" : "0"; if (!on || !v) return;
+    const m = cameraMapper(w, h, vw, vh, cameraView()); g.save(); m.apply(g); g.drawImage(v, -vw / 2, -vh / 2, vw, vh); g.restore(); }, 33); return () => clearInterval(t); }, []);
   return <canvas ref={cv} aria-hidden="true" data-testid={testId} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }} />;
 }
 /** A figure of points and links in a box of fixed height, over a live picture when there is one. Pressable points take the pointer, Tab and Enter. */
-export function PointFigure({ points, links, names, selected = null, lit = [], warn = [], off = [], aspect = 1, picture, onPick, empty, rows = 9, testId = "point-figure", label }: PointFigureProps) {
+export function PointFigure({ points, links, names, selected = null, lit = [], warn = [], off = [], aspect = 1, picture, onPick, empty, rows = 9, maxHeight, testId = "point-figure", label }: PointFigureProps) {
   useLang(); const S = 100, W = S * aspect, at = (i: number) => [points[i]![0] * W, points[i]![1] * S] as const, on = (i: number) => lit.includes(i) && !off.includes(i), seen = !!picture?.();
   const drawn = links.filter(([a, b]) => points[a] && points[b]);
   // dots and lines shrink with a small figure (a hand far from the camera), so its points stay apart
   const lens = drawn.map(([a, b]) => Math.hypot(at(a)[0] - at(b)[0], at(a)[1] - at(b)[1])).sort((x, y) => x - y), size = lens.length ? Math.min(1, Math.max(0.4, lens[lens.length >> 1] / 7)) : 1;
-  return <div data-testid={testId} role="group" aria-label={bi(label)} style={{ position: "relative", height: `calc(var(--nb-ctl-h) * ${rows})`, background: "var(--nb-bg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", overflow: "hidden" }}>
+  return <div data-testid={testId} role="group" aria-label={bi(label)} style={{ position: "relative", height: maxHeight ? `min(calc(var(--nb-ctl-h) * ${rows}), ${maxHeight})` : `calc(var(--nb-ctl-h) * ${rows})`, background: "var(--nb-bg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", overflow: "hidden" }}>
     {picture && <Picture video={picture} testId={`${testId}-picture`} />}
     {points.length > 0 ? <svg viewBox={`0 0 ${W} ${S}`} preserveAspectRatio="xMidYMid meet" style={{ position: "relative", display: "block", width: "100%", height: "100%" }}>
       {seen && drawn.map(([a, b]) => <line key={`h${a}-${b}`} x1={at(a)[0]} y1={at(a)[1]} x2={at(b)[0]} y2={at(b)[1]} strokeLinecap="round" strokeWidth={2.6 * size} style={{ stroke: "var(--nb-bg)", opacity: 0.6 }} />)}
