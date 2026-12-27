@@ -1,0 +1,63 @@
+// B の 3D 表示: シリコンチューブ（輪切りの輪）と SMA 線 4 本（E/N/W/S、縮みで赤）を、基盤の標準カメラ（ドラッグで回転、ホイールで拡大、ダブルクリックで Home、F で全画面）で見る。
+// 駆動は Tube × SMA パネルのスライダーと共有。幾何だけ（剛性・摩擦・熱は含まない）。
+// B in 3D: tube rings and the four SMA wires (red when contracted), with the base's standard camera. The drive is shared with the Tube × SMA panel sliders. Geometry only.
+import type { PanelApi, PanelDef } from "../../core/src";
+import { attachFullscreen, attachView3D, type FullscreenControl, type OrbitState, type ViewElement } from "@nodebase/ui-model";
+import { UnitDesignController } from "./unitdesign";
+import { tubeBend, tubePoints3D } from "./tubebend";
+import { tubeDrive, onTubeDrive } from "./tubesim";
+import { domWidgets } from "./widgets";
+
+export const HOME_TUBE_CAM: OrbitState = { yawDeg: -34, pitchDeg: 14, distance: 1.7, target: [0, 0.45, 0] };
+
+interface Ctx2D { clearRect(x: number, y: number, w: number, h: number): void; beginPath(): void; moveTo(x: number, y: number): void; lineTo(x: number, y: number): void; stroke(): void; fillText(t: string, x: number, y: number): void; strokeStyle: string; fillStyle: string; lineWidth: number; font: string }
+interface CanvasEl { width: number; height: number; style: Record<string, string>; getContext(k: "2d"): Ctx2D | null; addEventListener(t: string, f: (e: never) => void, o?: unknown): void; getBoundingClientRect(): { width: number; height: number } }
+interface Host { ownerDocument: { createElement(tag: string): unknown }; appendChild(c: unknown): unknown; getBoundingClientRect(): { width: number; height: number } }
+let fsCtl: FullscreenControl | null = null;
+
+/** Project a mm point (x East, y up, z North) with the camera; the tube length is the unit. */
+export function projectTubePoint(pt: number[], lenMm: number, cam: OrbitState, w: number, h: number): [number, number] {
+  const yo = (-cam.yawDeg * Math.PI) / 180, po = (cam.pitchDeg * Math.PI) / 180, cy = Math.cos(yo), sy = Math.sin(yo), cp = Math.cos(po), sp = Math.sin(po), s = (Math.min(w, h) * 1.1) / cam.distance;
+  const X = pt[0] / lenMm - cam.target[0], Y = pt[1] / lenMm - cam.target[1], Z = pt[2] / lenMm - cam.target[2], x1 = X * cy + Z * sy, z1 = -X * sy + Z * cy, y1 = Y * cp - z1 * sp;
+  return [w / 2 + x1 * s, h / 2 - y1 * s];
+}
+
+export const tube3dPanel: PanelDef = {
+  id: "actuator.tube3d",
+  title: "Tube 3D",
+  icon: "◍",
+  slot: "own",
+  minSize: { w: 240, h: 200 },
+  maxInstances: 1,
+  actions() { return fsCtl?.supported() ? [{ id: "fullscreen", icon: "⛶", ja: "フルスクリーン（F、Esc で戻る）", en: "Full screen (F; Esc leaves)", pressed: fsCtl.active(), run() { fsCtl?.toggle(); } }] : []; },
+  mount(container, api: PanelApi) {
+    const host = container as unknown as Host, ctl = new UnitDesignController(api);
+    const cv = host.ownerDocument.createElement("canvas") as CanvasEl; cv.style.display = "block"; host.appendChild(cv);
+    const el: ViewElement = { style: cv.style, addEventListener: (t, f, o) => cv.addEventListener(t, f as never, o), setPointerCapture: () => {}, releasePointerCapture: () => {}, getBoundingClientRect: () => cv.getBoundingClientRect() } as never;
+    const size = () => Math.min(cv.width, cv.height) || 400;
+    const fs = attachFullscreen(host as never, { onChange: () => draw() }); fsCtl = fs;
+    const cam = attachView3D(el, { base: () => ({ ...HOME_TUBE_CAM, target: [...HOME_TUBE_CAM.target] }), size, onHome: () => draw(), fullscreen: fs });
+    for (const t of ["pointermove", "pointerup", "wheel"]) cv.addEventListener(t, (() => draw()) as never, { passive: true });
+    const stopResize = domWidgets().onPanelResize(host, () => draw());
+    function draw() {
+      const r = host.getBoundingClientRect(), w = Math.max(100, Math.floor(r.width)), h = Math.max(100, Math.floor(r.height));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = `${w}px`; cv.style.height = `${h}px`; }
+      const g = cv.getContext("2d"); if (!g) return; g.clearRect(0, 0, w, h);
+      const v = ctl.values(), c = cam.user() ?? HOME_TUBE_CAM, L = v.segLenMm;
+      const input = { lengthMm: L, wireOffsetMm: v.wireOffsetMm, epsPct: v.epsPct, drive: tubeDrive }, o = tubeBend(input), pts = tubePoints3D({ ...input, diaMm: v.diaMm }, 12, 20, 28);
+      const poly = (line: number[][], style: string, lw: number) => { g.strokeStyle = style; g.lineWidth = lw; g.beginPath(); line.forEach((p, i) => { const [x, y] = projectTubePoint(p, L, c, w, h); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); };
+      // floor line at the base, then the tube rings, then the wires on top
+      poly([[-L * 0.3, 0, 0], [L * 0.3, 0, 0]], "#666", 1); poly([[0, 0, -L * 0.3], [0, 0, L * 0.3]], "#666", 1);
+      for (const ring of pts.rings) poly(ring, "rgba(120,170,255,0.45)", 1);
+      pts.wires.forEach((wire, i) => poly(wire, o.strainPct[i] > 0.01 ? `hsl(${10 - 10 * (o.strainPct[i] / Math.max(v.epsPct, 1e-6))},85%,55%)` : "#999", 2));
+      poly(pts.centre, "rgba(255,255,255,0.35)", 1);
+      g.fillStyle = "#888"; g.font = "11px sans-serif";
+      g.fillText(`⌀ ${v.diaMm.toFixed(1)} mm · L ${L.toFixed(0)} mm · ${o.angleDeg.toFixed(1)}° · tip ${o.tipLatMm.toFixed(1)} / ${o.tipHeightMm.toFixed(1)} mm`, 8, h - 8);
+      g.fillText("E→ (x) · N (z) · ↑", 8, 16);
+    }
+    const offDrive = onTubeDrive(draw);
+    const off = api.on((e) => { if (e.type === "graphChanged") draw(); });
+    draw();
+    return () => { off(); offDrive(); stopResize(); cam.dispose(); fs.dispose(); if (fsCtl === fs) fsCtl = null; };
+  },
+};

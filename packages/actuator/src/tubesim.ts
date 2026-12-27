@@ -6,6 +6,11 @@ import { UnitDesignController, designFields, provColor } from "./unitdesign";
 import { tubeBend, type TubeBendOut } from "./tubebend";
 
 const WIRES = ["E", "N", "W", "S"], ANG = [0, 90, 180, 270];
+/** The per-wire test drive (0..1), shared by the Tube × SMA panel and the 3D view; session only, never saved. */
+export const tubeDrive: [number, number, number, number] = [0, 0, 0, 0];
+const driveSubs = new Set<() => void>();
+export const onTubeDrive = (f: () => void): (() => void) => { driveSubs.add(f); return () => { driveSubs.delete(f); }; };
+const driveChanged = () => driveSubs.forEach((f) => f());
 /** DOM-free: the B result for the current design values and per-wire drive. */
 export function tubeResult(values: Record<string, number>, drive: [number, number, number, number]): TubeBendOut {
   return tubeBend({ lengthMm: values.segLenMm, wireOffsetMm: values.wireOffsetMm, epsPct: values.epsPct, drive });
@@ -31,7 +36,7 @@ export const tubeSimPanel: PanelDef = {
   slot: "own", maxInstances: 1, minSize: { w: 320, h: 200 },
   mount(container, api: PanelApi) {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";
-    const drive: [number, number, number, number] = [0, 0, 0, 0];
+    const drive = tubeDrive;
     const wrap = doc.createElement("div"); wrap.style.display = "flex"; wrap.style.gap = "12px"; wrap.style.alignItems = "flex-start"; wrap.style.padding = "6px"; host.appendChild(wrap);
     const col = () => { const c = doc.createElement("div"); c.style.flex = "0 0 auto"; wrap.appendChild(c); return c; };
     const c1 = col(), c2 = col(), c3 = col(), c4 = col(); c1.style.width = "280px"; c4.style.width = "420px";
@@ -40,10 +45,10 @@ export const tubeSimPanel: PanelDef = {
     for (let i = 0; i < 4; i++) {
       const row = doc.createElement("label"); row.style.display = "grid"; row.style.gridTemplateColumns = "24px 1fr 40px"; row.style.gap = "6px"; row.style.alignItems = "center"; c1.appendChild(row);
       const n = doc.createElement("span"); n.textContent = WIRES[i]; row.appendChild(n);
-      const r = doc.createElement("input"); r.type = "range"; r.setAttribute("min", "0"); r.setAttribute("max", "1"); r.setAttribute("step", "0.01"); r.value = "0"; r.setAttribute("data-testid", `tube-drive-${WIRES[i]}`); row.appendChild(r);
-      const v = doc.createElement("span"); v.textContent = "0.00"; row.appendChild(v);
-      r.addEventListener("change", () => { drive[i] = Number(r.value); v.textContent = drive[i].toFixed(2); refresh(); });
-      r.addEventListener("input", () => { drive[i] = Number(r.value); v.textContent = drive[i].toFixed(2); refresh(); });
+      const r = doc.createElement("input"); r.type = "range"; r.setAttribute("min", "0"); r.setAttribute("max", "1"); r.setAttribute("step", "0.01"); r.value = String(drive[i]); r.setAttribute("data-testid", `tube-drive-${WIRES[i]}`); row.appendChild(r);
+      const v = doc.createElement("span"); v.textContent = drive[i].toFixed(2); row.appendChild(v);
+      r.addEventListener("change", () => { drive[i] = Number(r.value); v.textContent = drive[i].toFixed(2); refresh(); driveChanged(); });
+      r.addEventListener("input", () => { drive[i] = Number(r.value); v.textContent = drive[i].toFixed(2); refresh(); driveChanged(); });
     }
     const cs = doc.createElementNS(NS, "svg"); cs.setAttribute("viewBox", "0 0 200 160"); cs.style.width = "200px"; cs.style.height = "160px"; c2.appendChild(cs);
     const sv = doc.createElementNS(NS, "svg"); sv.setAttribute("viewBox", "0 0 200 220"); sv.style.width = "200px"; sv.style.height = "210px"; c3.appendChild(sv);

@@ -21,6 +21,7 @@ export * from "./unitgeom";
 export * from "./unitdesign";
 export * from "./tubebend";
 export * from "./tubesim";
+export * from "./tube3d";
 export * from "./mechanism";
 export * from "./virtualrig";
 export * from "./livepanel";
