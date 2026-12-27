@@ -2,8 +2,9 @@
 // 値は構造パネル（actuator.design）と同じノードから読む。値の出典の状態（橙）はそちらと同じ。
 // B simulation panel: cross-section (diameter, wire positions, strain) and side bend for per-wire drive 0..1. Values come from the same node as the Structure panel.
 import type { PanelApi, PanelDef } from "../../core/src";
+import { domWidgets } from "./widgets";
 import { UnitDesignController, designFields, provColor } from "./unitdesign";
-import { tubeBend, type TubeBendOut } from "./tubebend";
+import { tubeBend, approxBendMm, epsForBend, type TubeBendOut } from "./tubebend";
 
 const WIRES = ["E", "N", "W", "S"], ANG = [0, 90, 180, 270];
 /** The per-wire test drive (0..1), shared by the Tube × SMA panel and the 3D view; session only, never saved. */
@@ -15,6 +16,11 @@ const driveChanged = () => driveSubs.forEach((f) => f());
 export function tubeResult(values: Record<string, number>, drive: [number, number, number, number]): TubeBendOut {
   return tubeBend({ lengthMm: values.segLenMm, wireOffsetMm: values.wireOffsetMm, epsPct: values.epsPct, drive });
 }
+/** A (many-unit approximation) versus B: the one-wire bend B gives, the bend A uses now, and the contraction that would make B match A. */
+export function abLine(values: Record<string, number>): string {
+  const b = approxBendMm({ lengthMm: values.segLenMm, wireOffsetMm: values.wireOffsetMm, epsPct: values.epsPct }), a = values.maxMm, e = epsForBend({ lengthMm: values.segLenMm, wireOffsetMm: values.wireOffsetMm }, a), off = Math.abs(b - a) > 0.3 * Math.max(a, 1e-6);
+  return `A ${a.toFixed(1)} mm / B ${b.toFixed(1)} mm${off ? ` ⚠ 食い違い: B を A に合わせる縮み率は ${e.toFixed(2)}%` : " ✓"} / A ${a.toFixed(1)} mm vs B ${b.toFixed(1)} mm${off ? ` ⚠ mismatch: contraction ${e.toFixed(2)}% would match` : " ✓"}`;
+}
 /** Readout lines (fixed count so the layout never moves). */
 export function tubeLines(values: Record<string, number>, o: TubeBendOut): string[] {
   const f = (v: number, d = 1) => v.toFixed(d), W = (g: (i: number) => string) => WIRES.map((w, i) => `${w} ${g(i)}`).join("  ");
@@ -24,6 +30,7 @@ export function tubeLines(values: Record<string, number>, o: TubeBendOut): strin
     `縮み量 ${W((i) => f(o.contractMm[i], 2))} mm / contraction ${W((i) => f(o.contractMm[i], 2))} mm`,
     `曲げ角 ${f(o.angleDeg)}° 向き ${f(o.dirDeg, 0)}° / angle ${f(o.angleDeg)}° dir ${f(o.dirDeg, 0)}°`,
     `先端 横 ${f(o.tipLatMm)} mm 高さ ${f(o.tipHeightMm)} mm / tip lateral ${f(o.tipLatMm)} mm height ${f(o.tipHeightMm)} mm`,
+    abLine(values),
   ];
 }
 
@@ -52,7 +59,9 @@ export const tubeSimPanel: PanelDef = {
     }
     const cs = doc.createElementNS(NS, "svg"); cs.setAttribute("viewBox", "0 0 200 160"); cs.style.width = "200px"; cs.style.height = "160px"; c2.appendChild(cs);
     const sv = doc.createElementNS(NS, "svg"); sv.setAttribute("viewBox", "0 0 200 220"); sv.style.width = "200px"; sv.style.height = "210px"; c3.appendChild(sv);
-    const lines: El[] = []; for (let i = 0; i < 5; i++) { const d = doc.createElement("div"); d.style.fontFamily = "monospace"; d.style.fontSize = "11px"; d.style.whiteSpace = "pre-wrap"; d.style.minHeight = "30px"; c4.appendChild(d); lines.push(d); }
+    const lines: El[] = []; for (let i = 0; i < 6; i++) { const d = doc.createElement("div"); d.style.fontFamily = "monospace"; d.style.fontSize = "11px"; d.style.whiteSpace = "pre-wrap"; d.style.minHeight = "30px"; c4.appendChild(d); lines.push(d); }
+    const toA = domWidgets().domActionButton({ label: "B → A: 曲げ量に反映 / Use B bend for A", title: "B の 1 本駆動の曲げを、数千本の近似（1 節の曲げ量）に入れる / sets the segment bend of the many-unit approximation from B", testId: "tube-to-a", onClick: () => { const v = ctl.values(); ctl.set("maxMm", Math.round(approxBendMm({ lengthMm: v.segLenMm, wireOffsetMm: v.wireOffsetMm, epsPct: v.epsPct }) * 10) / 10); refresh(); } });
+    c4.appendChild(toA.el);
     const el = (tag: string, a: Record<string, string>) => { const e = doc.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
     const refresh = () => {
       const v = ctl.values(), o = tubeResult(v, drive);
@@ -71,6 +80,6 @@ export const tubeSimPanel: PanelDef = {
     };
     refresh();
     const off = api.on(() => refresh());
-    return () => off();
+    return () => { off(); toA.dispose(); };
   },
 };
