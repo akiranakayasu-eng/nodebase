@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.111.0 — Variants of a mode; one-of-several rows in the overlay menu
+- 日本語: `WorkspaceDef.variantOf` で、同じモードの別の並べ方（画面を増やした形など）を登録できる。モードの切り替えには増えず、元のモードが選ばれたまま見えるので、並びが動かない。そのモードを押すと、最後に使った並べ方に戻る（`modeOf`、`lastOfMode`）。ビューのメニュー（`domOverlayMenu`）の行に `radio` を付けると、同じ名前の行のうち 1 つだけがオンになる。
+- English: `WorkspaceDef.variantOf` registers another arrangement of a mode (e.g. with more views). The mode switch does not grow by it and shows the mode itself as chosen, so nothing moves; pressing the mode goes back to the variant used last (`modeOf`, `lastOfMode`). Rows of the view menu (`domOverlayMenu`) with the same `radio` name are one of several: exactly one is on.
+
 ## ci — fewer paid minutes
 - 日本語: GitHub Actions の分を減らした（予算 $0 のため）。PR は Linux のみ・macOS ジョブは既定ブランチとタグへの push だけ、docs・画像だけの変更では動かさない、同じブランチの古い実行は止める、npm キャッシュ、CAD 補助プログラムは packages/cad が変わったときだけ。基盤の中立検査（アプリ名・アプリ側 import）は Linux の test ジョブに残した。
 - English: Fewer paid GitHub Actions minutes (budget is $0): PRs run on Linux only; the macOS job runs only on pushes to the default branch and tags; docs/picture-only changes start nothing; older runs of the same branch are cancelled; npm is cached; the CAD helper builds only when packages/cad changes. The base-neutrality check (no app names / app imports) stays in the Linux test job.

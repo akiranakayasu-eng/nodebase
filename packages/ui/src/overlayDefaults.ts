@@ -25,3 +25,8 @@ export function overlayMenuRoom(top: number, clipBottom: number, margin: number,
 
 /** Where a sub-menu's top goes: level with its row, moved up when its rows would not fit above `bottom`, never above the menu's own top. */
 export function overlaySubTop(rowTop: number, wantHeight: number, menuTop: number, bottom: number): number { return Math.max(menuTop, Math.min(rowTop, bottom - wantHeight)); }
+
+/** The switches after one row of a radio set was pressed. */
+export function overlayRadio(items: { id: string; radio?: string }[], on: Record<string, boolean>, id: string): Record<string, boolean> {
+  const set = items.find((i) => i.id === id)?.radio; return { ...on, ...Object.fromEntries(items.filter((i) => i.radio && i.radio === set).map((i) => [i.id, i.id === id])) };
+}
