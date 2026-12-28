@@ -1,6 +1,6 @@
 # Changelog
 
-## ui 0.111.0 (ui-core 0.27.0) — Panels fold only from the ▾ box; fold afterimage; monochrome icons
+## ui 0.112.0 (ui-core 0.27.0) — Panels fold only from the ▾ box; fold afterimage; monochrome icons
 - 日本語: (1) 開いたパネルを畳むのは見出し左端の「▾」を囲む 24px 角の箱だけ。タイトル（例「3D View」）を押しても畳まない。Ctrl/Cmd+クリックは▾の箱で他をすべて畳む。畳んだ帯は今まで通りどこを押しても開く。(2) 畳むとき、畳まれる向きへ縮みながら薄くなる残像（約 180ms）。重ね表示だけで他は動かず、畳んだ後の配置は不変。設定の「動き」（Use motion）と OS の動き低減で切れる。(3) パネル・操作のアイコンをモノクロ（グレースケール）に。ui-core 0.27.0 を取り込み、画面試験 FOLDBOX・FOLDTRAIL を追加（既存の畳む試験は▾の箱を押す形に更新）。
 - English: (1) An open panel folds only from a 24px box around the ▾ at the left of its header; clicking the title (e.g. "3D View") no longer folds. Ctrl/Cmd+click on the box folds all others; a folded strip still opens on any click. (2) Folding shows a faint ~180 ms afterimage shrinking toward the strip it became: overlay only, nothing else moves, layout afterwards unchanged; off with the "Use motion" preference or the OS reduce-motion setting. (3) Panel and action icons are monochrome (greyscale). Vendors ui-core 0.27.0; screen tests FOLDBOX and FOLDTRAIL added (existing fold tests now press the ▾ box).
 
