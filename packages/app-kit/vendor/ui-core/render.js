@@ -488,13 +488,39 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
           for (const x of dirButtons) { const on = x === b; x.setAttribute('aria-pressed', String(on)); x.className = x.className.replace(' uw-dir-on', '') + (on ? ' uw-dir-on' : ''); }
           const first = kindPick.children?.[0];
           if (first) first.textContent = L(`${DIRNAME[dirName][0]}に追加するパネルは？`, `Panel to add ${DIRNAME[dirName][1]}?`);
+          kindPick.showPick?.(L(`${DIRNAME[dirName][0]}に追加するパネルは？`, `Panel to add ${DIRNAME[dirName][1]}?`));
         };
         r.append(b);
       }
       into.append(r);
+      // 0.28.0: the list of panels is drawn here (not the system popup) so every row carries the same monochrome icon as the panel header, in the header's title type.
+      // The native <select> stays in the DOM as the one source of truth (value, onchange) but is not shown.
       const pickRow = el('div', 'uw-row uw-pick');
-      pickRow.append(kindPick);
+      const pickBtn = el('button', 'uw-addpick uw-act'); pickBtn.type = 'button'; pickBtn.hidden = true; pickBtn.setAttribute('aria-haspopup', 'listbox'); pickBtn.setAttribute('aria-expanded', 'false');
+      const pickLabel = el('span', 'uw-addpick-label', L('どのパネルを追加する？', 'Which panel?')); pickBtn.append(pickLabel, el('span', 'uw-ctl-caret', '\u25be'));
+      const pickList = el('div', 'uw-addpick-list'); pickList.setAttribute('role', 'listbox'); pickList.hidden = true;
+      kindPick.setAttribute('aria-hidden', 'true'); kindPick.tabIndex = -1;
+      const closePick = () => { pickList.hidden = true; pickBtn.setAttribute('aria-expanded', 'false'); };
+      const openPick = () => {
+        pickList.textContent = '';
+        for (const kind of kinds) {
+          const def = registry.find((d) => d.kind === kind) || {};
+          const full = def.maxInstances === 1 && inUse(kind);
+          const it = el('button', 'uw-addpick-opt' + (full ? ' uw-addpick-full' : '')); it.type = 'button'; it.setAttribute('role', 'option'); it.dataset.value = kind;
+          const ico = el('span', 'uw-ico', iconOf(kind)); ico.setAttribute('aria-hidden', 'true');
+          it.append(ico, el('span', 'uw-addpick-title', full ? L(`${title(kind)}（すでに開いています）`, `${title(kind)} (already open)`) : title(kind)));
+          if (full) { it.disabled = true; it.setAttribute('aria-disabled', 'true'); }
+          else it.onclick = () => { closePick(); kindPick.value = kind; kindPick.onchange(); };
+          pickList.append(it);
+        }
+        pickList.hidden = false; pickBtn.setAttribute('aria-expanded', 'true');
+      };
+      pickBtn.onclick = () => { if (pickList.hidden) openPick(); else closePick(); };
+      kindPick.onfocus = () => pickBtn.focus?.();
+      kindPick.showPick = (text) => { pickBtn.hidden = false; pickLabel.textContent = text; closePick(); };
+      pickRow.append(kindPick, pickBtn);
       into.append(pickRow);
+      into.append(pickList);
     };
     // Take the shown tab out of a multi-tab area into its own area (the way back after a Join).
     const OUT = [

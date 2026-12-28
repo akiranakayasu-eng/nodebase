@@ -284,6 +284,11 @@ await check("FOLDTRAIL", "畳むと畳まれる向きへ縮む残像（約 180ms
     if (name === "motion on") { const n = await p.$$eval(".uw-ico, .uw-pa", (e) => e.filter((x) => x.offsetParent && !/grayscale\(1\)/.test(getComputedStyle(x).filter)).length); if (n) bad.push(`アイコン ${n} 個がモノクロでない`); }
     void path; await p.close(); }
   return { ok: bad.length === 0, detail: bad.join(" / ") || "OK" }; });
+await check("MONOICON", "上の帯の 開く・保存 などのアイコンは絵文字でもモノクロ（グレースケール）", async () => { const bad = []; const p = await open(1400, 800);
+  const r = await p.evaluate(() => { const out = []; for (const id of ["header-open", "header-save"]) { const b = document.querySelector(`[data-testid=${id}]`); if (!b) { out.push(`${id}: ボタンが無い`); continue; } const g = b.querySelector("span"); const f = g ? getComputedStyle(g).filter : ""; if (!/grayscale\(1\)/.test(f)) out.push(`${id}: モノクロでない（${f}）`); } return out; });
+  bad.push(...r);
+  const ia = await p.$$eval("[data-kind=icon]", (e) => e.filter((x) => x.offsetParent && /[\u{1F300}-\u{1FAFF}]/u.test(x.textContent || "")).filter((x) => !/grayscale\(1\)/.test(getComputedStyle(x.querySelector("span") || x).filter)).length); if (ia) bad.push(`絵文字の IconButton ${ia} 個がモノクロでない`);
+  await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || "OK" }; });
 await check("HDR2", "Header の高さを大きくしたあと、ドラッグで元の高さまで戻せる。どのタブの行も同じ高さで狭い（26px 以下）", async () => { const p = await open(1400, 800); const bad = [];
   const H = () => p.evaluate(() => Math.round([...document.querySelectorAll(".uw-area")][0].getBoundingClientRect().height));
   const hr = () => p.evaluate(() => { const d = [...document.querySelectorAll(".uw-divider")].find((e) => { const r = e.getBoundingClientRect(); return r.width > r.height; }); const r = d.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });

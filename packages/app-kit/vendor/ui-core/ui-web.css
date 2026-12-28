@@ -589,3 +589,17 @@
 
 /* 0.27.0: panel and action icons are monochrome (greys only, no hue): a colour emoji icon (✋ 🎥 …) keeps its shading but loses its colour, in light and dark; a text glyph is unaffected; size and position never change */
 .uw-ico, .uw-pa, .uw-kind-btn .uw-ico { filter: grayscale(1); font-variant-emoji: text; }
+
+/* 0.28.0: "Add panel" list: each row = the panel's monochrome icon + its title, in the type of the panel header's title; a panel that is already open stays greyed (icon too) */
+.uw-add { display: none !important; } /* the native <select> is only the source of truth (value / change); the list below is what people use */
+.uw-addpick { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex: 1 1 auto; min-inline-size: 0; text-align: start; cursor: pointer; background: var(--uw-field); border: 1px solid var(--uw-border-control); border-radius: var(--uw-radius-sm); }
+.uw-addpick-label { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uw-addpick-list { display: flex; flex-direction: column; margin: 0.125rem 0.5rem 0.25rem; padding: 0.25rem; background: var(--uw-field); border: 1px solid var(--uw-border); border-radius: var(--uw-radius); }
+.uw-addpick-list[hidden] { display: none; }
+.uw-addpick-opt { display: flex; align-items: center; gap: 0.5rem; inline-size: 100%; box-sizing: border-box; min-block-size: max(1.5rem, 24px); padding: 0 0.5rem; font: inherit; font-weight: 600; color: var(--uw-text); text-align: start; white-space: nowrap; background: transparent; border: 1px solid transparent; border-radius: var(--uw-radius-sm); cursor: pointer; }
+.uw-addpick-opt .uw-ico { flex: 0 0 auto; inline-size: 1.25em; text-align: center; }
+.uw-addpick-opt:hover:not(:disabled) { background: var(--uw-hover); }
+.uw-addpick-opt:focus-visible { outline: 2px solid var(--uw-focus); outline-offset: -2px; }
+.uw-addpick-opt.uw-addpick-full, .uw-addpick-opt:disabled { color: var(--uw-text-dim); cursor: default; } /* the icon is text in the same colour, so it is as faint as the words */
+.uw-addpick-title { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+.uw-addpick .uw-ctl-caret { font-size: var(--uw-font-small, 0.75rem); }

@@ -1,6 +1,6 @@
 import { runStopHooks } from "./stopHooks";
 import { usePanelPrefs, orderCss, declarePanelBar, panelBar } from "./panelPrefs";
-import { Fixed, StatusButton } from "./Controls";
+import { Fixed, MONO_ICON, StatusButton } from "./Controls";
 import { Preferences } from "./Preferences";
 import { DemoButton } from "./DemoButton";
 import { WorkspaceBar } from "./workspaces";
@@ -55,8 +55,8 @@ ${orderCss("header")}`}</style>
       {sh("lang") && <button style={{ ...btn, boxSizing: "border-box", height: "var(--nb-ctl-h)", display: "inline-flex", alignItems: "center", padding: "0 var(--nb-space-2)" }} data-testid="lang-toggle" aria-label="Language / 言語" title="Language / 言語" onClick={() => setLang(getLang() === "ja" ? "en" : "ja")}>{getLang() === "ja" ? "EN" : "JA"}</button>}
       <Preferences buttonHidden={!sh("prefs")} theme={theme} onTheme={onTheme} />
       {sh("theme") && onTheme && <button data-testid="theme-toggle" style={btn} onClick={onTheme} title="ライト／ダーク / Light-Dark">{theme === "dark" ? tr("☀ ライト", "☀ Light") : tr("☾ ダーク", "☾ Dark")}</button>}
-      {(sh("open") || ph("open")) && onOpen && <button {...hp("open")} data-testid="header-open" style={iconBtn} aria-label={tr("開く", "Open")} onClick={onOpen} title={tr("ファイルを開く（⌘O）", "Open a file (⌘O)")}>{"📂"}</button>}
-      {(sh("save") || ph("save")) && onSave && <button {...hp("save")} data-testid="header-save" style={iconBtn} aria-label={tr("保存", "Save")} onClick={onSave} title={tr("ファイルに保存（⌘S）", "Save to a file (⌘S)")}>{"💾"}</button>}
+      {(sh("open") || ph("open")) && onOpen && <button {...hp("open")} data-testid="header-open" style={iconBtn} aria-label={tr("開く", "Open")} onClick={onOpen} title={tr("ファイルを開く（⌘O）", "Open a file (⌘O)")}><span style={MONO_ICON}>{"📂"}</span></button>}
+      {(sh("save") || ph("save")) && onSave && <button {...hp("save")} data-testid="header-save" style={iconBtn} aria-label={tr("保存", "Save")} onClick={onSave} title={tr("ファイルに保存（⌘S）", "Save to a file (⌘S)")}><span style={MONO_ICON}>{"💾"}</span></button>}
       {(sh("group") || ph("group")) && <button {...hp("group")} data-testid="group" title="選択をグループにまとめる / Group selection (Ctrl+G)" disabled={!canGroup} onClick={onGroup} style={{ ...btn, cursor: canGroup ? "pointer" : "default", opacity: canGroup ? 1 : 0.4 }}>{L("⧉ グループ", "Group")}</button>}
       {(sh("ungroup") || ph("ungroup")) && <button {...hp("ungroup")} title="グループを解除して、中のノードを取り出す / Ungroup: take the inner nodes out (Ctrl+Shift+G)" data-testid="ungroup" disabled={!canUngroup} onClick={onUngroup} style={{ ...btn, cursor: canUngroup ? "pointer" : "default", opacity: canUngroup ? 1 : 0.4 }}>{L("⧈ 解除", "Ungroup")}</button>}
       <span data-testid="header-stop" style={{ ...(options?.layout?.order?.includes("stop") ? null : { order: -1 }), display: "inline-flex" }}><StatusButton variant={options?.stop?.variant ?? "danger"} title={options?.stop?.title ? tr(options.stop.title.ja, options.stop.title.en) : "すべて止める（シミュレーションと機器） / Stop everything"} onClick={() => { host.send({ type: "stopAll" }); runStopHooks(); onStopAll?.(); }}>{options?.stop?.ja || options?.stop?.en ? L(options.stop.ja ?? options.stop.en ?? "", options.stop.en ?? options.stop.ja ?? "") : L("■ 全停止", "Stop all")}</StatusButton></span>
