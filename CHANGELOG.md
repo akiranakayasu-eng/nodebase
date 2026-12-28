@@ -1,5 +1,13 @@
 # Changelog
 
+## ui 0.113.1 (ui-core 0.28.1) — Changing a panel's kind also swaps its contents
+- 日本語: 見出しの左のアイコンでパネルの種類を変えると、見出しだけが替わり中身が前の種類のまま残っていたのを直した（ui-core が中身をタブの id だけで覚えていた）。画面試験 KINDSWAP を追加（見出しと中身が替わる、座標不変、ほかのパネルは作り直さない）。
+- English: Changing a panel's kind from the icon at the left of its header renamed the header but kept the previous kind's contents (ui-core keyed contents by the tab id only). Screen test KINDSWAP added (header and contents change, nothing moves, no other panel is remounted).
+
+## ui 0.113.0 (ui-core 0.28.0) — Monochrome emoji icons everywhere; "Add panel" list with panel icons
+- 日本語: (1) 上の帯の「開く」📂「保存」💾 と IconButton（Sources の 📂 📷 🎤 など）の絵文字をモノクロ（グレースケール）に。(2) 「Add panel」のパネル一覧の各項目に、パネル見出しと同じ白黒アイコンと同じ文字（書体・大きさ・太さ・色）を付けた（ui-core 0.28.0 を取り込み）。「already open」の項目は文字もアイコンも薄い灰色のまま。画面試験 MONOICON を追加。
+- English: (1) Emoji icons in the top bar (Open 📂, Save 💾) and in IconButton (📂 📷 🎤 in Sources …) are monochrome (greyscale). (2) Each row of the "Add panel" list carries the same monochrome icon and the header title's type (family, size, weight, colour); vendors ui-core 0.28.0. "Already open" rows stay faint, icon included. Screen test MONOICON added.
+
 ## ui 0.112.0 (ui-core 0.27.0) — Panels fold only from the ▾ box; fold afterimage; monochrome icons
 - 日本語: (1) 開いたパネルを畳むのは見出し左端の「▾」を囲む 24px 角の箱だけ。タイトル（例「3D View」）を押しても畳まない。Ctrl/Cmd+クリックは▾の箱で他をすべて畳む。畳んだ帯は今まで通りどこを押しても開く。(2) 畳むとき、畳まれる向きへ縮みながら薄くなる残像（約 180ms）。重ね表示だけで他は動かず、畳んだ後の配置は不変。設定の「動き」（Use motion）と OS の動き低減で切れる。(3) パネル・操作のアイコンをモノクロ（グレースケール）に。ui-core 0.27.0 を取り込み、画面試験 FOLDBOX・FOLDTRAIL を追加（既存の畳む試験は▾の箱を押す形に更新）。
 - English: (1) An open panel folds only from a 24px box around the ▾ at the left of its header; clicking the title (e.g. "3D View") no longer folds. Ctrl/Cmd+click on the box folds all others; a folded strip still opens on any click. (2) Folding shows a faint ~180 ms afterimage shrinking toward the strip it became: overlay only, nothing else moves, layout afterwards unchanged; off with the "Use motion" preference or the OS reduce-motion setting. (3) Panel and action icons are monochrome (greyscale). Vendors ui-core 0.27.0; screen tests FOLDBOX and FOLDTRAIL added (existing fold tests now press the ▾ box).

@@ -76,7 +76,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   let maximized = null; // area path shown alone, or null
   // Panel contents stay mounted while their tab stays in the layout (tab id in version 2): dividers, tab
   // switches and menus never remount them, so a panel keeps its own view state (zoom, scroll).
-  const live = new Map(); // key -> { body, dispose }
+  const live = new Map(); // key -> { kind, body, dispose }
   const areaEls = new Map(); // area path -> element of the current draw
   let pins = null; // area path -> { w, h } px of `pin: true` areas just before a fold: they keep that size while other areas fold (see pinSize)
   const tabButtons = new Map(); // area path -> buttons from the current draw
@@ -144,14 +144,21 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   const kindOf = (t) => (typeof t === 'string' ? t : t.kind);
   const keyOf = (t, path) => (typeof t === 'string' ? path + '|' + t : t.id);
 
+  // What is mounted for a tab. setKind keeps the tab id, so contents of another kind under the same key are the previous panel's: take them down (0.28.1).
+  function mountedFor(key, kind) {
+    const m = live.get(key);
+    if (!m || m.kind === kind) return m;
+    m.dispose(); m.body.remove?.(); live.delete(key);
+    return undefined;
+  }
   function content(path, tab) {
     const kind = kindOf(tab);
     const key = keyOf(tab, path);
-    let m = live.get(key);
+    let m = mountedFor(key, kind);
     if (!m) {
       const body = el('div', 'uw-content');
       const p = panels.get(kind);
-      m = { body, dispose: (p && p.mount(body, { kind, area: path, tabId: typeof tab === 'string' ? null : tab.id })) || (() => {}) };
+      m = { kind, body, dispose: (p && p.mount(body, { kind, area: path, tabId: typeof tab === 'string' ? null : tab.id })) || (() => {}) };
       live.set(key, m);
     }
     return m;
@@ -488,13 +495,39 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
           for (const x of dirButtons) { const on = x === b; x.setAttribute('aria-pressed', String(on)); x.className = x.className.replace(' uw-dir-on', '') + (on ? ' uw-dir-on' : ''); }
           const first = kindPick.children?.[0];
           if (first) first.textContent = L(`${DIRNAME[dirName][0]}に追加するパネルは？`, `Panel to add ${DIRNAME[dirName][1]}?`);
+          kindPick.showPick?.(L(`${DIRNAME[dirName][0]}に追加するパネルは？`, `Panel to add ${DIRNAME[dirName][1]}?`));
         };
         r.append(b);
       }
       into.append(r);
+      // 0.28.0: the list of panels is drawn here (not the system popup) so every row carries the same monochrome icon as the panel header, in the header's title type.
+      // The native <select> stays in the DOM as the one source of truth (value, onchange) but is not shown.
       const pickRow = el('div', 'uw-row uw-pick');
-      pickRow.append(kindPick);
+      const pickBtn = el('button', 'uw-addpick uw-act'); pickBtn.type = 'button'; pickBtn.hidden = true; pickBtn.setAttribute('aria-haspopup', 'listbox'); pickBtn.setAttribute('aria-expanded', 'false');
+      const pickLabel = el('span', 'uw-addpick-label', L('どのパネルを追加する？', 'Which panel?')); pickBtn.append(pickLabel, el('span', 'uw-ctl-caret', '\u25be'));
+      const pickList = el('div', 'uw-addpick-list'); pickList.setAttribute('role', 'listbox'); pickList.hidden = true;
+      kindPick.setAttribute('aria-hidden', 'true'); kindPick.tabIndex = -1;
+      const closePick = () => { pickList.hidden = true; pickBtn.setAttribute('aria-expanded', 'false'); };
+      const openPick = () => {
+        pickList.textContent = '';
+        for (const kind of kinds) {
+          const def = registry.find((d) => d.kind === kind) || {};
+          const full = def.maxInstances === 1 && inUse(kind);
+          const it = el('button', 'uw-addpick-opt' + (full ? ' uw-addpick-full' : '')); it.type = 'button'; it.setAttribute('role', 'option'); it.dataset.value = kind;
+          const ico = el('span', 'uw-ico', iconOf(kind)); ico.setAttribute('aria-hidden', 'true');
+          it.append(ico, el('span', 'uw-addpick-title', full ? L(`${title(kind)}（すでに開いています）`, `${title(kind)} (already open)`) : title(kind)));
+          if (full) { it.disabled = true; it.setAttribute('aria-disabled', 'true'); }
+          else it.onclick = () => { closePick(); kindPick.value = kind; kindPick.onchange(); };
+          pickList.append(it);
+        }
+        pickList.hidden = false; pickBtn.setAttribute('aria-expanded', 'true');
+      };
+      pickBtn.onclick = () => { if (pickList.hidden) openPick(); else closePick(); };
+      kindPick.onfocus = () => pickBtn.focus?.();
+      kindPick.showPick = (text) => { pickBtn.hidden = false; pickLabel.textContent = text; closePick(); };
+      pickRow.append(kindPick, pickBtn);
       into.append(pickRow);
+      into.append(pickList);
     };
     // Take the shown tab out of a multi-tab area into its own area (the way back after a Join).
     const OUT = [
@@ -704,7 +737,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       seen.add(key);
       wanted.add(key);
       const visible = key === activeKey && !a.collapsed;
-      const mounted = visible ? content(path, tab) : live.get(key);
+      const mounted = visible ? content(path, tab) : mountedFor(key, kindOf(tab));
       if (!mounted) continue;
       mounted.body.style.display = visible ? '' : 'none';
       body.append(mounted.body);

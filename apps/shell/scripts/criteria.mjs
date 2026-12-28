@@ -284,6 +284,28 @@ await check("FOLDTRAIL", "畳むと畳まれる向きへ縮む残像（約 180ms
     if (name === "motion on") { const n = await p.$$eval(".uw-ico, .uw-pa", (e) => e.filter((x) => x.offsetParent && !/grayscale\(1\)/.test(getComputedStyle(x).filter)).length); if (n) bad.push(`アイコン ${n} 個がモノクロでない`); }
     void path; await p.close(); }
   return { ok: bad.length === 0, detail: bad.join(" / ") || "OK" }; });
+await check("MONOICON", "上の帯の 開く・保存 などのアイコンは絵文字でもモノクロ（グレースケール）", async () => { const bad = []; const p = await open(1400, 800);
+  const r = await p.evaluate(() => { const out = []; for (const id of ["header-open", "header-save"]) { const b = document.querySelector(`[data-testid=${id}]`); if (!b) { out.push(`${id}: ボタンが無い`); continue; } const g = b.querySelector("span"); const f = g ? getComputedStyle(g).filter : ""; if (!/grayscale\(1\)/.test(f)) out.push(`${id}: モノクロでない（${f}）`); } return out; });
+  bad.push(...r);
+  const ia = await p.$$eval("[data-kind=icon]", (e) => e.filter((x) => x.offsetParent && /[\u{1F300}-\u{1FAFF}]/u.test(x.textContent || "")).filter((x) => !/grayscale\(1\)/.test(getComputedStyle(x.querySelector("span") || x).filter)).length); if (ia) bad.push(`絵文字の IconButton ${ia} 個がモノクロでない`);
+  await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || "OK" }; });
+await check("KINDSWAP", "見出しの左のアイコンでパネルの種類を変えると、見出しと中身の両方が替わる。ほかのパネルは作り直さず、どこも動かない", async () => { const bad = []; let n = 0;
+  for (const w of [1400, 900]) { const p = await open(w, 800);
+    const state = () => p.evaluate(() => [...document.querySelectorAll(".uw-area")].map((a) => { const r = a.getBoundingClientRect(), shown = [...a.querySelectorAll(".uw-body > .uw-content")].filter((e) => e.style.display !== "none"); shown.forEach((e) => { e.__n ??= (window.__nb_n = (window.__nb_n ?? 0) + 1); });
+      return { path: a.dataset.path, rect: [r.x, r.y, r.width, r.height].map(Math.round).join(","), title: a.querySelector(".uw-tab.active")?.textContent ?? "", ids: shown.map((e) => e.__n), filled: shown.every((e) => e.childElementCount > 0) }; }));
+    for (const path of (await state()).map((a) => a.path)) {
+      const list = () => p.evaluate((q) => [...document.querySelectorAll(`.uw-area[data-path="${q}"] .uw-kindrow`)].filter((k) => !k.disabled && !k.hasAttribute("aria-current")).map((k) => k.dataset.kind), path);
+      for (const kind of (await list()).slice(0, 4)) { if (!(await list()).includes(kind)) continue;
+        const before = await state(), was = before.find((a) => a.path === path); await p.locator(`.uw-area[data-path="${path}"] .uw-kind-btn`).first().click(); await p.locator(`.uw-area[data-path="${path}"] .uw-kindrow[data-kind="${kind}"]`).first().click(); await p.waitForTimeout(350);
+        const after = await state(), now = after.find((a) => a.path === path); n++; const at = `${w} ${was.title} → ${kind}`;
+        if (!now) { bad.push(`${at}: 領域が消えた`); continue; }
+        if (now.title === was.title) bad.push(`${at}: 見出しが替わらない`);
+        if (now.ids.length !== 1 || now.ids[0] === was.ids[0]) bad.push(`${at}: 中身が前の種類のまま`); else if (!now.filled) bad.push(`${at}: 中身が空`);
+        const moved = after.filter((a, i) => a.rect !== before[i]?.rect).length; if (moved) bad.push(`${at}: ${moved} 個の領域が動いた`);
+        if (after.some((a, i) => a.path !== path && a.ids.join() !== before[i].ids.join())) bad.push(`${at}: ほかのパネルまで作り直した`); } }
+    await p.close(); }
+  if (!n) bad.push("変えられる種類が無い");
+  return { ok: bad.length === 0, detail: bad.join(" / ") || `OK（${n} 通り）` }; });
 await check("HDR2", "Header の高さを大きくしたあと、ドラッグで元の高さまで戻せる。どのタブの行も同じ高さで狭い（26px 以下）", async () => { const p = await open(1400, 800); const bad = [];
   const H = () => p.evaluate(() => Math.round([...document.querySelectorAll(".uw-area")][0].getBoundingClientRect().height));
   const hr = () => p.evaluate(() => { const d = [...document.querySelectorAll(".uw-divider")].find((e) => { const r = e.getBoundingClientRect(); return r.width > r.height; }); const r = d.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
