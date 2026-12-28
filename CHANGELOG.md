@@ -4,6 +4,10 @@
 - 日本語: `WorkspaceDef.variantOf` で、同じモードの別の並べ方（画面を増やした形など）を登録できる。モードの切り替えには増えず、元のモードが選ばれたまま見えるので、並びが動かない。そのモードを押すと、最後に使った並べ方に戻る（`modeOf`、`lastOfMode`）。ビューのメニュー（`domOverlayMenu`）の行に `radio` を付けると、同じ名前の行のうち 1 つだけがオンになる。
 - English: `WorkspaceDef.variantOf` registers another arrangement of a mode (e.g. with more views). The mode switch does not grow by it and shows the mode itself as chosen, so nothing moves; pressing the mode goes back to the variant used last (`modeOf`, `lastOfMode`). Rows of the view menu (`domOverlayMenu`) with the same `radio` name are one of several: exactly one is on.
 
+## ci — fewer paid minutes
+- 日本語: GitHub Actions の分を減らした（予算 $0 のため）。PR は Linux のみ・macOS ジョブは既定ブランチとタグへの push だけ、docs・画像だけの変更では動かさない、同じブランチの古い実行は止める、npm キャッシュ、CAD 補助プログラムは packages/cad が変わったときだけ。基盤の中立検査（アプリ名・アプリ側 import）は Linux の test ジョブに残した。
+- English: Fewer paid GitHub Actions minutes (budget is $0): PRs run on Linux only; the macOS job runs only on pushes to the default branch and tags; docs/picture-only changes start nothing; older runs of the same branch are cancelled; npm is cached; the CAD helper builds only when packages/cad changes. The base-neutrality check (no app names / app imports) stays in the Linux test job.
+
 ## ui 0.110.0, analysis 0.6.0 — The hand camera no longer holds up the drawing; even movement; a blurred or plain background
 - 日本語: 手・体を探す計算を別の Worker（`visionWorker.ts`、話し相手は `visionClient.ts`）に移した。1 コマずつ送り、間に合わないコマは飛ばす。同じコマは 2 度探さない。Worker が始まらない所では、今までどおり画面側で探す。`HandView.time` と `CameraBody.time` に、そのコマを撮った時刻が入る。`handCameraPicture()` は、いまの点を見つけたそのコマ（点がずれない）。手の左右の名前は、8 コマ続けて逆にならないと変わらない。
 - English: The detectors of the hand camera moved to a worker of their own (`visionWorker.ts`, spoken to by `visionClient.ts`). One picture is on its way at a time and late ones are dropped; the same picture is never searched twice. Where the worker does not start, they run in the page as before. `HandView.time` and `CameraBody.time` say when the picture was taken. `handCameraPicture()` is the picture the present points were found in, so points sit on the hand. A hand changes its side only after eight pictures running say so.
