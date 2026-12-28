@@ -76,7 +76,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   let maximized = null; // area path shown alone, or null
   // Panel contents stay mounted while their tab stays in the layout (tab id in version 2): dividers, tab
   // switches and menus never remount them, so a panel keeps its own view state (zoom, scroll).
-  const live = new Map(); // key -> { body, dispose }
+  const live = new Map(); // key -> { kind, body, dispose }
   const areaEls = new Map(); // area path -> element of the current draw
   let pins = null; // area path -> { w, h } px of `pin: true` areas just before a fold: they keep that size while other areas fold (see pinSize)
   const tabButtons = new Map(); // area path -> buttons from the current draw
@@ -144,14 +144,21 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   const kindOf = (t) => (typeof t === 'string' ? t : t.kind);
   const keyOf = (t, path) => (typeof t === 'string' ? path + '|' + t : t.id);
 
+  // What is mounted for a tab. setKind keeps the tab id, so contents of another kind under the same key are the previous panel's: take them down (0.28.1).
+  function mountedFor(key, kind) {
+    const m = live.get(key);
+    if (!m || m.kind === kind) return m;
+    m.dispose(); m.body.remove?.(); live.delete(key);
+    return undefined;
+  }
   function content(path, tab) {
     const kind = kindOf(tab);
     const key = keyOf(tab, path);
-    let m = live.get(key);
+    let m = mountedFor(key, kind);
     if (!m) {
       const body = el('div', 'uw-content');
       const p = panels.get(kind);
-      m = { body, dispose: (p && p.mount(body, { kind, area: path, tabId: typeof tab === 'string' ? null : tab.id })) || (() => {}) };
+      m = { kind, body, dispose: (p && p.mount(body, { kind, area: path, tabId: typeof tab === 'string' ? null : tab.id })) || (() => {}) };
       live.set(key, m);
     }
     return m;
@@ -730,7 +737,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       seen.add(key);
       wanted.add(key);
       const visible = key === activeKey && !a.collapsed;
-      const mounted = visible ? content(path, tab) : live.get(key);
+      const mounted = visible ? content(path, tab) : mountedFor(key, kindOf(tab));
       if (!mounted) continue;
       mounted.body.style.display = visible ? '' : 'none';
       body.append(mounted.body);

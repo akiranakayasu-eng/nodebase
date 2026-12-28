@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.113.1 (ui-core 0.28.1) — Changing a panel's kind also swaps its contents
+- 日本語: 見出しの左のアイコンでパネルの種類を変えると、見出しだけが替わり中身が前の種類のまま残っていたのを直した（ui-core が中身をタブの id だけで覚えていた）。画面試験 KINDSWAP を追加（見出しと中身が替わる、座標不変、ほかのパネルは作り直さない）。
+- English: Changing a panel's kind from the icon at the left of its header renamed the header but kept the previous kind's contents (ui-core keyed contents by the tab id only). Screen test KINDSWAP added (header and contents change, nothing moves, no other panel is remounted).
+
 ## ui 0.113.0 (ui-core 0.28.0) — Monochrome emoji icons everywhere; "Add panel" list with panel icons
 - 日本語: (1) 上の帯の「開く」📂「保存」💾 と IconButton（Sources の 📂 📷 🎤 など）の絵文字をモノクロ（グレースケール）に。(2) 「Add panel」のパネル一覧の各項目に、パネル見出しと同じ白黒アイコンと同じ文字（書体・大きさ・太さ・色）を付けた（ui-core 0.28.0 を取り込み）。「already open」の項目は文字もアイコンも薄い灰色のまま。画面試験 MONOICON を追加。
 - English: (1) Emoji icons in the top bar (Open 📂, Save 💾) and in IconButton (📂 📷 🎤 in Sources …) are monochrome (greyscale). (2) Each row of the "Add panel" list carries the same monochrome icon and the header title's type (family, size, weight, colour); vendors ui-core 0.28.0. "Already open" rows stay faint, icon included. Screen test MONOICON added.
