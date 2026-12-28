@@ -1,8 +1,8 @@
 # Changelog
 
-## ui 0.111.0 (ui-core 0.26.0) — Panels fold only from the ▾ box
-- 日本語: 開いたパネルを畳むのは、見出しの左端の「▾」を囲む 24px 角の箱だけにした。タイトル（例「3D View」）を押しても畳まない（誤操作で閉じるのを防ぐ）。Ctrl/Cmd+クリックは▾の箱で他をすべて畳む。畳んだ帯は今まで通りどこを押しても開く。押す前後・ホバーで座標が動かない。ui-core 0.26.0 を取り込み、画面試験 FOLDBOX を追加（既存の畳む試験は▾の箱を押す形に更新）。
-- English: An open panel now folds only from a 24px box around the ▾ at the left of its header. Clicking the title (e.g. "3D View") no longer folds, which prevents accidental closing. Ctrl/Cmd+click on the box folds all others; a folded strip still opens on any click. Nothing moves on press or hover. Vendors ui-core 0.26.0; screen test FOLDBOX added (existing fold tests now press the ▾ box).
+## ui 0.111.0 (ui-core 0.27.0) — Panels fold only from the ▾ box; fold afterimage; monochrome icons
+- 日本語: (1) 開いたパネルを畳むのは見出し左端の「▾」を囲む 24px 角の箱だけ。タイトル（例「3D View」）を押しても畳まない。Ctrl/Cmd+クリックは▾の箱で他をすべて畳む。畳んだ帯は今まで通りどこを押しても開く。(2) 畳むとき、畳まれる向きへ縮みながら薄くなる残像（約 180ms）。重ね表示だけで他は動かず、畳んだ後の配置は不変。設定の「動き」（Use motion）と OS の動き低減で切れる。(3) パネル・操作のアイコンをモノクロ（グレースケール）に。ui-core 0.27.0 を取り込み、画面試験 FOLDBOX・FOLDTRAIL を追加（既存の畳む試験は▾の箱を押す形に更新）。
+- English: (1) An open panel folds only from a 24px box around the ▾ at the left of its header; clicking the title (e.g. "3D View") no longer folds. Ctrl/Cmd+click on the box folds all others; a folded strip still opens on any click. (2) Folding shows a faint ~180 ms afterimage shrinking toward the strip it became: overlay only, nothing else moves, layout afterwards unchanged; off with the "Use motion" preference or the OS reduce-motion setting. (3) Panel and action icons are monochrome (greyscale). Vendors ui-core 0.27.0; screen tests FOLDBOX and FOLDTRAIL added (existing fold tests now press the ▾ box).
 
 ## ui 0.110.0, analysis 0.6.0 — The hand camera no longer holds up the drawing; even movement; a blurred or plain background
 - 日本語: 手・体を探す計算を別の Worker（`visionWorker.ts`、話し相手は `visionClient.ts`）に移した。1 コマずつ送り、間に合わないコマは飛ばす。同じコマは 2 度探さない。Worker が始まらない所では、今までどおり画面側で探す。`HandView.time` と `CameraBody.time` に、そのコマを撮った時刻が入る。`handCameraPicture()` は、いまの点を見つけたそのコマ（点がずれない）。手の左右の名前は、8 コマ続けて逆にならないと変わらない。

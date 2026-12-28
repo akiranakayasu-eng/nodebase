@@ -1,1 +1,1 @@
-ui-core 81f6b11 (main) 0.26.0 (開いたパネルは先頭の ▾ の箱だけで折りたたむ・タイトルを押しても畳まない・wasm 据え置き)。改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading
+ui-core 3e57f31 (main) 0.27.0 (パネルを畳む残像・アイコンはモノクロ・開いたパネルは先頭の ▾ の箱だけで畳む・wasm 据え置き)。改変しない・版を上げるときは丸ごと入れ替え / do not edit; replace as a whole when upgrading

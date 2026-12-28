@@ -270,6 +270,20 @@ await check("FOLDBOX", "パネルを畳むのは見出し左の ▾ の箱（24p
     await f.click(); await p.waitForTimeout(450); const c2 = await p.locator(".uw-area[data-collapsed='true']").count(); if (c2 !== 1) bad.push(`${w}: ▾ の箱で畳まれない（${c2}）`);
     await p.close(); }
   return { ok: bad.length === 0, detail: bad.join(" / ") || "OK" }; });
+await check("FOLDTRAIL", "畳むと畳まれる向きへ縮む残像（約 180ms）が出て、ほかは動かない。設定の「動き」をオフにする・OS の動き低減で出ない。アイコンはモノクロ", async () => { const bad = [];
+  const rects = (p) => p.evaluate(() => [...document.querySelectorAll(".uw-area")].map((a) => { const r = a.getBoundingClientRect(); return [a.dataset.path, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(","); }));
+  for (const [name, ctxOpts, motionOff] of [["motion on", {}, false], ["pref off", {}, true], ["os reduce", { reducedMotion: "reduce" }, false]]) {
+    const p = await open(1400, 800); if (ctxOpts.reducedMotion) await p.emulateMedia({ reducedMotion: "reduce" });
+    if (motionOff) await p.evaluate(() => { const k = "nodebase-view-prefs"; const v = JSON.parse(localStorage.getItem(k) || "{}"); v.motion = false; localStorage.setItem(k, JSON.stringify(v)); });
+    if (motionOff) { await p.reload(); await p.waitForTimeout(800); }
+    const attr = await p.evaluate(() => document.documentElement.getAttribute("data-uw-motion")); if (motionOff && attr !== "off") bad.push(`${name}: data-uw-motion が付かない（${attr}）`);
+    const area = p.locator(".uw-area").filter({ has: p.locator(".uw-fold") }).nth(1); const path = await area.getAttribute("data-path");
+    await area.locator(".uw-fold").click();
+    const g = await p.evaluate(() => document.querySelectorAll(".uw-trail-ghost").length); const mid = await rects(p); await p.waitForTimeout(450); const end = await rects(p); const left = await p.locator(".uw-trail-ghost").count();
+    if (name === "motion on") { if (!g) bad.push("motion on: 残像が出ない"); if (left) bad.push("motion on: 残像が消えない"); if (JSON.stringify(mid) !== JSON.stringify(end)) bad.push("motion on: 残像の間にレイアウトが動いた"); } else if (g) bad.push(`${name}: 残像が出た`);
+    if (name === "motion on") { const n = await p.$$eval(".uw-ico, .uw-pa", (e) => e.filter((x) => x.offsetParent && !/grayscale\(1\)/.test(getComputedStyle(x).filter)).length); if (n) bad.push(`アイコン ${n} 個がモノクロでない`); }
+    void path; await p.close(); }
+  return { ok: bad.length === 0, detail: bad.join(" / ") || "OK" }; });
 await check("HDR2", "Header の高さを大きくしたあと、ドラッグで元の高さまで戻せる。どのタブの行も同じ高さで狭い（26px 以下）", async () => { const p = await open(1400, 800); const bad = [];
   const H = () => p.evaluate(() => Math.round([...document.querySelectorAll(".uw-area")][0].getBoundingClientRect().height));
   const hr = () => p.evaluate(() => { const d = [...document.querySelectorAll(".uw-divider")].find((e) => { const r = e.getBoundingClientRect(); return r.width > r.height; }); const r = d.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });

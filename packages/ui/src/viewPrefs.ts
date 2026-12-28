@@ -4,11 +4,11 @@ import { useSyncExternalStore } from "react";
 
 export type CtlSize = "s" | "m" | "l";
 export const CTL_PX: Record<CtlSize, number> = { s: 20, m: 24, l: 30 };
-export interface ViewPrefs { /** Show only the nodes within this many hops of the selection (0 = off, show all). Follows the selection; nothing selected = show all. */ focus: number; minimap: boolean; grid: boolean; gridSize: number; snap: boolean; ctl: CtlSize; /** UI size in percent (80–140; 100 = as designed). */ scale: number; /** Shrink the UI a little when the window is narrow (down to 85 %), like a Blender resolution scale that follows the window. */ autoFit: boolean }
+export interface ViewPrefs { /** Show only the nodes within this many hops of the selection (0 = off, show all). Follows the selection; nothing selected = show all. */ focus: number; minimap: boolean; grid: boolean; gridSize: number; snap: boolean; ctl: CtlSize; /** UI size in percent (80–140; 100 = as designed). */ scale: number; /** Shrink the UI a little when the window is narrow (down to 85 %), like a Blender resolution scale that follows the window. */ autoFit: boolean; /** Short animations such as the afterimage when a panel folds (the OS "reduce motion" setting always wins). */ motion: boolean }
 export const SCALE_MIN = 80, SCALE_MAX = 140;
 export const GRID_SIZES = [10, 20, 40, 80] as const;
 const KEY = "nodebase-view-prefs", OLD_MINIMAP = "nodebase-minimap";
-const defaults: ViewPrefs = { focus: 0, minimap: true, grid: true, gridSize: 20, snap: true, ctl: "m", scale: 100, autoFit: false };
+const defaults: ViewPrefs = { focus: 0, minimap: true, grid: true, gridSize: 20, snap: true, ctl: "m", scale: 100, autoFit: false, motion: true };
 function load(): ViewPrefs {
   let p = { ...defaults };
   try { const raw = localStorage.getItem(KEY); const saved = raw ? JSON.parse(raw) : {}; p = { ...p, ...saved }; const m = localStorage.getItem(OLD_MINIMAP); if (!("minimap" in saved) && m) p.minimap = m !== "off"; } catch { /* private mode */ }
@@ -26,11 +26,12 @@ export const effectiveScale = (p: ViewPrefs): number => { const w = typeof windo
 function applyScale(p: ViewPrefs): void { if (typeof document === "undefined") return; const r = document.documentElement; const k = effectiveScale(p); const f = (v: number) => `${Math.round(v * k * 100) / 100}px`;
   if (Math.abs(k - 1) < 0.001) { for (const n of Object.keys(BASE)) r.style.removeProperty(n); applyCtl(p.ctl); return; }
   for (const [n, v] of Object.entries(BASE)) r.style.setProperty(n, f(v)); r.style.setProperty("--nb-ctl-h-pref", f(CTL_PX[p.ctl])); }
-let cur: ViewPrefs = load(); const subs = new Set<() => void>(); applyCtl(cur.ctl); applyScale(cur);
+function applyMotion(on: boolean): void { if (typeof document === "undefined") return; if (on) document.documentElement.removeAttribute("data-uw-motion"); else document.documentElement.setAttribute("data-uw-motion", "off"); }
+let cur: ViewPrefs = load(); const subs = new Set<() => void>(); applyCtl(cur.ctl); applyScale(cur); applyMotion(cur.motion);
 if (typeof window !== "undefined") window.addEventListener("resize", () => { if (cur.autoFit) applyScale(cur); });
 export const getViewPrefs = (): ViewPrefs => cur;
 export function setViewPrefs(patch: Partial<ViewPrefs>): void {
-  cur = { ...cur, ...patch }; applyCtl(cur.ctl); applyScale(cur);
+  cur = { ...cur, ...patch }; applyCtl(cur.ctl); applyScale(cur); applyMotion(cur.motion);
   try { localStorage.setItem(KEY, JSON.stringify(cur)); localStorage.setItem(OLD_MINIMAP, cur.minimap ? "on" : "off"); } catch { /* private mode */ }
   subs.forEach((f) => f());
 }

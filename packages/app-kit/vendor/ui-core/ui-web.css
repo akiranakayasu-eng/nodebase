@@ -580,3 +580,12 @@
 .uw-fold:focus-visible { outline: 2px solid var(--uw-accent); outline-offset: -2px; }
 .uw-area[data-fold='v'] .uw-tab.active::before { content: '\25b4'; margin-inline-end: 0; margin-block-end: 0.25em; }
 .uw-area[data-collapsed='true'][data-fold='v'] .uw-tab.active::before { content: '\25b4'; }
+
+/* 0.27.0: afterimage of an area that just folded (an overlay on the renderer root: no layout effect, no pointer events; off for reduced motion / data-uw-motion="off") */
+.uw-trail { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 30; }
+.uw-trail-ghost { position: absolute; box-sizing: border-box; transform-origin: 0 0; padding: 0.5rem 0.75rem; overflow: hidden; white-space: nowrap; font-weight: 600; color: var(--uw-text-dim); background: var(--uw-surface); border: 1px solid var(--uw-accent); border-radius: var(--uw-radius); box-shadow: 0 2px 12px #0004; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .uw-trail { display: none; } }
+[data-uw-motion='off'] .uw-trail { display: none; }
+
+/* 0.27.0: panel and action icons are monochrome (greys only, no hue): a colour emoji icon (✋ 🎥 …) keeps its shading but loses its colour, in light and dark; a text glyph is unaffected; size and position never change */
+.uw-ico, .uw-pa, .uw-kind-btn .uw-ico { filter: grayscale(1); font-variant-emoji: text; }

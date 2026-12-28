@@ -60,7 +60,7 @@ export function clampRatio(ratio, size, minA, minB) {
 import { langOf, pick, LANGS } from './lang.js';
 import { createIcon } from './icons.js';
 
-export function createRenderer({ core, registry, panels, root, onChange = () => {}, onMaximize = () => {}, layout: initial, context = {}, extraItems = [], lang: langOption, foldDir: foldDirOption = 'auto' }) {
+export function createRenderer({ core, registry, panels, root, onChange = () => {}, onMaximize = () => {}, layout: initial, context = {}, extraItems = [], lang: langOption, foldDir: foldDirOption = 'auto', foldTrail: foldTrailOption = true }) {
   const doc = root.ownerDocument;
   // the drop band of a window edge is drawn inside root, so root must be a positioning context
   if (doc.defaultView?.getComputedStyle?.(root).position === 'static') root.style.position = 'relative';
@@ -84,6 +84,23 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   let draggedTab;
   let dropMarker;
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  // 0.27.0: when an area folds, a short faint afterimage of it shrinks toward the strip it became (shows which way it went). It is an overlay (pointer-events none, outside the
+  // layout): nothing else moves, and the layout after the fold is exactly the same. Off for prefers-reduced-motion, an ancestor [data-uw-motion="off"], or foldTrail: false.
+  let foldTrail = foldTrailOption !== false;
+  const TRAIL_MS = 180;
+  const trail = el('div', 'uw-trail'); trail.setAttribute('aria-hidden', 'true');
+  const trailOn = () => foldTrail && !doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches && !root.closest?.('[data-uw-motion="off"]');
+  const rectOf = (e) => (e && typeof e.getBoundingClientRect === 'function' ? e.getBoundingClientRect() : null);
+  function spawnTrail(from, to, label) {
+    const rr = rectOf(root); if (!from || !to || !rr || typeof trail.animate !== 'function' || from.width < 8 || from.height < 8) return;
+    const g = el('div', 'uw-trail-ghost', label);
+    g.style.left = `${from.left - rr.left}px`; g.style.top = `${from.top - rr.top}px`; g.style.width = `${from.width}px`; g.style.height = `${from.height}px`;
+    trail.append(g);
+    const sx = Math.max(0.02, to.width / from.width), sy = Math.max(0.02, to.height / from.height);
+    const a = g.animate([{ transform: 'translate(0px, 0px) scale(1, 1)', opacity: 0.5 }, { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${sx}, ${sy})`, opacity: 0 }], { duration: TRAIL_MS, easing: 'ease-in', fill: 'forwards' });
+    const done = () => g.remove?.(); a.onfinish = done; a.oncancel = done;
+  }
+  const setFoldTrail = (v) => { foldTrail = v !== false; };
 
   // Layout history (panel Undo/Redo): separate from the host's own Undo, covers every layout change made through this renderer.
   const HISTORY_MAX = 100;
@@ -109,10 +126,12 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
         const r = el.getBoundingClientRect(); pins.set(q, { w: r.width, h: r.height });
       }
     } else if (op.type !== 'activate' && op.type !== 'setCollapsed') pins = null;
+    const trailFrom = op.type === 'setCollapsed' && op.collapsed && trailOn() ? rectOf(areaEls.get(op.area)) : null;
+    const trailLabel = trailFrom ? (nodeAt(layout.root, op.area)?.tabs || []).map((t) => title(kindOf(t)))[nodeAt(layout.root, op.area)?.active || 0] || '' : '';
     layout = next; if (pins && !areaPaths(layout.root).some((q) => nodeAt(layout.root, q).collapsed)) pins = null; // everything is open again
     if (op.type !== 'activate') remember(before); // switching the shown tab is view state, not worth an Undo step
     closed.push(...gone); if (closed.length > 50) closed.splice(0, closed.length - 50);
-    draw(); onChange(layout, op); return true;
+    draw(); if (trailFrom) spawnTrail(trailFrom, rectOf(areaEls.get(op.area)), trailLabel); onChange(layout, op); return true;
   }
   function stepHistory(from, to, why) {
     if (!from.length) return false;
@@ -807,7 +826,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
     const tree = drawNode(layout.root, '', wanted, areaPaths(layout.root), core.kinds(registry, context));
     for (const [key, m] of live) if (!wanted.has(key)) { m.dispose(); live.delete(key); }
     root.textContent = '';
-    root.append(tree);
+    root.append(tree, trail);
   }
   // Tab menu (right click, or the menu key / Shift+F10 on a tab): close, close others, close to the right, change type,
   // move this tab out beside its area, maximize. What the core refuses is greyed with the reason.
@@ -976,7 +995,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
   let ro;
   if (typeof doc.defaultView?.ResizeObserver === 'function') { ro = new doc.defaultView.ResizeObserver(fit); ro.observe(root); }
   fit();
-  return { get layout() { return layout; }, get lang() { return lang; }, setLang, get maximized() { return maximized; }, setMaximized, get foldDir() { return foldDir; }, setFoldDir, reopenClosedTab, refreshPanelActions,
+  return { get layout() { return layout; }, get lang() { return lang; }, setLang, get maximized() { return maximized; }, setMaximized, get foldDir() { return foldDir; }, setFoldDir, get foldTrail() { return foldTrail; }, setFoldTrail, reopenClosedTab, refreshPanelActions,
     /** Panel Undo / Redo (layout only; the host's own Undo is separate). Return true when something changed. */
     undoLayout: () => stepHistory(past, future, 'undoLayout'),
     redoLayout: () => stepHistory(future, past, 'redoLayout'),
