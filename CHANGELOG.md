@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.111.0 (ui-core 0.26.0) — Panels fold only from the ▾ box
+- 日本語: 開いたパネルを畳むのは、見出しの左端の「▾」を囲む 24px 角の箱だけにした。タイトル（例「3D View」）を押しても畳まない（誤操作で閉じるのを防ぐ）。Ctrl/Cmd+クリックは▾の箱で他をすべて畳む。畳んだ帯は今まで通りどこを押しても開く。押す前後・ホバーで座標が動かない。ui-core 0.26.0 を取り込み、画面試験 FOLDBOX を追加（既存の畳む試験は▾の箱を押す形に更新）。
+- English: An open panel now folds only from a 24px box around the ▾ at the left of its header. Clicking the title (e.g. "3D View") no longer folds, which prevents accidental closing. Ctrl/Cmd+click on the box folds all others; a folded strip still opens on any click. Nothing moves on press or hover. Vendors ui-core 0.26.0; screen test FOLDBOX added (existing fold tests now press the ▾ box).
+
 ## ui 0.110.0, analysis 0.6.0 — The hand camera no longer holds up the drawing; even movement; a blurred or plain background
 - 日本語: 手・体を探す計算を別の Worker（`visionWorker.ts`、話し相手は `visionClient.ts`）に移した。1 コマずつ送り、間に合わないコマは飛ばす。同じコマは 2 度探さない。Worker が始まらない所では、今までどおり画面側で探す。`HandView.time` と `CameraBody.time` に、そのコマを撮った時刻が入る。`handCameraPicture()` は、いまの点を見つけたそのコマ（点がずれない）。手の左右の名前は、8 コマ続けて逆にならないと変わらない。
 - English: The detectors of the hand camera moved to a worker of their own (`visionWorker.ts`, spoken to by `visionClient.ts`). One picture is on its way at a time and late ones are dropped; the same picture is never searched twice. Where the worker does not start, they run in the page as before. `HandView.time` and `CameraBody.time` say when the picture was taken. `handCameraPicture()` is the picture the present points were found in, so points sit on the hand. A hand changes its side only after eight pictures running say so.

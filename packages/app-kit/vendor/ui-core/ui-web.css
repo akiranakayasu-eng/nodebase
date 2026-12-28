@@ -571,7 +571,12 @@
 .uw-area[data-collapsed='true'][data-fold='h'] { cursor: pointer; }
 
 /* the selected tab shows whether its area is open (▾) or folded (▸), inside the tab; a fixed-size box so the tab never changes width */
-.uw-tab.active::before { content: '\25be'; display: inline-block; inline-size: 1em; margin-inline-end: 0.25em; text-align: center; opacity: 0.7; }
-.uw-area[data-collapsed='true'] .uw-tab.active::before { content: '\25b8'; }
+.uw-area[data-collapsed='true'] .uw-tab.active::before { content: '\25b8'; display: inline-block; inline-size: 1em; margin-inline-end: 0.25em; text-align: center; opacity: 0.7; }
+/* 0.26.0: an open area folds only from this box around ▾ (24px+ hit target, frameless at rest, a transparent 1px border so hover never moves it); clicking the title does nothing */
+.uw-fold { position: sticky; inset-inline-start: 0; z-index: 1; flex: 0 0 auto; align-self: center; box-sizing: border-box; inline-size: var(--uw-tab-btn); block-size: var(--uw-tab-btn); padding: 0; font: inherit; line-height: 1; text-align: center; color: var(--uw-text-dim); background: var(--uw-bg, transparent); border: 1px solid transparent; border-radius: calc(var(--uw-radius) / 2); cursor: pointer; }
+.uw-fold ~ .uw-tab { min-inline-size: 0; }
+.uw-fold + .uw-tab { padding-inline: 0 0.25rem; } /* the box already spaces the first label from the edge */ /* very narrow areas: the tab gives way (ellipsis) so the 24px box is never squeezed or pushed out */
+.uw-fold:hover { color: var(--uw-text); background: var(--uw-hover); }
+.uw-fold:focus-visible { outline: 2px solid var(--uw-accent); outline-offset: -2px; }
 .uw-area[data-fold='v'] .uw-tab.active::before { content: '\25b4'; margin-inline-end: 0; margin-block-end: 0.25em; }
 .uw-area[data-collapsed='true'][data-fold='v'] .uw-tab.active::before { content: '\25b4'; }

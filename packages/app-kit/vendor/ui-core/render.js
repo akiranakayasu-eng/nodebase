@@ -343,12 +343,7 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       };
       // the selected tab folds its area (no separate fold button); another tab only selects. A folded strip opens on any click (box listener).
       // (the fold waits 250ms so a double-click on the tab, which maximizes, does not fold and unfold first; Ctrl+click is immediate)
-      t.onclick = (ev) => {
-        if (!(active && !a.collapsed)) { activate(i); return; }
-        if (ev?.ctrlKey || ev?.metaKey) { toggleFold(path, ev); return; }
-        clearTimeout(foldTimer); foldTimer = setTimeout(() => toggleFold(path, ev), FOLD_DELAY);
-      };
-      if (active && !a.collapsed) { const tip = L('クリックで折りたたむ（Ctrl+クリックで他をすべて畳む）', 'Click to fold (Ctrl+click folds all others)'); t.title = `${title(kind)} — ${tip}`; }
+      t.onclick = () => { if (!(active && !a.collapsed)) activate(i); }; // 0.26.0: the selected tab no longer folds (a stray click on the title closed panels); the ▾ box at the start of the row does
       t.onkeydown = (ev) => {
         if (ev.key === 'ContextMenu' || (ev.key === 'F10' && ev.shiftKey)) { // keyboard way to the tab menu
           ev.preventDefault?.(); const r = t.getBoundingClientRect(); openTabMenu(path, i, r.left, r.bottom); return;
@@ -384,6 +379,12 @@ export function createRenderer({ core, registry, panels, root, onChange = () => 
       return t;
     });
     tabButtons.set(path, buttons);
+    if (!a.collapsed) { // the only fold control of an open area: a 24px box around ▾ at the start of the tab row (a folded strip opens on any click)
+      const f = el('button', 'uw-fold'); f.type = 'button'; f.dataset.testid = 'uw-fold'; f.textContent = '\u25be';
+      const tip = L('折りたたむ（Ctrl+クリックで他をすべて畳む）', 'Fold (Ctrl+click folds all others)'); f.title = tip; f.setAttribute('aria-label', tip); f.setAttribute('aria-expanded', 'true');
+      f.onclick = (ev) => toggleFold(path, ev);
+      tabs.append(f);
+    }
     tabs.append(...buttons);
     allowTabDrop(tabs, path, () => ({ side: 'after', index: a.tabs.length }));
     return tabs;
