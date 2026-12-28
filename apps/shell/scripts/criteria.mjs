@@ -288,8 +288,8 @@ await check("FOLD3", "4 つのパネルをすべて畳んでも Header は元の
   for (let k = 4; k >= 1; k--) { await p.locator(".uw-area").nth(k).locator(".uw-fold, .uw-tab.active").first().click(); await p.waitForTimeout(300); }
   const back = await info(); if (JSON.stringify(back) !== JSON.stringify(before)) bad.push(`開き直しで配置が元に戻らない ${JSON.stringify(before)} → ${JSON.stringify(back)}`);
   await p.close(); return { ok: bad.length === 0, detail: bad.join(" / ") || `Header ${hd[2]}px、最初の帯は Header の直下` }; });
-await check("FOLD4", "畳む操作は 1 つ: 選択中のタブをクリックで畳む（< > の畳むボタンは無い）。Ctrl+クリックで他をすべて畳み、もう一度で戻る。空白のダブルクリックでは畳まない", async () => { const p = await open(1400, 800); const bad = [];
-  const nb = await p.locator(".uw-fold").count(); if (nb) bad.push(`畳むボタンが ${nb} 個ある`);
+await check("FOLD4", "畳む操作は 1 つ: 見出し左の ▾ の箱（< > の畳むボタンは無い）。Ctrl+クリックで他をすべて畳み、もう一度で戻る。空白のダブルクリックでは畳まない", async () => { const p = await open(1400, 800); const bad = [];
+  const nb = await p.locator(".uw-fold").count(), na = await p.locator(".uw-area:not([data-collapsed='true'])").count(); if (nb !== na) bad.push(`▾ の箱 ${nb} 個・開いた領域 ${na} 個（領域ごとに 1 つのはず）`);
   const col = () => p.$$eval(".uw-area", (e) => e.map((x) => x.dataset.collapsed === "true"));
   const bar = await p.locator(".uw-area").nth(4).locator(".uw-tabs").boundingBox(); await p.mouse.dblclick(bar.x + bar.width - 300, bar.y + bar.height / 2); await p.waitForTimeout(400);
   if ((await col()).some(Boolean)) bad.push("空白のダブルクリックで畳まれた");
