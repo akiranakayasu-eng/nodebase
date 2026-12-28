@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { ActionButton, ToggleButton } from "./Controls";
 import { useLang } from "./i18n";
 import { ResetIcon } from "./icons";
-import { overlayDefaultsDiff, overlayColor, overlayMenuRoom, overlaySubTop, type OverlayDefaults } from "./overlayDefaults";
+import { overlayRadio, overlayDefaultsDiff, overlayColor, overlayMenuRoom, overlaySubTop, type OverlayDefaults } from "./overlayDefaults";
 import { AXIS_VIEWS, viewCamera, type AxisView, type Viewport3DControl } from "../../ui-model/src/viewport3d";
 
 /** One row of the Overlays menu: an on/off toggle, or, with `value`, a 0–100 slider (e.g. a layer's opacity, as Blender's overlay popover). */
@@ -17,7 +17,10 @@ export interface OverlayItem { id: string; en: string; ja: string; on: boolean; 
   color?: { value: string | null; swatches: OverlaySwatch[] };
   /** Makes the row a command (`onAction` gets its id): a one-line row that is pressed, not switched, such as "Load a file…". The menu
    *  stays open. `on` is not used. */
-  action?: boolean }
+  action?: boolean;
+  /** One of several: of the rows with the same name here exactly one is on. Pressing a row that is off turns it on and the others off;
+   *  `onChange` gets the pressed one only. Pressing the one that is on does nothing. */
+  radio?: string }
 export interface DomOverlayMenuOptions { items: OverlayItem[]; testId?: string; onChange(id: string, on: boolean): void; /** For slider rows. */ onValue?(id: string, value: number): void; /** For colour rows. */ onColor?(id: string, color: string | null): void; /** For command rows. */ onAction?(id: string): void;
   /** The values a "Defaults" button at the bottom of the menu puts back (toggles in `on`, sliders in `values`). The button is always there
    *  when this is given and is only enabled while something differs, so the menu keeps its size. Each row that changes gets `onChange` / `onValue`. */
@@ -91,6 +94,8 @@ function OverlayMenu({ o }: { o: DomOverlayMenuOptions }) {
             <input type="range" min={0} max={100} step={1} value={val[i.id]} data-testid={`${tid}-${i.id}`} style={{ gridColumn: "1 / span 2", width: "100%", accentColor: "var(--nb-accent)" }}
               onChange={(e) => { const v = Number(e.currentTarget.value); setVal({ ...val, [i.id]: v }); o.onValue?.(i.id, v); }} />
           </label>
+        : i.radio
+        ? <ToggleButton key={i.id} testId={`${tid}-${i.id}`} on={on[i.id]} onToggle={() => { if (on[i.id]) return; setOn(overlayRadio(o.items, on, i.id)); o.onChange(i.id, true); }}>{lang === "ja" ? i.ja : i.en}</ToggleButton>
         : <ToggleButton key={i.id} testId={`${tid}-${i.id}`} on={on[i.id]} onToggle={() => { const v = !on[i.id]; setOn({ ...on, [i.id]: v }); o.onChange(i.id, v); }}>{lang === "ja" ? i.ja : i.en}</ToggleButton>;
   // The "Defaults" row: of the whole menu (group null) or of one sub-menu, which puts back only that group's rows.
   // A sub-menu that would run out of a narrow view is moved back over the menu just enough to be seen whole.

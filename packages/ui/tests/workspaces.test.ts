@@ -24,4 +24,10 @@ describe("workspaces store", () => {
     W.registerWorkspaces("t", [...defs, { id: "c", ja: "う", en: "C", hidden: true, areas: { main: ["canvas"] } }]); W.selectWorkspace("c");
     expect(W.activeWorkspace()).toBe("c"); expect(W.getWorkspaces().filter((d) => !d.hidden).map((d) => d.id)).toEqual(["a", "b"]);
   });
+  it("a mode with variants opens the one used last, also after a reload; choosing by id is exact", () => {
+    const list = [...defs, { id: "a2", ja: "あ 2", en: "A 2", hidden: true, variantOf: "a", areas: { main: ["canvas"] } }];
+    W.registerWorkspaces("t", list); expect(W.lastOfMode("a")).toBe("a"); W.selectWorkspace("a2"); expect(W.modeOf(W.activeWorkspace())).toBe("a"); W.selectWorkspace("b");
+    W.registerWorkspaces("t", list); expect(W.lastOfMode("a")).toBe("a2"); expect(W.lastOfMode("b")).toBe("b"); W.selectWorkspace("a"); expect(W.activeWorkspace()).toBe("a"); expect(W.lastOfMode("a")).toBe("a");
+    W.selectWorkspace("a2"); W.registerWorkspaces("t", defs); expect(W.lastOfMode("a")).toBe("a");
+  });
 });

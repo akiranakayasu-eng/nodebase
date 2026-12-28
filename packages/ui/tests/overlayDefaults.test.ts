@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { overlayDefaultsDiff, overlayColor } from "../src/overlayDefaults";
+import { overlayDefaultsDiff, overlayColor, overlayRadio } from "../src/overlayDefaults";
 
 describe("overlayDefaultsDiff (Overlays menu: Defaults button)", () => {
   const d = { on: { flesh: true, ghost: false, missing: true }, values: { opacity: 100, gone: 5 } };
@@ -41,5 +41,12 @@ describe("where a sub-menu opens", () => {
     expect(overlaySubTop(200, 100, 50, 600)).toBe(200);
     expect(overlaySubTop(550, 100, 50, 600)).toBe(500);
     expect(overlaySubTop(100, 900, 50, 600)).toBe(50);
+  });
+});
+
+describe("overlayRadio (one of several rows)", () => {
+  it("turns the pressed row on and the others of its set off, and leaves every other row", () => {
+    const items = [{ id: "one", radio: "n" }, { id: "two", radio: "n" }, { id: "x", radio: "m" }, { id: "dots" }];
+    expect(overlayRadio(items, { one: true, two: false, x: true, dots: true }, "two")).toEqual({ one: false, two: true, x: true, dots: true });
   });
 });
