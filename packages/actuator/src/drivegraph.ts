@@ -60,7 +60,7 @@ export const driveGraphPanel: PanelDef = {
     };
     /** E−W and N−S as signed bands: x = time, y = difference (up = first wire, down = second), filled in that wire's colour; right axis = bend in mm (same scale as the Swarm 2D view). */
     function drawPairs(g: G, w: number, h: number, now: number, vmax: number) {
-      const L = 44, R = 44, pw = w - L - R, mm = NODE_MAX(api, driveSource(api)?.swarm) * (real ? LIMITS.mainMax : 1), gap = 22, bh = Math.max(20, (h - 16 - gap - 18) / 2), X = (t: number) => L + ((t - (now - GRAPH_SECONDS)) / GRAPH_SECONDS) * pw;
+      const L = 44, R = 70, pw = w - L - R, mm = NODE_MAX(api, driveSource(api)?.swarm) * (real ? LIMITS.mainMax : 1), gap = 22, bh = Math.max(20, (h - 16 - gap - 18) / 2), X = (t: number) => L + ((t - (now - GRAPH_SECONDS)) / GRAPH_SECONDS) * pw;
       const pairsDef = [{ a: 0, b: 2, na: "E", nb: "W", top: 16 }, { a: 1, b: 3, na: "N", nb: "S", top: 16 + bh + gap }];
       g.font = "10px sans-serif"; g.textAlign = "left"; g.fillStyle = ORANGE; g.fillText("V・mm（仮 / provisional）", 4, 11);
       pairsDef.forEach((q) => {

@@ -107,6 +107,7 @@ return {
   mount(container, api) {
     const host = container as unknown as Host; 
     singleMode = cfg.fixed3d ? false : initialSingle ? initialSingle() : singleMode;
+    const hs = (host as unknown as { style?: Record<string, string> }).style; if (hs) { hs.height = "100%"; hs.minHeight = "0"; hs.overflow = "hidden"; hs.position = "relative"; } // fill the panel: without it the canvas default (150 px) sets the host height
     const cv = host.ownerDocument.createElement("canvas") as CanvasEl; cv.style.display = "block"; host.appendChild(cv);
     // Swarm 3D: shape (plane / wave / bunny) and thickness buttons, in a fixed bar over the top-left corner of the canvas (it never moves anything).
     const shapeBtns: { b: ReturnType<ReturnType<typeof domWidgets>["domToggleButton"]>; id: number }[] = []; let thickBtn: ReturnType<ReturnType<typeof domWidgets>["domToggleButton"]> | null = null;
