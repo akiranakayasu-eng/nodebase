@@ -165,7 +165,7 @@ function Gizmo({ ctl }: { ctl: Viewport3DControl }) {
 function Handles({ ctl, fit }: { ctl: Viewport3DControl; fit: boolean }) {
   const lang = useLang(), drag = useRef<{ x: number; y: number; kind: "zoom" | "pan" } | null>(null), ortho = ctl.state().ortho;
   const L = (ja: string, en: string) => (lang === "ja" ? ja : en);
-  const box: React.CSSProperties = { width: "1.5em", height: "1.5em", boxSizing: "border-box", padding: 0, display: "grid", placeItems: "center", cursor: "pointer", touchAction: "none", userSelect: "none",
+  const box: React.CSSProperties = { width: "var(--nb-ctl-h)", height: "var(--nb-ctl-h)", boxSizing: "border-box", padding: 0, display: "grid", placeItems: "center", cursor: "pointer", touchAction: "none", userSelect: "none",
     border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", background: "color-mix(in srgb, var(--nb-fg) 10%, var(--nb-panel))", color: "var(--nb-fg)", font: "inherit", fontSize: "var(--nb-font-small)", lineHeight: 1 };
   const icon = (d: string) => <svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden style={{ fill: "none", stroke: "currentColor", strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round" }}><path d={d} /></svg>;
   const dragProps = (kind: "zoom" | "pan") => ({
@@ -188,10 +188,12 @@ export interface DomViewGizmoOptions {
   handles?: boolean;
   /** The view has a whole-scene `bounds` (the Fit button then says so in its tooltip). */
   fit?: boolean;
+  /** Place the gizmo itself in the top right corner of its (positioned) host, to the left of an open sidebar (`--nb-sidebar-w`, set by `domSidebar` on the host). */
+  corner?: boolean;
 }
 /** `update()` after every camera change redraws the axes. */
 export function domViewGizmo(ctl: Viewport3DControl, opt: DomViewGizmoOptions = {}): { el: HTMLDivElement; update(): void; dispose(): void } {
-  const el = document.createElement("div"); el.style.lineHeight = "0"; el.style.width = "fit-content"; const root = createRoot(el);
+  const el = document.createElement("div"); el.style.lineHeight = "0"; el.style.width = "fit-content"; if (opt.corner) { el.style.position = "absolute"; el.style.top = "var(--nb-space-2)"; el.style.right = "calc(var(--nb-space-2) + var(--nb-sidebar-w, 0rem))"; el.style.zIndex = "3"; } const root = createRoot(el);
   const draw = () => root.render(<><Gizmo ctl={ctl} />{opt.handles !== false && <Handles ctl={ctl} fit={!!opt.fit} />}</>); draw();
   return { el, update: draw, dispose() { queueMicrotask(() => root.unmount()); } };
 }
