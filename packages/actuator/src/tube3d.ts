@@ -6,7 +6,7 @@ import { attachFullscreen, attachView3D, type FullscreenControl, type OrbitState
 import { UnitDesignController } from "./unitdesign";
 import { tubeBend, tubePoints3D, chainBend, applyFrame } from "./tubebend";
 import { tubeRows, onTubeDrive } from "./tubesim";
-import { driveSource } from "./drivegraph";
+import { driveSource, NODE_MAX } from "./drivegraph";
 import { domWidgets } from "./widgets";
 
 export const HOME_TUBE_CAM: OrbitState = { yawDeg: -34, pitchDeg: 14, distance: 1.7, target: [0, 0.45, 0] };
@@ -68,6 +68,12 @@ export const tube3dPanel: PanelDef = {
         pts.wires.forEach((wire, i) => poly(wire.map((q) => applyFrame(f, q)), o.strainPct[i] > 0.01 ? `hsl(${10 - 10 * (o.strainPct[i] / Math.max(v.epsPct, 1e-6))},85%,55%)` : "#999", 2));
       });
       poly(chain.centre, "rgba(255,255,255,0.35)", 1);
+      // same ruler as the Swarm 2D view: ± the Swarm unit's max bend (orange = provisional, no source), and the two tips side by side
+      const mmMax = NODE_MAX(api, driveSource(api)?.swarm), d0 = liveRows?.[0];
+      poly([[mmMax, 0, 0], [mmMax, L * nSeg, 0]], "rgba(194,106,0,0.7)", 1); poly([[-mmMax, 0, 0], [-mmMax, L * nSeg, 0]], "rgba(194,106,0,0.7)", 1);
+      g.fillStyle = "#c26a00"; g.fillText(`ものさし ± ${mmMax.toFixed(0)} mm = Swarm の最大曲げ（仮・出典なし） / ruler ± ${mmMax.toFixed(0)} mm = Swarm max bend (provisional)`, 8, 60);
+      if (d0) { const sw = mmMax * (d0[0] - d0[2]); g.fillText(`Swarm 先端 E–W ${sw.toFixed(1)} mm ↔ Tube 先端 ${chain.tipDistMm.toFixed(1)} mm（幾何・差あり） / Swarm tip vs Tube tip (geometry; they differ)`, 8, 74); }
+      g.fillStyle = "#888";
       g.fillStyle = "#888"; g.font = "11px sans-serif";
       g.fillText(`⌀ ${v.diaMm.toFixed(1)} mm · L ${L.toFixed(0)} mm · ${nSeg} seg · Σ${chain.totalAngleDeg.toFixed(0)}° · tip ${chain.tipDistMm.toFixed(1)} / ${chain.tipHeightMm.toFixed(1)} mm`, 8, h - 8);
       g.fillText("E→ (x) · N (z) · ↑", 8, 16);

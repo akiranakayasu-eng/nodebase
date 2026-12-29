@@ -6,6 +6,14 @@ import { attachFullscreen, attachView2D, attachView3D, type FullscreenControl, t
 // Shows thousands of tentacles as one line each (root to tip). Drag to turn, wheel to zoom. Reads the outputs of an `actuator.swarm` node.
 /** The camera is the base's standard OrbitState (drag = orbit, wheel = zoom, Shift/middle/right drag = pan, double-click = Home: ui-model attachView3D). pixels per world unit = 1.1 * (short side) / distance, which is what the base's pan assumes (so a pan follows the pointer exactly); the model is centred on target (default y 0.4). */
 export const HOME_CAM: OrbitState = { yawDeg: -34.38, pitchDeg: 14.32, distance: 1.375, target: [0, 0.4, 0] };
+/** The "view all" camera for the swarm as it is now: centred on the bounding box of the places, far enough that the whole box (plus the tentacle length) is in view on the short side (the view shows distance / 1.1 units across). Used as Home, so Home = Fit. */
+export function fitCam(d: Pick<SwarmData, "x" | "y" | "z">, yawDeg = HOME_CAM.yawDeg, pitchDeg = HOME_CAM.pitchDeg): OrbitState {
+  const n = d.x.length; if (!n) return { ...HOME_CAM, target: [...HOME_CAM.target] };
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < n; i++) { if (d.x[i] < x0) x0 = d.x[i]; if (d.x[i] > x1) x1 = d.x[i]; if (d.y[i] < y0) y0 = d.y[i]; if (d.y[i] > y1) y1 = d.y[i]; if (d.z[i] < z0) z0 = d.z[i]; if (d.z[i] > z1) z1 = d.z[i]; }
+  const r = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + VIEW_LEN;
+  return { yawDeg, pitchDeg, distance: Math.max(0.2, 2.5 * r), target: [(x0 + x1) / 2, (y0 + y1) / 2 + VIEW_LEN / 2, (z0 + z1) / 2] };
+}
 export interface SwarmData { x: Float32Array; y: Float32Array; z: Float32Array; nx: Float32Array; ny: Float32Array; nz: Float32Array; tipX: Float32Array; tipY: Float32Array }
 
 /** Visual tentacle length in surface units, and the real length it stands for (mm). */
@@ -114,7 +122,7 @@ return {
     const gate = (want: boolean): ViewElement => ({ style: cv.style as unknown as Record<string, string>, addEventListener: (t, f, o) => cv.addEventListener(t, ((e: never) => { if (singleMode === want) f(e); }) as never, o), setPointerCapture: () => {}, releasePointerCapture: () => {}, ...(({ getBoundingClientRect: () => (cv as unknown as { getBoundingClientRect(): { left: number; top: number } }).getBoundingClientRect() }) as object) });
     const size = () => Math.min(cv.width, cv.height) || 400;
     const fs = attachFullscreen(host as never, { onChange: () => draw() }); fsCtl = fs;
-    const ctl = attachView3D(gate(false), { base: () => ({ ...HOME_CAM, target: [...HOME_CAM.target] }), size, onHome: () => draw(), fullscreen: fs, distanceMin: 0.02, distanceMax: 60 });
+    const ctl = attachView3D(gate(false), { base: () => { const dd = readSwarm(api, nodeId); return dd ? fitCam(dd) : { ...HOME_CAM, target: [...HOME_CAM.target] }; }, size, onHome: () => draw(), fullscreen: fs, distanceMin: 0.02, distanceMax: 60 });
     attachView2D(gate(true) as never, { get: () => v2, set: (v) => { v2 = v; draw(); }, home: () => ({ ...HOME_2D }), minZoom: 0.3, maxZoom: 8 });
     for (const t of ["pointermove", "pointerup", "wheel"]) cv.addEventListener(t, (() => draw()) as never, { passive: true });
     const stopResize = domWidgets().onPanelResize(host, () => draw());
@@ -129,7 +137,7 @@ return {
       const g = cv.getContext("2d"); if (!g) return; g.clearRect(0, 0, w, h);
       if (singleMode) { drawSingle(g, api, w, h, v2); (g as unknown as { setTransform?(...a: number[]): void }).setTransform?.(1, 0, 0, 1, 0, 0); return; }
       const d = readSwarm(api, nodeId); if (!d) { g.fillStyle = "#888"; g.font = "12px sans-serif"; g.fillText("— actuator.swarm (id: swarm)", 12, 20); return; }
-      const { lines, bend } = projectSwarm(d, ctl.user() ?? HOME_CAM, w, h);
+      const { lines, bend } = projectSwarm(d, ctl.user() ?? fitCam(d), w, h);
       let lw = 1;
       if (thick && bend.length) { let sum = 0; for (let i = 0; i < bend.length; i++) sum += Math.hypot(lines[i * 4 + 2] - lines[i * 4], lines[i * 4 + 3] - lines[i * 4 + 1]); const dia = Number((api.getGraph().nodes.find((n) => n.id === nodeId)?.params as Record<string, number> | undefined)?.diaMm ?? 5); lw = Math.max(1, (sum / bend.length) * (dia / REAL_LEN_MM)); } // diameter on the screen = mean projected length x (diameter / length)
       g.lineWidth = lw; (g as unknown as { lineCap: string }).lineCap = thick ? "round" : "butt";
