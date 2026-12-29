@@ -24,7 +24,7 @@ export const designFields: DesignField[] = [
   { key: "tauMech", ja: "機械応答（イーズ）", en: "Mechanical response (ease)", min: 0, max: 2, step: 0.05, unit: "s", prov: "none", source: "出典なし。基盤の既定値 0.25 s / no source; base default 0.25 s" },
 ];
 /** Colour for a provenance: orange = needs a source. */
-export const provColor = (p: Provenance): string => (p === "sourced" ? "inherit" : "#e08a00");
+export const provColor = (p: Provenance): string => (p === "sourced" ? "inherit" : "#c26a00");
 export const provLabel = (p: Provenance): string => (p === "sourced" ? "出典あり / sourced" : p === "estimate" ? "推定 / estimate" : "出典なし / no source");
 const clamp = (f: DesignField, v: number) => Math.max(f.min, Math.min(f.max, f.step >= 1 ? Math.round(v) : v));
 
@@ -57,7 +57,7 @@ export class UnitDesignController {
 interface El { textContent: string | null; style: Record<string, string>; className?: string; value?: string; type?: string; appendChild(c: unknown): unknown; addEventListener(t: string, f: () => void): void; setAttribute(k: string, v: string): void }
 interface Host extends El { ownerDocument: { createElement(tag: string): El; createElementNS(ns: string, tag: string): El } }
 
-/** Design panel (slot "own": a tab of the Unit layout). Fixed-size rows so values changing never move the layout. */
+/** Design panel: the numbers only (slot "own": a tab of the Unit layout). The picture is the separate Structure Viewer panel, so the two can be placed apart. Fixed-size rows so values changing never move the layout. */
 export const unitDesignPanel: PanelDef = {
   id: "actuator.design",
   title: "構造 / Structure",
@@ -66,20 +66,43 @@ export const unitDesignPanel: PanelDef = {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api);
     const inputs = new Map<string, El>();
     for (const f of designFields) {
-      const row = doc.createElement("label"); row.style.display = "grid"; row.style.gridTemplateColumns = "1fr 72px 32px 96px"; row.style.gap = "6px"; row.style.alignItems = "center"; host.appendChild(row);
+      const row = doc.createElement("label"); row.style.display = "grid"; row.style.gridTemplateColumns = "minmax(0, 1fr) 72px 28px minmax(0, 84px)"; row.style.gap = "6px"; row.style.alignItems = "center"; host.appendChild(row);
       const name = doc.createElement("span"); name.textContent = `${f.ja} / ${f.en}`; name.style.color = provColor(f.prov); row.appendChild(name);
-      const inp = doc.createElement("input"); inp.type = "number"; inp.setAttribute("data-testid", `design-${f.key}`); inp.setAttribute("min", String(f.min)); inp.setAttribute("max", String(f.max)); inp.setAttribute("step", String(f.step)); inp.style.width = "72px"; row.appendChild(inp);
+      const inp = doc.createElement("input"); inp.type = "number"; inp.setAttribute("data-testid", `design-${f.key}`); inp.setAttribute("min", String(f.min)); inp.setAttribute("max", String(f.max)); inp.setAttribute("step", String(f.step)); inp.style.width = "72px"; inp.style.boxSizing = "border-box"; row.appendChild(inp);
       const u = doc.createElement("span"); u.textContent = f.unit ?? ""; row.appendChild(u);
-      const pv = doc.createElement("span"); pv.textContent = provLabel(f.prov); pv.style.color = provColor(f.prov); pv.style.fontSize = "10px"; pv.style.whiteSpace = "nowrap"; pv.setAttribute("title", f.source); pv.setAttribute("data-testid", `prov-${f.key}`); row.appendChild(pv);
+      const pv = doc.createElement("span"); pv.textContent = provLabel(f.prov); pv.style.color = provColor(f.prov); pv.style.fontSize = "10px"; pv.style.whiteSpace = "normal"; pv.setAttribute("title", f.source); pv.setAttribute("data-testid", `prov-${f.key}`); row.appendChild(pv);
       inp.addEventListener("change", () => { ctl.set(f.key, Number(inp.value)); });
       inputs.set(f.key, inp);
     }
-    const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", "0 0 200 140"); svg.style.width = "100%"; svg.style.height = "140px"; host.appendChild(svg);
-    const line = doc.createElementNS("http://www.w3.org/2000/svg", "polyline"); line.setAttribute("fill", "none"); line.setAttribute("stroke", "currentColor"); line.setAttribute("stroke-width", "2"); svg.appendChild(line);
     const refresh = () => {
       const v = ctl.values(); for (const [k, el] of inputs) if (String(el.value) !== String(v[k])) el.value = String(v[k]);
-      const { line: pts } = ctl.preview(1), top = pts[pts.length - 1][2] || 1, s = 120 / Math.max(top, 1);
-      line.setAttribute("points", pts.map((p) => `${100 + p[0] * s},${130 - p[2] * s}`).join(" "));
+    };
+    refresh();
+    const off = api.on(() => refresh());
+    return () => off();
+  },
+};
+
+/** Structure Viewer: the picture of the unit for the design values (centre line when the first wire is fully driven, to scale), with its main dimensions. It reads the same node as the Structure panel, so a changed number shows here at once. */
+export const unitDesignViewPanel: PanelDef = {
+  id: "actuator.designview",
+  title: "構造ビュー / Structure Viewer",
+  slot: "own", maxInstances: 1, minSize: { w: 200, h: 200 },
+  mount(container, api) {
+    const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";
+    const svg = doc.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 200 240"); svg.style.width = "100%"; svg.style.height = "100%"; svg.style.minHeight = "200px"; host.appendChild(svg);
+    const el = (tag: string, a: Record<string, string>) => { const e = doc.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
+    const text = (x: number, y: number, t: string, anchor = "start") => { const e = el("text", { x: String(x), y: String(y), "font-size": "9", fill: "currentColor", "text-anchor": anchor }); e.textContent = t; return e; };
+    const refresh = () => {
+      const v = ctl.values(), { line: pts } = ctl.preview(1), top = Math.max(1, ...pts.map((p) => p[2])), s = 170 / Math.max(top, 1);
+      svg.textContent = "";
+      svg.appendChild(el("line", { x1: "40", y1: "200", x2: "160", y2: "200", stroke: "#666", "stroke-width": "1" }));
+      const poly = pts.map((p) => `${100 + p[0] * s},${200 - p[2] * s}`).join(" ");
+      svg.appendChild(el("polyline", { fill: "none", stroke: "currentColor", "stroke-width": String(Math.max(2, v.diaMm * s)), "stroke-opacity": "0.22", "stroke-linecap": "round", points: poly }));
+      svg.appendChild(el("polyline", { fill: "none", stroke: "currentColor", "stroke-width": "1.5", points: poly }));
+      const n = Math.round(v.segments);
+      svg.appendChild(text(6, 14, `${n} 節 · 長さ ${v.segLenMm.toFixed(0)} mm · ⌀ ${v.diaMm.toFixed(1)} mm / ${n} seg · L ${v.segLenMm.toFixed(0)} mm · ⌀ ${v.diaMm.toFixed(1)} mm`));
+      svg.appendChild(text(6, 228, `1 本を最大に駆動した曲げ（${v.maxMm.toFixed(1)} mm/節） / one wire at full drive (${v.maxMm.toFixed(1)} mm per segment)`));
     };
     refresh();
     const off = api.on(() => refresh());

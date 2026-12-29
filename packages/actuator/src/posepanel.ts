@@ -1,0 +1,85 @@
+// 動きの型パネル（グー・チョキ・パー方式）: 形（ポーズ）を選んで線ごとの駆動を決め、形から形へ移る手順を一定時間で繰り返して見る。
+// Poses panel: pick a pose and set the wire drive of each segment, then play a clip that goes from pose to pose and loops. The drive layout equals motionDrive's.
+import type { PanelApi, PanelDef } from "../../core/src";
+import { domWidgets } from "./widgets";
+import { UnitDesignController } from "./unitdesign";
+import { chainBend } from "./tubebend";
+import { tubeDrives } from "./tubesim";
+import { presetPoses, parseClip, clipDrive, clipLengthS, longestOnS, type Pose } from "./poses";
+
+/** Session state shared by the panel and the actuator.unitmotion node: the pose library (a copy of the presets, editable) and the clip text. Not saved yet. */
+export const poseState = { lib: presetPoses.map((p) => ({ name: p.name, drives: p.drives.map((d) => d.slice()) })) as Pose[], clip: "パー:1:1, グー:1:1, チョキ:1:1, パー:1:0", sel: 0, seg: 0 };
+const subs = new Set<() => void>();
+export const onPoseState = (f: () => void): (() => void) => { subs.add(f); return () => { subs.delete(f); }; };
+const changed = () => subs.forEach((f) => f());
+const WIRES = ["E", "N", "W", "S"];
+
+interface El { textContent: string | null; style: Record<string, string>; value?: string; type?: string; appendChild(c: unknown): unknown; addEventListener(t: string, f: () => void): void; setAttribute(k: string, v: string): void }
+interface Host extends El { ownerDocument: { createElement(tag: string): El; createElementNS(ns: string, tag: string): El } }
+
+export const posePanel: PanelDef = {
+  id: "actuator.poses",
+  title: "動きの型 / Poses",
+  slot: "own", maxInstances: 1, minSize: { w: 320, h: 200 },
+  mount(container, api: PanelApi) {
+    const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";
+    const wrap = doc.createElement("div"); wrap.style.display = "flex"; wrap.style.gap = "12px"; wrap.style.alignItems = "flex-start"; wrap.style.padding = "6px"; host.appendChild(wrap);
+    const col = (w: string) => { const c = doc.createElement("div"); c.style.flex = "0 0 auto"; c.style.width = w; wrap.appendChild(c); return c; };
+    const c1 = col("300px"), c2 = col("420px"), c3 = col("200px");
+    const note = doc.createElement("div"); note.style.fontSize = "11px"; note.style.height = "42px"; note.textContent = "形は出発点の例で、実測ではありません。手順は「形:移る秒:止まる秒」を , でつなぐ。移りは直線で、加速・減速は機械応答が付けます。 / Poses are starting examples, not measured. A clip is pose:move s:hold s, comma-separated. Moves are linear; the mechanical response adds the ease."; c1.appendChild(note);
+    const row = () => { const r = doc.createElement("div"); r.style.display = "flex"; r.style.gap = "4px"; r.style.flexWrap = "wrap"; r.style.minHeight = "26px"; c1.appendChild(r); return r; };
+    const poseRow = row(); const poseBtns: { el: El; d: ReturnType<ReturnType<typeof domWidgets>["domToggleButton"]> }[] = [];
+    const segRow = doc.createElement("label"); segRow.style.display = "grid"; segRow.style.gridTemplateColumns = "1fr 56px"; segRow.style.gap = "6px"; segRow.style.alignItems = "center"; c1.appendChild(segRow);
+    const segName = doc.createElement("span"); segName.textContent = "節 / Segment"; segRow.appendChild(segName);
+    const segIn = doc.createElement("input"); segIn.type = "number"; segIn.setAttribute("min", "1"); segIn.setAttribute("max", "3"); segIn.setAttribute("step", "1"); segIn.value = "1"; segIn.setAttribute("data-testid", "pose-seg"); segIn.style.width = "56px"; segRow.appendChild(segIn);
+    const nSegs = () => Math.max(1, Math.min(3, Math.round(ctl.values().segments)));
+    const sliders: { r: El; v: El }[] = [];
+    const cur = () => poseState.lib[Math.max(0, Math.min(poseState.lib.length - 1, poseState.sel))];
+    const drv = () => { const p = cur(), s = Math.max(0, Math.min(2, poseState.seg)); while (p.drives.length <= s) p.drives.push([0, 0, 0, 0]); return p.drives[s]; };
+    for (let i = 0; i < 4; i++) {
+      const r1 = doc.createElement("label"); r1.style.display = "grid"; r1.style.gridTemplateColumns = "24px 1fr 40px"; r1.style.gap = "6px"; r1.style.alignItems = "center"; c1.appendChild(r1);
+      const n = doc.createElement("span"); n.textContent = WIRES[i]; r1.appendChild(n);
+      const r = doc.createElement("input"); r.type = "range"; r.setAttribute("min", "0"); r.setAttribute("max", "1"); r.setAttribute("step", "0.01"); r.value = "0"; r.setAttribute("data-testid", `pose-drive-${WIRES[i]}`); r1.appendChild(r);
+      const v = doc.createElement("span"); v.textContent = "0.00"; r1.appendChild(v); sliders.push({ r, v });
+      const set = () => { drv()[i] = Number(r.value); v.textContent = drv()[i].toFixed(2); refresh(); changed(); };
+      r.addEventListener("change", set); r.addEventListener("input", set);
+    }
+    const btnRow = row();
+    const capture = domWidgets().domActionButton({ label: "Tube × SMA から取り込む / Copy from Tube × SMA", title: "Tube × SMA パネルのスライダーの値を、この形の全節に写す / copies the Tube × SMA sliders into every segment of this pose", testId: "pose-capture", onClick: () => { const p = cur(); p.drives = tubeDrives.map((d) => d.slice()); refresh(); changed(); } });
+    btnRow.appendChild(capture.el);
+    const clipLabel = doc.createElement("div"); clipLabel.style.fontSize = "11px"; clipLabel.textContent = "手順（形:移る秒:止まる秒） / Clip (pose:move s:hold s)"; c2.appendChild(clipLabel);
+    const clipIn = doc.createElement("input"); clipIn.type = "text"; clipIn.value = poseState.clip; clipIn.style.width = "410px"; clipIn.setAttribute("data-testid", "pose-clip"); c2.appendChild(clipIn);
+    const play = { on: false, t0: 0, t: 0 };
+    const playBtn = domWidgets().domToggleButton({ label: "再生・繰り返し / Play loop", title: "手順を繰り返して見る / plays the clip in a loop", testId: "pose-play", on: false, onToggle: () => { play.on = !play.on; play.t0 = now() - play.t * 1000; playBtn.update({ on: play.on }); refresh(); } });
+    const pr = doc.createElement("div"); pr.style.display = "flex"; pr.style.gap = "6px"; pr.style.minHeight = "26px"; pr.appendChild(playBtn.el); c2.appendChild(pr);
+    const lines: El[] = []; for (let i = 0; i < 4; i++) { const d = doc.createElement("div"); d.style.fontFamily = "monospace"; d.style.fontSize = "11px"; d.style.whiteSpace = "pre-wrap"; d.style.minHeight = "30px"; c2.appendChild(d); lines.push(d); }
+    const sv = doc.createElementNS(NS, "svg"); sv.setAttribute("viewBox", "0 0 200 220"); sv.style.width = "200px"; sv.style.height = "210px"; c3.appendChild(sv);
+    const now = () => (globalThis as unknown as { performance: { now(): number } }).performance.now();
+    const el = (tag: string, a: Record<string, string>) => { const e = doc.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
+    clipIn.addEventListener("change", () => { poseState.clip = String(clipIn.value ?? ""); play.t = 0; play.t0 = now(); refresh(); changed(); });
+    segIn.addEventListener("change", () => { const n = Math.max(1, Math.min(nSegs(), Math.round(Number(segIn.value) || 1))); poseState.seg = n - 1; segIn.value = String(n); refresh(); });
+    const refresh = () => {
+      const v = ctl.values(), nSeg = nSegs(), steps = parseClip(poseState.clip, poseState.lib), total = clipLengthS(steps);
+      if (poseState.seg >= nSeg) { poseState.seg = nSeg - 1; segIn.value = String(nSeg); }
+      poseBtns.length = 0; poseRow.textContent = "";
+      poseState.lib.forEach((p, i) => { const b = domWidgets().domToggleButton({ label: p.name, testId: `pose-${i}`, on: i === poseState.sel, onToggle: () => { poseState.sel = i; refresh(); } }); poseRow.appendChild(b.el); poseBtns.push({ el: b.el as El, d: b }); });
+      const d = drv(); sliders.forEach((s, i) => { s.r.value = String(d[i]); s.v.textContent = d[i].toFixed(2); });
+      const t = play.on ? (now() - play.t0) / 1000 : play.t; play.t = t;
+      const drive = play.on && steps.length ? clipDrive(t, steps, poseState.lib, nSeg, true) : (() => { const o = new Float32Array(nSeg * 4); for (let s = 0; s < nSeg; s++) for (let w = 0; w < 4; w++) o[s * 4 + w] = cur().drives[s]?.[w] ?? 0; return o; })();
+      const rows: [number, number, number, number][] = []; for (let s = 0; s < nSeg; s++) rows.push([drive[s * 4], drive[s * 4 + 1], drive[s * 4 + 2], drive[s * 4 + 3]]);
+      const chain = chainBend({ lengthMm: v.segLenMm, wireOffsetMm: v.wireOffsetMm, epsPct: v.epsPct }, rows), worst = steps.length ? longestOnS(steps, poseState.lib, nSeg) : 0;
+      lines[0].textContent = steps.length ? `${steps.length} 手順・全体 ${total.toFixed(1)} 秒で繰り返す / ${steps.length} steps, loop ${total.toFixed(1)} s` : "手順が読めません（形の名前を確かめる） / No steps: check the pose names";
+      lines[1].textContent = `${play.on ? "再生中" : "停止中"} ${total > 0 ? (((t % total) + total) % total).toFixed(2) : "0.00"} 秒 / ${play.on ? "playing" : "stopped"} ${total > 0 ? (((t % total) + total) % total).toFixed(2) : "0.00"} s`;
+      lines[2].textContent = `先端 横 ${chain.tipDistMm.toFixed(1)} mm 高さ ${chain.tipHeightMm.toFixed(1)} mm / tip lateral ${chain.tipDistMm.toFixed(1)} mm height ${chain.tipHeightMm.toFixed(1)} mm`;
+      lines[3].textContent = `1 本の線が続けて通電する最長 ${worst.toFixed(1)} 秒${worst > 3 ? " ⚠ 3 秒を超える（保護がファームに無い）" : ""} / longest continuous wire-on ${worst.toFixed(1)} s${worst > 3 ? " ⚠ over 3 s (no protection in firmware)" : ""}`;
+      sv.textContent = ""; const s2 = (nSeg > 1 ? 100 : 130) / (Math.max(v.segLenMm, 1) * nSeg), tip = chain.centre[chain.centre.length - 1], ph = Math.hypot(tip[0], tip[2]) < 1e-6 ? 0 : Math.atan2(tip[2], tip[0]), cph = Math.cos(ph), sph = Math.sin(ph);
+      const pts = chain.centre.map((p) => `${100 + (p[0] * cph + p[2] * sph) * s2},${190 - p[1] * s2}`).join(" ");
+      sv.appendChild(el("polyline", { fill: "none", stroke: "currentColor", "stroke-width": String(Math.max(2, v.diaMm * s2)), "stroke-opacity": "0.25", "stroke-linecap": "round", points: pts }));
+      sv.appendChild(el("polyline", { fill: "none", stroke: "currentColor", "stroke-width": "1.5", points: pts }));
+    };
+    refresh();
+    const timer = (globalThis as unknown as { setInterval(f: () => void, ms: number): number; clearInterval(n: number): void }).setInterval(() => { if (play.on) refresh(); }, 50);
+    const off = api.on(() => refresh()), offS = onPoseState(() => {});
+    return () => { (globalThis as unknown as { clearInterval(n: number): void }).clearInterval(timer); off(); offS(); capture.dispose(); playBtn.dispose(); };
+  },
+};

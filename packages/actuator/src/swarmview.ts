@@ -75,21 +75,22 @@ export function driverMismatch(api: { getOutput(n: string, p: string): unknown }
   const drv = api.getOutput(driverId, "drive") as Float32Array | undefined, pos = api.getOutput(swarmId, "posX") as Float32Array | undefined;
   return !!drv && !!pos && drv.length > 0 && pos.length > 0 && drv.length % (pos.length * 4) !== 0;
 }
-let singleMode = false, redraw: (() => void) | null = null, fsCtl: FullscreenControl | null = null;
 /** The app tells which view each mode opens with (Unit: the single unit large; Install/Show: the swarm). Read each time the panel is mounted. */
 let initialSingle: (() => boolean) | null = null;
 export const setViewInitial = (fn: (() => boolean) | null): void => { initialSingle = fn; };
-export const swarmViewPanel: PanelDef = {
-  id: "actuator.view",
-  title: "Swarm",
-  icon: "▦",
+/** The Swarm view comes in two panels: "actuator.view" (the app chooses 2D single unit or the swarm per mode; the │ button switches) and "actuator.view3d" (always the 3D swarm, so the swarm and the single unit can be shown side by side). */
+function makeSwarmView(cfg: { id: string; title: string; icon: string; fixed3d: boolean }): PanelDef { let singleMode = false, redraw: (() => void) | null = null, fsCtl: FullscreenControl | null = null;
+return {
+  id: cfg.id,
+  title: cfg.title,
+  icon: cfg.icon,
   slot: "own",
   minSize: { w: 240, h: 200 },
   maxInstances: 1,
-  actions() { return [{ id: "single", icon: "│", ja: "単体", en: "Single", pressed: singleMode, run() { singleMode = !singleMode; redraw?.(); } }, ...(fsCtl?.supported() ? [{ id: "fullscreen", icon: "⛶", ja: "フルスクリーン（F、Esc で戻る）", en: "Full screen (F; Esc leaves)", pressed: fsCtl.on(), run() { fsCtl?.toggle(); } }] : [])]; },
+  actions() { return [...(cfg.fixed3d ? [] : [{ id: "single", icon: "│", ja: "単体", en: "Single", pressed: singleMode, run() { singleMode = !singleMode; redraw?.(); } }]), ...(fsCtl?.supported() ? [{ id: "fullscreen", icon: "⛶", ja: "フルスクリーン（F、Esc で戻る）", en: "Full screen (F; Esc leaves)", pressed: fsCtl.on(), run() { fsCtl?.toggle(); } }] : [])]; },
   mount(container, api) {
     const host = container as unknown as Host;
-    if (initialSingle) singleMode = initialSingle();
+    singleMode = cfg.fixed3d ? false : initialSingle ? initialSingle() : singleMode;
     const cv = host.ownerDocument.createElement("canvas") as CanvasEl; cv.style.display = "block"; host.appendChild(cv);
     let nodeId = "swarm", pending = false, v2: View2D = { ...HOME_2D };
     // The standard camera of the base (ui-model): the 3D controller works in the Swarm view, the 2D one in the single-unit view. Each ignores events of the other mode.
@@ -122,3 +123,7 @@ export const swarmViewPanel: PanelDef = {
     return () => { off(); stopResize(); ctl.dispose(); fs.dispose(); if (fsCtl === fs) fsCtl = null; if (redraw === draw) redraw = null; };
   },
 };
+}
+export const swarmViewPanel: PanelDef = makeSwarmView({ id: "actuator.view", title: "Swarm", icon: "▦", fixed3d: false });
+/** Always the 3D swarm (orbit, zoom, pan, Home), whatever the mode: the Unit layout shows it next to the single-unit Swarm view. */
+export const swarm3dPanel: PanelDef = makeSwarmView({ id: "actuator.view3d", title: "Swarm 3D", icon: "▦", fixed3d: true });

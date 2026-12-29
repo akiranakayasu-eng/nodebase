@@ -27,7 +27,7 @@ describe("unit design controller", () => {
   });
   it("every field names its source; values without a source are orange", () => {
     for (const f of designFields) expect(f.source.length).toBeGreaterThan(5);
-    expect(provColor(designFields.find((f) => f.key === "tauMech")!.prov)).toBe("#e08a00");
+    expect(provColor(designFields.find((f) => f.key === "tauMech")!.prov)).toBe("#c26a00");
     expect(provColor(designFields.find((f) => f.key === "diaMm")!.prov)).toBe("inherit");
   });
   it("motion fields reach the preview def and the other nodes", () => {
