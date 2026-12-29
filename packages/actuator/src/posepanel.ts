@@ -34,9 +34,9 @@ export const posePanel: PanelDef = {
   slot: "own", maxInstances: 1, minSize: { w: 320, h: 200 },
   mount(container, api: PanelApi) {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";
-    const wrap = doc.createElement("div"); wrap.style.display = "flex"; wrap.style.gap = "12px"; wrap.style.alignItems = "flex-start"; wrap.style.padding = "6px"; host.appendChild(wrap);
+    const wrap = doc.createElement("div"); wrap.style.display = "flex"; wrap.style.gap = "12px"; wrap.style.alignItems = "flex-start"; wrap.style.flexWrap = "wrap"; wrap.style.padding = "6px"; host.appendChild(wrap);
     const col = (w: string) => { const c = doc.createElement("div"); c.style.flex = "0 0 auto"; c.style.width = w; wrap.appendChild(c); return c; };
-    const c1 = col("300px"), c2 = col("420px");
+    const c1 = col("min(300px, 100%)"), c2 = col("min(420px, 100%)");
     const note = doc.createElement("div"); note.style.fontSize = "11px"; note.style.height = "42px"; note.textContent = "形は出発点の例で、実測ではありません。手順は「形:移る秒:止まる秒」を , でつなぐ。移りは直線で、加速・減速は機械応答が付けます。 / Poses are starting examples, not measured. A clip is pose:move s:hold s, comma-separated. Moves are linear; the mechanical response adds the ease."; c1.appendChild(note);
     const row = () => { const r = doc.createElement("div"); r.style.display = "flex"; r.style.gap = "4px"; r.style.flexWrap = "wrap"; r.style.minHeight = "26px"; c1.appendChild(r); return r; };
     const poseRow = row(); const poseBtns: { el: El; d: ReturnType<ReturnType<typeof domWidgets>["domToggleButton"]> }[] = [];
@@ -59,9 +59,9 @@ export const posePanel: PanelDef = {
     const capture = domWidgets().domActionButton({ label: "Tube × SMA から取り込む / Copy from Tube × SMA", title: "Tube × SMA パネルのスライダーの値を、この形の全節に写す / copies the Tube × SMA sliders into every segment of this pose", testId: "pose-capture", onClick: () => { const p = cur(); p.drives = tubeDrives.map((d) => d.slice()); refresh(); changed(); } });
     btnRow.appendChild(capture.el);
     const clipLabel = doc.createElement("div"); clipLabel.style.fontSize = "11px"; clipLabel.textContent = "手順（形:移る秒:止まる秒） / Clip (pose:move s:hold s)"; c2.appendChild(clipLabel);
-    const clipIn = doc.createElement("input"); clipIn.type = "text"; clipIn.value = poseState.clip; clipIn.style.width = "410px"; clipIn.setAttribute("data-testid", "pose-clip"); c2.appendChild(clipIn);
+    const clipIn = doc.createElement("input"); clipIn.type = "text"; clipIn.value = poseState.clip; clipIn.style.width = "100%"; clipIn.style.boxSizing = "border-box"; clipIn.setAttribute("data-testid", "pose-clip"); c2.appendChild(clipIn);
     const play = posePlay;
-    const playBtn = domWidgets().domToggleButton({ label: "再生・繰り返し / Play loop", title: "手順を繰り返して見る / plays the clip in a loop", testId: "pose-play", on: false, onToggle: () => { play.on = !play.on; play.t0 = now() - play.t * 1000; playBtn.update({ on: play.on }); refresh(); } });
+    const playBtn = domWidgets().domToggleButton({ label: "再生・繰り返し / Play loop", title: "手順を繰り返して見る / plays the clip in a loop", testId: "pose-play", on: false, onToggle: () => { play.on = !play.on; play.t0 = now() - play.t * 1000; playBtn.update({ on: play.on, label: play.on ? "停止 / Stop" : "再生・繰り返し / Play loop" }); refresh(); } });
     const pr = doc.createElement("div"); pr.style.display = "flex"; pr.style.gap = "6px"; pr.style.minHeight = "26px"; pr.appendChild(playBtn.el); c2.appendChild(pr);
     const lines: El[] = []; for (let i = 0; i < 4; i++) { const d = doc.createElement("div"); d.style.fontFamily = "monospace"; d.style.fontSize = "11px"; d.style.whiteSpace = "pre-wrap"; d.style.minHeight = "30px"; c2.appendChild(d); lines.push(d); }
     const now = nowMs;

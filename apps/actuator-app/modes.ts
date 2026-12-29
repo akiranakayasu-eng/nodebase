@@ -33,4 +33,4 @@ export const modes: WorkspaceDef[] = [
   // Live: real device. Output state, safety and the sim-vs-real comparison are the main thing.
   { id: "live", ja: "本番", en: "Live", panels: ["actuator.live"], areas: { main: ["actuator.live"], right: ["inspector"], bottom: ["canvas"], bottomRatio: 0.4 } },
 ];
-export const registerModes = (appId: string): void => { setViewInitial(() => activeWorkspace() === "unit"); registerWorkspaces(appId, modes, { initial: "unit" }); };
+export const registerModes = (appId: string): void => { setViewInitial(() => activeWorkspace() === "unit" || activeWorkspace() === "design"); registerWorkspaces(appId, modes, { initial: "unit" }); };

@@ -46,9 +46,9 @@ export const tubeSimPanel: PanelDef = {
   slot: "own", maxInstances: 1, minSize: { w: 320, h: 200 },
   mount(container, api: PanelApi) {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";
-    const wrap = doc.createElement("div"); wrap.style.display = "flex"; wrap.style.gap = "12px"; wrap.style.alignItems = "flex-start"; wrap.style.padding = "6px"; host.appendChild(wrap);
+    const wrap = doc.createElement("div"); wrap.style.display = "flex"; wrap.style.gap = "12px"; wrap.style.flexWrap = "wrap"; wrap.style.alignItems = "flex-start"; wrap.style.padding = "6px"; host.appendChild(wrap);
     const col = () => { const c = doc.createElement("div"); c.style.flex = "0 0 auto"; wrap.appendChild(c); return c; };
-    const c1 = col(), c4 = col(); c1.style.width = "280px"; c4.style.width = "420px";
+    const c1 = col(), c4 = col(); c1.style.width = "min(280px, 100%)"; c4.style.width = "min(420px, 100%)";
     const note = doc.createElement("div"); note.style.fontSize = "11px"; note.style.height = "28px"; note.textContent = "幾何だけ（チューブの剛性・摩擦・熱は含まない） / Geometry only: no tube stiffness, friction or heat."; c1.appendChild(note);
     const OR = ["segLenMm", "wireOffsetMm", "epsPct"], orange: El[] = OR.map(() => { const d = doc.createElement("div"); d.style.fontSize = "11px"; d.style.color = provColor("none"); d.style.minHeight = "14px"; c1.appendChild(d); return d; });
     const segRow = doc.createElement("label"); segRow.style.display = "grid"; segRow.style.gridTemplateColumns = "1fr 56px"; segRow.style.gap = "6px"; segRow.style.alignItems = "center"; c1.appendChild(segRow);
