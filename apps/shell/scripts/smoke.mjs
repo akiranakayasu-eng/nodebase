@@ -16,7 +16,7 @@ await p.screenshot({ path: "smoke-1.png" });
 const first = p.locator("[data-node]").first(); const box = await first.boundingBox();
 await p.mouse.move(box.x + 30, box.y + 10); await p.mouse.down(); await p.mouse.move(box.x + 130, box.y + 110, { steps: 5 }); await p.mouse.up();
 await p.mouse.move(500, 400); await p.mouse.wheel(0, -300); await p.locator(".uw-pa-fit").click(); await p.waitForTimeout(300);
-await p.getByText("実機").click(); await p.getByRole("button", { name: "■ 全停止 / Stop all", exact: true }).click();
+await p.getByTestId("header-mode").click(); await p.getByTestId("header-mode-opt-device").click(); await p.getByRole("button", { name: "■ 全停止 / Stop all", exact: true }).click();
 // 全停止 must really stop the engine (Akira 12/11): ticks stay frozen, then Run resumes
 { const tk = async () => Number((await p.getByTestId("debug-ticks").innerText()).match(/tick (\d+)/)[1]);
   await p.waitForTimeout(300); const a = await tk(); await p.waitForTimeout(600); const b = await tk();
@@ -40,7 +40,7 @@ if (after !== before + 1) {
   await p.keyboard.press("Enter"); await p.waitForTimeout(500); console.log("after a second Enter:", await p.locator("[data-node]").count(), "ghost:", await p.getByTestId("placing-ghost").count());
   process.exit(1); }
 // save then open (browser fallback: download / file chooser)
-const [dl] = await Promise.all([p.waitForEvent("download"), p.locator(".nb-topbar").getByRole("button", { name: "保存 / Save", exact: true }).click()]);
+const [dl] = await Promise.all([p.waitForEvent("download"), p.evaluate(() => window.nodebaseCommands.run("doc.save"))]);
 const saved = await (await import("node:fs/promises")).readFile(await dl.path(), "utf8");
 if (!saved.includes('"schemaVersion"') || !saved.includes("std.add")) { console.log("save failed"); process.exit(1); }
 // 4-panel layout present; selecting a node draws a scope

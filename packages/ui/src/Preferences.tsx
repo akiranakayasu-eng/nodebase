@@ -2,21 +2,24 @@ import { useEffect, useRef, useState } from "react";
 import { ChoiceButton, ToggleButton } from "./Controls";
 import { tr, useLang, getLang, setLang } from "./i18n";
 import { PluginsPane } from "./PluginsPane";
+import { registerCommand } from "./commands";
 import { setViewPrefs, useViewPrefs, SCALE_MIN, SCALE_MAX, type CtlSize } from "./viewPrefs";
 
 /**
- * Preferences (Akira 2026-12-15): one small pop-up, overlaid (it never pushes the UI), opened from the top bar, Ctrl/Cmd+, or the OS menu.
+ * Preferences (Akira 2026-12-15): one small pop-up, overlaid (it never pushes the UI), opened from the OS menu (the app menu on a Mac) or Ctrl/Cmd+,; the top bar has no button for it.
  * Rows are declared in a list so more settings can be added without touching the layout. Today: control size.
  */
-export function Preferences({ buttonHidden = false, theme, onTheme }: { buttonHidden?: boolean; theme?: string; onTheme?: () => void } = {}) {
+export function Preferences({ theme, onTheme }: { theme?: string; onTheme?: () => void } = {}) {
   useLang();
-  const [open, setOpenRaw] = useState(false); const [at, setAt] = useState({ top: 0, right: 0 }); const place = () => { const r = box.current?.getBoundingClientRect(); if (r) setAt({ top: r.bottom + 4, right: Math.max(0, window.innerWidth - r.right) }); }; const setOpen = (v: boolean | ((x: boolean) => boolean)) => setOpenRaw((x) => { const n = typeof v === "function" ? v(x) : v; if (n) place(); return n; }); const box = useRef<HTMLSpanElement>(null); const prefs = useViewPrefs();
+  const [open, setOpenRaw] = useState(false); const [at, setAt] = useState({ top: 0, right: 0 }); const place = () => { const r = (document.querySelector('[data-nb-bar="header"]') ?? box.current)?.getBoundingClientRect(); if (r) setAt({ top: r.bottom + 4, right: Math.max(0, window.innerWidth - r.right) }); }; const setOpen = (v: boolean | ((x: boolean) => boolean)) => setOpenRaw((x) => { const n = typeof v === "function" ? v(x) : v; if (n) place(); return n; }); const box = useRef<HTMLSpanElement>(null); const prefs = useViewPrefs();
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === ",") { e.preventDefault(); setOpen((v) => !v); } if (e.key === "Escape") setOpen(false); };
     const o = () => setOpen(true); const down = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
     window.addEventListener("keydown", k); window.addEventListener("nodebase:preferences", o); window.addEventListener("pointerdown", down, true);
     return () => { window.removeEventListener("keydown", k); window.removeEventListener("nodebase:preferences", o); window.removeEventListener("pointerdown", down, true); };
   }, []);
+  // The OS menu entry ("App" is the application menu on a Mac, the File menu elsewhere) and its shortcut; it opens the pop-up, it never toggles.
+  const lang = useLang(); useEffect(() => registerCommand({ id: "app.preferences", menu: "App", group: 1, ja: "設定…", en: "Preferences…", accelerator: "CmdOrCtrl+,", run: () => setOpen(true) }), [lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const [cat, setCat] = useState<string>(() => { try { return localStorage.getItem("nodebase-prefs-cat") ?? "interface"; } catch { return "interface"; } });
   const pickCat = (c: string) => { setCat(c); try { localStorage.setItem("nodebase-prefs-cat", c); } catch { /* private mode */ } };
   const CATS: { id: string; ja: string; en: string }[] = [{ id: "interface", ja: "インターフェース", en: "Interface" }, { id: "language", ja: "言語とテーマ", en: "Language & theme" }, { id: "plugins", ja: "プラグイン", en: "Plugins" }];
@@ -31,9 +34,7 @@ export function Preferences({ buttonHidden = false, theme, onTheme }: { buttonHi
       <span data-testid="pref-scale-value" style={{ display: "inline-block", width: "4ch", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{prefs.scale}%</span>
       <ToggleButton testId="pref-autofit" on={prefs.autoFit} onToggle={() => setViewPrefs({ autoFit: !prefs.autoFit })} title={tr("ウィンドウが狭いときは自動で少し小さくする（最小 85 %）", "Shrink a little automatically when the window is narrow (down to 85 %)")}>{tr("窓に合わせる", "Fit window")}</ToggleButton></span> },
   ];
-  return <span ref={box} style={{ position: "relative", display: "inline-flex" }}>
-    <button data-testid="prefs-open" aria-haspopup="dialog" aria-expanded={open} title={tr("設定 (Ctrl/Cmd+,)", "Preferences (Ctrl/Cmd+,)")} onClick={() => setOpen(!open)}
-      style={{ boxSizing: "border-box", height: "var(--nb-ctl-h)", display: buttonHidden ? "none" : "inline-flex", alignItems: "center", padding: "0 var(--nb-space-2)", color: "var(--nb-fg)", background: "transparent", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: 6, cursor: "pointer", whiteSpace: "nowrap" }}>⚙<span className="nb-en">&nbsp;Preferences</span></button>
+  return <span ref={box} style={{ display: "contents" }}>
     {open && <div role="dialog" data-testid="prefs" aria-label="Preferences" style={{ position: "fixed", top: at.top, left: "50%", marginLeft: "calc(min(46em, calc(100vw - var(--nb-space-4))) / -2)", zIndex: 80, padding: "var(--nb-space-3)", width: "min(46em, calc(100vw - var(--nb-space-4)))", height: "min(28em, calc(100vh - 4 * var(--nb-space-4)))", boxSizing: "border-box", overflow: "hidden", display: "flex", flexDirection: "column", gap: "var(--nb-space-2)", background: "var(--nb-panel)", color: "var(--nb-fg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", boxShadow: "var(--nb-shadow)" }}>
       <b>Preferences</b>
       <div style={{ display: "flex", gap: "var(--nb-space-3)", flex: "1 1 auto", minHeight: 0 }}>
