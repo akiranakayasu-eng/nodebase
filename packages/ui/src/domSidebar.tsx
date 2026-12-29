@@ -6,12 +6,17 @@ import { createRoot } from "react-dom/client";
 import { ActionButton, ToggleButton } from "./Controls";
 import { useLang } from "./i18n";
 import type { OverlayItem } from "./domViewport";
-import { overlayColor } from "./overlayDefaults";
+import { overlayColor, overlayDefaultsDiff, type OverlayDefaults } from "./overlayDefaults";
+import { ResetIcon } from "./icons";
 import { SIDEBAR_MAX, SIDEBAR_MIN, clampSidebarWidth, foldPanel, panelsOfTab, pickTab, readSidebar, stepTab, tabsOf, writeSidebar, type SidebarState } from "./sidebarModel";
 
 export interface SidebarPanel { id: string; /** The tab it lives in (shown as the tab's name). */ tab: string; tabLabel?: { en: string; ja: string }; title: { en: string; ja: string }; order?: number; items: OverlayItem[];
-  onChange?(id: string, on: boolean): void; onValue?(id: string, value: number): void; onColor?(id: string, color: string | null): void; onAction?(id: string): void }
+  onChange?(id: string, on: boolean): void; onValue?(id: string, value: number): void; onColor?(id: string, color: string | null): void; onAction?(id: string): void;
+  /** The values the panel's "Defaults" row puts back (toggles in `on`, sliders in `values`, colours in `colors`). Given: the row is always there and enabled only while a row differs, so the panel keeps its size. */
+  defaults?: OverlayDefaults }
 export interface DomSidebarOptions { /** The element the sidebar covers the right edge of (it must be positioned); N is heard while the pointer is over it. */ host: HTMLElement;
+  /** Called whenever the sidebar opens or closes (N, the arrow, the close button, or `open()`), so an app can keep a button's pressed look in step. */ onOpen?(open: boolean): void;
+  /** Adds one "Defaults" button at the foot of the sidebar that puts back the defaults of every panel that has `defaults`. */ defaults?: boolean;
   /** localStorage key for open / width / tab / folded panels. */ storageKey?: string; testId?: string; panels?: SidebarPanel[]; /** Where the closed sidebar's arrow stands, px from the top of the host (default: below the gizmo, 120). */ arrowTop?: number }
 export interface DomSidebar { el: HTMLDivElement; setPanels(p: SidebarPanel[]): void; open(on?: boolean): boolean; isOpen(): boolean; dispose(): void }
 
@@ -20,9 +25,23 @@ const GREY = "#" + "80".repeat(3);
 const typing = (t: any) => !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName ?? ""));
 const load = (k?: string) => { try { return readSidebar(k ? window.localStorage.getItem(k) : null); } catch { return readSidebar(null); } };
 
-function Rows({ p }: { p: SidebarPanel }) {
-  const lang = useLang(), [on, setOn] = useState(() => Object.fromEntries(p.items.map((i) => [i.id, i.on]))), [val, setVal] = useState(() => Object.fromEntries(p.items.filter((i) => i.value !== undefined).map((i) => [i.id, i.value as number])));
-  const [col, setCol] = useState<Record<string, string | null>>(() => Object.fromEntries(p.items.filter((i) => i.color).map((i) => [i.id, overlayColor(i.color!.value)])));
+interface RowState { on: Record<string, boolean>; val: Record<string, number>; col: Record<string, string | null> }
+const initRows = (p: SidebarPanel): RowState => ({ on: Object.fromEntries(p.items.map((i) => [i.id, i.on])), val: Object.fromEntries(p.items.filter((i) => i.value !== undefined).map((i) => [i.id, i.value as number])),
+  col: Object.fromEntries(p.items.filter((i) => i.color).map((i) => [i.id, overlayColor(i.color!.value)])) });
+/** What pressing "Defaults" changes for one panel (nothing when it has no defaults). Pure over the panel's current row state. */
+const panelDiff = (p: SidebarPanel, r: RowState) => (p.defaults ? overlayDefaultsDiff(r.on, r.val, p.defaults, r.col) : null);
+function applyDefaults(p: SidebarPanel, r: RowState): RowState {
+  const d = panelDiff(p, r); if (!d) return r;
+  for (const [k, v] of Object.entries(d.on)) p.onChange?.(k, v); for (const [k, v] of Object.entries(d.values)) p.onValue?.(k, v); for (const [k, v] of Object.entries(d.colors)) p.onColor?.(k, overlayColor(v));
+  return { on: { ...r.on, ...d.on }, val: { ...r.val, ...d.values }, col: { ...r.col, ...Object.fromEntries(Object.entries(d.colors).map(([k, v]) => [k, overlayColor(v)])) } };
+}
+function DefaultsRow({ id, any, onClick }: { id: string; any: boolean; onClick(): void }) {
+  const lang = useLang();
+  return <ActionButton testId={id} disabled={!any} title={lang === "ja" ? "初期の状態に戻す" : "Put back the defaults"} onClick={onClick}><span style={{ display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)" }}><ResetIcon />{lang === "ja" ? "初期値" : "Defaults"}</span></ActionButton>;
+}
+function Rows({ p, r, setR }: { p: SidebarPanel; r: RowState; setR(r: RowState): void }) {
+  const lang = useLang(), { on, val, col } = r;
+  const setOn = (o: Record<string, boolean>) => setR({ ...r, on: o }), setVal = (v: Record<string, number>) => setR({ ...r, val: v }), setCol = (c: Record<string, string | null>) => setR({ ...r, col: c });
   const t = (i: OverlayItem) => (lang === "ja" ? i.ja : i.en), tid = (i: OverlayItem) => `sidebar-${p.id}-${i.id}`;
   return <div style={{ display: "flex", flexDirection: "column", gap: "calc(var(--nb-space-1) / 2)", padding: "var(--nb-space-2)" }}>
     {p.items.map((i) => i.action
@@ -32,8 +51,8 @@ function Rows({ p }: { p: SidebarPanel }) {
           <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-1)" }}>
             {i.color.swatches.map((w, n) => { const c = overlayColor(w.color), picked = col[i.id] === c;
               return <button key={n} type="button" role="radio" aria-checked={picked} data-testid={`${tid(i)}-${n}`} title={lang === "ja" ? w.ja : w.en} aria-label={lang === "ja" ? w.ja : w.en}
-                onClick={() => { setCol({ ...col, [i.id]: c }); p.onColor?.(i.id, c); }} style={{ width: "var(--nb-ctl-h)", height: "var(--nb-ctl-h)", boxSizing: "border-box", padding: 0, flex: "0 0 auto", border: "none", background: "transparent", cursor: "pointer", outline: picked ? "calc(var(--nb-border-w) * 2) solid var(--nb-accent)" : "none" }}>
-                <span aria-hidden style={{ display: "block", width: "100%", height: "100%", boxSizing: "border-box", borderRadius: "var(--nb-radius)", border: "var(--nb-border-w) solid var(--nb-line)", background: c ?? "transparent" }} /></button>; })}
+                onClick={() => { setCol({ ...col, [i.id]: c }); p.onColor?.(i.id, c); }} style={{ width: "var(--nb-ctl-h)", height: "var(--nb-ctl-h)", boxSizing: "border-box", padding: 0, flex: "0 0 auto", border: "none", background: "transparent", color: "var(--nb-fg)", cursor: "pointer", outline: picked ? "calc(var(--nb-border-w) * 2) solid var(--nb-accent)" : "none" }}>
+                <span aria-hidden style={{ display: "grid", placeItems: "center", width: "100%", height: "100%", boxSizing: "border-box", borderRadius: "var(--nb-radius)", border: "var(--nb-border-w) solid var(--nb-line)", background: c ?? "transparent" }}>{c ? "" : <ResetIcon />}</span></button>; })}
             <input type="color" data-testid={`${tid(i)}-pick`} aria-label={lang === "ja" ? "ほかの色を選ぶ" : "Pick another colour"} value={col[i.id] ?? GREY} onChange={(e) => { const c = overlayColor(e.currentTarget.value); if (!c) return; setCol({ ...col, [i.id]: c }); p.onColor?.(i.id, c); }}
               style={{ width: "calc(var(--nb-ctl-h) * 1.6)", height: "var(--nb-ctl-h)", boxSizing: "border-box", padding: 0, border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", background: "transparent", cursor: "pointer" }} />
           </div></div>
@@ -45,10 +64,12 @@ function Rows({ p }: { p: SidebarPanel }) {
       : <ToggleButton key={i.id} testId={tid(i)} on={on[i.id]} onToggle={() => {
           if (i.radio) { if (on[i.id]) return; setOn(Object.fromEntries(p.items.map((x) => [x.id, x.radio === i.radio ? x.id === i.id : on[x.id]]))); p.onChange?.(i.id, true); return; }
           const v = !on[i.id]; setOn({ ...on, [i.id]: v }); p.onChange?.(i.id, v); }}>{t(i)}</ToggleButton>)}
+    {p.defaults && <DefaultsRow id={`sidebar-${p.id}-defaults`} any={!!panelDiff(p, r)?.any} onClick={() => setR(applyDefaults(p, r))} />}
   </div>;
 }
 
 function Sidebar({ o, panels, api }: { o: DomSidebarOptions; panels: SidebarPanel[]; api: { set(f: (s: SidebarState) => SidebarState): void; state: SidebarState } }) {
+  const [rows, setRows] = useState<Record<string, RowState>>({}), rowOf = (p: SidebarPanel) => rows[p.id] ?? initRows(p);
   const lang = useLang(), s = api.state, tabs = tabsOf(panels), tab = pickTab(tabs, s.tab), tid = o.testId ?? "sidebar", ref = useRef<HTMLDivElement>(null), drag = useRef<{ x: number; w: number } | null>(null);
   const L = (ja: string, en: string) => (lang === "ja" ? ja : en), mine = panelsOfTab(panels, tab), label = (name: string) => { const p = panels.find((x) => x.tab === name); return p?.tabLabel ? (lang === "ja" ? p.tabLabel.ja : p.tabLabel.en) : name; };
   const room = () => Math.max(SIDEBAR_MIN, (o.host.clientWidth || 1000) - 80);
@@ -72,8 +93,9 @@ function Sidebar({ o, panels, api }: { o: DomSidebarOptions; panels: SidebarPane
             onClick={(e) => api.set((x) => ({ ...x, folded: foldPanel(x.folded, p.id, mine.map((m) => m.id), e.ctrlKey || e.metaKey) }))}
             style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-1)", width: "100%", minHeight: "var(--nb-ctl-h)", boxSizing: "border-box", padding: "0 var(--nb-space-2)", border: "none", background: "color-mix(in srgb, var(--nb-fg) 8%, transparent)", color: "var(--nb-fg)", font: "inherit", fontWeight: 600, textAlign: "left", cursor: "pointer" }}>
             <span aria-hidden style={{ width: "1em", color: "var(--nb-muted)" }}>{folded ? "▸" : "▾"}</span>{lang === "ja" ? p.title.ja : p.title.en}</button>
-          {!folded && <Rows p={p} />}
+          {!folded && <Rows p={p} r={rowOf(p)} setR={(r) => setRows((x) => ({ ...x, [p.id]: r }))} />}
         </section>; })}
+      {o.defaults && <div style={{ padding: "var(--nb-space-2)" }}><DefaultsRow id={`${tid}-defaults`} any={panels.some((p) => !!panelDiff(p, rowOf(p))?.any)} onClick={() => setRows((x) => Object.fromEntries(panels.map((p) => [p.id, applyDefaults(p, x[p.id] ?? initRows(p))])))} /></div>}
     </div>
     <div role="tablist" aria-orientation="vertical" data-testid={`${tid}-tabs`} style={{ flex: "0 0 auto", display: "flex", flexDirection: "column", borderLeft: "var(--nb-border-w) solid var(--nb-line)" }}>
       <button type="button" data-testid={`${tid}-close`} title={L("サイドバーを閉じる（N）", "Close the sidebar (N)")} aria-label={L("閉じる", "Close")} onClick={() => api.set((x) => ({ ...x, open: false }))}
@@ -88,7 +110,7 @@ export function domSidebar(o: DomSidebarOptions): DomSidebar {
   const el = document.createElement("div"); el.style.cssText = "position:absolute;inset:0;pointer-events:none;"; const root = createRoot(el);
   let panels = o.panels ?? [], st = load(o.storageKey), dead = false;
   const save = () => { try { if (o.storageKey) window.localStorage.setItem(o.storageKey, writeSidebar(st)); } catch { /* storage unavailable */ } };
-  const set = (f: (s: SidebarState) => SidebarState) => { st = f(st); save(); draw(); };
+  const set = (f: (s: SidebarState) => SidebarState) => { const was = st.open; st = f(st); save(); draw(); if (st.open !== was) o.onOpen?.(st.open); };
   const width = () => { const room = Math.max(SIDEBAR_MIN, (o.host.clientWidth || 1000) - 80); return st.open ? clampSidebarWidth(st.width, room) : 0; };
   const draw = () => { o.host.style.setProperty("--nb-sidebar-w", `${width()}px`); if (!dead) root.render(<Sidebar o={o} panels={panels} api={{ set, state: st }} />); };
   let over = false; const on = (t: string, f: (e: any) => void) => { o.host.addEventListener(t, f); return () => o.host.removeEventListener(t, f); };

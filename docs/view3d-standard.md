@@ -25,3 +25,6 @@
 
 ### Blender-like operation (opt-in; Akira 2026-12-21)
 `attachViewport3D`: middle, left or Alt+left drag orbits, Shift pans, Ctrl zooms. Two-finger trackpad scroll orbits (Shift pans, Ctrl / pinch zooms). Mouse wheel zooms. On the view under the pointer: 1/3/7 (Ctrl = opposite side), 9 flip, 4 6 8 2 turn 15° (Ctrl pans), 5 ortho / perspective, + - zoom, Home = Fit the whole scene (when `bounds()` is given; otherwise the home view), "." = frame the selection. Double-click = home view. Right-drag = pan (with `rightButton: "pan"`). View changes glide (`easeMs`). Corner: `domOverlayMenu` and `domViewGizmo` (top right by default; `align: "left"` for the top left). The gizmo has axis balls (click the axis already shown = the opposite side) and, below them, zoom and pan (drag), perspective / orthographic and Fit handles. Study and plan: `docs/view3d-blender-study.md`.
+
+### Sidebar (N panel) / サイドバー
+日本語: `domSidebar`（`@nodebase/ui`）。開いている間ホストの CSS 変数 `--nb-sidebar-w`（閉じると 0）が入る（公開の約束）。パネルは `SidebarPanel`（`defaults` で「初期値」行）、開閉は `onOpen`。English: `domSidebar` (`@nodebase/ui`). While open it sets `--nb-sidebar-w` on the host (0 when closed; a public contract). Panels are `SidebarPanel` (`defaults` gives a Defaults row); `onOpen` reports open / close.
