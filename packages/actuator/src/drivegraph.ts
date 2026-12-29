@@ -24,7 +24,7 @@ export function wiresOf(d: ArrayLike<number>, per: number, unit: number, seg: nu
 }
 
 /** The bend (mm) of one segment at full drive on the node (13 mm unless set). */
-const NODE_MAX = (api: Pick<PanelApi, "getGraph">, id?: string): number => Number((api.getGraph().nodes.find((n) => n.id === id)?.params as Record<string, number> | undefined)?.maxMm ?? 13);
+export const NODE_MAX = (api: Pick<PanelApi, "getGraph">, id?: string): number => Number((api.getGraph().nodes.find((n) => n.id === id)?.params as Record<string, number> | undefined)?.maxMm ?? 13);
 export const driveGraphPanel: PanelDef = {
   id: "actuator.drivegraph",
   title: "電圧 / Voltage",
