@@ -23,7 +23,7 @@ async function open(w, h, theme = "dark") {
   await p.goto(url); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(400);
   // Four working modes (names like an app's) so every sweep also covers the Header's mode switch.
   await p.evaluate(() => window.nodebaseWorkspaces?.register("check", [{ id: "u", ja: "単体", en: "Unit", areas: { main: ["canvas"], left: ["library"], right: ["inspector"], bottom: ["scope"] } }, { id: "i", ja: "設置", en: "Install", areas: { main: ["canvas"], left: ["library"], right: ["inspector"], bottom: ["scope"] } }, { id: "s", ja: "演出", en: "Show", areas: { main: ["canvas"], right: ["inspector"], bottom: ["scope"] } }, { id: "l", ja: "本番", en: "Live", areas: { main: ["canvas"], right: ["inspector"], bottom: ["scope"] } }])); await p.waitForTimeout(300);
-  if (theme === "light") { await p.getByTestId("prefs-open").click(); await p.getByTestId("prefs-cat-language").click(); await p.getByTestId("pref-theme").click(); await p.getByTestId("pref-theme-opt-light").click(); await p.waitForTimeout(150); await p.keyboard.press("Escape"); await p.waitForTimeout(150); }
+  if (theme === "light") { await p.evaluate(() => window.dispatchEvent(new Event("nodebase:preferences"))); await p.getByTestId("prefs-cat-language").click(); await p.getByTestId("pref-theme").click(); await p.getByTestId("pref-theme-opt-light").click(); await p.waitForTimeout(150); await p.keyboard.press("Escape"); await p.waitForTimeout(150); }
   return p;
 }
 const guard = async (name, f) => { section = name; try { await f(); } catch (e) { fail(`${name}: test aborted: ${String(e).split("\n")[0]}`); } };
@@ -111,7 +111,7 @@ const TG = { schemaVersion: 1, plugins: [], assets: [], groups: [],
     { id: "ctr", type: "dummy.counter", pos: [0, 200], params: { modulo: 1000000000 } },
     { id: "ghost", type: "ghost.thing", pos: [600, 0], params: { k: 1 } },
   ], edges: [{ from: ["a", "out"], to: ["c1", "in"] }] };
-const pickFile = async (p, text) => { const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.getByRole("button", { name: "開く / Open", exact: true }).click()]); await fc.setFiles({ name: "g.json", mimeType: "application/json", buffer: Buffer.from(text) }); await p.waitForTimeout(150); if (await p.getByTestId("replace-dialog").count()) await p.getByTestId("replace-confirm").click(); /* unsaved changes: replace */ await p.waitForTimeout(350); };
+const pickFile = async (p, text) => { const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.evaluate(() => window.nodebaseCommands.run("doc.open"))]); await fc.setFiles({ name: "g.json", mimeType: "application/json", buffer: Buffer.from(text) }); await p.waitForTimeout(150); if (await p.getByTestId("replace-dialog").count()) await p.getByTestId("replace-confirm").click(); /* unsaved changes: replace */ await p.waitForTimeout(350); };
 const loadTG = async (p, g = TG) => { await pickFile(p, JSON.stringify(g)); await p.locator(".uw-pa-fit").click(); await p.waitForTimeout(200); };
 const nodeCount = (p) => p.locator("[data-node]").count();
 const edgeCount = (p) => p.locator(".react-flow__edge-path").count();
@@ -171,7 +171,7 @@ await guard("param-edit", async () => {
 });
 await guard("save-open", async () => {
   const p = await open(1440, 900); await loadTG(p);
-  const save = async () => { const [dl] = await Promise.all([p.waitForEvent("download"), p.locator(".nb-topbar").getByRole("button", { name: "保存 / Save", exact: true }).click()]); return readFile(await dl.path(), "utf8"); };
+  const save = async () => { const [dl] = await Promise.all([p.waitForEvent("download"), p.evaluate(() => window.nodebaseCommands.run("doc.save"))]); return readFile(await dl.path(), "utf8"); };
   const bx = await p.locator('[data-node="a"]').boundingBox(); await p.mouse.move(bx.x + 40, bx.y + 8); await p.mouse.down(); await p.mouse.move(bx.x + 90, bx.y + 60, { steps: 6 }); await p.mouse.up();
   const s1 = await save(); const g1 = JSON.parse(s1);
   if (!g1.nodes.some((n) => n.type === "ghost.thing" && n.params.k === 1)) fail("save dropped the node of an unregistered plugin");

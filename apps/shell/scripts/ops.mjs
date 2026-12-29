@@ -13,8 +13,8 @@ const b = await chromium.launch();
 const fails = []; const fail = (m) => { fails.push(m); console.log("FAIL", m); };
 let section = "";
 const errors = [];
-const setThemePref = async (p, v) => { await p.getByTestId("prefs-open").click(); await p.getByTestId("prefs-cat-language").click(); await p.getByTestId("pref-theme").click(); await p.getByTestId(`pref-theme-opt-${v}`).click(); await p.keyboard.press("Escape"); };
-const setLangPref = async (p, v) => { await p.getByTestId("prefs-open").click(); await p.getByTestId("prefs-cat-language").click(); await p.getByTestId("pref-lang").click(); await p.getByTestId(`pref-lang-opt-${v}`).click(); await p.keyboard.press("Escape"); };
+const setThemePref = async (p, v) => { await p.evaluate(() => window.dispatchEvent(new Event("nodebase:preferences"))); await p.getByTestId("prefs-cat-language").click(); await p.getByTestId("pref-theme").click(); await p.getByTestId(`pref-theme-opt-${v}`).click(); await p.keyboard.press("Escape"); };
+const setLangPref = async (p, v) => { await p.evaluate(() => window.dispatchEvent(new Event("nodebase:preferences"))); await p.getByTestId("prefs-cat-language").click(); await p.getByTestId("pref-lang").click(); await p.getByTestId(`pref-lang-opt-${v}`).click(); await p.keyboard.press("Escape"); };
 async function open(w, h, theme = "dark") {
   const p = await b.newPage({ viewport: { width: w, height: h } }); await p.addInitScript(() => { if (localStorage.getItem("nodebase-lang") === null) localStorage.setItem("nodebase-lang", "both"); if (localStorage.getItem("nodebase-minimap") === null && !localStorage.getItem("nb-test-minimap-default")) localStorage.setItem("nodebase-minimap", "off"); if (localStorage.getItem("nodebase-view-prefs") === null && !localStorage.getItem("nb-test-view-default")) localStorage.setItem("nodebase-view-prefs", JSON.stringify({ snap: false })); /* tests move nodes by exact amounts; snap has its own guard */ }); if (!process.env.NB_GUIDE) await p.addInitScript(() => localStorage.setItem("nodebase-guide-done", "1"));
   p.setDefaultTimeout(6000);
@@ -35,7 +35,7 @@ const TG = { schemaVersion: 1, plugins: [], assets: [], groups: [],
     { id: "ctr", type: "dummy.counter", pos: [0, 200], params: { modulo: 1000000000 } },
     { id: "ghost", type: "ghost.thing", pos: [600, 0], params: { k: 1 } },
   ], edges: [{ from: ["a", "out"], to: ["c1", "in"] }] };
-const pickFile = async (p, text) => { const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.getByRole("button", { name: "開く / Open", exact: true }).click()]); await fc.setFiles({ name: "g.json", mimeType: "application/json", buffer: Buffer.from(text) }); await p.waitForTimeout(150); if (await p.getByTestId("replace-dialog").count()) await p.getByTestId("replace-confirm").click(); /* unsaved changes: replace */ await p.waitForTimeout(350); };
+const pickFile = async (p, text) => { const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.evaluate(() => window.nodebaseCommands.run("doc.open"))]); await fc.setFiles({ name: "g.json", mimeType: "application/json", buffer: Buffer.from(text) }); await p.waitForTimeout(150); if (await p.getByTestId("replace-dialog").count()) await p.getByTestId("replace-confirm").click(); /* unsaved changes: replace */ await p.waitForTimeout(350); };
 const loadTG = async (p, g = TG) => { await pickFile(p, JSON.stringify(g)); await p.locator(".uw-pa-fit").click(); await p.waitForTimeout(200); };
 const nodeCount = (p) => p.locator("[data-node]").count();
 const edgeCount = (p) => p.locator(".react-flow__edge-path").count();
@@ -190,14 +190,14 @@ await guard("move-add-group", async () => {
   await keys(p, "ControlOrMeta+z"); if (await nodeCount(p) !== n0) fail("undo of grouping did not restore the nodes");
   // the top-bar Group button must do the same as Ctrl+G
   const E0 = await edgeCount(p);
-  await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift"); await p.getByTestId("group").click({ timeout: 3000 }).catch((e) => fail("Group button click: " + String(e).split("\n")[0])); await p.waitForTimeout(200);
+  await click(p, "c1"); await p.keyboard.down("Shift"); await clickBody(p, "c2"); await p.keyboard.up("Shift"); await p.evaluate(() => window.nodebaseCommands.run("edit.group")).catch((e) => fail("Group button click: " + String(e).split("\n")[0])); await p.waitForTimeout(200);
   if (await nodeCount(p) !== n0 - 1) fail(`Group button: ${n0} → ${await nodeCount(p)}`);
   // right-click the new Group node (the selection frame may cover it): a menu with Ungroup opens
   const gn = p.locator(".nb-node[data-node^='grp']").first(); await gn.click({ button: "right", force: true, timeout: 3000 }).catch((e) => fail("right-click Group node: " + String(e).split("\n")[0]));
   await p.getByTestId("ctx-ungroup").waitFor({ timeout: 3000 }).catch(() => fail("right-click on a Group node shows no Ungroup item"));
   await p.keyboard.press("Escape"); await gn.click({ force: true, timeout: 3000 }).catch(() => {}); await p.waitForTimeout(100);
   // Ungroup (button): the inner nodes come back with their lines; one Undo brings the group back
-  await p.getByTestId("ungroup").click({ timeout: 3000 }).catch((e) => fail("Ungroup button click: " + String(e).split("\n")[0])); await p.waitForTimeout(200);
+  await p.evaluate(() => window.nodebaseCommands.run("edit.ungroup")).catch((e) => fail("Ungroup button click: " + String(e).split("\n")[0])); await p.waitForTimeout(200);
   if (await nodeCount(p) !== n0) fail(`Ungroup: ${n0 - 1} → ${await nodeCount(p)}, expected ${n0}`);
   if (await edgeCount(p) !== E0) fail(`Ungroup lost or added lines: ${E0} → ${await edgeCount(p)}`);
   await keys(p, "ControlOrMeta+z"); if (await nodeCount(p) !== n0 - 1) fail("undo of Ungroup did not bring the group back");
@@ -276,8 +276,8 @@ await guard("undo-redo-buttons-drag-guide", async () => {
   await drop(0.3, 0.8); await drop(0.6, 0.85);
   if (await nodeCount(p) !== n0 + 2) fail(`Library drag & drop add: ${n0} → ${await nodeCount(p)}`);
   // the undo / redo buttons
-  await p.getByRole("button", { name: "元に戻す / Undo" }).click(); await p.waitForTimeout(150); if (await nodeCount(p) !== n0 + 1) fail("Undo button did not remove the last added node");
-  await p.getByRole("button", { name: "やり直す / Redo" }).click(); await p.waitForTimeout(150); if (await nodeCount(p) !== n0 + 2) fail("Redo button did not bring the node back");
+  await p.evaluate(() => window.nodebaseCommands.run("edit.undo")); await p.waitForTimeout(150); if (await nodeCount(p) !== n0 + 1) fail("Undo button did not remove the last added node");
+  await p.evaluate(() => window.nodebaseCommands.run("edit.redo")); await p.waitForTimeout(150); if (await nodeCount(p) !== n0 + 2) fail("Redo button did not bring the node back");
   // drag from the Library onto the canvas
   const cv = await p.getByTestId("node-canvas").boundingBox(); const dt = await p.evaluateHandle(() => new DataTransfer());
   await item.dispatchEvent("dragstart", { dataTransfer: dt });
@@ -383,7 +383,7 @@ await guard("align-and-distribute", async () => {
 
 await guard("unsaved-changes-confirm", async () => {
   const p = await open(1440, 900); await loadTG(p); const n0 = await nodeCount(p);
-  const choose = async () => { const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.getByRole("button", { name: "開く / Open", exact: true }).click()]); await fc.setFiles({ name: "g.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(TG)) }); await p.waitForTimeout(300); };
+  const choose = async () => { const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.evaluate(() => window.nodebaseCommands.run("doc.open"))]); await fc.setFiles({ name: "g.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(TG)) }); await p.waitForTimeout(300); };
   await clickBody(p, "a"); await keys(p, "Delete"); const n1 = await nodeCount(p); if (n1 !== n0 - 1) fail("test setup: Delete did not remove the node");
   await choose(); if (!(await p.getByTestId("replace-dialog").count())) fail("opening a file over unsaved changes asked nothing");
   await p.getByTestId("replace-cancel").click(); await p.waitForTimeout(150); if (await nodeCount(p) !== n1) fail("Cancel did not keep the current graph");

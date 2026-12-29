@@ -70,3 +70,6 @@ export function showContextMenu(e: { clientX: number; clientY: number; preventDe
   const close = () => host?.root.render(<></>);
   host.root.render(<ContextMenu items={items} screen={{ x: e.clientX, y: e.clientY }} title={title} onClose={close} />);
 }
+
+// For hosts and screen tests without an OS menu: run a command by id, read the menu model. (A host with an OS menu uses the nodebaseMenu bridge above.)
+if (typeof window !== "undefined") (window as unknown as { nodebaseCommands?: unknown }).nodebaseCommands = { run: runCommand, model: osMenuModel };
