@@ -1,5 +1,6 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, safeStorage } from "electron";
 import { createAnthropicTransport } from "../../../packages/assistant/src/anthropicTransport";
+import { sanitizeMenuModel } from "../../../packages/ui/src/menuModel";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -82,7 +83,7 @@ ipcMain.on("nb:build", (e, b: { rev?: unknown; core?: unknown; name?: unknown })
   const rev = typeof b?.rev === "string" ? b.rev.slice(0, 16) : "dev";
   BrowserWindow.fromWebContents(e.sender)?.setTitle(typeof b?.name === "string" && b.name ? b.name : `nodebase ${rev}`); // the app's own name when it gave one (the build is in the Window menu)
 });
-ipcMain.on("nb:menu-model", (_e, m: unknown) => { if (!Array.isArray(m) || m.length > 400) return; cmdModel = m.filter((c) => c && typeof c.id === "string" && typeof c.menu === "string" && typeof c.label === "string").map((c) => ({ id: c.id.slice(0, 80), menu: c.menu.slice(0, 40), group: Number(c.group) || 0, label: c.label.slice(0, 120), ...(typeof c.accelerator === "string" ? { accelerator: c.accelerator.slice(0, 40) } : {}), enabled: c.enabled !== false, checked: !!c.checked })); buildAppMenu(); });
+ipcMain.on("nb:menu-model", (_e, m: unknown) => { const model = sanitizeMenuModel(m); if (!model) return; cmdModel = model; buildAppMenu(); });
 // Autosave: one backup copy in the user-data folder. It is offered at the next start, and removed when the work is saved or the user declines.
 const autosavePath = () => path.join(app.getPath("userData"), "autosave.nodebase.json");
 ipcMain.handle("nb:autosave", async (_e, text: string) => { if (typeof text !== "string" || text.length > 64 * 1024 * 1024) return false; await fs.writeFile(autosavePath(), text, "utf8"); return true; });

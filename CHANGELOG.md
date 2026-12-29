@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.122.0 — sanitizeMenuModel: the OS menu keeps a command's submenu (Help > Learn is nested again)
+- 日本語: Electron main が受ける OS メニューのモデルの検査を `sanitizeMenuModel`（packages/ui/src/menuModel.ts）にまとめ、`submenu` 欄を落とさないようにした（落とすと Help の Learn が深さごとの入れ子にならず、同じ名前が平らに並んでいた）。自前の main を持つアプリは、モデルの詰め替えをこの関数に置き換える。試験は packages/ui/tests/menuModel.test.ts。
+- English: The host-side check of the OS-menu model is now `sanitizeMenuModel` (packages/ui/src/menuModel.ts) and no longer drops the `submenu` field (it made Help > Learn a flat list of equal names instead of one nested menu per depth). Apps with their own Electron main should replace their copy of the model filter with this function. Test: packages/ui/tests/menuModel.test.ts.
+
 ## ui 0.121.0 — Header: the workspace bar is leftmost; Undo/Redo, Open/Save, Group/Ungroup, Preferences and Learn move to the OS menu; Run, Step, the Simulation/Device pull-down, Stop all (rightmost)
 - 日本語: ヘッダーを全アプリ共通で整理。モード欄（workspace）は既定で一番左。Undo/Redo・Open/Save・Group/Ungroup・設定（⌘,）・Learn のボタンを外し、OS メニュー（Edit / File / App / Help）の項目とショートカットに移した。並びは「Run・Step → Simulation/Device のプルダウン（1 つ）→ Stop all（一番右）」。`HeaderOptions.layout.order` は従来どおり優先。アプリの Electron main は `App`（macOS はアプリメニュー、他は File の末尾）と `Help` のメニューを取り込む必要がある（apps/shell/src/main.ts を参照）。
 - English: Header tidied for every app. The workspace bar is leftmost by default. The Undo/Redo, Open/Save, Group/Ungroup, Preferences (⌘,) and Learn buttons are gone; they are OS-menu items (Edit / File / App / Help) with shortcuts. Order: Run, Step, then one Simulation/Device pull-down, then Stop all (rightmost). `HeaderOptions.layout.order` still wins. An app's Electron main must map the `App` menu (macOS app menu, else end of File) and `Help` (see apps/shell/src/main.ts).
