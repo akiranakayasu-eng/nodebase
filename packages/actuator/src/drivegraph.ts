@@ -63,7 +63,7 @@ export const driveGraphPanel: PanelDef = {
       lab.textContent = ` ${unit + 1} · 節 seg ${s.s + 1}/${s.segs} `;
       info.textContent = `電源 ${SUPPLY_V.value} V は仮（出典なし）/ supply ${SUPPLY_V.value} V provisional (no source)` + (real ? ` · 上限 cap ${LIMITS.mainMax}` : "");
       hist.push({ t: now, v: s.v.map((x) => x * SUPPLY_V.value) }); while (hist.length && now - hist[0].t > GRAPH_SECONDS) hist.shift();
-      const L = 44, R = 8, T = 6, B = 28, pw = w - L - R, ph = h - T - B, X = (t: number) => L + ((t - (now - GRAPH_SECONDS)) / GRAPH_SECONDS) * pw, Y = (v: number) => T + ph - (Math.min(v, vmax) / vmax) * ph;
+      const L = 44, R = 8, T = 22, B = 28, pw = w - L - R, ph = h - T - B, X = (t: number) => L + ((t - (now - GRAPH_SECONDS)) / GRAPH_SECONDS) * pw, Y = (v: number) => T + ph - (Math.min(v, vmax) / vmax) * ph;
       g.strokeStyle = "#8884"; g.lineWidth = 1; g.font = "10px sans-serif"; g.fillStyle = "#888"; g.textAlign = "right";
       for (let k = 0; k <= 4; k++) { const v = (vmax * k) / 4, y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke(); g.fillText(v.toFixed(2), L - 4, y + 3); }
       g.textAlign = "center"; for (let k = 0; k <= 4; k++) { const x = L + (pw * k) / 4; g.fillText(`${-GRAPH_SECONDS + (GRAPH_SECONDS * k) / 4} s`, x, T + ph + 12); }
@@ -71,7 +71,7 @@ export const driveGraphPanel: PanelDef = {
       g.fillStyle = "#888"; g.textAlign = "center"; g.fillText("時間 / time (s)", L + pw / 2, h - 3);
       for (let k = 0; k < 4; k++) {
         g.strokeStyle = COLORS[k]; g.lineWidth = 1.6; g.beginPath(); hist.forEach((p, i) => { const x = X(p.t), y = Y(p.v[k]); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
-        g.fillStyle = COLORS[k]; g.textAlign = "left"; g.fillText(NAMES[k], L + 6 + k * 22, T + 12);
+        g.fillStyle = COLORS[k]; g.textAlign = "left"; g.fillText(NAMES[k], L + 6 + k * 22, T - 8);
       }
     }
     const off = api.on((e) => { if (e.type === "tick") draw(); }, { tick: true });
