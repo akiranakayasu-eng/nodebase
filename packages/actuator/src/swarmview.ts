@@ -56,6 +56,7 @@ const HOME_2D: View2D = { x: 0, y: 0, zoom: 1 };
 function drawSingle(g: Ctx2D, api: PanelApi, w: number, h: number, v: View2D = HOME_2D) {
   (g as unknown as { setTransform?(a: number, b: number, c: number, d: number, e: number, f: number): void }).setTransform?.(v.zoom, 0, 0, v.zoom, v.x, v.y); // zoom / pan of the two side views (attachView2D)
   const d = readSwarm(api, "unit") ?? readSwarm(api, "swarm");
+  const unitMax = (api.getGraph().nodes.find((n) => n.id === (readSwarm(api, "unit") ? "unit" : "swarm"))?.params as Record<string, number> | undefined)?.maxMm;
   g.fillStyle = "#888"; g.font = "11px sans-serif";
   if (!d) { g.fillText("— actuator.swarm (id: unit)", 12, 20); return; }
   const scale = (h * 0.78) / REAL_LEN_MM, base = h * 0.9, pw = w / 2;
@@ -63,12 +64,18 @@ function drawSingle(g: Ctx2D, api: PanelApi, w: number, h: number, v: View2D = H
   views.forEach(([label, bend], vi) => {
     const cx = pw * vi + pw / 2, c = singleCurve(bend);
     g.strokeStyle = "#555"; g.lineWidth = 1; g.beginPath(); g.moveTo(cx - 40, base); g.lineTo(cx + 40, base); g.moveTo(cx, base); g.lineTo(cx, base - REAL_LEN_MM * scale); g.stroke();
+    // centre line (no bend) and the maximum bend on both sides, dashed
+    const mx = (unitMax ?? 13), cm = singleCurve(mx), dash = (g as unknown as { setLineDash?(a: number[]): void }).setLineDash;
+    dash?.call(g, [5, 4]); g.strokeStyle = "#888"; g.lineWidth = 1; g.beginPath(); g.moveTo(cx, base); g.lineTo(cx, base - REAL_LEN_MM * scale); g.stroke();
+    dash?.call(g, [2, 4]); g.strokeStyle = "#8888"; g.beginPath();
+    for (const sg of [1, -1]) { for (let k = 0; k < cm.length / 2; k++) { const x = cx + sg * cm[k * 2] * scale, y = base - cm[k * 2 + 1] * scale; if (k) g.lineTo(x, y); else g.moveTo(x, y); } g.moveTo(cx, base); }
+    g.stroke(); dash?.call(g, []);
     g.strokeStyle = "#6aa8ff"; g.lineWidth = 6; g.beginPath();
     for (let k = 0; k < c.length / 2; k++) { const x = cx + c[k * 2] * scale, y = base - c[k * 2 + 1] * scale; if (k) g.lineTo(x, y); else g.moveTo(x, y); }
     g.stroke();
     g.fillStyle = "#888"; g.fillText(`${label}  ${bend.toFixed(1)} mm`, pw * vi + 10, 18);
   });
-  g.fillText("110 mm", 8, h - 8);
+  g.fillText("110 mm", 8, h - 8); g.fillText(`┄ 中心線 · ⋯ 最大 ±${(unitMax ?? 13).toFixed(0)} mm / ┄ centre · ⋯ max ±${(unitMax ?? 13).toFixed(0)} mm`, 8, h - 22);
 }
 /** True when the wave driver ("swarm.wave") was set up for a different count / cols / surface than the swarm: its drive length is not 4 wires x the swarm's tentacles. */
 export function driverMismatch(api: { getOutput(n: string, p: string): unknown }, swarmId = "swarm", driverId = "swarm.wave"): boolean {

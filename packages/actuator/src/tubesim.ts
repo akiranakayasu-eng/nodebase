@@ -110,6 +110,9 @@ export const tubeViewPanel: PanelDef = {
       // side view: the chain projected on the vertical plane through the tip (to scale; one segment keeps 130 px per its length, a chain is scaled to fit)
       sv.textContent = ""; const s2 = (nSeg > 1 ? 100 : 130) / (Math.max(v.segLenMm, 1) * nSeg), tip = chain.centre[chain.centre.length - 1], ph = Math.hypot(tip[0], tip[2]) < 1e-6 ? 0 : Math.atan2(tip[2], tip[0]), cph = Math.cos(ph), sph = Math.sin(ph);
       const pts = chain.centre.map((p) => `${100 + (p[0] * cph + p[2] * sph) * s2},${190 - p[1] * s2}`).join(" ");
+      sv.appendChild(el("line", { x1: "100", y1: "190", x2: "100", y2: String(190 - (nSeg * Math.max(v.segLenMm, 1)) * s2), stroke: "currentColor", "stroke-width": "1", "stroke-dasharray": "4 3", "stroke-opacity": "0.7" }));
+      sv.appendChild(el("polyline", { fill: "none", stroke: "currentColor", "stroke-width": "1.2", "stroke-dasharray": "2 3", "stroke-opacity": "0.45", points: chain.centre.map((p) => `${100 - (p[0] * cph + p[2] * sph) * s2},${190 - p[1] * s2}`).join(" ") }));
+      const lg = el("text", { x: "4", y: "214", "font-size": "8", fill: "currentColor" }); lg.textContent = "┄ 中心線 · ⋯ 反対側 / ┄ centre · ⋯ mirror"; sv.appendChild(lg);
       sv.appendChild(el("polyline", { fill: "none", stroke: "currentColor", "stroke-width": String(Math.max(2, v.diaMm * s2)), "stroke-opacity": "0.25", "stroke-linecap": "round", points: pts }));
       sv.appendChild(el("polyline", { fill: "none", stroke: "currentColor", "stroke-width": "1.5", points: pts }));
       for (const e of chain.ends) sv.appendChild(el("circle", { cx: String(100 + (e[0] * cph + e[2] * sph) * s2), cy: String(190 - e[1] * s2), r: "2.5", fill: "currentColor" }));

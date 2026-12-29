@@ -95,7 +95,7 @@ export const unitDesignViewPanel: PanelDef = {
   slot: "own", maxInstances: 1, minSize: { w: 200, h: 200 },
   mount(container, api) {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";
-    const svg = doc.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 200 240"); svg.style.width = "100%"; svg.style.height = "100%"; svg.style.minHeight = "200px"; host.appendChild(svg);
+    const svg = doc.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 200 252"); svg.style.width = "100%"; svg.style.height = "100%"; svg.style.minHeight = "200px"; host.appendChild(svg);
     const el = (tag: string, a: Record<string, string>) => { const e = doc.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
     const text = (x: number, y: number, t: string, anchor = "start") => { const e = el("text", { x: String(x), y: String(y), "font-size": "9", fill: "currentColor", "text-anchor": anchor }); e.textContent = t; return e; };
     const refresh = () => {
@@ -103,10 +103,14 @@ export const unitDesignViewPanel: PanelDef = {
       svg.textContent = "";
       svg.appendChild(el("line", { x1: "40", y1: "200", x2: "160", y2: "200", stroke: "#666", "stroke-width": "1" }));
       const poly = pts.map((p) => `${100 + p[0] * s},${200 - p[2] * s}`).join(" ");
+      // centre line (no bend) and the mirror image of this maximum bend (the other side), both dashed
+      svg.appendChild(el("line", { x1: "100", y1: "200", x2: "100", y2: String(200 - top * s), stroke: "currentColor", "stroke-width": "1", "stroke-dasharray": "4 3", "stroke-opacity": "0.7" }));
+      svg.appendChild(el("polyline", { fill: "none", stroke: "currentColor", "stroke-width": "1.2", "stroke-dasharray": "2 3", "stroke-opacity": "0.45", points: pts.map((p) => `${100 - p[0] * s},${200 - p[2] * s}`).join(" ") }));
       svg.appendChild(el("polyline", { fill: "none", stroke: "currentColor", "stroke-width": String(Math.max(2, v.diaMm * s)), "stroke-opacity": "0.22", "stroke-linecap": "round", points: poly }));
       svg.appendChild(el("polyline", { fill: "none", stroke: "currentColor", "stroke-width": "1.5", points: poly }));
       const n = Math.round(v.segments);
       svg.appendChild(text(6, 14, `${n} 節 · 長さ ${v.segLenMm.toFixed(0)} mm · ⌀ ${v.diaMm.toFixed(1)} mm / ${n} seg · L ${v.segLenMm.toFixed(0)} mm · ⌀ ${v.diaMm.toFixed(1)} mm`));
+      svg.appendChild(text(6, 242, "┄ 中心線（曲げ 0） · ⋯ 反対側の最大 / ┄ centre line (no bend) · ⋯ max on the other side"));
       svg.appendChild(text(6, 228, `1 本を最大に駆動した曲げ（${v.maxMm.toFixed(1)} mm/節） / one wire at full drive (${v.maxMm.toFixed(1)} mm per segment)`));
     };
     refresh();
