@@ -28,6 +28,17 @@ export function viewCamera(s: ViewState, fovDeg: number) {
   const right: [number, number, number] = [Math.cos(y), 0, -Math.sin(y)];
   return { position: [t[0] + d * back[0], t[1] + d * back[1], t[2] + d * back[2]] as [number, number, number], back: back as [number, number, number], up, right, target: t, halfHeight: d * Math.tan((fovDeg * D2R) / 2) };
 }
+/** Where a world point falls in a w x h picture of this view (pixels from the top left), for views drawn by hand (Canvas 2D / SVG) that follow the same camera as the standard viewport.
+ *  `depth` is the distance in front of the camera along the view direction (bigger = farther). Null for a point at or behind the camera in perspective. Both projections show the same height at the target. */
+export function projectView(s: ViewState, fovDeg: number, w: number, h: number, p: readonly [number, number, number]): { x: number; y: number; depth: number } | null {
+  const c = viewCamera(s, fovDeg), vx = p[0] - c.position[0], vy = p[1] - c.position[1], vz = p[2] - c.position[2];
+  const depth = -(vx * c.back[0] + vy * c.back[1] + vz * c.back[2]);
+  const rx = vx * c.right[0] + vy * c.right[1] + vz * c.right[2], uy = vx * c.up[0] + vy * c.up[1] + vz * c.up[2];
+  const half = s.ortho ? c.halfHeight : depth * Math.tan((fovDeg * D2R) / 2);
+  if (!(half > 1e-9) || (!s.ortho && depth <= 1e-6)) return null;
+  const aspect = h > 0 ? w / h : 1;
+  return { x: (rx / (half * aspect) + 1) * 0.5 * w, y: (1 - uy / half) * 0.5 * h, depth };
+}
 export function axisNameOf(s: ViewState): AxisView | null {
   for (const [k, v] of Object.entries(AXIS_VIEWS)) if (near(s.pitchDeg, v.pitchDeg) && near(s.yawDeg, v.yawDeg)) return k as AxisView;
   return null;
