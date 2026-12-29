@@ -71,7 +71,7 @@ export const driveGraphPanel: PanelDef = {
       g.fillStyle = "#888"; g.textAlign = "center"; g.fillText("時間 / time (s)", L + pw / 2, h - 3);
       for (let k = 0; k < 4; k++) {
         g.strokeStyle = COLORS[k]; g.lineWidth = 1.6; g.beginPath(); hist.forEach((p, i) => { const x = X(p.t), y = Y(p.v[k]); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
-        g.fillStyle = COLORS[k]; g.textAlign = "left"; g.fillText(NAMES[k], L + 6 + k * 22, T - 8);
+        g.fillStyle = COLORS[k]; g.textAlign = "left"; g.fillText(NAMES[k], w - R - 90 + k * 22, T - 8);
       }
     }
     const off = api.on((e) => { if (e.type === "tick") draw(); }, { tick: true });
