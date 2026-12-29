@@ -1,7 +1,7 @@
 // nagi の作業モード（Blender のワークスペース式）。どのパネルをどこに並べるかだけをここに持つ。基盤は中身を知らない。
 // Working modes of this app: which panels sit where. The base only switches and remembers the arrangement.
 // Panel kinds that do not exist yet (3D views, patch table, camera) are added here when their plugin ships; unknown kinds are not listed.
-import { registerWorkspaces, activeWorkspace, type WorkspaceDef } from "../../packages/ui/src";
+import { resetWorkspace, registerWorkspaces, activeWorkspace, type WorkspaceDef } from "../../packages/ui/src";
 import { setViewInitial } from "../../packages/actuator/src";
 import { standardFourPanel, kindOf } from "../../packages/app-kit/src";
 
@@ -33,4 +33,13 @@ export const modes: WorkspaceDef[] = [
   // Live: real device. Output state, safety and the sim-vs-real comparison are the main thing.
   { id: "live", ja: "本番", en: "Live", panels: ["actuator.live"], areas: { main: ["actuator.live"], right: ["inspector"], bottom: ["canvas"], bottomRatio: 0.4 } },
 ];
-export const registerModes = (appId: string): void => { setViewInitial(() => activeWorkspace() === "unit" || activeWorkspace() === "design"); registerWorkspaces(appId, modes, { initial: "unit" }); };
+/** A saved arrangement of a mode is kept only while the arrangement this app registers for that mode is unchanged: when a version changes it (a new panel, a new place), the old saved one is dropped so nobody has to press "reset layout". */
+const hashOf = (x: unknown): string => { const s = JSON.stringify(x); let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
+export const registerModes = (appId: string): void => {
+  setViewInitial(() => activeWorkspace() === "unit" || activeWorkspace() === "design");
+  registerWorkspaces(appId, modes, { initial: "unit" });
+  try {
+    const ls = (globalThis as unknown as { localStorage?: Storage }).localStorage;
+    if (ls) for (const m of modes) { const key = `${appId}.layoutHash.${m.id}`, h = hashOf(m.layout ?? m.areas ?? m.panels); if (ls.getItem(key) !== h) { resetWorkspace(m.id); ls.setItem(key, h); } }
+  } catch { /* no storage: nothing saved either */ }
+};

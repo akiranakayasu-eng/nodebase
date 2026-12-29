@@ -86,7 +86,7 @@ export const posePanel: PanelDef = {
       changed();
     };
     refresh();
-    const timer = (globalThis as unknown as { setInterval(f: () => void, ms: number): number; clearInterval(n: number): void }).setInterval(() => { if (play.on) refresh(); }, 50);
+    const timer = (globalThis as unknown as { setInterval(f: () => void, ms: number): number; clearInterval(n: number): void }).setInterval(() => { if (play.on) { refresh(); notifyTubeDrive(); } }, 50);
     const off = api.on(() => refresh()), offS = () => {};
     return () => { (globalThis as unknown as { clearInterval(n: number): void }).clearInterval(timer); off(); offS(); capture.dispose(); playBtn.dispose(); };
   },
