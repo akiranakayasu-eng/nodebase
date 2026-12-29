@@ -6,7 +6,7 @@ export const nagiScenario: DemoScenario = {
   schema: DEMO_SCHEMA, id: "nagi-tour", title: bi("nagi: from one tentacle to the whole show", "nagi: 1 本から全体の演出まで"),
   chapters: [
     { id: "unit", title: bi("Build: one tentacle", "Build: 1 本の触手を設計する"), steps: [
-      { id: "build-mode", depth: 1, say: bi("Build is the first mode: design one tentacle (numbers, wires, cross-section) with its 3D beside it.", "Build は最初のモードです。1 本の触手の数値・線・断面を、3D を見ながら決めます。"), target: { testid: "workspace-bar-build" }, mode: "point", hold: 1500 },
+      { id: "build-mode", depth: 1, say: bi("Build is the first mode: design one tentacle (numbers, wires, cross-section) with its 3D beside it.", "「設計」（Build）は最初のモードです。1 本の触手の数値・線・断面を、3D を見ながら決めます。"), target: { testid: "workspace-bar-build" }, mode: "point", hold: 1500 },
       { id: "unit-view", depth: 1, say: bi("One tentacle with four SMA wires (E, N, W, S), drawn at true scale.", "SMA 線 4 本（東西南北）の触手 1 本を実寸で描きます。"), target: { panel: "actuator.tube3d" }, hold: 1500 },
       { id: "unit-design", depth: 2, say: bi("The Structure panel sets length, diameter and bend. Every tentacle of the show follows.", "構造パネルで長さ・直径・曲げ量を決めます。演出の全部の触手に反映されます。"), target: { panel: "actuator.design" }, hold: 1500 },
       { id: "unit-tube", depth: 2, say: bi("The Tube × SMA panel shows how each wire's contraction bends the silicone tube, as a cross-section and a side view.", "Tube × SMA パネルは、各線の縮みがシリコンチューブをどう曲げるかを、断面図と側面図で見せます。"), target: { panel: "actuator.tubesim" }, hold: 1500 },
@@ -16,7 +16,7 @@ export const nagiScenario: DemoScenario = {
       { id: "unit-prov", depth: 3, say: bi("Bend per segment and response times are provisional until measured on the real unit.", "1 節の曲げ量と応答時間は、実機で測るまで仮の値です。"), target: { panel: "actuator.design" }, note: bi("Provisional values", "仮の値"), hold: 1800 },
     ] },
     { id: "chain", title: bi("Motion: shapes and clips", "Motion: 形と動きを作る"), steps: [
-      { id: "chain-mode", depth: 1, say: bi("Press Motion in the mode bar: shapes and clips for one unit, with Tube 3D and the Voltage graph.", "上のモード欄の「Motion」を押します。1 ユニットの形と動きを、Tube 3D と電圧グラフを見ながら作ります。"), target: { testid: "workspace-bar-motion" }, mode: "point", hold: 1800 },
+      { id: "chain-mode", depth: 1, say: bi("Press Motion in the mode bar: shapes and clips for one unit, with Tube 3D and the Voltage graph.", "上のモード欄の「動き」を押します。1 ユニットの形と動きを、Tube 3D と電圧グラフを見ながら作ります。"), target: { testid: "workspace-bar-motion" }, mode: "point", hold: 1800 },
       { id: "unit-poses", depth: 2, say: bi("Poses: pick Straight, Bend E or S-curve, or copy a shape from Tube × SMA. A clip moves from pose to pose and loops, and the preview plays it.", "動きの型: 直立・E に曲げる・S 字を選ぶか、Tube × SMA の形を取り込みます。手順は形から形へ移って繰り返し、プレビューで再生できます。"), target: { panel: "actuator.poses" }, hold: 1800 },
       { id: "unit-chain", depth: 3, say: bi("With 2 or 3 segments, pick a segment and drive its four wires; each segment starts where the previous one ends, so the bends add up in 3D.", "節の数を 2〜3 にすると、節を選んで 4 本の線を動かせます。各節は前の節の先から始まるので、曲がりが 3D で積み重なります。"), target: { testid: "tube-seg" }, mode: "point", hold: 1800 },
       { id: "unit-tube3d", depth: 2, say: bi("The same tube in 3D: drag to orbit, wheel to zoom. Wires turn red as they contract.", "同じチューブを 3D で見ます。ドラッグで回転、ホイールで拡大。縮んだ線は赤くなります。"), target: { panel: "actuator.tube3d" }, hold: 1500 },
