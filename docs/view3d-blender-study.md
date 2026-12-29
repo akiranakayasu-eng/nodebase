@@ -31,7 +31,7 @@ three.js ViewHelper（MIT）は軸の球クリックで視点を切り替える�
 | lighting stagePanel | attachView3D（旧） | 新へ |
 | stage3d panel | attachView3D（旧） | 新へ |
 | choreo view3d | attachView3D（旧） | 新へ |
-| Blender 風 | attachViewport3D + domViewGizmo（hand-model 等のアプリ側で使用） | これが標準 |
+| Blender 風 | attachViewport3D + domViewGizmo（使っているのは hand-model だけを確認。nodebase 内の 4 系統は未使用） | これが標準 |
 → 標準は 1 つ（attachViewport3D + gizmo + サイドバー）。旧 `attachView3D` は新を呼ぶ薄い互換にして、次の版で非推奨にする（アプリ側の複製・独自視点操作は不可、指示 8）。
 ### 4. 設計案（ui-core / nodebase）
 - **`attachViewport3D` に追加**: `bounds()`（全体の球）→ `fit()` と Home キー／ボタン、`rightButton: "pan"`、視点切替の補間 `ease`。**`domViewGizmo` に追加**: 同じ軸の再クリックで反対側、下にズーム・パン・投影の 3 ボタン（ドラッグ式、場所固定）、`fit` ボタン、`gizmos: false` で非表示。
