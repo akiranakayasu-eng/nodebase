@@ -1,4 +1,4 @@
-// 1 ユニットの動きのデザイン（グー・チョキ・パー方式）: 名前の付いた「形（ポーズ）」を決め、形から形へ移る「手順（クリップ）」を一定時間で繰り返す。
+// 1 ユニットの動きのデザイン（少数の基本の形をつなぐ方式。手のグー・チョキ・パーの例え）: 名前の付いた「形（ポーズ）」を決め、形から形へ移る「手順（クリップ）」を一定時間で繰り返す。
 // 出力は motionDrive と同じ形（節ごとの E,N,W,S の駆動 0〜1）。形の間は直線で移し、加速・減速（イーズ）は各ユニットの機械応答 tauMech が付ける（ここでは作らない）。
 // Motion design for ONE unit, hand "rock-paper-scissors" style: named poses (a drive per segment) and a clip that goes from pose to pose and loops over a fixed time.
 // The output has the same layout as motionDrive (E,N,W,S per segment). Moves between poses are linear; the ease (acceleration/deceleration) is the unit's own tauMech, not made here.
@@ -8,18 +8,18 @@ export interface ClipStep { pose: string; /** seconds to move to this pose from 
 export interface Clip { steps: ClipStep[]; /** the loop returns from the last step to the first within moveS of the first step */ loop: boolean }
 
 const seg = (e: number, n: number, w: number, s: number): number[] => [e, n, w, s];
-/** Example poses for a 3-segment tentacle (design starting points, NOT measured: edit them). グー = curled up, パー = straight (open), チョキ = split in two directions (S shape). */
+/** Example poses for a 3-segment tentacle (design starting points, NOT measured: edit them): straight, every segment bent toward E, and an S curve (E, W, E). */
 export const presetPoses: Pose[] = [
-  { name: "パー / Open", drives: [seg(0, 0, 0, 0), seg(0, 0, 0, 0), seg(0, 0, 0, 0)] },
-  { name: "グー / Fist", drives: [seg(1, 0, 0, 0), seg(1, 0, 0, 0), seg(1, 0, 0, 0)] },
-  { name: "チョキ / Split", drives: [seg(1, 0, 0, 0), seg(0, 0, 1, 0), seg(1, 0, 0, 0)] },
+  { name: "直立 / Straight", drives: [seg(0, 0, 0, 0), seg(0, 0, 0, 0), seg(0, 0, 0, 0)] },
+  { name: "E に曲げる / Bend E", drives: [seg(1, 0, 0, 0), seg(1, 0, 0, 0), seg(1, 0, 0, 0)] },
+  { name: "S 字 / S-curve", drives: [seg(1, 0, 0, 0), seg(0, 0, 1, 0), seg(1, 0, 0, 0)] },
 ];
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 export function poseByName(lib: Pose[], name: string): Pose | undefined {
   const k = name.trim(); return lib.find((p) => p.name === k) ?? lib.find((p) => p.name.split(" / ").some((x) => x === k));
 }
-/** "グー:0.5:1, チョキ:0.5:1" -> steps (pose:moveS:holdS). Bad pieces and unknown poses are skipped. */
+/** "直立:0.5:1, S 字:0.5:1" -> steps (pose:moveS:holdS). Bad pieces and unknown poses are skipped. */
 export function parseClip(s: string, lib: Pose[]): ClipStep[] {
   const out: ClipStep[] = [];
   for (const part of String(s ?? "").split(",")) {

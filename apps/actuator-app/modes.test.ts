@@ -36,6 +36,6 @@ describe("default arrangement", () => {
   });
   it("Design places every panel kind once and keeps the library, canvas, inspector and scope", () => {
     const kinds = kindsOf(designLayout); expect(new Set(kinds).size).toBe(kinds.length);
-    for (const k of ["library", "canvas", "inspector", "scope", "actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubeview", "actuator.tubesim", "actuator.tube3d", "actuator.poses", "actuator.poseview"]) expect(kinds, k).toContain(k);
+    for (const k of ["library", "canvas", "inspector", "scope", "actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubeview", "actuator.tubesim", "actuator.tube3d", "actuator.drivegraph", "actuator.poses", "actuator.poseview"]) expect(kinds, k).toContain(k);
   });
 });
