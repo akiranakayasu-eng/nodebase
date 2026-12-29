@@ -23,7 +23,7 @@ async function open(w, h, theme = "dark") {
   await p.goto(url); await p.waitForSelector("[data-testid=node-canvas]"); await p.waitForTimeout(400);
   // Four working modes (names like an app's) so every sweep also covers the Header's mode switch.
   await p.evaluate(() => window.nodebaseWorkspaces?.register("check", [{ id: "u", ja: "単体", en: "Unit", areas: { main: ["canvas"], left: ["library"], right: ["inspector"], bottom: ["scope"] } }, { id: "i", ja: "設置", en: "Install", areas: { main: ["canvas"], left: ["library"], right: ["inspector"], bottom: ["scope"] } }, { id: "s", ja: "演出", en: "Show", areas: { main: ["canvas"], right: ["inspector"], bottom: ["scope"] } }, { id: "l", ja: "本番", en: "Live", areas: { main: ["canvas"], right: ["inspector"], bottom: ["scope"] } }])); await p.waitForTimeout(300);
-  if (theme === "light") { await p.getByTestId("prefs-open").click(); await p.getByTestId("prefs-cat-language").click(); await p.getByTestId("pref-theme").click(); await p.getByTestId("pref-theme-opt-light").click(); await p.waitForTimeout(150); await p.keyboard.press("Escape"); await p.waitForTimeout(150); }
+  if (theme === "light") { await p.evaluate(() => window.dispatchEvent(new Event("nodebase:preferences"))); await p.getByTestId("prefs-cat-language").click(); await p.getByTestId("pref-theme").click(); await p.getByTestId("pref-theme-opt-light").click(); await p.waitForTimeout(150); await p.keyboard.press("Escape"); await p.waitForTimeout(150); }
   return p;
 }
 const guard = async (name, f) => { section = name; try { await f(); } catch (e) { fail(`${name}: test aborted: ${String(e).split("\n")[0]}`); } };

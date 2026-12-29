@@ -24,7 +24,7 @@ import { Scope, SCOPE_LEN, SCOPE_MAX_ROWS, SCOPE_MAX_CH, type ScopeExtra } from 
 import type { HeaderOptions } from "./TopBar";
 import { replaceGraph, openDocument, saveDocument, canOpenPath, type DocFile } from "./fileio";
 import { getRecent, addRecent, removeRecent, clearRecent, type DocumentOptions } from "./documents";
-import { registerCommand } from "./commands";
+import { registerCommand, notifyCommands } from "./commands";
 import { installAssistant, type InstallAssistantOptions } from "./installAssistant";
 import { isLive } from "./closeGuard";
 import { themes, tokens, colourAliases, type ThemeName } from "./theme";
@@ -189,7 +189,8 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   const say = (t: string) => { setNotice(t); window.clearTimeout(noticeT.current); noticeT.current = window.setTimeout(() => setNotice(null), 3500); };
   const doUndo = (redo: boolean) => { if (undoRedo && !scopedHistory) undoRedo(redo); else if (redo) history.redo(); else history.undo(); host.emit({ type: "graphChanged" }); force(); };
   // File / Edit commands (OS menu, same functions as the header icons). They read the latest closures through a ref, so they are registered once per recent-list change.
-  const acts = useRef({ doNew, doOpen, doSave, doUndo }); acts.current = { doNew, doOpen, doSave, doUndo };
+  const acts = useRef({ doNew, doOpen, doSave, doUndo, doGroup, doUngroup, can: false, canUn: false }); acts.current = { doNew, doOpen, doSave, doUndo, doGroup, doUngroup, can: selection.size > 0, canUn: canUngroup };
+  useEffect(() => { notifyCommands(); }, [selection.size > 0, canUngroup]); // Group / Ungroup are greyed in the OS menu while they cannot run
   const [recent, setRecent] = useState(() => getRecent(documents?.recentKey)); useEffect(() => { const f = () => setRecent(getRecent(documents?.recentKey)); window.addEventListener("nodebase:recent", f); return () => window.removeEventListener("nodebase:recent", f); }, [documents?.recentKey]);
   const lang = useLang(); const sig2 = JSON.stringify(recent);
   useEffect(() => {
@@ -206,6 +207,8 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
     // Edit: the focused text field keeps its own undo; otherwise the app's one undo sequence.
     off.push(registerCommand({ id: "edit.undo", menu: "Edit", group: 0, ja: "取り消し", en: "Undo", accelerator: "CmdOrCtrl+Z", run: () => { if (typing()) document.execCommand("undo"); else acts.current.doUndo(false); } }));
     off.push(registerCommand({ id: "edit.redo", menu: "Edit", group: 0, ja: "やり直し", en: "Redo", accelerator: "Shift+CmdOrCtrl+Z", run: () => { if (typing()) document.execCommand("redo"); else acts.current.doUndo(true); } }));
+    off.push(registerCommand({ id: "edit.group", menu: "Edit", group: 1, ja: "グループにする", en: "Group", accelerator: "CmdOrCtrl+G", enabled: () => acts.current.can, run: () => acts.current.doGroup() }));
+    off.push(registerCommand({ id: "edit.ungroup", menu: "Edit", group: 1, ja: "グループを解除", en: "Ungroup", accelerator: "Shift+CmdOrCtrl+G", enabled: () => acts.current.canUn, run: () => acts.current.doUngroup() }));
     return () => off.forEach((f) => f());
   }, [sig2, lang, documents?.recentKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // The LLM panel: built once from the app's description, reading the live graph and history through refs; registered like any panel.
@@ -362,7 +365,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
   // With a ui-core layout that has a header panel (makeLayout sets `headerPanel`), the top bar is that panel: it folds, moves and docks like the others.
   useEffect(() => { const f = () => { host.send({ type: "stopAll" }); runStopHooks(); setRunning(false); }; window.addEventListener(STOP_ALL_EVENT, f); return () => window.removeEventListener(STOP_ALL_EVENT, f); }, [host]);
   const headerInLayout = Boolean(layout && (layout as { headerPanel?: boolean }).headerPanel);
-  const topBar = <TopBar options={headerOptions?.()} canUndo={undoRedo && !scopedHistory ? undoState?.().canUndo : history.canUndo} canRedo={undoRedo && !scopedHistory ? undoState?.().canRedo : history.canRedo} onUndo={() => doUndo(false)} onRedo={() => doUndo(true)} extra={toolbarExtra} onStopAll={() => setRunning(false)} onGroup={() => doGroup()} canGroup={selection.size > 0} onUngroup={() => doUngroup()} canUngroup={canUngroup} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} onSave={() => doSave(false)} onOpen={() => void doOpen()} />;
+  const topBar = <TopBar options={headerOptions?.()} extra={toolbarExtra} onStopAll={() => setRunning(false)} host={host} mode={mode} theme={theme} onTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} running={running} onToggle={() => setRunning((r) => !r)} onStep={() => { setRunning(false); tickOnce(); }} />;
   return (
     <HostInfoContext.Provider value={{ registry, graph }}>
     <div className="nb-app" style={{ ...style, colorScheme: theme, display: "flex", flexDirection: "column", gap: 8, padding: 8, boxSizing: "border-box", height: "100vh", background: "var(--nb-bg)", color: "var(--nb-fg)", fontFamily: "system-ui, sans-serif", fontSize: "var(--nb-font-body)" } as React.CSSProperties}>
