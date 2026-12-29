@@ -4,7 +4,7 @@ import { demoGraph } from "../../../packages/testlab/src";
 import { useEffect, useRef, useState } from "react";
 import { createHistory } from "../../../packages/core/src";
 import { createToolRegistry, type AssistantTransport, type Block } from "../../../packages/assistant/src";
-import { domShelf, domEmptyNote, domParamRow, OutputView, createOutputController, registerStopHook, runStopHooks } from "../../../packages/ui/src";
+import { domShelf, domEmptyNote, domParamRow, domNumberRow, OutputView, createOutputController, registerStopHook, runStopHooks } from "../../../packages/ui/src";
 import { createDemoRunner, DEMO_SCHEMA } from "../../../packages/demo/src";
 import { CueListPlayer, Player, createPlayerClock, timelineValuePlugin, type Composition } from "../../../packages/timeline-core/src";
 import { TimelinePanel, registerValueSteps, type DocumentOptions } from "../../../packages/ui/src";
@@ -291,6 +291,12 @@ if (location.search.includes("paramrow")) { // test hook (criterion PARAMROW): t
   const a = domParamRow({ label: "とても長い名前のつまみをここに置いた / A slider with a very long name put here", value: 10, min: -20, max: 90, unit: "°", testId: "trow-a", onInput: (v) => a.update({ value: v, edited: true }), onReset: () => a.update({ value: 10, edited: false }) });
   const b = domParamRow({ label: "B", value: 0.5, min: 0, max: 1, step: 0.01, digits: 2, testId: "trow-b", onInput: (v) => b.update({ value: v }) }); el.append(a.el, b.el);
   (window as unknown as { __rowDress: (on: boolean) => void }).__rowDress = (on) => a.update(on ? { ranges: [{ from: 0, to: 80, tone: "ok" }, { from: -10, to: 90, tone: "warn" }], tag: { text: "S", tone: "warn", title: "tag" }, edited: true } : { ranges: [], tag: null, edited: false });
+}
+if (location.search.includes("numrow")) { // test hook (criterion NUMROW): two number rows in a fixed box, with a switch for the tag and the unit
+  const el = document.createElement("div"); el.style.cssText = "position:fixed;left:0;top:40%;width:26rem;z-index:5;background:var(--nb-panel)"; el.dataset.testid = "nrows"; const put = () => { const app = document.querySelector(".nb-app"); if (app) app.append(el); else setTimeout(put, 50); }; put();
+  const a = domNumberRow({ label: "とても長い名前の数値をここに置いた / A number with a very long name put here", value: 12.5, unit: "mm", digits: 1, defaultValue: 10, step: 0.5, testId: "nrow-a", onCommit: (v) => a.update({ value: v }) });
+  const b = domNumberRow({ label: "B", value: 3, min: 0, max: 8, testId: "nrow-b", onCommit: (v) => b.update({ value: v }), onReset: () => b.update({ value: 3 }), isDefault: false }); el.append(a.el, b.el);
+  (window as unknown as { __numDress: (on: boolean) => void }).__numDress = (on) => a.update(on ? { tag: { text: "?", tone: "warn", title: "no source" }, unit: "°" } : { tag: null, unit: "mm" });
 }
 if (location.search.includes("apitest")) registry.panels.set("apitest", { id: "apitest", title: "apitest", slot: "side", mount(el: HTMLElement, api: unknown) { (window as unknown as { __api: unknown }).__api = api; el.textContent = "apitest"; return () => {}; } } as never); // test hook: lets a criterion send setParam through the host like a panel slider
 const graph: Graph = demoGraph();
