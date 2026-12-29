@@ -1,5 +1,6 @@
 import type { PanelApi, PanelDef } from "../../core/src";
 import { domWidgets } from "./widgets";
+import { tubeRows } from "./tubesim";
 import { realizeDrive, LIMITS } from "./dmx";
 
 // 駆動グラフ: 選んだ 1 ユニットの 4 線 (E/N/W/S) の駆動を時間で重ねて見る。横軸 = 秒（直近 12 秒）、縦軸 = 電圧 V（= 駆動 × 電源電圧）。
@@ -55,7 +56,9 @@ export const driveGraphPanel: PanelDef = {
       const d = api.getOutput(src.from[0], src.from[1]) as Float32Array | undefined; if (!d || !d.length) return null;
       const segs = Math.max(1, Math.round(((api.getGraph().nodes.find((n) => n.id === src.swarm)?.params as Record<string, number> | undefined)?.segments) ?? 1)), per = segs * 4, s = Math.min(seg, segs - 1);
       const u = Math.min(unit, Math.max(0, Math.floor(d.length / per) - 1)); unit = u;
-      const one = Array.from(d.length === per ? d : d.subarray(u * per, u * per + per)), x = real ? realizeDrive(one) : one;
+      // Same rule as Tube 3D: while a pose is chosen or a Poses clip plays (the Tube × SMA sliders / Poses source is not all zero), that is the drive shown; otherwise the unit's own drive from the node.
+      const sl = tubeRows(segs), fromPoses = sl.length === segs && sl.some((r) => r.some((v) => v !== 0)), base = fromPoses ? Float32Array.from(sl.flat()) : d, bper = fromPoses ? segs * 4 : per;
+      const uo = fromPoses ? 0 : u, one = Array.from(base.length === bper ? base : base.subarray(uo * bper, uo * bper + bper)), x = real ? realizeDrive(one) : one;
       return { v: wiresOf(x, per, 0, s), segs, s };
     };
     /** E−W and N−S as signed bands: x = time, y = difference (up = first wire, down = second), filled in that wire's colour; right axis = bend in mm (same scale as the Swarm 2D view). */
