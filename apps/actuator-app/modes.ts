@@ -5,13 +5,13 @@ import { registerWorkspaces, activeWorkspace, type WorkspaceDef } from "../../pa
 import { setViewInitial } from "../../packages/actuator/src";
 import { standardFourPanel, kindOf } from "../../packages/app-kit/src";
 
-/** The Unit arrangement: the base's library / canvas / inspector on top, and the bottom split in three so the design and the pictures are seen together:
- * [Structure (numbers) | Tube × SMA | Poses, over Scope]  [Structure Viewer]  [Swarm (single unit, 2D)]  [Swarm 3D | Tube 3D]: the numbers, the picture of the design and the swarm views are separate panels. */
+/** The Unit arrangement: the base's library / canvas and, at the right, inspector over scope on top, and the bottom split in three so the design and the pictures are seen together:
+ * [Structure (numbers) | Tube × SMA | Poses]  [Structure Viewer]  [Swarm (single unit, 2D)]  [Swarm 3D | Tube 3D]: the numbers, the picture of the design and the swarm views are separate panels. */
 const area = (kinds: string[]) => ({ tabs: kinds.map((k) => ({ id: `t-${k}`, kind: k })), active: 0, collapsed: false });
 export const unitLayout = (() => {
-  const std = standardFourPanel.root as { a: unknown };
+  const std = standardFourPanel.root as unknown as { a: { a: unknown } };
   const k = (id: string) => kindOf(id);
-  return { version: 2, root: { axis: "v", ratio: 0.46, a: std.a, b: { axis: "h", ratio: 0.32, a: { axis: "v", ratio: 0.74, a: area([k("actuator.design"), k("actuator.tubesim"), k("actuator.poses")]), b: area(["scope"]) }, b: { axis: "h", ratio: 0.3, a: area([k("actuator.designview")]), b: { axis: "h", ratio: 0.5, a: area([k("actuator.view")]), b: area([k("actuator.view3d"), k("actuator.tube3d")]) } } } } };
+  return { version: 2, root: { axis: "v", ratio: 0.62, a: { axis: "h", ratio: 0.8, a: std.a.a, b: { axis: "v", ratio: 0.7, a: area(["inspector"]), b: area(["scope"]) } }, b: { axis: "h", ratio: 0.32, a: area([k("actuator.design"), k("actuator.tubesim"), k("actuator.poses")]), b: { axis: "h", ratio: 0.3, a: area([k("actuator.designview")]), b: { axis: "h", ratio: 0.5, a: area([k("actuator.view")]), b: area([k("actuator.view3d"), k("actuator.tube3d")]) } } } } };
 })();
 
 export const modes: WorkspaceDef[] = [
