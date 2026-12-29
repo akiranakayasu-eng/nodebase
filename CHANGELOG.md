@@ -1,6 +1,6 @@
 # Changelog
 
-## ui 0.116.0 — Navigation gizmo: zoom / pan / projection / Fit handles, re-click for the opposite side; viewport Fit, right-drag pan, glide (ui-model 0.4.0)
+## ui 0.117.0 — Navigation gizmo: zoom / pan / projection / Fit handles, re-click for the opposite side; viewport Fit, right-drag pan, glide (ui-model 0.4.0)
 - 日本語: Blender のナビゲーション gizmo を調べて（`docs/view3d-blender-study.md`）基盤に取り込んだ。`domViewGizmo` は軸の球を**同じ軸でもう一度押すと反対側**へ、下にズーム・移動（ドラッグ）・透視／平行・全体表示の 4 つのつまみを持つ（場所は固定）。`attachViewport3D` に `bounds()`（全体の球、Fit と Home キー）、`rightButton: "pan"`、視点切替の滑らかな移動（`easeMs`、動きを減らす設定では瞬時）、制御に `fit()` `clickAxis()` `zoom()` `pan()` を追加。互換あり（既定の動きは変わらない。`bounds` を渡すと Home が全体表示になる）。
 - English: Studied Blender's navigation gizmo (`docs/view3d-blender-study.md`) and brought it into the base. `domViewGizmo`: clicking the axis already shown goes to the **opposite side**; four fixed-place handles below it: zoom and pan (drag), perspective / orthographic, Fit. `attachViewport3D` gains `bounds()` (whole-scene sphere; Fit and the Home key), `rightButton: "pan"`, glided view changes (`easeMs`; instant with reduced motion) and `fit()` `clickAxis()` `zoom()` `pan()` on the control. Compatible: default behaviour is unchanged; passing `bounds` makes Home frame the whole scene.
 
