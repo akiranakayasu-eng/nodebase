@@ -26,3 +26,5 @@ export * from "./mechanism";
 export * from "./virtualrig";
 export * from "./livepanel";
 export { setDomWidgets, type DomWidgets } from "./widgets";
+export * from "./poses";
+export * from "./posepanel";

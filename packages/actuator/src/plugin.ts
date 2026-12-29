@@ -3,6 +3,8 @@ import { defaultSmaParams, newSmaState, stepSma, type SmaState } from "./thermal
 import { jointTip } from "./joint";
 import { jointTip4 } from "./bend4";
 import { surfacePoints, surfaceKinds, type SurfaceKind } from "./surfaces";
+import { clipDrive, parseClip } from "./poses";
+import { poseState, posePanel } from "./posepanel";
 import { motionDrive, motionKinds, parseKeys, sampleTrack, type MotionKind } from "./motion";
 import { createSwarm, defaultUnitDef, type Swarm, type UnitDef } from "./unit";
 import { packChannels4 } from "./channels";
@@ -123,6 +125,16 @@ const motionNode: NodeTypeDef = {
     const P = c.params as Record<string, number>;
     c.outputs.drive = motionDrive(c.time, { kind: motionKinds[Math.max(0, Math.min(3, Math.round(P.kind)))] as MotionKind, periodS: P.periodS, angleDeg: P.angleDeg, amount: P.amount, segments: P.segments, lagS: P.lagS });
   },
+};
+
+const unitMotionNode: NodeTypeDef = {
+  type: "actuator.unitmotion",
+  inputs: () => [],
+  outputs: () => [bun("drive")],
+  // One unit's motion from named poses (グー・チョキ・パー方式): the clip text "pose:move s:hold s, ..." of the Poses panel, looped. Feed `drive` to actuator.swarm.
+  params: [{ name: "segments", default: 1, min: 1, max: 3 }, { name: "loop", default: 1, min: 0, max: 1 }],
+  timeDependent: true,
+  evaluate(c) { const P = c.params as Record<string, number>; c.outputs.drive = clipDrive(c.time, parseClip(poseState.clip, poseState.lib), poseState.lib, P.segments, P.loop >= 0.5); },
 };
 
 const trackNode: NodeTypeDef = {
@@ -309,5 +321,5 @@ export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
   name: "Soft actuator", description: "Actuator nodes, drivers and the bench / training panels.", requires: ["std"],
-  register(host: PluginHost) { [sma, joint, joint4, platformNode, swarmNode, wave4, motionNode, trackNode, realizeNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(unitDesignPanel); host.registerPanel(tubeSimPanel); host.registerPanel(tube3dPanel); host.registerPanel(liveOutputPanel); },
+  register(host: PluginHost) { [sma, joint, joint4, platformNode, swarmNode, wave4, motionNode, unitMotionNode, trackNode, realizeNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(unitDesignPanel); host.registerPanel(tubeSimPanel); host.registerPanel(tube3dPanel); host.registerPanel(posePanel); host.registerPanel(liveOutputPanel); },
 };
