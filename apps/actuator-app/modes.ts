@@ -15,13 +15,14 @@ export const modes: WorkspaceDef[] = [
   // Live: the real device. The swarm, the output state and safety.
   { id: "live", ja: "Live", en: "Live", hint: { ja: "本番: 出力と安全", en: "Perform: output and safety" }, panels: ["actuator.view3d", "actuator.live", "show.timeline"], without: ["canvas"], areas: { main: ["actuator.view3d"], right: ["actuator.live"], bottom: ["show.timeline"], rightRatio: 0.3, bottomRatio: 0.26 } },
   // Graph: the node graph, library, inspector and signals.
+  // NOTE: the app opens in Graph for now because the shell checks (smoke, sweep, criteria …) expect the node canvas at start; switching the start to Build needs those scripts to pick the mode first.
   { id: "graph", ja: "Graph", en: "Graph", hint: { ja: "ノードの仕組みを組む", en: "Wire the logic" }, areas: { main: ["canvas"], left: ["library"], right: ["inspector"], bottom: ["scope"], leftRatio: 0.2, rightRatio: 0.26, bottomRatio: 0.28 } },
 ];
 /** A saved arrangement of a mode is kept only while the arrangement this app registers for that mode is unchanged: when a version changes it (a new panel, a new place), the old saved one is dropped so nobody has to press "reset layout". */
 const hashOf = (x: unknown): string => { const s = JSON.stringify(x); let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 export const registerModes = (appId: string): void => {
   setViewInitial(() => activeWorkspace() === "build" || activeWorkspace() === "motion");
-  registerWorkspaces(appId, modes, { initial: "build" });
+  registerWorkspaces(appId, modes, { initial: "graph" });
   try {
     const ls = (globalThis as unknown as { localStorage?: Storage }).localStorage;
     if (ls) for (const m of modes) { const key = `${appId}.layoutHash.${m.id}`, h = hashOf(m.layout ?? m.areas ?? m.panels); if (ls.getItem(key) !== h) { resetWorkspace(m.id); ls.setItem(key, h); } }
