@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.114.0 — A small start window no longer leaves the panels in a different arrangement
+- 日本語: 小さい窓で起動して後から広げると、最初のモード切り替えで下の欄などの高さが一度だけ動いていたのを直した（窓が低いときに最小の高さに合わせて上げた割合が、窓を広げても戻らず、保存する配置にも混ざっていた）。上げた割合は覚えておき、窓が広がれば元の割合に戻し、保存には人が決めた割合だけを入れる（`fitMinHeights` に記憶 `FitMemory` と `restoreFit` を追加）。画面試験 WSFIT と単体試験を追加。
+- English: Starting in a small window and enlarging it moved the bottom area (and others) once, at the first mode switch: the ratios raised to fit panel minimums in a short window stayed after the window grew, and were mixed into the saved arrangement. Raised ratios are now remembered and put back when the window grows, and only the person's own ratios are saved (`fitMinHeights` gets a `FitMemory`, plus `restoreFit`). Screen test WSFIT and unit tests added.
+
 ## ui 0.113.1 (ui-core 0.28.1) — Changing a panel's kind also swaps its contents
 - 日本語: 見出しの左のアイコンでパネルの種類を変えると、見出しだけが替わり中身が前の種類のまま残っていたのを直した（ui-core が中身をタブの id だけで覚えていた）。画面試験 KINDSWAP を追加（見出しと中身が替わる、座標不変、ほかのパネルは作り直さない）。
 - English: Changing a panel's kind from the icon at the left of its header renamed the header but kept the previous kind's contents (ui-core keyed contents by the tab id only). Screen test KINDSWAP added (header and contents change, nothing moves, no other panel is remounted).
