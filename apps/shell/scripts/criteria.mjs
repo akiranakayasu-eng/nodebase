@@ -1534,6 +1534,14 @@ await check("STAGE3DH", "舞台 3D ②: ヘイズでビームが空中に見え�
   if (!(i1.haze === 0.5)) bad.push("haze が info に出ない " + JSON.stringify(i1)); if (!(m1 > m0 * 1.15)) bad.push(`ヘイズでビームが見えない（${m0.toFixed(2)} → ${m1.toFixed(2)}） ${JSON.stringify(i1)}`);
   await p.screenshot({ path: "criteria-stage3dh.png" }); const m2 = await (async () => { await set(0); return stat(); })(); if (Math.abs(m2 - m0) > 0.5) bad.push(`ヘイズ 0 で元に戻らない（${m0.toFixed(2)} / ${m2.toFixed(2)}）`);
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || `ヘイズ 0→0.5 平均輝度 ${m0.toFixed(1)}→${m1.toFixed(1)}、0 に戻すと ${m2.toFixed(1)} OK` }; });
+await check("WSFIT", "小さい窓で始めてから窓を広げても、パネルの割合は窓の大きさだけで決まる（最初のモード切り替えで位置が動かない。STAB1。最小の高さに合わせて上げた割合は保存せず、窓が広がれば元に戻る）", async () => { const p = await open(1200, 620); const bad = [];
+  const dock = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=uicore-root] .uw-area")].map((a) => { const r = a.getBoundingClientRect(); return [a.dataset.path, r.top, r.height]; }));
+  const fmt = (v) => v.map(([k, t, h]) => `${k}:${Math.round(t)}/${Math.round(h)}`).join(" ");
+  await p.setViewportSize({ width: 1700, height: 1050 }); await p.waitForTimeout(900); const a0 = await dock();
+  await p.evaluate(() => window.nodebaseWorkspaces.select(window.nodebaseWorkspaces.active())); await p.waitForTimeout(900); const a1 = await dock();
+  const moved = a0.length !== a1.length || a0.some(([k, t, h], i) => k !== a1[i][0] || Math.abs(t - a1[i][1]) > 1.5 || Math.abs(h - a1[i][2]) > 1.5);
+  if (moved) bad.push(`窓を広げた直後 ${fmt(a0)} → モードを選び直した後 ${fmt(a1)}`);
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || `窓を広げた直後とモードを選び直した後で同じ配置（1.5px 以内） ${fmt(a0)}` }; });
 const pass = rows.filter((r) => r.ok).length;
 const md = `# 基準表の確認結果 / Criteria check\n\n| ID | 項目 | 結果 | 詳細 |\n|---|---|---|---|\n${rows.map((r) => `| ${r.id} | ${r.name} | ${r.ok ? "✓" : r.soft ? "△" : "✗"} | ${r.detail} |`).join("\n")}\n\n${pass}/${rows.length} ✓\n`;
 await writeFile("criteria-results.md", md); console.log(`\n${pass}/${rows.length} ✓ (results: criteria-results.md)`);

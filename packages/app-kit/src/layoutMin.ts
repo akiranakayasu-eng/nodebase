@@ -10,23 +10,48 @@ export function minHeight(n: LayoutNode | undefined, minOf: (kind: string) => nu
   const a = minHeight(n.a, minOf, floor), b = minHeight(n.b, minOf, floor);
   return n.axis === "v" ? a + b : Math.max(a, b);
 }
-/** Raise split ratios so that no area is shorter than its minimum, given the total height `H` of the root. Returns the same object when nothing needs to change. */
-export function fitMinHeights<T extends { root?: LayoutNode }>(layout: T, H: number, minOf: (kind: string) => number, floor = 160): T {
-  if (!layout?.root || !(H > 0)) return layout;
+/** What a fit changed: split path ("" = root, then "a" / "b" per step) → the ratio before and the ratio it was raised to. Lets a later fit start from the arrangement the person made, not from an earlier fit. */
+export type FitMemory = Map<string, { base: number; fitted: number }>;
+const EPS = 1e-4;
+const ratioOf = (n: LayoutNode): number => (typeof n.ratio === "number" ? n.ratio : 0.5);
+/** The tree with every ratio a fit raised put back to what it was before. A ratio changed since by the person is theirs: it stays, and is forgotten by the memory. */
+export function restoreFit<T extends { root?: LayoutNode }>(layout: T, mem: FitMemory): T {
+  if (!layout?.root || !mem.size) return layout;
   let changed = false;
-  const fit = (n: LayoutNode, h: number): LayoutNode => {
+  const walk = (n: LayoutNode, path: string): LayoutNode => {
     if (!n.axis || !n.a || !n.b) return n;
-    let r = typeof n.ratio === "number" ? n.ratio : 0.5;
+    const m = mem.get(path); let r = n.ratio;
+    if (m) { if (Math.abs(ratioOf(n) - m.fitted) < EPS) { r = m.base; changed = true; } else mem.delete(path); }
+    const a = walk(n.a, path + "a"), b = walk(n.b, path + "b");
+    return a === n.a && b === n.b && r === n.ratio ? n : { ...n, ratio: r, a, b };
+  };
+  const root = walk(layout.root, "");
+  return changed ? { ...layout, root } : layout;
+}
+const isSplit = (n: LayoutNode | undefined): n is LayoutNode => !!(n?.axis && n.a && n.b);
+const sameRatios = (x: LayoutNode | undefined, y: LayoutNode | undefined): boolean => !isSplit(x) || !isSplit(y) ? isSplit(x) === isSplit(y) : Math.abs(ratioOf(x) - ratioOf(y)) < 1e-6 && sameRatios(x.a, y.a) && sameRatios(x.b, y.b);
+/** Raise split ratios so that no area is shorter than its minimum, given the total height `H` of the root. Returns the same object when nothing needs to change.
+ *  With `mem`, a fit never sticks: ratios an earlier fit raised are put back first and the fit is made again from the person's own arrangement, so a window that starts small and is made bigger ends in the same arrangement as one that started big (rule STAB1). */
+export function fitMinHeights<T extends { root?: LayoutNode }>(layout: T, H: number, minOf: (kind: string) => number, floor = 160, mem?: FitMemory): T {
+  if (!layout?.root || !(H > 0)) return layout;
+  const input = mem ? restoreFit(layout, mem) : layout;
+  mem?.clear();
+  let changed = false;
+  const fit = (n: LayoutNode, h: number, path: string): LayoutNode => {
+    if (!n.axis || !n.a || !n.b) return n;
+    const r0 = ratioOf(n); let r = r0;
     if (n.axis === "v") {
       const ma = minHeight(n.a, minOf, floor), mb = minHeight(n.b, minOf, floor);
       if (ma + mb <= h) { if (r * h < ma - 1) r = ma / h; if ((1 - r) * h < mb - 1) r = 1 - mb / h; }
       else if (ma + mb > 0 && (r * h < ma * (h / (ma + mb)) - 1 || (1 - r) * h < mb * (h / (ma + mb)) - 1)) r = ma / (ma + mb); // cannot fit both: share the height in proportion to what each asks
     }
+    if (mem && Math.abs(r - r0) >= 1e-6) mem.set(path, { base: r0, fitted: r });
     const ha = n.axis === "v" ? r * h : h, hb = n.axis === "v" ? (1 - r) * h : h;
-    const a = fit(n.a, ha), b = fit(n.b, hb);
-    if (a === n.a && b === n.b && Math.abs(r - (n.ratio ?? 0.5)) < 1e-6) return n;
+    const a = fit(n.a, ha, path + "a"), b = fit(n.b, hb, path + "b");
+    if (a === n.a && b === n.b && Math.abs(r - r0) < 1e-6) return n;
     changed = true; return { ...n, ratio: r, a, b };
   };
-  const root = fit(layout.root, H);
-  return changed ? { ...layout, root } : layout;
+  const root = fit(input.root!, H, "");
+  const res = changed ? { ...input, root } : input;
+  return mem && sameRatios(res.root, layout.root) ? layout : res;
 }
