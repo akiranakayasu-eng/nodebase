@@ -2,7 +2,7 @@
 // 値は構造パネル（actuator.design）と同じノードから読む。値の出典の状態（橙）はそちらと同じ。
 // B simulation panel: cross-section (diameter, wire positions, strain) and side bend for per-wire drive 0..1. Values come from the same node as the Structure panel.
 import type { PanelApi, PanelDef } from "../../core/src";
-import { domWidgets } from "./widgets";
+import { domWidgets, numberRow } from "./widgets";
 import { UnitDesignController, designFields, provColor } from "./unitdesign";
 import { tubeBend, approxBendMm, epsForBend, chainBend, type TubeBendOut } from "./tubebend";
 
@@ -58,24 +58,18 @@ export const tubeSimPanel: PanelDef = {
     const c1 = col(), c4 = col(); c1.style.width = "min(280px, 100%)"; c4.style.width = "min(420px, 100%)";
     const note = doc.createElement("div"); note.style.fontSize = "11px"; note.style.height = "28px"; note.textContent = "幾何だけ（チューブの剛性・摩擦・熱は含まない） / Geometry only: no tube stiffness, friction or heat."; c1.appendChild(note);
     const OR = ["segLenMm", "wireOffsetMm", "epsPct"], orange: El[] = OR.map(() => { const d = doc.createElement("div"); d.style.fontSize = "11px"; d.style.color = provColor("none"); d.style.minHeight = "14px"; c1.appendChild(d); return d; });
-    const segRow = doc.createElement("label"); segRow.style.display = "grid"; segRow.style.gridTemplateColumns = "1fr 56px"; segRow.style.gap = "6px"; segRow.style.alignItems = "center"; c1.appendChild(segRow);
-    const segName = doc.createElement("span"); segName.textContent = "節 / Segment"; segRow.appendChild(segName);
-    const segIn = doc.createElement("input"); segIn.type = "number"; segIn.setAttribute("min", "1"); segIn.setAttribute("max", "3"); segIn.setAttribute("step", "1"); segIn.value = String(tubeSel.i + 1); segIn.setAttribute("data-testid", "tube-seg"); segIn.style.width = "56px"; segRow.appendChild(segIn);
-    const sliders: { r: El; v: El }[] = [];
-    segIn.addEventListener("change", () => { const n = Math.max(1, Math.min(Math.round(ctl.values().segments), Math.round(Number(segIn.value) || 1))); tubeSel.i = n - 1; segIn.value = String(n); sliders.forEach((s, i) => { s.r.value = String(tubeDrive()[i]); s.v.textContent = tubeDrive()[i].toFixed(2); }); refresh(); driveChanged(); });
+    const segRow = numberRow({ label: "節 / Segment", value: tubeSel.i + 1, min: 1, max: 3, step: 1, digits: 0, defaultValue: 1, testId: "tube-seg", onCommit: (x) => { const n = Math.max(1, Math.min(Math.round(ctl.values().segments), Math.round(x || 1))); tubeSel.i = n - 1; segRow.set(n); wireRows.forEach((s, i) => s.set(tubeDrive()[i])); refresh(); driveChanged(); } });
+    c1.appendChild(segRow.el);
+    const wireRows: { el: unknown; set(v: number): void }[] = [];
     for (let i = 0; i < 4; i++) {
-      const row = doc.createElement("label"); row.style.display = "grid"; row.style.gridTemplateColumns = "24px 1fr 40px"; row.style.gap = "6px"; row.style.alignItems = "center"; c1.appendChild(row);
-      const n = doc.createElement("span"); n.textContent = WIRES[i]; row.appendChild(n);
-      const r = doc.createElement("input"); r.type = "range"; r.setAttribute("min", "0"); r.setAttribute("max", "1"); r.setAttribute("step", "0.01"); r.value = String(tubeDrive()[i]); r.setAttribute("data-testid", `tube-drive-${WIRES[i]}`); row.appendChild(r);
-      const v = doc.createElement("span"); v.textContent = tubeDrive()[i].toFixed(2); row.appendChild(v); sliders.push({ r, v });
-      r.addEventListener("change", () => { tubeDrive()[i] = Number(r.value); v.textContent = tubeDrive()[i].toFixed(2); refresh(); driveChanged(); });
-      r.addEventListener("input", () => { tubeDrive()[i] = Number(r.value); v.textContent = tubeDrive()[i].toFixed(2); refresh(); driveChanged(); });
+      const w = numberRow({ label: `${WIRES[i]} 線の駆動 / ${WIRES[i]} wire drive`, value: tubeDrive()[i], min: 0, max: 1, step: 0.01, digits: 2, defaultValue: 0, testId: `tube-drive-${WIRES[i]}`, onCommit: (x) => { tubeDrive()[i] = Math.max(0, Math.min(1, x)); refresh(); driveChanged(); } });
+      c1.appendChild(w.el); wireRows.push(w);
     }
     const lines: El[] = []; for (let i = 0; i < 7; i++) { const d = doc.createElement("div"); d.style.fontFamily = "monospace"; d.style.fontSize = "11px"; d.style.whiteSpace = "pre-wrap"; d.style.minHeight = "30px"; c4.appendChild(d); lines.push(d); }
     const toA = domWidgets().domActionButton({ label: "B → A: 曲げ量に反映 / Use B bend for A", title: "B の 1 本駆動の曲げを、数千本の近似（1 節の曲げ量）に入れる / sets the segment bend of the many-unit approximation from B", testId: "tube-to-a", onClick: () => { const v = ctl.values(); ctl.set("maxMm", Math.round(approxBendMm({ lengthMm: v.segLenMm, wireOffsetMm: v.wireOffsetMm, epsPct: v.epsPct }) * 10) / 10); refresh(); } });
     c4.appendChild(toA.el);
     const refresh = () => {
-      const v = ctl.values(), o = tubeResult(v, tubeDrive()), nSeg = Math.max(1, Math.min(3, Math.round(v.segments))); if (tubeSel.i >= nSeg) { tubeSel.i = nSeg - 1; segIn.value = String(nSeg); }
+      const v = ctl.values(), o = tubeResult(v, tubeDrive()), nSeg = Math.max(1, Math.min(3, Math.round(v.segments))); if (tubeSel.i >= nSeg) { tubeSel.i = nSeg - 1; segRow.set(nSeg); }
       const chain = chainBend({ lengthMm: v.segLenMm, wireOffsetMm: v.wireOffsetMm, epsPct: v.epsPct }, tubeDrives.slice(0, nSeg));
       OR.forEach((k, i) => { const f = designFields.find((x) => x.key === k)!; orange[i].textContent = f.prov === "sourced" ? "" : `${f.ja}: ${f.prov === "none" ? "出典なし" : "推定"} / ${f.en}: ${f.prov === "none" ? "no source" : "estimate"}`; });
       tubeLines(v, o).forEach((t, i) => { lines[i].textContent = t; });

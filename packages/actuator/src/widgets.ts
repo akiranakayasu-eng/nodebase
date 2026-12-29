@@ -4,7 +4,10 @@
 export interface DomWidget<T> { el: unknown; update(patch: Partial<T>): void; dispose(): void }
 export interface ActionOpts { label: string; title?: string; testId?: string; onClick(): void }
 export interface ToggleOpts { label: string; title?: string; testId?: string; on: boolean; onToggle(): void }
+export interface NumberRowOpts { label: string; value: number; unit?: string; digits?: number; min?: number; max?: number; step?: number; defaultValue?: number; tag?: { text: string; tone?: "ok" | "warn"; title?: string } | null; disabled?: boolean; testId?: string; title?: string; onCommit(v: number): void }
 export interface DomWidgets {
+  /** The base's number row (name, number box with drag / type / default and ↺, unit, small mark). Optional: older hosts and tests get a plain row. */
+  domNumberRow?(o: NumberRowOpts): DomWidget<NumberRowOpts>;
   domActionButton(o: ActionOpts): DomWidget<ActionOpts>;
   domToggleButton(o: ToggleOpts): DomWidget<ToggleOpts>;
   onPanelResize(el: unknown, cb: (w: number, h: number) => void): () => void;
@@ -16,7 +19,13 @@ const plain = (): DomWidgets => {
     const el = doc?.createElement("button") ?? { textContent: "", onclick: null, style: {} }; let cur = o; const draw = () => { el.textContent = (cur.on ? "■ " : "") + cur.label; }; el.onclick = click; draw();
     return { el, update: (p) => { cur = { ...cur, ...p }; draw(); }, dispose() {} };
   };
+  const row = (o: NumberRowOpts): DomWidget<NumberRowOpts> => {
+    const el = (doc?.createElement("div") ?? { textContent: "", onclick: null, style: {} }) as { textContent: string | null; style: Record<string, string> }; let cur = o;
+    const draw = () => { el.textContent = `${cur.label} ${cur.value}${cur.unit ? " " + cur.unit : ""}`; };
+    draw(); return { el, update: (p) => { cur = { ...cur, ...p }; draw(); }, dispose() {} };
+  };
   return {
+    domNumberRow: row,
     domActionButton: (o) => mk(o, o.onClick),
     domToggleButton: (o) => mk(o, o.onToggle),
     onPanelResize: (_el, cb) => { cb(0, 0); return () => {}; },
@@ -25,3 +34,9 @@ const plain = (): DomWidgets => {
 let current: DomWidgets | null = null;
 export const setDomWidgets = (w: DomWidgets): void => { current = w; };
 export const domWidgets = (): DomWidgets => (current ??= plain());
+
+/** One number row of the base (see domNumberRow) with a `set` that only changes the value shown. Falls back to the plain row when the host has none. */
+export function numberRow(o: NumberRowOpts): { el: unknown; set(v: number): void } {
+  const w = domWidgets(), r = (w.domNumberRow ?? plain().domNumberRow!)(o);
+  return { el: r.el, set: (v) => r.update({ value: v }) };
+}

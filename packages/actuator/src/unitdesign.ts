@@ -4,6 +4,7 @@
 import type { PanelApi, PanelDef } from "../../core/src";
 import { unitCenterline } from "./unitgeom";
 import { defaultUnitDef, type UnitDef } from "./unit";
+import { domWidgets, type DomWidget, type NumberRowOpts } from "./widgets";
 
 /** Provenance of a value (reference-first rule): "sourced" = from a named source; "estimate" = rough estimate from a source with large error; "none" = no source (shown in orange). */
 export type Provenance = "sourced" | "estimate" | "none";
@@ -37,6 +38,12 @@ export class UnitDesignController {
   constructor(private api: PanelApi, private nodeType = "actuator.swarm") {}
   /** The design target: the single unit (node "unit") when present, else the first node of the type. */
   nodeId(): string | null { const ns = this.api.getGraph().nodes; return (ns.find((n) => n.id === "unit" && n.type === this.nodeType) ?? ns.find((n) => n.type === this.nodeType))?.id ?? null; }
+  /** The default of each field (the app's starting values; "back to default" of the number rows). */
+  defaults(): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const f of designFields) out[f.key] = f.key === "segLenMm" ? 110 : f.key === "diaMm" ? 5 : f.key === "wireCount" ? 4 : f.key === "tauMech" ? 0.25 : f.key === "wireOffsetMm" ? 1.5 : f.key === "epsPct" ? 4 : f.key === "segments" ? 1 : (defaultUnitDef as unknown as Record<string, number>)[f.key] ?? 1;
+    return out;
+  }
   values(): Record<string, number> {
     const n = this.api.getGraph().nodes.find((x) => x.id === this.nodeId()), out: Record<string, number> = {};
     for (const f of designFields) out[f.key] = Number((n?.params as Record<string, unknown> | undefined)?.[f.key] ?? (f.key === "segLenMm" ? 110 : f.key === "diaMm" ? 5 : f.key === "wireCount" ? 4 : f.key === "tauMech" ? 0.25 : f.key === "wireOffsetMm" ? 1.5 : f.key === "epsPct" ? 4 : (defaultUnitDef as unknown as Record<string, number>)[f.key] ?? 1));
@@ -70,19 +77,16 @@ export const unitDesignPanel: PanelDef = {
   slot: "own", maxInstances: 1, minSize: { w: 320, h: 200 },
   mount(container, api) {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api);
-    const inputs = new Map<string, El>();
+    // The base's number rows (same look and behaviour as the Inspector: drag, type, default value and ↺). Provenance = the small mark at the right end (orange "!" = no source / estimate).
+    const W = domWidgets(), rows = new Map<string, DomWidget<NumberRowOpts>>(), dflt = new UnitDesignController(api).defaults();
+    const tagOf = (f: DesignField) => ({ text: f.prov === "sourced" ? "✓" : "!", tone: (f.prov === "sourced" ? "ok" : "warn") as "ok" | "warn", title: `${provLabel(f.prov)}: ${f.source}` });
+    const v0 = ctl.values();
     for (const f of designFields) {
-      const row = doc.createElement("label"); row.style.display = "grid"; row.style.gridTemplateColumns = "minmax(0, 1fr) 72px 28px minmax(0, 84px)"; row.style.gap = "6px"; row.style.alignItems = "center"; host.appendChild(row);
-      const name = doc.createElement("span"); name.textContent = `${f.ja} / ${f.en}`; name.style.color = provColor(f.prov); row.appendChild(name);
-      const inp = doc.createElement("input"); inp.type = "number"; inp.setAttribute("data-testid", `design-${f.key}`); inp.setAttribute("min", String(f.min)); inp.setAttribute("max", String(f.max)); inp.setAttribute("step", String(f.step)); inp.style.width = "72px"; inp.style.boxSizing = "border-box"; row.appendChild(inp);
-      const u = doc.createElement("span"); u.textContent = f.unit ?? ""; row.appendChild(u);
-      const pv = doc.createElement("span"); pv.textContent = provLabel(f.prov); pv.style.color = provColor(f.prov); pv.style.fontSize = "10px"; pv.style.whiteSpace = "normal"; pv.setAttribute("title", f.source); pv.setAttribute("data-testid", `prov-${f.key}`); row.appendChild(pv);
-      inp.addEventListener("change", () => { ctl.set(f.key, Number(inp.value)); });
-      inputs.set(f.key, inp);
+      const digits = f.step >= 1 ? 0 : f.step >= 0.1 ? 1 : 2;
+      const r = W.domNumberRow?.({ label: `${f.ja} / ${f.en}`, value: v0[f.key], unit: f.unit, digits, min: f.min, max: f.max, step: f.step, defaultValue: dflt[f.key], tag: tagOf(f), testId: `design-${f.key}`, onCommit: (x) => { ctl.set(f.key, x); } });
+      if (!r) continue; host.appendChild(r.el); rows.set(f.key, r);
     }
-    const refresh = () => {
-      const v = ctl.values(); for (const [k, el] of inputs) if (String(el.value) !== String(v[k])) el.value = String(v[k]);
-    };
+    const refresh = () => { const v = ctl.values(); for (const [k, r] of rows) r.update({ value: v[k] }); };
     refresh();
     const off = api.on(() => refresh());
     return () => off();
