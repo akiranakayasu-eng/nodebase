@@ -83,11 +83,11 @@ export const tubeSimPanel: PanelDef = {
 /** Tube × SMA Viewer: the cross-section (diameter, wire positions, strain) and the side view of the chain, in their own panel. The sliders and numbers are in the Tube × SMA panel; the two share the drive, so moving a slider redraws this at once. */
 export const tubeViewPanel: PanelDef = {
   id: "actuator.tubeview",
-  title: "チューブ ビュー / Tube Viewer",
+  title: "チューブ図 / Tube View",
   slot: "own", maxInstances: 1, minSize: { w: 240, h: 200 },
   mount(container, api: PanelApi) {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";
-    const wrap = doc.createElement("div"); wrap.style.display = "flex"; wrap.style.gap = "12px"; wrap.style.alignItems = "flex-start"; wrap.style.padding = "6px"; host.appendChild(wrap);
+    const wrap = doc.createElement("div"); wrap.style.display = "flex"; wrap.style.gap = "12px"; wrap.style.flexWrap = "wrap"; wrap.style.alignItems = "flex-start"; wrap.style.padding = "6px"; host.appendChild(wrap);
     const cs = doc.createElementNS(NS, "svg"); cs.setAttribute("viewBox", "0 0 200 160"); cs.style.width = "200px"; cs.style.height = "160px"; cs.style.flex = "0 0 auto"; wrap.appendChild(cs);
     const sv = doc.createElementNS(NS, "svg"); sv.setAttribute("viewBox", "0 0 200 220"); sv.style.width = "200px"; sv.style.height = "210px"; sv.style.flex = "0 0 auto"; wrap.appendChild(sv);
     const el = (tag: string, a: Record<string, string>) => { const e = doc.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };

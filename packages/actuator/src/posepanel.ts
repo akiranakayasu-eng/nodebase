@@ -91,7 +91,7 @@ export const posePanel: PanelDef = {
 /** Poses Viewer: the picture of the unit (side view of the chain) for the playing clip or the selected pose. The buttons and numbers are in the Poses panel. */
 export const poseViewPanel: PanelDef = {
   id: "actuator.poseview",
-  title: "動きビュー / Poses Viewer",
+  title: "動き図 / Pose View",
   slot: "own", maxInstances: 1, minSize: { w: 200, h: 200 },
   mount(container, api: PanelApi) {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";

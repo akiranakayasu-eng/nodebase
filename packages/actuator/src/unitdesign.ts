@@ -91,7 +91,7 @@ export const unitDesignPanel: PanelDef = {
 /** Structure Viewer: the picture of the unit for the design values (centre line when the first wire is fully driven, to scale), with its main dimensions. It reads the same node as the Structure panel, so a changed number shows here at once. */
 export const unitDesignViewPanel: PanelDef = {
   id: "actuator.designview",
-  title: "構造ビュー / Structure Viewer",
+  title: "構造図 / Design View",
   slot: "own", maxInstances: 1, minSize: { w: 200, h: 200 },
   mount(container, api) {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";
