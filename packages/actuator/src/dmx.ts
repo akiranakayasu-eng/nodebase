@@ -60,3 +60,5 @@ export function createActuatorSacnAdapter(): IODef {
 
 /** Session-only arm switch: never saved, false at every start. Output is allowed only when this is on AND the node's armed param is 1 (a saved armed=1 cannot arm a freshly loaded project). */
 export const sessionArm = { on: false };
+/** Session-only Go (never saved, false at every start): the show is running from its head. Output needs ARM **and** Go: ARM alone sends nothing. `onGo` is set by the app (it starts / stops its show clock); this package does not know the app. */
+export const sessionGo: { on: boolean; onGo: ((on: boolean) => void) | null } = { on: false, onGo: null };
