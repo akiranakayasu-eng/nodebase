@@ -150,7 +150,7 @@ function Gizmo({ ctl }: { ctl: Viewport3DControl }) {
   return <svg viewBox="-50 -50 100 100" data-testid="view-gizmo" style={{ width: "5.5em", height: "5.5em", cursor: "pointer", touchAction: "none", userSelect: "none" }}
     onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, moved: false, view: (e.target as Element).closest("[data-view]")?.getAttribute("data-view") as AxisView | undefined }; }}
     onPointerMove={(e) => { const d = drag.current; if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.hypot(dx, dy) < 3) return; d.moved = true; d.x = e.clientX; d.y = e.clientY; ctl.orbit(dx, dy); }}
-    onPointerUp={() => { const d = drag.current; drag.current = null; if (d && !d.moved && d.view) ctl.axis(d.view); }}>
+    onPointerUp={() => { const d = drag.current; drag.current = null; if (d && !d.moved && d.view) ctl.clickAxis(d.view); }}>
     <circle r="48" style={{ fill: "var(--nb-fg)", opacity: 0.07 }} />
     {ends.map((e) => <g key={e.view} data-view={e.view} style={{ opacity: e.z < -0.01 ? 0.55 : 1 }}>
       <title>{lang === "ja" ? AXIS_VIEWS[e.view].ja : AXIS_VIEWS[e.view].en}</title>
@@ -161,8 +161,39 @@ function Gizmo({ ctl }: { ctl: Viewport3DControl }) {
   </svg>;
 }
 
+/** The four handles under the axis ball (Blender's navigation gizmo): zoom and pan are dragged, projection and Fit are pressed. Fixed size and place (STAB1). */
+function Handles({ ctl, fit }: { ctl: Viewport3DControl; fit: boolean }) {
+  const lang = useLang(), drag = useRef<{ x: number; y: number; kind: "zoom" | "pan" } | null>(null), ortho = ctl.state().ortho;
+  const L = (ja: string, en: string) => (lang === "ja" ? ja : en);
+  const box: React.CSSProperties = { width: "var(--nb-ctl-h)", height: "var(--nb-ctl-h)", boxSizing: "border-box", padding: 0, display: "grid", placeItems: "center", cursor: "pointer", touchAction: "none", userSelect: "none",
+    border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", background: "color-mix(in srgb, var(--nb-fg) 10%, var(--nb-panel))", color: "var(--nb-fg)", font: "inherit", fontSize: "var(--nb-font-small)", lineHeight: 1 };
+  const icon = (d: string) => <svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden style={{ fill: "none", stroke: "currentColor", strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round" }}><path d={d} /></svg>;
+  const dragProps = (kind: "zoom" | "pan") => ({
+    onPointerDown: (e: React.PointerEvent) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, kind }; },
+    onPointerMove: (e: React.PointerEvent) => { const d = drag.current; if (!d || d.kind !== kind) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY; if (kind === "zoom") ctl.zoom(Math.exp(dy * 0.01)); else ctl.pan(dx, dy); },
+    onPointerUp: () => { drag.current = null; }, onPointerCancel: () => { drag.current = null; },
+  });
+  return <div role="toolbar" aria-label={L("視点の操作", "View controls")} data-testid="view-gizmo-handles" style={{ display: "flex", gap: "var(--nb-space-1)", justifyContent: "center", lineHeight: 1, marginTop: "var(--nb-space-1)" }}>
+    <button type="button" data-testid="view-gizmo-zoom" data-kind="drag" title={L("ズーム（上下にドラッグ）", "Zoom (drag up / down)")} aria-label={L("ズーム", "Zoom")} style={{ ...box, cursor: "ns-resize" }} {...dragProps("zoom")}>{icon("M7 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM10 10l4 4M5.5 7h3")}</button>
+    <button type="button" data-testid="view-gizmo-pan" data-kind="drag" title={L("移動（ドラッグ）", "Pan (drag)")} aria-label={L("移動", "Pan")} style={{ ...box, cursor: "move" }} {...dragProps("pan")}>{icon("M8 2v12M2 8h12M8 2 6.5 3.5M8 2l1.5 1.5M8 14l-1.5-1.5M8 14l1.5-1.5M2 8l1.5-1.5M2 8l1.5 1.5M14 8l-1.5-1.5M14 8l-1.5 1.5")}</button>
+    <button type="button" data-testid="view-gizmo-ortho" data-kind="action" aria-pressed={ortho} title={ortho ? L("平行投影（押すと透視）", "Orthographic (press for perspective)") : L("透視投影（押すと平行）", "Perspective (press for orthographic)")} aria-label={L("投影切替", "Projection")}
+      onPointerDown={(e) => e.stopPropagation()} onClick={() => ctl.toggleOrtho()} style={box}>{ortho ? icon("M3 4h10v8H3ZM3 4l2-2h8M13 4l-2-2M13 12l-2-2M11 2v8H3") : icon("M2 13 6 4h4l4 9ZM6 4l2-2 2 2")}</button>
+    <button type="button" data-testid="view-gizmo-fit" data-kind="action" title={fit ? L("全体を表示（Home）", "Fit the whole scene (Home)") : L("初期の視点に戻す（Home）", "Back to the home view (Home)")} aria-label={L("全体表示", "Fit")}
+      onPointerDown={(e) => e.stopPropagation()} onClick={() => ctl.fit()} style={box}>{icon("M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4M6 6h4v4H6Z")}</button>
+  </div>;
+}
+
+export interface DomViewGizmoOptions {
+  /** Show the zoom / pan / projection / Fit handles under the axis ball (default true). */
+  handles?: boolean;
+  /** The view has a whole-scene `bounds` (the Fit button then says so in its tooltip). */
+  fit?: boolean;
+  /** Place the gizmo itself in the top right corner of its (positioned) host, to the left of an open sidebar (`--nb-sidebar-w`, set by `domSidebar` on the host). */
+  corner?: boolean;
+}
 /** `update()` after every camera change redraws the axes. */
-export function domViewGizmo(ctl: Viewport3DControl): { el: HTMLDivElement; update(): void; dispose(): void } {
-  const el = document.createElement("div"); el.style.lineHeight = "0"; const root = createRoot(el); const draw = () => root.render(<Gizmo ctl={ctl} />); draw();
+export function domViewGizmo(ctl: Viewport3DControl, opt: DomViewGizmoOptions = {}): { el: HTMLDivElement; update(): void; dispose(): void } {
+  const el = document.createElement("div"); el.style.lineHeight = "0"; el.style.width = "fit-content"; if (opt.corner) { el.style.position = "absolute"; el.style.top = "var(--nb-space-2)"; el.style.right = "calc(var(--nb-space-2) + var(--nb-sidebar-w, 0rem))"; el.style.zIndex = "3"; } const root = createRoot(el);
+  const draw = () => root.render(<><Gizmo ctl={ctl} />{opt.handles !== false && <Handles ctl={ctl} fit={!!opt.fit} />}</>); draw();
   return { el, update: draw, dispose() { queueMicrotask(() => root.unmount()); } };
 }

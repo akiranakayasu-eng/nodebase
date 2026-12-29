@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { attachViewport3D, hingeDragAngle, frameView, pivotView, axisNameOf, isTrackpad, panView, toAxis, turnView, projectView, viewCamera, viewKey, viewTitle, type ViewState } from "../src/viewport3d";
+import { attachViewport3D, clickAxis, lerpView, OPPOSITE_AXIS, hingeDragAngle, frameView, pivotView, axisNameOf, isTrackpad, panView, toAxis, turnView, projectView, viewCamera, viewKey, viewTitle, type ViewState } from "../src/viewport3d";
 
 const home: ViewState = { yawDeg: 40, pitchDeg: 20, distance: 100, target: [0, 0, 0], ortho: false };
 const key = (code: string, more: object = {}) => ({ key: code, code, ...more });
@@ -124,4 +124,42 @@ describe("projectView", () => {
   it("a farther point is smaller in perspective, the same size in orthographic", () => { const near = projectView(front, 35, 400, 200, [10, 0, 0])!, far = projectView(front, 35, 400, 200, [10, 0, -100])!; expect(far.x - 200).toBeLessThan(near.x - 200); const o1 = projectView({ ...front, ortho: true }, 35, 400, 200, [10, 0, 0])!, o2 = projectView({ ...front, ortho: true }, 35, 400, 200, [10, 0, -100])!; expect(o2.x).toBeCloseTo(o1.x, 6); });
   it("a point behind the camera is not drawn in perspective", () => { expect(projectView(front, 35, 400, 200, [0, 0, 200])).toBeNull(); });
   it("agrees with the camera: the camera position itself is not drawn, the turned view keeps the target in the middle", () => { const s: ViewState = { yawDeg: 40, pitchDeg: 20, distance: 80, target: [5, 6, 7], ortho: false }; const q = projectView(s, 35, 300, 300, [5, 6, 7])!; expect(q.x).toBeCloseTo(150, 6); expect(q.y).toBeCloseTo(150, 6); expect(projectView(s, 35, 300, 300, viewCamera(s, 35).position)).toBeNull(); });
+});
+
+describe("navigation gizmo helpers, Fit and glide", () => {
+  it("clicking the axis already shown goes to the opposite side", () => {
+    const f = clickAxis(home, "front"); expect(axisNameOf(f)).toBe("front");
+    expect(axisNameOf(clickAxis(f, "front"))).toBe("back"); expect(axisNameOf(clickAxis(clickAxis(f, "front"), "front"))).toBe("front");
+    for (const a of Object.keys(OPPOSITE_AXIS) as (keyof typeof OPPOSITE_AXIS)[]) expect(OPPOSITE_AXIS[OPPOSITE_AXIS[a]]).toBe(a);
+  });
+  it("lerpView turns by the shorter way and keeps the ends", () => {
+    const a = { ...home, yawDeg: 170 }, b = { ...home, yawDeg: -170, distance: 400 };
+    expect(lerpView(a, b, 0).yawDeg).toBeCloseTo(170, 6); expect(lerpView(a, b, 1).yawDeg).toBeCloseTo(-170, 6);
+    expect(Math.abs(lerpView(a, b, 0.5).yawDeg)).toBeCloseTo(180, 6); expect(lerpView(a, b, 0.5).distance).toBeCloseTo(200, 6);
+  });
+  it("Fit frames the whole scene (Home key and fit()), direction kept; without bounds it goes home", () => {
+    const el = fake(), keys = fake(), bounds = { center: [10, 5, -3] as [number, number, number], radius: 4 };
+    const c = attachViewport3D(el, { home, keys, bounds: () => bounds, easeMs: 0, onChange: () => {} });
+    c.set({ ...home, yawDeg: 90, distance: 7 }); c.fit();
+    expect(c.state().target).toEqual(bounds.center); expect(c.state().yawDeg).toBe(90); expect(c.state().distance * Math.sin((17.5 * Math.PI) / 180)).toBeCloseTo(4 * 1.15, 6);
+    c.set({ ...home, distance: 7 }); el.fire("pointerenter"); keys.fire("keydown", key("Home")); expect(c.state().target).toEqual(bounds.center);
+    const d = attachViewport3D(fake(), { home, easeMs: 0, onChange: () => {} }); d.set({ ...home, yawDeg: 1 }); d.fit(); expect(d.state().yawDeg).toBe(home.yawDeg);
+  });
+  it("glides over frames and a drag stops it", () => {
+    const el = fake(); const frames: ((t: number) => void)[] = []; let n = 0;
+    const c = attachViewport3D(el, { home, easeMs: 100, raf: (f) => { frames.push(f); }, onChange: () => { n++; } });
+    c.axis("top"); expect(frames.length).toBe(1); frames.shift()!(0); expect(c.state().pitchDeg).toBeCloseTo(home.pitchDeg, 6);
+    frames.shift()!(50); expect(c.state().pitchDeg).toBeGreaterThan(home.pitchDeg); expect(c.state().pitchDeg).toBeLessThan(90);
+    el.fire("pointerdown", { button: 1, clientX: 0, clientY: 0 }); el.fire("pointermove", { clientX: 5, clientY: 0 });
+    const y = c.state().yawDeg; while (frames.length) frames.shift()!(200); expect(c.state().yawDeg).toBe(y);
+    c.axis("top"); frames.shift()!(0); frames.shift()!(500); expect(axisNameOf(c.state())).toBe("top"); expect(c.state().ortho).toBe(true);
+  });
+  it("rightButton pan: the right button pans only when asked, the left one still orbits", () => {
+    const run = (more: object) => { const el = fake(), c = attachViewport3D(el, { home, easeMs: 0, onChange: () => {}, ...more });
+      el.fire("pointerdown", { button: 2, clientX: 0, clientY: 0 }); el.fire("pointermove", { clientX: 10, clientY: 0 }); el.fire("pointerup"); return c.state(); };
+    expect(run({}).target).toEqual([0, 0, 0]); const s = run({ rightButton: "pan" }); expect(s.target).not.toEqual([0, 0, 0]); expect(s.yawDeg).toBe(40);
+  });
+  it("zoom() and pan() for the gizmo handles", () => {
+    const c = attachViewport3D(fake(), { home, easeMs: 0, onChange: () => {} }); c.zoom(2); expect(c.state().distance).toBe(200); c.pan(10, 0); expect(c.state().target).not.toEqual([0, 0, 0]);
+  });
 });
