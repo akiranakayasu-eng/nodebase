@@ -5,11 +5,13 @@ import { registerWorkspaces, activeWorkspace, type WorkspaceDef } from "../../pa
 import { setViewInitial } from "../../packages/actuator/src";
 import { standardFourPanel, kindOf } from "../../packages/app-kit/src";
 
-/** The standard four panels, with the Swarm view and the unit Design panel as further tabs of the scope area, so every panel kind of this app is in use in the default arrangement (no kind menu). */
+/** The Unit arrangement: the base's library / canvas / inspector on top, and the bottom split in three so the design and the pictures are seen together:
+ * [Structure | Tube × SMA | Poses | Scope]  [Swarm (single unit, 2D)]  [Swarm 3D | Tube 3D]. */
+const area = (kinds: string[]) => ({ tabs: kinds.map((k) => ({ id: `t-${k}`, kind: k })), active: 0, collapsed: false });
 export const unitLayout = (() => {
-  const l = JSON.parse(JSON.stringify(standardFourPanel)) as { root: { b: { tabs: { id: string; kind: string }[] } } };
-  for (const id of ["actuator.view", "actuator.design", "actuator.tubesim", "actuator.tube3d", "actuator.poses"]) { const k = kindOf(id); l.root.b.tabs.push({ id: `t-${k}`, kind: k }); }
-  return l;
+  const std = standardFourPanel.root as { a: unknown };
+  const k = (id: string) => kindOf(id);
+  return { version: 2, root: { axis: "v", ratio: 0.46, a: std.a, b: { axis: "h", ratio: 0.4, a: area([k("actuator.design"), k("actuator.tubesim"), k("actuator.poses"), "scope"]), b: { axis: "h", ratio: 0.5, a: area([k("actuator.view")]), b: area([k("actuator.view3d"), k("actuator.tube3d")]) } } } };
 })();
 
 export const modes: WorkspaceDef[] = [
