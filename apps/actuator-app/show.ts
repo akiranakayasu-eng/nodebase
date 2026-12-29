@@ -26,5 +26,7 @@ export function startShowClock(): void {
 /** Go in Live: play the show from its head (on), or stop it back to the head (off). */
 sessionGo.onGo = (on) => { if (on) { showPlayer.stop(SHOW_COMP); showPlayer.play(SHOW_COMP); } else showPlayer.stop(SHOW_COMP); };
 export const SHOW_TIMELINE_PANEL = "show.timeline";
-const showTimelinePanelPlugin: Plugin = { id: "app.show-timeline", version: "1.0.0", name: "Show timeline", description: "Timeline panel of the Show mode.", register(host) { host.registerPanel(timelinePanel({ player: showPlayer, id: SHOW_TIMELINE_PANEL, title: "Timeline" })); } };
+/** Live: the same show, but nothing can be edited and play / rewind / seek are locked; only Go works (the output switches ARM and Go are in the Output panel). */
+export const LIVE_TIMELINE_PANEL = "live.timeline";
+const showTimelinePanelPlugin: Plugin = { id: "app.show-timeline", version: "1.0.0", name: "Show timeline", description: "Timeline panel of the Show mode.", register(host) { host.registerPanel(timelinePanel({ player: showPlayer, id: SHOW_TIMELINE_PANEL, title: "Timeline" })); host.registerPanel(timelinePanel({ player: showPlayer, id: LIVE_TIMELINE_PANEL, title: "Timeline", live: true, testId: "live-timeline" })); } };
 export const showTimelinePlugins: Plugin[] = [timelineValuePlugin(() => showPlayer), showTimelinePanelPlugin];

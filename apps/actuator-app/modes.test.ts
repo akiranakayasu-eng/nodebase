@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { modes } from "./modes";
 // Panel kinds that exist today: the four base parts and this app's own panels. A mode may only list kinds that exist.
-const known = new Set(["library", "canvas", "inspector", "scope", "actuator.train", "actuator.bench", "actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubeview", "actuator.tubesim", "actuator.tube3d", "actuator.poses", "actuator.poseview", "actuator.drivegraph", "actuator.array", "sense", "body", "show.timeline", "actuator.live"]);
+const known = new Set(["library", "canvas", "inspector", "scope", "actuator.train", "actuator.bench", "actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubeview", "actuator.tubesim", "actuator.tube3d", "actuator.poses", "actuator.poseview", "actuator.drivegraph", "actuator.array", "live.timeline", "sense", "body", "show.timeline", "actuator.live"]);
 const placed = (m: (typeof modes)[number]) => { if (!m.areas) return ["library", "canvas", "inspector", "scope"]; const a = m.areas; return [...a.main, ...(a.left ?? []), ...(a.right ?? []), ...(a.top ?? []), ...(a.bottom ?? [])]; };
 describe("working modes (MODES.md v1.2)", () => {
   it("has the five modes Build, Motion, Show, Live, Graph, unique ids, Build first", () => { expect(modes.map((m) => m.id)).toEqual(["build", "motion", "show", "live", "graph"]); });
@@ -21,7 +21,7 @@ describe("working modes (MODES.md v1.2)", () => {
     const of = (id: string) => placed(modes.find((m) => m.id === id)!);
     for (const k of ["actuator.tube3d", "actuator.tubesim", "actuator.design"]) expect(of("build")).toContain(k);
     for (const k of ["actuator.poses", "actuator.drivegraph", "actuator.tube3d"]) expect(of("motion")).toContain(k);
-    expect(of("live")).toContain("actuator.live");
+    expect(of("live")).toContain("actuator.live"); expect(of("live")).toContain("live.timeline"); expect(of("live")).not.toContain("show.timeline");
     for (const k of ["actuator.view3d", "show.timeline"]) expect(of("show")).toContain(k);
   });
 });

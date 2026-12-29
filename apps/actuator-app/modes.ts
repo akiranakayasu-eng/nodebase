@@ -14,7 +14,7 @@ export const modes: WorkspaceDef[] = [
   // Show: arrange many tentacles and author the show: Swarm 3D, inputs and the time axis (the node graph is a tab below).
   { id: "show", ja: "演出", en: "Show", hint: { ja: "群を並べて演出する", en: "Arrange the swarm and author the show" }, panels: ["actuator.view3d", "actuator.view", "actuator.array", "sense", "body", "show.timeline"], areas: { main: ["actuator.view3d", "actuator.view"], right: ["actuator.array", "inspector", "sense", "body"], bottom: ["show.timeline", "canvas"], rightRatio: 0.28, bottomRatio: 0.34 } },
   // Live: the real device. The swarm, the output state and safety.
-  { id: "live", ja: "本番", en: "Live", hint: { ja: "本番: 出力と安全", en: "Perform: output and safety" }, panels: ["actuator.view3d", "actuator.live", "show.timeline"], without: ["canvas"], areas: { main: ["actuator.view3d"], right: ["actuator.live"], bottom: ["show.timeline"], rightRatio: 0.3, bottomRatio: 0.26 } },
+  { id: "live", ja: "本番", en: "Live", hint: { ja: "本番: 出力と安全", en: "Perform: output and safety" }, panels: ["actuator.view3d", "actuator.live", "live.timeline"], without: ["canvas"], areas: { main: ["actuator.view3d"], right: ["actuator.live"], bottom: ["live.timeline"], rightRatio: 0.3, bottomRatio: 0.26 } },
   // Graph: the node graph, library, inspector and signals.
   // NOTE: the app opens in Graph for now because the shell checks (smoke, sweep, criteria …) expect the node canvas at start; switching the start to Build needs those scripts to pick the mode first.
   { id: "graph", ja: "グラフ", en: "Graph", hint: { ja: "ノードの仕組みを組む", en: "Wire the logic" }, layout: standardFourPanel },
