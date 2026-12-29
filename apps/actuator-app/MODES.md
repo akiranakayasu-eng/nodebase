@@ -1,4 +1,4 @@
-# ソフトアクチュエータ・アプリのモードとプリセット v1.1（案） / Modes and presets of the soft-actuator app v1.1 (proposal)
+# ソフトアクチュエータ・アプリのモードとプリセット v1.2（案） / Modes and presets of the soft-actuator app v1.2 (proposal)
 
 2026-12-29。調べた版は nodebase 200a0fa。まだ決定していない案で、コードは変えていない。 / Checked at nodebase 200a0fa. A proposal, not a decision; no code was changed.
 
@@ -85,8 +85,8 @@
 
 | 時期 | 内容 | 場所 |
 |---|---|---|
-| 必須 | Live の Go で始まるようにする。頭に停止キューを置き、起動時の自動再生をやめる。今はキューが空で、Go を押しても動かない | `show.ts:10, 20-22, engine.ts:97` |
-| 必須 | ARM だけでは通電しない。Go までは駆動 0、Live を離れたら ARM を切る | `dmx.ts:62, livepanel.ts:26` |
+| 必須 | Live の Go で始まるようにする。頭に停止キューを置き、起動・読み込み・頭出しのときに jumpToCue でそのキューに止めておく（Go は今より後ろのキューしか探さないため）。起動時の自動再生はやめる。終わりまで行ったら停止キューで止まらずに繰り返す（今と同じ） | `show.ts:10, 20-22, engine.ts:97` |
+| 必須 | ARM だけでは通電しない。Go までは実機へ送る側（show.dmx）だけを 0 にし、画面の群は動かしたままにする。Live を離れたら ARM を切る | `dmx.ts:62, livepanel.ts:26` |
 | 必須 | Live の時間軸は編集できない別の種類のパネルにし、testId も分ける | `show.ts:26, TimelinePlayerPanel.tsx:45-47` |
 | 必須 | Motion では、止まっているときは選んだ形を、再生中は手順を、Tube 3D と Voltage の両方に出す。再生・停止と時計は 1 つにそろえる | `posepanel.ts:13-31, plugin.ts:138, config.ts:55-56` |
 | 必須 | Poses の動きを群の動きの 1 つとして選べるようにし、波の向きに沿って 1 本ずつ時間をずらす（提案。見え方は動いた画面で決める） | `config.ts:47-53` |
@@ -94,7 +94,7 @@
 | 必須 | Swarm 3D を枠いっぱいに描く。今は高さ 150px しか描かれない | `swarmview.ts:107` |
 | 必須 | 本数・列・ばらつき・波をまとめた Array パネルを作り、3 つのノードを一度に変える。別々に変えると計算が壊れる | `plugin.ts:100, swarmview.ts:83` |
 | 必須 | Poses と時間軸をファイルに保存する。今は閉じると消え、作った物が本番に届かない | `posepanel.ts:10-11, show.ts:2` |
-| 必須 | Live の群を実機と同じ動き（1 度に 1 線、上限 20%）で見せる。形を変えるボタンは Live で出さない | `plugin.ts:296-299, swarmview.ts:108` |
+| 必須 | Live の群は、実機へ出す指令（1 度に 1 線、通電の上限 20%）での見え方と、理想の動きを切り替えられるようにする。指令での曲がりは仮と示す（20% の通電でどれだけ曲がるかの出典が無い）。形を変えるボタンは Live で出さない | `plugin.ts:296-299, dmx.ts:24-27, swarmview.ts:108` |
 | 必須 | モードの定義: Canvas の無い Build・Motion・Live に without: [canvas] を付ける。自動デモ、試験、古いモード名を見ている所も同じ PR で直す | `modes.ts:37, config.ts:103, demo-scenario.ts, modes.test.ts` |
 | 必須 | 文字切れを直す: Output の 1 行目（幅 1440）、Poses の説明文とボタンの重なり、狭い幅での Show の右タブ名 | `livepanel.ts, posepanel.ts` |
 | 次 | 時間軸に場面を足せるようにする | `show.ts:26` |
@@ -115,7 +115,7 @@
 
 - 実アプリに 5 モードの配置を当て、幅 900〜1920px の 9 通りで開いた。ページの横はみ出しは 0、モード欄のボタンはどのモードでも同じ位置。
 - 幅 1200px 以下で Show の右のタブ名が、1100px 以下で Graph の Library が、1000px 以下で Build の Tube × SMA が省略される。
-- 別スレッドの Opus が、出典の行と実際の操作を確かめた。5 モードの分け方とパネル数は良く、Live と Motion は配置だけでは動かないという結果で、指摘（高 5・中 7・低 6）をこの版に反映した。反映した所の再確認と、Array を足した Show の画面確認はまだ。
+- 別スレッドの Opus が、出典の行と実際の操作を確かめた。5 モードの分け方とパネル数は良く、Live と Motion は配置だけでは動かないという結果で、指摘（高 5・中 7・低 6）をこの版に反映した。反映した所も同じスレッドが読み直し、残った 3 点を直した。Array を足した Show の画面は、作ったあとに確かめる。
 - 実機には何も送っていない。上の「必須」はまだ作っていない。
 - 仮の値: 節の長さ 110 mm、曲げ量 13 mm、縮み率 4%、線の位置 1.5 mm、時定数、機械応答 0.25 秒、電源 5V、警告 3 秒、上限 6 秒と 20%。
 
@@ -200,8 +200,8 @@ Sources are in packages/actuator/src, apps/actuator-app and packages/ui/src. In 
 
 | When | What | Where |
 |---|---|---|
-| must | Make Go start the show in Live: a stop cue at the head and no autoplay at launch. Today there are no cues, so Go does nothing | `show.ts:10, 20-22, engine.ts:97` |
-| must | ARM alone must not energise: drive stays 0 until Go, and leaving Live disarms | `dmx.ts:62, livepanel.ts:26` |
+| must | Make Go start the show in Live: put a stop cue at the head and park on it with jumpToCue at launch, load and rewind, because Go only looks for later cues. No autoplay at launch. At the end the show loops without stopping on that cue, as today | `show.ts:10, 20-22, engine.ts:97` |
+| must | ARM alone must not energise: only the device side (show.dmx) stays 0 until Go while the crowd on screen keeps moving; leaving Live disarms | `dmx.ts:62, livepanel.ts:26` |
 | must | Live gets its own non-editable timeline kind with its own testId | `show.ts:26, TimelinePlayerPanel.tsx:45-47` |
 | must | In Motion, Tube 3D and Voltage show the selected pose when stopped and the clip when playing, on one shared play state and clock | `posepanel.ts:13-31, plugin.ts:138, config.ts:55-56` |
 | must | Offer the Poses clip as one of the crowd motions, delayed tentacle by tentacle along the wave (a proposal, to be judged on screen) | `config.ts:47-53` |
@@ -209,7 +209,7 @@ Sources are in packages/actuator/src, apps/actuator-app and packages/ui/src. In 
 | must | Draw Swarm 3D over its whole panel; today it is only 150 px high | `swarmview.ts:107` |
 | must | Build an Array panel for count, columns, variation and wave that sets three nodes at once; changing them one by one breaks the calculation | `plugin.ts:100, swarmview.ts:83` |
 | must | Save Poses and the timeline in the project file; today they are lost on closing and never reach Live | `posepanel.ts:10-11, show.ts:2` |
-| must | Show the crowd in Live as the hardware would move (one wire at a time, 20% cap), without the shape buttons | `plugin.ts:296-299, swarmview.ts:108` |
+| must | In Live, switch the crowd between the ideal motion and how it looks under the commands sent to the device (one wire at a time, 20% duty cap). Mark that bend as provisional, since no source says how far 20% duty bends. Hide the shape buttons | `plugin.ts:296-299, dmx.ts:24-27, swarmview.ts:108` |
 | must | Mode definitions: Build, Motion and Live need without: [canvas]. Fix the auto demo, tests and old mode ids in the same PR | `modes.ts:37, config.ts:103, demo-scenario.ts, modes.test.ts` |
 | must | Fix cut text: first line of Output (1440 px), Poses intro overlapping the buttons, right tab names of Show at narrow widths | `livepanel.ts, posepanel.ts` |
 | next | Allow adding scenes on the timeline | `show.ts:26` |
@@ -230,6 +230,6 @@ App differences stay in the app's plugins; the base gets no app-specific logic, 
 
 - The five arrangements were applied to the real app at nine widths from 900 to 1920 px: no sideways page overflow, and the mode buttons stay in the same place in every mode.
 - Tab names are shortened at 1200 px and below (right side of Show), 1100 px and below (Library in Graph) and 1000 px and below (Tube × SMA in Build).
-- An independent Opus thread checked the source lines and operated the app. It found the five modes and panel counts sound, but Live and Motion do not work through layout alone. Its findings (5 high, 7 medium, 6 low) are reflected here. The reflected parts are not rechecked yet, nor is the Show screen with Array.
+- An independent Opus thread checked the source lines and operated the app. It found the five modes and panel counts sound, but Live and Motion do not work through layout alone. Its findings (5 high, 7 medium, 6 low) are reflected here. The same thread reread the changes and the last three points were fixed. The Show screen with Array will be checked once it is built.
 - Nothing was sent to hardware. The items marked must are not built or tested yet.
 - Provisional values: segment length 110 mm, bend 13 mm, contraction 4%, wire offset 1.5 mm, time constants, mechanical response 0.25 s, supply 5 V, the 3 s warning, and the 6 s and 20% limits.
