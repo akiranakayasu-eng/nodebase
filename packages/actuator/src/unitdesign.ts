@@ -24,7 +24,7 @@ export const designFields: DesignField[] = [
   { key: "tauMech", ja: "機械応答（イーズ）", en: "Mechanical response (ease)", min: 0, max: 2, step: 0.05, unit: "s", prov: "none", source: "出典なし。基盤の既定値 0.25 s / no source; base default 0.25 s" },
 ];
 /** Colour for a provenance: orange = needs a source. */
-export const provColor = (p: Provenance): string => (p === "sourced" ? "inherit" : "#e08a00");
+export const provColor = (p: Provenance): string => (p === "sourced" ? "inherit" : "#c26a00");
 export const provLabel = (p: Provenance): string => (p === "sourced" ? "出典あり / sourced" : p === "estimate" ? "推定 / estimate" : "出典なし / no source");
 const clamp = (f: DesignField, v: number) => Math.max(f.min, Math.min(f.max, f.step >= 1 ? Math.round(v) : v));
 
@@ -66,11 +66,11 @@ export const unitDesignPanel: PanelDef = {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api);
     const inputs = new Map<string, El>();
     for (const f of designFields) {
-      const row = doc.createElement("label"); row.style.display = "grid"; row.style.gridTemplateColumns = "1fr 72px 32px 96px"; row.style.gap = "6px"; row.style.alignItems = "center"; host.appendChild(row);
+      const row = doc.createElement("label"); row.style.display = "grid"; row.style.gridTemplateColumns = "minmax(0, 1fr) 72px 28px minmax(0, 84px)"; row.style.gap = "6px"; row.style.alignItems = "center"; host.appendChild(row);
       const name = doc.createElement("span"); name.textContent = `${f.ja} / ${f.en}`; name.style.color = provColor(f.prov); row.appendChild(name);
-      const inp = doc.createElement("input"); inp.type = "number"; inp.setAttribute("data-testid", `design-${f.key}`); inp.setAttribute("min", String(f.min)); inp.setAttribute("max", String(f.max)); inp.setAttribute("step", String(f.step)); inp.style.width = "72px"; row.appendChild(inp);
+      const inp = doc.createElement("input"); inp.type = "number"; inp.setAttribute("data-testid", `design-${f.key}`); inp.setAttribute("min", String(f.min)); inp.setAttribute("max", String(f.max)); inp.setAttribute("step", String(f.step)); inp.style.width = "72px"; inp.style.boxSizing = "border-box"; row.appendChild(inp);
       const u = doc.createElement("span"); u.textContent = f.unit ?? ""; row.appendChild(u);
-      const pv = doc.createElement("span"); pv.textContent = provLabel(f.prov); pv.style.color = provColor(f.prov); pv.style.fontSize = "10px"; pv.style.whiteSpace = "nowrap"; pv.setAttribute("title", f.source); pv.setAttribute("data-testid", `prov-${f.key}`); row.appendChild(pv);
+      const pv = doc.createElement("span"); pv.textContent = provLabel(f.prov); pv.style.color = provColor(f.prov); pv.style.fontSize = "10px"; pv.style.whiteSpace = "normal"; pv.setAttribute("title", f.source); pv.setAttribute("data-testid", `prov-${f.key}`); row.appendChild(pv);
       inp.addEventListener("change", () => { ctl.set(f.key, Number(inp.value)); });
       inputs.set(f.key, inp);
     }

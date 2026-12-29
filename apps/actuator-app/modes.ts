@@ -5,18 +5,27 @@ import { registerWorkspaces, activeWorkspace, type WorkspaceDef } from "../../pa
 import { setViewInitial } from "../../packages/actuator/src";
 import { standardFourPanel, kindOf } from "../../packages/app-kit/src";
 
-/** The Unit arrangement: the base's library / canvas and, at the right, inspector over scope on top, and the bottom split in three so the design and the pictures are seen together:
- * [Structure (numbers) | Tube × SMA | Poses]  [Structure Viewer]  [Swarm (single unit, 2D)]  [Swarm 3D | Tube 3D]: the numbers, the picture of the design and the swarm views are separate panels. */
-const area = (kinds: string[]) => ({ tabs: kinds.map((k) => ({ id: `t-${k}`, kind: k })), active: 0, collapsed: false });
+/** The standard four panels, with the Swarm views, the Structure panels, Tube × SMA, Tube 3D and Poses as further tabs of the scope area, so every panel kind of this app is in use in the default arrangement (no kind menu). The node canvas keeps its size and the scope its width here (the app's smoke and size checks look at this arrangement). */
 export const unitLayout = (() => {
-  const std = standardFourPanel.root as unknown as { a: { a: unknown } };
+  const l = JSON.parse(JSON.stringify(standardFourPanel)) as { root: { b: { tabs: { id: string; kind: string }[] } } };
+  for (const id of ["actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubesim", "actuator.tube3d", "actuator.poses"]) { const k = kindOf(id); l.root.b.tabs.push({ id: `t-${k}`, kind: k }); }
+  return l;
+})();
+
+const area = (kinds: string[]) => ({ tabs: kinds.map((k) => ({ id: `t-${k}`, kind: k })), active: 0, collapsed: false });
+/** The Design arrangement: the numbers, the picture of the design, the single unit and the 3D swarm side by side in the big row, the node graph below.
+ * [Structure | Tube × SMA | Poses]  [Structure Viewer]  [Swarm (single unit, 2D)]  [Swarm 3D | Tube 3D]   over   [library | canvas | inspector, scope] */
+export const designLayout = (() => {
   const k = (id: string) => kindOf(id);
-  return { version: 2, root: { axis: "v", ratio: 0.72, a: { axis: "h", ratio: 0.68, a: std.a.a, b: { axis: "v", ratio: 0.5, a: area(["inspector"]), b: area(["scope"]) } }, b: { axis: "h", ratio: 0.32, a: area([k("actuator.design"), k("actuator.tubesim"), k("actuator.poses")]), b: { axis: "h", ratio: 0.3, a: area([k("actuator.designview")]), b: { axis: "h", ratio: 0.5, a: area([k("actuator.view")]), b: area([k("actuator.view3d"), k("actuator.tube3d")]) } } } } };
+  const std = standardFourPanel.root as unknown as { a: { a: unknown } };
+  return { version: 2, root: { axis: "v", ratio: 0.64, a: { axis: "h", ratio: 0.32, a: area([k("actuator.design"), k("actuator.tubesim"), k("actuator.poses")]), b: { axis: "h", ratio: 0.3, a: area([k("actuator.designview")]), b: { axis: "h", ratio: 0.5, a: area([k("actuator.view")]), b: area([k("actuator.view3d"), k("actuator.tube3d")]) } } }, b: { axis: "h", ratio: 0.8, a: std.a.a, b: area(["inspector", "scope"]) } } };
 })();
 
 export const modes: WorkspaceDef[] = [
   // Unit: one tentacle (1/2/3 joints, 4 bearings). It is the app's standard arrangement (library, graph, inspector with Bench and learning in its tool tabs, scope).
   { id: "unit", ja: "単体", en: "Unit", layout: unitLayout },
+  // Design: the unit's numbers, picture and the swarm in 2D and 3D at the same time (the node graph is the small row below).
+  { id: "design", ja: "設計", en: "Design", layout: designLayout },
   // Install: thousands of tentacles, placement and patch (3D / plan / patch table arrive with their panels).
   { id: "install", ja: "設置", en: "Install", areas: { main: ["actuator.view"], left: ["library"], right: ["inspector"], bottom: ["canvas"], bottomRatio: 0.38 } },
   // Show: scenes on a time axis, music / people inputs (timeline and 3D overview arrive with their panels).
