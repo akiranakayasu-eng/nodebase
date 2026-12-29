@@ -28,6 +28,9 @@ export const provColor = (p: Provenance): string => (p === "sourced" ? "inherit"
 export const provLabel = (p: Provenance): string => (p === "sourced" ? "出典あり / sourced" : p === "estimate" ? "推定 / estimate" : "出典なし / no source");
 const clamp = (f: DesignField, v: number) => Math.max(f.min, Math.min(f.max, f.step >= 1 ? Math.round(v) : v));
 
+/** Node types that carry a `segments` parameter and must follow the unit's number of segments. */
+const SEGMENT_NODES = ["actuator.swarm", "actuator.wave4", "actuator.motion", "actuator.unitmotion"];
+
 /** DOM-free logic (testable): reads the target node's params and sets one field. */
 export class UnitDesignController {
   constructor(private api: PanelApi, private nodeType = "actuator.swarm") {}
@@ -42,8 +45,10 @@ export class UnitDesignController {
     const f = designFields.find((x) => x.key === key), id = this.nodeId(); if (!f || !id || !Number.isFinite(value)) return false;
     const v = clamp(f, value);
     this.api.send({ type: "setParam", node: id, key, value: v });
-    // The physical unit definition (length, diameter, wires, bend) is shared: the other nodes of this type (the thousands) follow. The segment count stays per node.
-    if (key !== "segments") for (const n of this.api.getGraph().nodes) if (n.type === this.nodeType && n.id !== id) this.api.send({ type: "setParam", node: n.id, key, value: v });
+    // The unit definition (segments, length, diameter, wires, bend) is shared: the other nodes of this type (the thousands) follow, and so do the drive makers for the segment count.
+    for (const n of this.api.getGraph().nodes) if (n.type === this.nodeType && n.id !== id) this.api.send({ type: "setParam", node: n.id, key, value: v });
+    // The number of segments is part of the unit too (one unit = a chain of joints, the installation repeats that unit): the drive makers must agree with it, or a driver's length no longer matches the swarm.
+    if (key === "segments") for (const n of this.api.getGraph().nodes) if (SEGMENT_NODES.includes(n.type) && n.type !== this.nodeType && n.id !== id) this.api.send({ type: "setParam", node: n.id, key, value: v });
     return true;
   }
   /** The shape for the preview: a unit def from the values, and the centre line when a given wire of the first segment is driven. */

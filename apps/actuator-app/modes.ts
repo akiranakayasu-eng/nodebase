@@ -8,17 +8,17 @@ import { standardFourPanel, kindOf } from "../../packages/app-kit/src";
 /** The standard four panels, with the Swarm views, the Structure panels, Tube × SMA, Tube 3D and Poses as further tabs of the scope area, so every panel kind of this app is in use in the default arrangement (no kind menu). The node canvas keeps its size and the scope its width here (the app's smoke and size checks look at this arrangement). */
 export const unitLayout = (() => {
   const l = JSON.parse(JSON.stringify(standardFourPanel)) as { root: { b: { tabs: { id: string; kind: string }[] } } };
-  for (const id of ["actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubesim", "actuator.tube3d", "actuator.poses"]) { const k = kindOf(id); l.root.b.tabs.push({ id: `t-${k}`, kind: k }); }
+  for (const id of ["actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubeview", "actuator.tubesim", "actuator.tube3d", "actuator.poses", "actuator.poseview"]) { const k = kindOf(id); l.root.b.tabs.push({ id: `t-${k}`, kind: k }); }
   return l;
 })();
 
 const area = (kinds: string[]) => ({ tabs: kinds.map((k) => ({ id: `t-${k}`, kind: k })), active: 0, collapsed: false });
 /** The Design arrangement: the numbers, the picture of the design, the single unit and the 3D swarm side by side in the big row, the node graph below.
- * [Structure | Tube × SMA | Poses]  [Structure Viewer]  [Swarm (single unit, 2D)]  [Swarm 3D | Tube 3D]   over   [library | canvas | inspector, scope] */
+ * [Structure | Tube × SMA | Poses]  [Structure Viewer | Tube Viewer | Poses Viewer]  [Swarm (single unit, 2D)]  [Swarm 3D | Tube 3D]   over   [library | canvas | inspector, scope] */
 export const designLayout = (() => {
   const k = (id: string) => kindOf(id);
   const std = standardFourPanel.root as unknown as { a: { a: unknown } };
-  return { version: 2, root: { axis: "v", ratio: 0.64, a: { axis: "h", ratio: 0.32, a: area([k("actuator.design"), k("actuator.tubesim"), k("actuator.poses")]), b: { axis: "h", ratio: 0.3, a: area([k("actuator.designview")]), b: { axis: "h", ratio: 0.5, a: area([k("actuator.view")]), b: area([k("actuator.view3d"), k("actuator.tube3d")]) } } }, b: { axis: "h", ratio: 0.8, a: std.a.a, b: area(["inspector", "scope"]) } } };
+  return { version: 2, root: { axis: "v", ratio: 0.64, a: { axis: "h", ratio: 0.32, a: area([k("actuator.design"), k("actuator.tubesim"), k("actuator.poses")]), b: { axis: "h", ratio: 0.3, a: area([k("actuator.designview"), k("actuator.tubeview"), k("actuator.poseview")]), b: { axis: "h", ratio: 0.5, a: area([k("actuator.view")]), b: area([k("actuator.view3d"), k("actuator.tube3d")]) } } }, b: { axis: "h", ratio: 0.8, a: std.a.a, b: area(["inspector", "scope"]) } } };
 })();
 
 export const modes: WorkspaceDef[] = [
@@ -33,4 +33,4 @@ export const modes: WorkspaceDef[] = [
   // Live: real device. Output state, safety and the sim-vs-real comparison are the main thing.
   { id: "live", ja: "本番", en: "Live", panels: ["actuator.live"], areas: { main: ["actuator.live"], right: ["inspector"], bottom: ["canvas"], bottomRatio: 0.4 } },
 ];
-export const registerModes = (appId: string): void => { setViewInitial(() => activeWorkspace() === "unit"); registerWorkspaces(appId, modes, { initial: "unit" }); };
+export const registerModes = (appId: string): void => { setViewInitial(() => activeWorkspace() === "unit" || activeWorkspace() === "design"); registerWorkspaces(appId, modes, { initial: "unit" }); };
