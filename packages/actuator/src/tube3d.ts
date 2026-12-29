@@ -41,11 +41,17 @@ export const tube3dPanel: PanelDef = {
     for (const t of ["pointermove", "pointerup", "wheel"]) cv.addEventListener(t, (() => draw()) as never, { passive: true });
     const stopResize = domWidgets().onPanelResize(host, () => draw());
     // With the sliders at 0 and no clip playing, follow the drive that really moves the unit (the node graph), so the 3D tube shows what the Swarm shows.
+    // The Swarm shows the drive after the wire's rise / return time constants and the mechanical response (see actuator.swarm); this panel applies the same lags to the live unit drive so both move alike.
+    let lagS: number[] = [], lagM: number[] = [], lagT = 0;
     const unitRows = (nSeg: number): [number, number, number, number][] | null => {
       const src = driveSource(api); if (!src) return null;
       const d = api.getOutput(src.from[0], src.from[1]) as Float32Array | undefined; if (!d || d.length < nSeg * 4) return null;
-      const rows = Array.from({ length: nSeg }, (_, i): [number, number, number, number] => [d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3]]);
-      return rows.every((r) => r.every((x) => x === 0)) ? null : rows;
+      const v = ctl.values(), now = Date.now() / 1000, dt = lagT ? Math.min(0.2, now - lagT) : 0; lagT = now;
+      if (lagS.length !== nSeg * 4) { lagS = new Array(nSeg * 4).fill(0); lagM = new Array(nSeg * 4).fill(0); }
+      const k = (tau: number) => (tau <= 1e-6 ? 1 : 1 - Math.exp(-dt / tau));
+      for (let i = 0; i < nSeg * 4; i++) { const u = d[i], tau = u > lagS[i] ? v.tauOn : v.tauOff; lagS[i] += (u - lagS[i]) * k(tau); lagM[i] += (lagS[i] - lagM[i]) * k(v.tauMech); }
+      const rows = Array.from({ length: nSeg }, (_, i): [number, number, number, number] => [lagM[i * 4], lagM[i * 4 + 1], lagM[i * 4 + 2], lagM[i * 4 + 3]]);
+      return rows.every((r) => r.every((x) => x < 0.002)) && d.every((x) => x === 0) ? null : rows;
     };
     function draw() {
       const r = host.getBoundingClientRect(), w = Math.max(100, Math.floor(r.width)), h = Math.max(100, Math.floor(r.height));
