@@ -60,6 +60,17 @@ export function panView(s: ViewState, dx: number, dy: number, heightPx: number, 
 export const dollyView = (s: ViewState, factor: number, min: number, max: number): ViewState => ({ ...s, distance: Math.min(max, Math.max(min, s.distance * factor)) });
 export const toAxis = (s: ViewState, a: AxisView): ViewState => ({ ...s, yawDeg: AXIS_VIEWS[a].yawDeg, pitchDeg: AXIS_VIEWS[a].pitchDeg, ortho: true, auto: s.auto || !s.ortho });
 
+/** The opposite side of an axis view (front ↔ back, right ↔ left, top ↔ bottom). */
+export const OPPOSITE_AXIS: Record<AxisView, AxisView> = { front: "back", back: "front", right: "left", left: "right", top: "bottom", bottom: "top" };
+/** Clicking an axis ball of the gizmo: look along that axis; clicking the axis already shown goes to the opposite side (Blender's navigation gizmo). */
+export function clickAxis(s: ViewState, a: AxisView): ViewState { return toAxis(s, axisNameOf(s) === a ? OPPOSITE_AXIS[a] : a); }
+/** Halfway between two views, t from 0 to 1: turns by the shorter way round, distance on a log scale. The projection changes at the end. */
+export function lerpView(a: ViewState, b: ViewState, t: number): ViewState {
+  const k = (x: number, y: number) => x + (y - x) * t, w = (d: number) => wrap(d);
+  return { yawDeg: wrap(a.yawDeg + w(b.yawDeg - a.yawDeg) * t), pitchDeg: wrap(a.pitchDeg + w(b.pitchDeg - a.pitchDeg) * t), distance: Math.exp(k(Math.log(a.distance), Math.log(b.distance))),
+    target: [k(a.target[0], b.target[0]), k(a.target[1], b.target[1]), k(a.target[2], b.target[2])], ortho: t >= 1 ? b.ortho : a.ortho, auto: t >= 1 ? b.auto : a.auto };
+}
+
 /** A sphere around what is selected (the app computes it). */
 export interface SelectionBounds { center: [number, number, number]; radius: number }
 /** View Selected: the selection in the middle, the camera just far enough that its bounding sphere fits the height (direction kept). */
@@ -117,6 +128,15 @@ export interface Viewport3DOptions {
   selection?(): SelectionBounds | null;
   /** Start with "Orbit Around Selection" on (default off). */
   orbitSelection?: boolean;
+  /** The whole scene as a sphere (null = nothing to show). Enables Fit (Blender's Frame All): the Fit button of the gizmo and the Home key frame it, direction kept.
+   *  Without it Home returns to the `home` framing as before. */
+  bounds?(): SelectionBounds | null;
+  /** What the right mouse button does: "pan" drags the view sideways (the context menu stays off); default: nothing. */
+  rightButton?: "pan";
+  /** Length (ms) of the glide when an axis ball, Fit or Home changes the view (default 220; 0 = instant). Stays instant when the user asks for reduced motion. */
+  easeMs?: number;
+  /** Frame timer, for tests (default requestAnimationFrame). */
+  raf?: (f: (nowMs: number) => void) => unknown;
   /** Grab and drag a thing in the view with the left mouse button (see GrabHandler). */
   grab?: GrabHandler;
   /** How far (px) the pointer must move before a press becomes a grab (default 4): a shorter press stays a click for the app. */
@@ -138,6 +158,13 @@ export interface Viewport3DControl {
   orbit(dx: number, dy: number): void;
   /** View Selected: frame the selection (false when nothing is selected). */
   frameSelected(): boolean;
+  /** Fit: frame the whole scene (`bounds`), or go to the home framing when there are no bounds. Glides. */
+  fit(): void;
+  /** The axis ball of the gizmo was clicked: that axis, or the opposite side if it is already shown. Glides. */
+  clickAxis(a: AxisView): void;
+  /** Zoom by a factor (> 1 = away) and pan by pixels: for the gizmo's handles. */
+  zoom(factor: number): void;
+  pan(dx: number, dy: number): void;
   /** "Orbit Around Selection": read, or switch on / off. */
   orbitSelection(on?: boolean): boolean;
   dispose(): void;
@@ -148,7 +175,19 @@ export function attachViewport3D(el: ViewportElement, o: Viewport3DOptions): Vie
   const fov = o.fovDeg ?? 35, min = o.distanceMin ?? 0.5, max = o.distanceMax ?? 4000;
   const copy = (s: ViewState): ViewState => ({ ...s, target: [...s.target] as [number, number, number] });
   let s = copy(o.home), over = false, orbitSel = !!o.orbitSelection, pivoted = false, wheelAt = 0;
-  const set = (n: ViewState) => { s = n; o.onChange(); };
+  const set = (n: ViewState) => { cancelGlide(); s = n; o.onChange(); };
+  // Glide: from the current view to `n` in easeMs; any other change of the view (a drag, a key) stops it.
+  let glide = 0;
+  const cancelGlide = () => { glide++; };
+  const reduced = () => { try { return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+  const goto = (n: ViewState) => {
+    const ms = o.easeMs ?? 220, raf = o.raf ?? (typeof requestAnimationFrame === "function" ? (f: (t: number) => void) => requestAnimationFrame(f) : null);
+    if (!(ms > 0) || !raf || reduced()) { set(n); return; }
+    cancelGlide(); const id = glide, a = s; let t0 = -1;
+    const step = (now: number) => { if (id !== glide) return; if (t0 < 0) t0 = now; const t = Math.min(1, (now - t0) / ms), e = t * t * (3 - 2 * t); s = lerpView(a, n, e); o.onChange(); if (t < 1) raf(step); };
+    raf(step);
+  };
+  const fitAll = () => { const b = o.bounds?.() ?? null; goto(b ? { ...frameView(s, b, fov), ortho: s.ortho } : copy(o.home)); };
   const sel = () => (o.selection ? o.selection() : null);
   const near0 = () => minDistanceFor(sel(), min);
   /** At the start of a turn: make the selection the centre (once per gesture). */
@@ -164,7 +203,7 @@ export function attachViewport3D(el: ViewportElement, o: Viewport3DOptions): Vie
   let grab: { id: number; x0: number; y0: number; x: number; y: number; state: "armed" | "on" | "dead" } | null = null;
   const endGrab = (commit: boolean) => { if (grab?.state === "on") { grab.state = "dead"; o.grab!.end(commit); } };
   add(el, "pointerdown", (e) => {
-    if (e.button === 2) return;
+    if (e.button === 2 && o.rightButton !== "pan") return;
     if (o.grab && e.button === 0 && (e.pointerType ?? "mouse") === "mouse" && !grab) { over = true; grab = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, state: "armed" }; if (!selectLeft) e.preventDefault?.(); return; }
     if (selectLeft && e.button === 0 && (e.pointerType ?? "mouse") === "mouse") return; // the app selects with it
     e.preventDefault?.(); over = true; pts.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button });
@@ -183,7 +222,7 @@ export function attachViewport3D(el: ViewportElement, o: Viewport3DOptions): Vie
     const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
     if (!dx && !dy) return;
     if (pts.size >= 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); let n = s; if (pinch > 0 && d > 0) n = dollyView(n, pinch / d, near0(), max); pinch = d; set(panView(n, dx / 2, dy / 2, el.clientHeight, fov)); return; }
-    if (e.shiftKey) set(panView(s, dx, dy, el.clientHeight, fov));
+    if (e.shiftKey || p.button === 2) set(panView(s, dx, dy, el.clientHeight, fov));
     else if (e.ctrlKey || e.metaKey) set(dollyView(s, Math.exp(dy * 0.008), near0(), max));
     else turn(() => turnView(s, dx, dy));
   });
@@ -211,15 +250,20 @@ export function attachViewport3D(el: ViewportElement, o: Viewport3DOptions): Vie
     if (e.key === "Escape" && grab?.state === "on") { endGrab(false); e.preventDefault?.(); e.stopPropagation?.(); return; }
     if (!over || e.defaultPrevented || typing(e.target)) return;
     if ((e.code === "NumpadDecimal" || e.code === "Period") && !e.metaKey && !e.altKey && !e.ctrlKey && frame()) { e.preventDefault?.(); e.stopPropagation?.(); return; }
+    if (e.code === "Home" && !e.ctrlKey && !e.metaKey && !e.altKey && o.bounds) { e.preventDefault?.(); e.stopPropagation?.(); fitAll(); return; }
     const n = viewKey(s, e, o.home, near0(), max, el.clientHeight, fov); if (!n) return;
     e.preventDefault?.(); e.stopPropagation?.(); set(n);
   }, true);
   if (el.style) { el.style.touchAction = "none"; el.style.cursor = selectLeft ? "default" : "grab"; }
   return {
     state: () => s, fovDeg: fov, set,
-    axis: (a) => set(toAxis(s, a)),
+    axis: (a) => goto(toAxis(s, a)),
+    clickAxis: (a) => goto(clickAxis(s, a)),
+    fit: fitAll,
+    zoom: (f) => set(dollyView(s, f, near0(), max)),
+    pan: (dx, dy) => set(panView(s, dx, dy, el.clientHeight, fov)),
     toggleOrtho: () => set({ ...s, ortho: !s.ortho, auto: false }),
-    home: () => set(copy(o.home)),
+    home: () => goto(copy(o.home)),
     orbit: (dx, dy) => set(turnView(s, dx, dy)),
     frameSelected: frame,
     orbitSelection: (on) => { if (on !== undefined) { orbitSel = on; pivoted = false; } return orbitSel; },
