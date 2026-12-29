@@ -3,39 +3,25 @@
 // Panel kinds that do not exist yet (3D views, patch table, camera) are added here when their plugin ships; unknown kinds are not listed.
 import { resetWorkspace, registerWorkspaces, activeWorkspace, type WorkspaceDef } from "../../packages/ui/src";
 import { setViewInitial } from "../../packages/actuator/src";
-import { standardFourPanel, kindOf } from "../../packages/app-kit/src";
 
-/** Single (one joint): the standard four panels, with what one joint needs as further tabs of the scope area: Structure numbers and picture, Tube × SMA and its picture, the single-unit Swarm view and the Voltage graph. The many-unit panels are in the other modes. The node canvas keeps its size and the scope its width here (the app's smoke and size checks look at this arrangement). */
-export const unitLayout = (() => {
-  const l = JSON.parse(JSON.stringify(standardFourPanel)) as { root: { b: { tabs: { id: string; kind: string }[] } } };
-  for (const id of ["actuator.design", "actuator.designview", "actuator.tubesim", "actuator.tubeview", "actuator.view", "actuator.tube3d", "actuator.drivegraph"]) { const k = kindOf(id); l.root.b.tabs.push({ id: `t-${k}`, kind: k }); }
-  return l;
-})();
-
-const area = (kinds: string[]) => ({ tabs: kinds.map((k) => ({ id: `t-${k}`, kind: k })), active: 0, collapsed: false });
-/** The Chain arrangement (2–3 segments in series): the numbers, the picture of the design, the single unit and the 3D swarm side by side in the big row, the node graph below.
- * [Structure | Tube × SMA | Poses]  [Structure Viewer | Tube Viewer | Poses Viewer]  [Swarm (single unit, 2D)]  [Swarm 3D | Tube 3D]   over   [library | canvas | inspector, scope] */
-export const chainLayout = (() => {
-  const k = (id: string) => kindOf(id);
-  const std = standardFourPanel.root as unknown as { a: { a: unknown } };
-  return { version: 2, root: { axis: "v", ratio: 0.64, a: { axis: "h", ratio: 0.32, a: area([k("actuator.poses"), k("actuator.design")]), b: { axis: "h", ratio: 0.3, a: area([k("actuator.poseview"), k("actuator.designview")]), b: { axis: "h", ratio: 0.5, a: { axis: "v", ratio: 0.62, a: area([k("actuator.view")]), b: area([k("actuator.drivegraph")]) }, b: area([k("actuator.view3d"), k("actuator.tube3d")]) } } }, b: { axis: "h", ratio: 0.8, a: std.a.a, b: area(["inspector", "scope"]) } } };
-})();
-
+const BUILD = ["actuator.tube3d", "actuator.tubesim", "actuator.design", "actuator.tubeview", "actuator.designview"];
 export const modes: WorkspaceDef[] = [
-  // Single: ONE joint (one wire set): its numbers and picture, Tube × SMA, the single-unit view and the voltage graph. The app's standard arrangement (library, graph, inspector, scope).
-  { id: "unit", ja: "単体", en: "Single", layout: unitLayout },
-  // Chain: a unit of 2–3 segments in series: poses and clips, the picture, the single unit, Swarm 3D and Tube 3D side by side (the node graph is the small row below).
-  { id: "chain", ja: "ユニット", en: "Chain", panels: ["actuator.poses", "actuator.poseview", "actuator.view3d", "actuator.tube3d"], layout: chainLayout },
-  // Install & Show: thousands of tentacles (Swarm 3D with its shape buttons), the scenes on a time axis, music / people inputs.
-  { id: "install", ja: "設置と演出", en: "Install & Show", panels: ["sense", "body", "show.timeline", "actuator.view3d"], areas: { main: ["actuator.view3d", "actuator.view"], left: ["library"], right: ["inspector", "sense", "body"], bottom: ["show.timeline", "canvas"], bottomRatio: 0.4 } },
-  // Live: real device. Output state, safety and the sim-vs-real comparison are the main thing.
-  { id: "live", ja: "本番", en: "Live", panels: ["actuator.live"], areas: { main: ["actuator.live"], right: ["inspector"], bottom: ["canvas"], bottomRatio: 0.4 } },
+  // Build: design ONE tentacle. Tube 3D in the middle; Tube × SMA left, Structure right, the cross-section and the picture below. (MODES.md v1.2)
+  { id: "build", ja: "Build", en: "Build", hint: { ja: "1 本の触手を設計する", en: "Design one tentacle" }, panels: BUILD, without: ["canvas"], areas: { main: ["actuator.tube3d"], left: ["actuator.tubesim"], right: ["actuator.design"], bottom: ["actuator.tubeview", "actuator.designview"], leftRatio: 0.26, rightRatio: 0.26, bottomRatio: 0.36 } },
+  // Motion: make one unit move: shapes and clips on the left, Tube 3D / side view in the middle, the voltage of the four wires below.
+  { id: "motion", ja: "Motion", en: "Motion", hint: { ja: "1 ユニットの形と動きを作る", en: "Make one unit move" }, panels: ["actuator.tube3d", "actuator.poseview", "actuator.poses", "actuator.drivegraph"], without: ["canvas"], areas: { main: ["actuator.tube3d", "actuator.poseview"], left: ["actuator.poses"], bottom: ["actuator.drivegraph"], leftRatio: 0.3, bottomRatio: 0.36 } },
+  // Show: arrange many tentacles and author the show: Swarm 3D, inputs and the time axis (the node graph is a tab below).
+  { id: "show", ja: "Show", en: "Show", hint: { ja: "群を並べて演出する", en: "Arrange the swarm and author the show" }, panels: ["actuator.view3d", "actuator.view", "sense", "body", "show.timeline"], areas: { main: ["actuator.view3d", "actuator.view"], right: ["inspector", "sense", "body"], bottom: ["show.timeline", "canvas"], rightRatio: 0.28, bottomRatio: 0.34 } },
+  // Live: the real device. The swarm, the output state and safety.
+  { id: "live", ja: "Live", en: "Live", hint: { ja: "本番: 出力と安全", en: "Perform: output and safety" }, panels: ["actuator.view3d", "actuator.live", "show.timeline"], without: ["canvas"], areas: { main: ["actuator.view3d"], right: ["actuator.live"], bottom: ["show.timeline"], rightRatio: 0.3, bottomRatio: 0.26 } },
+  // Graph: the node graph, library, inspector and signals.
+  { id: "graph", ja: "Graph", en: "Graph", hint: { ja: "ノードの仕組みを組む", en: "Wire the logic" }, areas: { main: ["canvas"], left: ["library"], right: ["inspector"], bottom: ["scope"], leftRatio: 0.2, rightRatio: 0.26, bottomRatio: 0.28 } },
 ];
 /** A saved arrangement of a mode is kept only while the arrangement this app registers for that mode is unchanged: when a version changes it (a new panel, a new place), the old saved one is dropped so nobody has to press "reset layout". */
 const hashOf = (x: unknown): string => { const s = JSON.stringify(x); let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 export const registerModes = (appId: string): void => {
-  setViewInitial(() => activeWorkspace() === "unit" || activeWorkspace() === "chain");
-  registerWorkspaces(appId, modes, { initial: "unit" });
+  setViewInitial(() => activeWorkspace() === "build" || activeWorkspace() === "motion");
+  registerWorkspaces(appId, modes, { initial: "build" });
   try {
     const ls = (globalThis as unknown as { localStorage?: Storage }).localStorage;
     if (ls) for (const m of modes) { const key = `${appId}.layoutHash.${m.id}`, h = hashOf(m.layout ?? m.areas ?? m.panels); if (ls.getItem(key) !== h) { resetWorkspace(m.id); ls.setItem(key, h); } }
