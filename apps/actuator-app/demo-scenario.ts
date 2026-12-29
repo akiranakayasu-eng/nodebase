@@ -15,13 +15,15 @@ export const nagiScenario: DemoScenario = {
       { id: "unit-prov", depth: 3, say: bi("Bend per segment and response times are provisional until measured on the real unit.", "1 節の曲げ量と応答時間は、実機で測るまで仮の値です。"), target: { panel: "actuator.design" }, note: bi("Provisional values", "仮の値"), hold: 1800 },
     ] },
     { id: "chain", title: bi("Chain: two or three segments", "ユニット: 2〜3 節の連結"), steps: [
-      { id: "unit-poses", depth: 2, say: bi("Poses: pick Straight, Bend E or S-curve, or copy a shape from Tube × SMA. A clip moves from pose to pose and loops, and the preview plays it.", "動きの型: 直立・E に曲げる・S 字を選ぶか、Tube × SMA の形を取り込みます。手順は形から形へ移って繰り返し、プレビューで再生できます。"), do: { ui: "click", testid: "workspace-bar-chain" }, target: { panel: "actuator.poses" }, hold: 1800 },
+      { id: "chain-mode", depth: 1, say: bi("Press Chain in the mode bar: two or three segments in series, with poses, Swarm 3D and Tube 3D side by side.", "上のモード欄の「ユニット」を押します。2〜3 節の連結を、Poses・Swarm 3D・Tube 3D と横並びで見ます。"), target: { testid: "workspace-bar-chain" }, mode: "point", hold: 1800 },
+      { id: "unit-poses", depth: 2, say: bi("Poses: pick Straight, Bend E or S-curve, or copy a shape from Tube × SMA. A clip moves from pose to pose and loops, and the preview plays it.", "動きの型: 直立・E に曲げる・S 字を選ぶか、Tube × SMA の形を取り込みます。手順は形から形へ移って繰り返し、プレビューで再生できます。"), target: { panel: "actuator.poses" }, hold: 1800 },
       { id: "unit-chain", depth: 3, say: bi("With 2 or 3 segments, pick a segment and drive its four wires; each segment starts where the previous one ends, so the bends add up in 3D.", "節の数を 2〜3 にすると、節を選んで 4 本の線を動かせます。各節は前の節の先から始まるので、曲がりが 3D で積み重なります。"), target: { testid: "tube-seg" }, mode: "point", hold: 1800 },
       { id: "unit-tube3d", depth: 2, say: bi("The same tube in 3D: drag to orbit, wheel to zoom. Wires turn red as they contract.", "同じチューブを 3D で見ます。ドラッグで回転、ホイールで拡大。縮んだ線は赤くなります。"), target: { panel: "actuator.tube3d" }, hold: 1500 },
       { id: "unit-swarm3d", depth: 1, say: bi("Swarm 3D shows the whole swarm in 3D (drag to orbit) next to the single-unit view and the Structure panel, so a design change is seen on both at once.", "Swarm 3D は群全体を 3D で見せます（ドラッグで回転）。単体の表示と構造パネルの隣にあるので、設計を変えると両方で同時に見えます。"), target: { panel: "actuator.view3d" }, hold: 1800 },
     ] },
     { id: "output", title: bi("Output is off by default", "出力は既定で止まっています"), steps: [
-      { id: "out-dry", depth: 1, say: bi("Nothing is sent to hardware. The Output panel shows a virtual rig instead.", "実機には何も送りません。Output パネルは偽の実機で状態を見せます。"), do: { ui: "click", testid: "workspace-bar-live" }, target: { panel: "actuator.live" }, hold: 1500 },
+      { id: "live-mode", depth: 1, say: bi("Press Live in the mode bar to see the output state (nothing is sent).", "上のモード欄の「本番」を押すと、出力の状態を見られます（実機には何も送りません）。"), target: { testid: "workspace-bar-live" }, mode: "point", hold: 1500 },
+      { id: "out-dry", depth: 1, say: bi("Nothing is sent to hardware. The Output panel shows a virtual rig instead.", "実機には何も送りません。Output パネルは偽の実機で状態を見せます。"), target: { panel: "actuator.live" }, hold: 1500 },
       { id: "out-arm", depth: 2, say: bi("ARM is pressed by you, never saved, and off at every start.", "ARM は人が押すもので、保存されず、起動のたびに切れています。"), target: { testid: "arm" }, mode: "point", hold: 1500 },
       { id: "out-estop", depth: 2, say: bi("E-STOP zeroes every unit at once.", "E-STOP は全ユニットを一度に 0 にします。"), target: { testid: "estop" }, mode: "point", hold: 1500 },
     ] },
