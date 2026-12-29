@@ -10,7 +10,7 @@ export const GRAPH_SECONDS = 12;
 const COLORS = ["#e5484d", "#30a46c", "#3e63dd", "#f5a524"], NAMES = ["E", "N", "W", "S"];
 const ORANGE = "#c26a00";
 interface El { style: Record<string, string>; appendChild(c: unknown): unknown; getBoundingClientRect(): { width: number; height: number }; ownerDocument: { createElement(tag: string): El }; width?: number; height?: number; textContent?: string | null; getContext?(k: string): unknown }
-type G = { fillStyle: string; strokeStyle: string; lineWidth: number; font: string; textAlign: string; fillRect(...a: number[]): void; fillText(t: string, x: number, y: number): void; beginPath(): void; moveTo(x: number, y: number): void; lineTo(x: number, y: number): void; stroke(): void; setLineDash?(a: number[]): void; clearRect(...a: number[]): void };
+type G = { fillStyle: string; strokeStyle: string; lineWidth: number; font: string; textAlign: string; fillRect(...a: number[]): void; fillText(t: string, x: number, y: number): void; beginPath(): void; moveTo(x: number, y: number): void; lineTo(x: number, y: number): void; stroke(): void; setLineDash?(a: number[]): void; clearRect(...a: number[]): void; strokeRect(...a: number[]): void; closePath(): void; fill(): void; globalAlpha: number };
 
 /** Which node feeds the unit: the single-unit swarm "unit" if there is one, else "swarm". Follows the edge into its `drive` input back to the output it comes from. */
 export function driveSource(api: Pick<PanelApi, "getGraph">): { swarm: string; from: [string, string] } | null {
@@ -36,7 +36,7 @@ export const driveGraphPanel: PanelDef = {
     const host = container as unknown as El, doc = host.ownerDocument;
     const bar = doc.createElement("div"); bar.style.display = "flex"; bar.style.flexWrap = "wrap"; bar.style.gap = "6px"; bar.style.alignItems = "center"; bar.style.minHeight = "28px"; bar.style.fontSize = "11px"; host.appendChild(bar);
     const cv = doc.createElement("canvas"); cv.style.display = "block"; host.appendChild(cv);
-    let unit = 0, seg = 0, real = false; const shown = [true, true, true, true]; let legendBoxes: { x: number; y: number; w: number; h: number }[] = []; const hist: { t: number; v: number[]; d: number[] }[] = []; let paused = false, frozen = 0, cursorT: number | null = null, dragging = false; let t0 = 0;
+    let unit = 0, seg = 0, real = false, pairs = false; const shown = [true, true, true, true]; let legendBoxes: { x: number; y: number; w: number; h: number }[] = []; const hist: { t: number; v: number[]; d: number[] }[] = []; let paused = false, frozen = 0, cursorT: number | null = null, dragging = false; let t0 = 0;
     const W = domWidgets();
     const lab = doc.createElement("span"); const info = doc.createElement("span"); info.style.color = ORANGE; info.style.flexBasis = "100%"; info.style.fontSize = "10px";
     const btn = (label: string, title: string, testId: string, f: () => void) => { const b = W.domActionButton({ label, title, testId, onClick: f }); bar.appendChild(b.el); return b; };
@@ -47,7 +47,9 @@ export const driveGraphPanel: PanelDef = {
     const tg = W.domToggleButton({ label: "実機の出力 / Real output", title: "オン: 実機に出る形（1 本だけ・デューティ上限）。オフ: シミュレーションの駆動 / on: what the device gets (one wire, duty cap); off: the simulated drive", testId: "dg-real", on: real, onToggle: () => { real = !real; tg.update({ on: real }); hist.length = 0; draw(); } });
     bar.appendChild(tg.el);
     const pz = W.domToggleButton({ label: "止める / Pause", title: "グラフを止めて、縦の時刻線（グラフを押す・ドラッグ）で、その瞬間の各線の電圧と曲がりを見る / freeze the graph, then press or drag in it to read each wire's voltage and the bend at that moment", testId: "dg-pause", on: paused, onToggle: () => { paused = !paused; frozen = Date.now() / 1000; pz.update({ on: paused }); draw(); } });
-    bar.appendChild(pz.el); bar.appendChild(info);
+    bar.appendChild(pz.el);
+    const pr = W.domToggleButton({ label: "対の往復 / Pairs", title: "E−W と N−S の差を、往復の形で見る（+ 側はその色）/ show E−W and N−S as a back-and-forth (positive side in that wire's colour)", testId: "dg-pairs", on: pairs, onToggle: () => { pairs = !pairs; pr.update({ on: pairs }); draw(); } });
+    bar.appendChild(pr.el); bar.appendChild(info);
     const sample = () => {
       const src = driveSource(api); if (!src) return null;
       const d = api.getOutput(src.from[0], src.from[1]) as Float32Array | undefined; if (!d || !d.length) return null;
@@ -56,6 +58,25 @@ export const driveGraphPanel: PanelDef = {
       const one = Array.from(d.length === per ? d : d.subarray(u * per, u * per + per)), x = real ? realizeDrive(one) : one;
       return { v: wiresOf(x, per, 0, s), segs, s };
     };
+    /** E−W and N−S as signed bands: x = time, y = difference (up = first wire, down = second), filled in that wire's colour; right axis = bend in mm (same scale as the Swarm 2D view). */
+    function drawPairs(g: G, w: number, h: number, now: number, vmax: number) {
+      const L = 44, R = 44, pw = w - L - R, mm = NODE_MAX(api, driveSource(api)?.swarm) * (real ? LIMITS.mainMax : 1), gap = 22, bh = Math.max(20, (h - 16 - gap - 18) / 2), X = (t: number) => L + ((t - (now - GRAPH_SECONDS)) / GRAPH_SECONDS) * pw;
+      const pairsDef = [{ a: 0, b: 2, na: "E", nb: "W", top: 16 }, { a: 1, b: 3, na: "N", nb: "S", top: 16 + bh + gap }];
+      g.font = "10px sans-serif"; g.textAlign = "left"; g.fillStyle = ORANGE; g.fillText("V・mm（仮 / provisional）", 4, 11);
+      pairsDef.forEach((q) => {
+        const mid = q.top + bh / 2, Y = (dv: number) => mid - (Math.max(-1, Math.min(1, dv / vmax)) * bh) / 2;
+        g.strokeStyle = "#8884"; g.lineWidth = 1; g.strokeRect(L, q.top, pw, bh); g.setLineDash?.([4, 3]); g.beginPath(); g.moveTo(L, mid); g.lineTo(w - R, mid); g.stroke(); g.setLineDash?.([]);
+        g.fillStyle = COLORS[q.a]; g.textAlign = "right"; g.fillText(`${q.na} +${vmax.toFixed(1)} V`, L - 3, q.top + 9); g.fillStyle = COLORS[q.b]; g.fillText(`${q.nb} −${vmax.toFixed(1)}`, L - 3, q.top + bh - 1);
+        g.fillStyle = "#888"; g.textAlign = "left"; g.fillText(`${q.na} +${(mm).toFixed(0)} mm`, w - R + 3, q.top + 9); g.fillText(`${q.nb} −${(mm).toFixed(0)} mm`, w - R + 3, q.top + bh - 1); g.fillText("0", w - R + 3, mid + 3);
+        for (let i = 1; i < hist.length; i++) {
+          const p0 = hist[i - 1], p1 = hist[i], d0 = p0.v[q.a] - p0.v[q.b], d1 = p1.v[q.a] - p1.v[q.b];
+          g.fillStyle = (d0 + d1) / 2 >= 0 ? COLORS[q.a] : COLORS[q.b]; g.globalAlpha = 0.75;
+          g.beginPath(); g.moveTo(X(p0.t), mid); g.lineTo(X(p0.t), Y(d0)); g.lineTo(X(p1.t), Y(d1)); g.lineTo(X(p1.t), mid); g.closePath(); g.fill(); g.globalAlpha = 1;
+        }
+      });
+      g.fillStyle = "#888"; g.textAlign = "center"; g.fillText("時間 / time (-12 … 0 s) · 上 = E・N 側, 下 = W・S 側 / up = E,N side, down = W,S side", L + pw / 2, h - 3);
+      if (cursorT !== null && hist.length) { const ct = cursorT, p = hist.reduce((a, b) => (Math.abs(b.t - ct) < Math.abs(a.t - ct) ? b : a)), cx = X(p.t); g.strokeStyle = "#888"; g.beginPath(); g.moveTo(cx, 16); g.lineTo(cx, h - 18); g.stroke(); }
+    }
     function draw() {
       const r = host.getBoundingClientRect(), w = Math.max(100, Math.floor(r.width)), h = Math.max(80, Math.floor(r.height - Math.max(28, bar.getBoundingClientRect().height) - 2));
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = `${w}px`; cv.style.height = `${h}px`; }
@@ -67,6 +88,7 @@ export const driveGraphPanel: PanelDef = {
       lab.textContent = ` ${unit + 1} · 節 seg ${s.s + 1}/${s.segs} `;
       info.textContent = `電源 ${SUPPLY_V.value} V は仮（出典なし）/ supply ${SUPPLY_V.value} V provisional (no source)` + (real ? ` · 上限 cap ${LIMITS.mainMax}` : "");
       if (!paused) hist.push({ t: now, v: s.v.map((x) => x * SUPPLY_V.value), d: s.v }); while (hist.length && now - hist[0].t > GRAPH_SECONDS) hist.shift();
+      if (pairs) { drawPairs(g, w, h, now, vmax); return; }
       const L = 44, R = 8, T = 22, B = 28, pw = w - L - R, ph = h - T - B, X = (t: number) => L + ((t - (now - GRAPH_SECONDS)) / GRAPH_SECONDS) * pw, Y = (v: number) => T + ph - (Math.min(v, vmax) / vmax) * ph;
       g.strokeStyle = "#8884"; g.lineWidth = 1; g.font = "10px sans-serif"; g.fillStyle = "#888"; g.textAlign = "right";
       for (let k = 0; k <= 4; k++) { const v = (vmax * k) / 4, y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke(); g.fillText(v.toFixed(2), L - 4, y + 3); }
