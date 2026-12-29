@@ -9,10 +9,11 @@ import { defaultUnitDef, type UnitDef } from "./unit";
 export type Provenance = "sourced" | "estimate" | "none";
 export interface DesignField { key: string; ja: string; en: string; min: number; max: number; step: number; unit?: string; prov: Provenance; source: string }
 const SURVEY = "Tentacles Fever 論文 §2.2 / Parasitic Finger 論文 §3.1 (paper)";
+const REPORT = "財団レポート 23-B-7 §2.4・図 4・図 5: 同じアクチュエータを Joint で直列に連結 / foundation report 23-B-7 §2.4, Fig. 4–5: identical actuators joined in series by Joints";
 const POSTER = "多関節ポスター §2: 1〜3 節を吊り下げで検証 / multi-segment poster §2, verified hung at 1–3 segments";
 const VIDEO = "動画 1 本からの推定、誤差 ±30〜50%、実測なし / estimate from 1 video, ±30–50%, not measured";
 export const designFields: DesignField[] = [
-  { key: "segments", ja: "節の数", en: "Segments", min: 1, max: 3, step: 1, prov: "sourced", source: POSTER },
+  { key: "segments", ja: "節の数", en: "Segments", min: 1, max: 3, step: 1, prov: "sourced", source: `${POSTER}。${REPORT}` },
   { key: "segLenMm", ja: "1 節の長さ", en: "Segment length", min: 5, max: 300, step: 1, unit: "mm", prov: "none", source: `${SURVEY}: 1 本のチューブ長 110 mm。節に分けた長さはどの資料にも数値なし / tube 110 mm total; no source gives a per-segment length` },
   { key: "diaMm", ja: "直径", en: "Diameter", min: 1, max: 30, step: 0.5, unit: "mm", prov: "sourced", source: `${SURVEY}: シリコンチューブ径 5 mm（ChoreoSurf §2.2 も同じ） / silicone tube 5 mm` },
   { key: "wireCount", ja: "SMA の本数", en: "SMA wires", min: 2, max: 8, step: 1, prov: "sourced", source: `${SURVEY}: BioMetal Fiber 4 本（Flora は 3 方向で別機種） / 4 BioMetal Fiber wires (Flora has 3, a different model)` },
