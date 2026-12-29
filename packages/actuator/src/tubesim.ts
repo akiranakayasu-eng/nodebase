@@ -15,6 +15,13 @@ export const tubeDrive = (): [number, number, number, number] => tubeDrives[Math
 const driveSubs = new Set<() => void>();
 export const onTubeDrive = (f: () => void): (() => void) => { driveSubs.add(f); return () => { driveSubs.delete(f); }; };
 const driveChanged = () => driveSubs.forEach((f) => f());
+/** Tell the pictures that the drive changed (used by the Poses panel while it plays). */
+export const notifyTubeDrive = (): void => driveChanged();
+let driveSource: ((nSeg: number) => [number, number, number, number][] | null) | null = null;
+/** Another panel (Poses, while it plays) may supply the drive that the pictures show instead of the Tube × SMA sliders. Return null to use the sliders. */
+export const setTubeDriveSource = (f: ((nSeg: number) => [number, number, number, number][] | null) | null): void => { driveSource = f; };
+/** The per-wire drive of the first nSeg segments as the pictures (Tube Viewer, Tube 3D) show it now: a playing clip of Poses, else the sliders. */
+export const tubeRows = (nSeg: number): [number, number, number, number][] => driveSource?.(nSeg) ?? tubeDrives.slice(0, nSeg);
 /** DOM-free: the B result for the current design values and per-wire drive. */
 export function tubeResult(values: Record<string, number>, drive: [number, number, number, number]): TubeBendOut {
   return tubeBend({ lengthMm: values.segLenMm, wireOffsetMm: values.wireOffsetMm, epsPct: values.epsPct, drive });
@@ -92,8 +99,8 @@ export const tubeViewPanel: PanelDef = {
     const sv = doc.createElementNS(NS, "svg"); sv.setAttribute("viewBox", "0 0 200 220"); sv.style.width = "200px"; sv.style.height = "210px"; sv.style.flex = "0 0 auto"; wrap.appendChild(sv);
     const el = (tag: string, a: Record<string, string>) => { const e = doc.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
     const refresh = () => {
-      const v = ctl.values(), o = tubeResult(v, tubeDrive()), nSeg = Math.max(1, Math.min(3, Math.round(v.segments)));
-      const chain = chainBend({ lengthMm: v.segLenMm, wireOffsetMm: v.wireOffsetMm, epsPct: v.epsPct }, tubeDrives.slice(0, nSeg));
+      const v = ctl.values(), nSeg = Math.max(1, Math.min(3, Math.round(v.segments))), rows = tubeRows(nSeg), o = tubeResult(v, rows[Math.max(0, Math.min(nSeg - 1, tubeSel.i))]);
+      const chain = chainBend({ lengthMm: v.segLenMm, wireOffsetMm: v.wireOffsetMm, epsPct: v.epsPct }, rows);
       // cross-section: tube circle (to scale, 12 px/mm), wires at r, size by strain
       cs.textContent = ""; const sc = 12, R = (v.diaMm / 2) * sc, cx = 100, cy = 80;
       cs.appendChild(el("circle", { cx: String(cx), cy: String(cy), r: String(R), fill: "none", stroke: "currentColor", "stroke-width": "1.5" }));

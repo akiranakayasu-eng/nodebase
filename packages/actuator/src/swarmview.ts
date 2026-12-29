@@ -97,7 +97,7 @@ return {
     const gate = (want: boolean): ViewElement => ({ style: cv.style as unknown as Record<string, string>, addEventListener: (t, f, o) => cv.addEventListener(t, ((e: never) => { if (singleMode === want) f(e); }) as never, o), setPointerCapture: () => {}, releasePointerCapture: () => {}, ...(({ getBoundingClientRect: () => (cv as unknown as { getBoundingClientRect(): { left: number; top: number } }).getBoundingClientRect() }) as object) });
     const size = () => Math.min(cv.width, cv.height) || 400;
     const fs = attachFullscreen(host as never, { onChange: () => draw() }); fsCtl = fs;
-    const ctl = attachView3D(gate(false), { base: () => ({ ...HOME_CAM, target: [...HOME_CAM.target] }), size, onHome: () => draw(), fullscreen: fs });
+    const ctl = attachView3D(gate(false), { base: () => ({ ...HOME_CAM, target: [...HOME_CAM.target] }), size, onHome: () => draw(), fullscreen: fs, distanceMin: 0.02, distanceMax: 60 });
     attachView2D(gate(true) as never, { get: () => v2, set: (v) => { v2 = v; draw(); }, home: () => ({ ...HOME_2D }), minZoom: 0.3, maxZoom: 8 });
     for (const t of ["pointermove", "pointerup", "wheel"]) cv.addEventListener(t, (() => draw()) as never, { passive: true });
     const stopResize = domWidgets().onPanelResize(host, () => draw());

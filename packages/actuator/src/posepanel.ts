@@ -4,7 +4,7 @@ import type { PanelApi, PanelDef } from "../../core/src";
 import { domWidgets } from "./widgets";
 import { UnitDesignController } from "./unitdesign";
 import { chainBend } from "./tubebend";
-import { tubeDrives } from "./tubesim";
+import { tubeDrives, setTubeDriveSource, notifyTubeDrive } from "./tubesim";
 import { presetPoses, parseClip, clipDrive, clipLengthS, longestOnS, type Pose } from "./poses";
 
 /** Session state shared by the panel and the actuator.unitmotion node: the pose library (a copy of the presets, editable) and the clip text. Not saved yet. */
@@ -12,8 +12,10 @@ export const poseState = { lib: presetPoses.map((p) => ({ name: p.name, drives: 
 /** Playback shared by the Poses panel (buttons, numbers) and the Poses Viewer (the picture). */
 export const posePlay = { on: false, t0: 0, t: 0 };
 const subs = new Set<() => void>();
+// While the clip plays, the Tube Viewer and Tube 3D show it too (and follow the clock).
+setTubeDriveSource((n) => (posePlay.on ? poseDriveNow(n) : null));
 export const onPoseState = (f: () => void): (() => void) => { subs.add(f); return () => { subs.delete(f); }; };
-const changed = () => subs.forEach((f) => f());
+const changed = () => { subs.forEach((f) => f()); if (posePlay.on) notifyTubeDrive(); };
 const WIRES = ["E", "N", "W", "S"];
 const nowMs = () => (globalThis as unknown as { performance: { now(): number } }).performance.now();
 /** The drive (per segment E,N,W,S) shown now: the clip at the playback time while playing, else the selected pose. Also moves the clock. */
