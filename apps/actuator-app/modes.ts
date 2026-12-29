@@ -11,7 +11,7 @@ const area = (kinds: string[]) => ({ tabs: kinds.map((k) => ({ id: `t-${k}`, kin
 export const unitLayout = (() => {
   const std = standardFourPanel.root as unknown as { a: { a: unknown } };
   const k = (id: string) => kindOf(id);
-  return { version: 2, root: { axis: "v", ratio: 0.72, a: { axis: "h", ratio: 0.8, a: std.a.a, b: { axis: "v", ratio: 0.7, a: area(["inspector"]), b: area(["scope"]) } }, b: { axis: "h", ratio: 0.32, a: area([k("actuator.design"), k("actuator.tubesim"), k("actuator.poses")]), b: { axis: "h", ratio: 0.3, a: area([k("actuator.designview")]), b: { axis: "h", ratio: 0.5, a: area([k("actuator.view")]), b: area([k("actuator.view3d"), k("actuator.tube3d")]) } } } } };
+  return { version: 2, root: { axis: "v", ratio: 0.72, a: { axis: "h", ratio: 0.8, a: std.a.a, b: { axis: "v", ratio: 0.5, a: area(["inspector"]), b: area(["scope"]) } }, b: { axis: "h", ratio: 0.32, a: area([k("actuator.design"), k("actuator.tubesim"), k("actuator.poses")]), b: { axis: "h", ratio: 0.3, a: area([k("actuator.designview")]), b: { axis: "h", ratio: 0.5, a: area([k("actuator.view")]), b: area([k("actuator.view3d"), k("actuator.tube3d")]) } } } } };
 })();
 
 export const modes: WorkspaceDef[] = [
