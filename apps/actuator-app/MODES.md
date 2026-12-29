@@ -1,12 +1,12 @@
-# ソフトアクチュエータ・アプリのモードとプリセット v1.2（案） / Modes and presets of the soft-actuator app v1.2 (proposal)
+# ソフトアクチュエータ・アプリのモードとプリセット v1.2 / Modes and presets of the soft-actuator app v1.2
 
-2026-12-29。調べた版は nodebase 200a0fa。まだ決定していない案で、コードは変えていない。 / Checked at nodebase 200a0fa. A proposal, not a decision; no code was changed.
+2026-12-29。調べた版は nodebase 200a0fa。5 モードに分けることは 2026-12-29 に決定。実装はこれから。 / Checked at nodebase 200a0fa. The five modes were decided on 2026-12-29; not implemented yet.
 
 [日本語](#日本語) | [English](#english)
 
 ## 日本語
 
-**おすすめ:** Single / Chain / Install & Show / Live を、Build / Motion / Show / Live / Graph の 5 つに替える。開いているパネルは 1 モード 3〜4 枚になる（今は最大 8 か所）。
+**決定:** Single / Chain / Install & Show / Live を、Build / Motion / Show / Live / Graph の 5 つに替える。開いているパネルは 1 モード 3〜4 枚になる（今は最大 8 か所）。
 
 ### 今のモードの問題
 
@@ -107,7 +107,7 @@
 
 ### 比べた案
 
-- **A. 5 モード: Build / Motion / Show / Live / Graph（おすすめ）** 仕事ごとに見る物が 3〜4 枚に収まる。ノード網と学習に居場所がある。
+- **A. 5 モード: Build / Motion / Show / Live / Graph（採用）** 仕事ごとに見る物が 3〜4 枚に収まる。ノード網と学習に居場所がある。
 - **B. 4 モード: Graph を作らない** 数は今と同じ。Library・Scope・学習は設定から足すことになり、見つけにくい。
 - **C. 今の 4 モードの名前のまま、パネルだけ減らす** 覚え直しは要らない。Single と Chain は節の数が違うだけなので、同じパネルが 2 つのモードに重なる。
 
@@ -121,7 +121,7 @@
 
 ## English
 
-**Recommendation:** replace Single / Chain / Install & Show / Live with Build / Motion / Show / Live / Graph. Each mode then has 3 to 4 open panels (today up to 8 areas).
+**Decision:** replace Single / Chain / Install & Show / Live with Build / Motion / Show / Live / Graph. Each mode then has 3 to 4 open panels (today up to 8 areas).
 
 ### What is wrong today
 
@@ -222,7 +222,7 @@ App differences stay in the app's plugins; the base gets no app-specific logic, 
 
 ### Options compared
 
-- **A. Five modes (recommended)** Each job fits in 3 to 4 open panels, and wiring and training have a home.
+- **A. Five modes (chosen)** Each job fits in 3 to 4 open panels, and wiring and training have a home.
 - **B. Four modes, no Graph** Same count as today, but Library, Scope and training must be added by hand.
 - **C. Keep today's names, fewer panels** Nothing to relearn, but Single and Chain differ only in segment count, so panels repeat.
 
