@@ -8,7 +8,7 @@ import { standardFourPanel, kindOf } from "../../packages/app-kit/src";
 /** Single (one joint): the standard four panels, with what one joint needs as further tabs of the scope area: Structure numbers and picture, Tube × SMA and its picture, the single-unit Swarm view and the Voltage graph. The many-unit panels are in the other modes. The node canvas keeps its size and the scope its width here (the app's smoke and size checks look at this arrangement). */
 export const unitLayout = (() => {
   const l = JSON.parse(JSON.stringify(standardFourPanel)) as { root: { b: { tabs: { id: string; kind: string }[] } } };
-  for (const id of ["actuator.design", "actuator.designview", "actuator.tubesim", "actuator.tubeview", "actuator.view", "actuator.drivegraph"]) { const k = kindOf(id); l.root.b.tabs.push({ id: `t-${k}`, kind: k }); }
+  for (const id of ["actuator.design", "actuator.designview", "actuator.tubesim", "actuator.tubeview", "actuator.view", "actuator.tube3d", "actuator.drivegraph"]) { const k = kindOf(id); l.root.b.tabs.push({ id: `t-${k}`, kind: k }); }
   return l;
 })();
 

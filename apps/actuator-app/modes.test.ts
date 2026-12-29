@@ -27,8 +27,8 @@ describe("default arrangement", () => {
   it("Unit is the standard four panels with the scope first (the smoke and size checks rely on a big canvas and a wide scope)", () => {
     const b = (unitLayout as unknown as { root: { b: { tabs: { kind: string }[]; active: number } } }).root.b;
     expect(b.tabs[0].kind).toBe("scope"); expect(b.active).toBe(0);
-    for (const k of ["actuator.view", "actuator.design", "actuator.designview", "actuator.tubeview", "actuator.tubesim", "actuator.drivegraph"]) expect(kindsOf(unitLayout), k).toContain(k);
-    for (const k of ["actuator.view3d", "actuator.tube3d", "actuator.poses", "actuator.poseview"]) expect(kindsOf(unitLayout), `${k} belongs to the Chain mode`).not.toContain(k);
+    for (const k of ["actuator.view", "actuator.tube3d", "actuator.design", "actuator.designview", "actuator.tubeview", "actuator.tubesim", "actuator.drivegraph"]) expect(kindsOf(unitLayout), k).toContain(k);
+    for (const k of ["actuator.view3d", "actuator.poses", "actuator.poseview"]) expect(kindsOf(unitLayout), `${k} belongs to the Chain mode`).not.toContain(k);
   });
   it("Chain shows the Structure numbers, the Structure Viewer, Swarm (single unit) and Swarm 3D in different areas, so they are seen at the same time", () => {
     const ls = leaves((chainLayout as unknown as { root: N }).root), where = (k: string) => ls.findIndex((l) => l.tabs.some((t) => t.kind === k));
