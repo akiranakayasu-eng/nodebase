@@ -11,6 +11,7 @@ import { domActionButton, domToggleButton, domNumberRow, domViewGizmo, onPanelRe
 import { registerModes } from "./modes";
 import { activeWorkspace } from "../../packages/ui/src";
 import { sessionArm } from "../../packages/actuator/src";
+import { bindSettings } from "./settings";
 import type { Registry } from "../../packages/core/src";
 import { nagiScenario } from "./demo-scenario";
 import { saveGraph, loadGraph } from "../../packages/core/src";
@@ -36,6 +37,7 @@ export const jobIds: string[] = Object.keys(actuatorJobs);
 export const spawnWorker = (): Worker => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
 /** App-side additions to the neutral demo graph. */
 export function extend(graph: Graph): void {
+  bindSettings(graph); // the Poses are saved with the file (app.actuator-lab.poses)
   // Bench panel: its sliders write the value of bench.a / .b / .c / .led (std.const); it reads x, ue and locked of bench.sma. b and c each drive their own sma.
   const n = (id: string, type: string, pos: [number, number], params: Record<string, unknown> = {}) => graph.nodes.push({ id, type, pos, params });
   n("bench.a", "std.const", [20, 540], { value: 0 }); n("bench.b", "std.const", [20, 640], { value: 0 }); n("bench.c", "std.const", [20, 740], { value: 0 }); n("bench.led", "std.const", [20, 840], { value: 0 }); n("bench.d", "std.const", [20, 440], { value: 0 });

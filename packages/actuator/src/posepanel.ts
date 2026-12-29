@@ -9,6 +9,15 @@ import { presetPoses, parseClip, clipDrive, clipLengthS, longestOnS, type Pose }
 
 /** Session state shared by the panel and the actuator.unitmotion node: the pose library (a copy of the presets, editable) and the clip text. Not saved yet. */
 export const poseState = { lib: presetPoses.map((p) => ({ name: p.name, drives: p.drives.map((d) => d.slice()) })) as Pose[], clip: "直立:1:1, E に曲げる:1:1, S 字:1:1, 直立:1:0", sel: 0, seg: 0 };
+/** What is saved with the file (app.<appId>.poses): the pose library and the clip text. */
+export interface PoseSave { lib: { name: string; drives: number[][] }[]; clip: string }
+export const poseSnapshot = (): PoseSave => ({ lib: poseState.lib.map((p) => ({ name: p.name, drives: p.drives.map((d) => d.slice()) })), clip: poseState.clip });
+/** Take saved poses (anything that is not the right shape is ignored, so an old or foreign file never breaks the panel). */
+export function applyPoseSnapshot(v: unknown): void {
+  const o = v as Partial<PoseSave> | undefined; if (!o || !Array.isArray(o.lib) || typeof o.clip !== "string") return;
+  const lib = o.lib.filter((p) => p && typeof p.name === "string" && Array.isArray(p.drives) && p.drives.every((d) => Array.isArray(d) && d.length === 4 && d.every((x) => Number.isFinite(x)))).map((p) => ({ name: p.name, drives: p.drives.map((d) => d.slice()) })) as Pose[];
+  if (!lib.length) return; poseState.lib = lib; poseState.clip = o.clip; poseState.sel = Math.min(poseState.sel, lib.length - 1);
+}
 /** Playback shared by the Poses panel (buttons, numbers) and the Poses Viewer (the picture). */
 export const posePlay = { on: false, t0: 0, t: 0 };
 const subs = new Set<() => void>();
