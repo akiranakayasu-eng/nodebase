@@ -25,9 +25,9 @@ export const modes: WorkspaceDef[] = [
   // Single: ONE joint (one wire set): its numbers and picture, Tube × SMA, the single-unit view and the voltage graph. The app's standard arrangement (library, graph, inspector, scope).
   { id: "unit", ja: "単体", en: "Single", layout: unitLayout },
   // Chain: a unit of 2–3 segments in series: poses and clips, the picture, the single unit, Swarm 3D and Tube 3D side by side (the node graph is the small row below).
-  { id: "chain", ja: "ユニット", en: "Chain", layout: chainLayout },
+  { id: "chain", ja: "ユニット", en: "Chain", panels: ["actuator.poses", "actuator.poseview", "actuator.view3d", "actuator.tube3d"], layout: chainLayout },
   // Install & Show: thousands of tentacles (Swarm 3D with its shape buttons), the scenes on a time axis, music / people inputs.
-  { id: "install", ja: "設置と演出", en: "Install & Show", panels: ["sense", "body", "show.timeline"], areas: { main: ["actuator.view3d", "actuator.view"], left: ["library"], right: ["inspector", "sense", "body"], bottom: ["show.timeline", "canvas"], bottomRatio: 0.4 } },
+  { id: "install", ja: "設置と演出", en: "Install & Show", panels: ["sense", "body", "show.timeline", "actuator.view3d"], areas: { main: ["actuator.view3d", "actuator.view"], left: ["library"], right: ["inspector", "sense", "body"], bottom: ["show.timeline", "canvas"], bottomRatio: 0.4 } },
   // Live: real device. Output state, safety and the sim-vs-real comparison are the main thing.
   { id: "live", ja: "本番", en: "Live", panels: ["actuator.live"], areas: { main: ["actuator.live"], right: ["inspector"], bottom: ["canvas"], bottomRatio: 0.4 } },
 ];
