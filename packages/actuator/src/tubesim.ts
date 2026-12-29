@@ -48,7 +48,7 @@ export const tubeSimPanel: PanelDef = {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";
     const wrap = doc.createElement("div"); wrap.style.display = "flex"; wrap.style.gap = "12px"; wrap.style.alignItems = "flex-start"; wrap.style.padding = "6px"; host.appendChild(wrap);
     const col = () => { const c = doc.createElement("div"); c.style.flex = "0 0 auto"; wrap.appendChild(c); return c; };
-    const c1 = col(), c2 = col(), c3 = col(), c4 = col(); c1.style.width = "280px"; c4.style.width = "420px";
+    const c1 = col(), c4 = col(); c1.style.width = "280px"; c4.style.width = "420px";
     const note = doc.createElement("div"); note.style.fontSize = "11px"; note.style.height = "28px"; note.textContent = "幾何だけ（チューブの剛性・摩擦・熱は含まない） / Geometry only: no tube stiffness, friction or heat."; c1.appendChild(note);
     const OR = ["segLenMm", "wireOffsetMm", "epsPct"], orange: El[] = OR.map(() => { const d = doc.createElement("div"); d.style.fontSize = "11px"; d.style.color = provColor("none"); d.style.minHeight = "14px"; c1.appendChild(d); return d; });
     const segRow = doc.createElement("label"); segRow.style.display = "grid"; segRow.style.gridTemplateColumns = "1fr 56px"; segRow.style.gap = "6px"; segRow.style.alignItems = "center"; c1.appendChild(segRow);
@@ -64,18 +64,36 @@ export const tubeSimPanel: PanelDef = {
       r.addEventListener("change", () => { tubeDrive()[i] = Number(r.value); v.textContent = tubeDrive()[i].toFixed(2); refresh(); driveChanged(); });
       r.addEventListener("input", () => { tubeDrive()[i] = Number(r.value); v.textContent = tubeDrive()[i].toFixed(2); refresh(); driveChanged(); });
     }
-    const cs = doc.createElementNS(NS, "svg"); cs.setAttribute("viewBox", "0 0 200 160"); cs.style.width = "200px"; cs.style.height = "160px"; c2.appendChild(cs);
-    const sv = doc.createElementNS(NS, "svg"); sv.setAttribute("viewBox", "0 0 200 220"); sv.style.width = "200px"; sv.style.height = "210px"; c3.appendChild(sv);
     const lines: El[] = []; for (let i = 0; i < 7; i++) { const d = doc.createElement("div"); d.style.fontFamily = "monospace"; d.style.fontSize = "11px"; d.style.whiteSpace = "pre-wrap"; d.style.minHeight = "30px"; c4.appendChild(d); lines.push(d); }
     const toA = domWidgets().domActionButton({ label: "B → A: 曲げ量に反映 / Use B bend for A", title: "B の 1 本駆動の曲げを、数千本の近似（1 節の曲げ量）に入れる / sets the segment bend of the many-unit approximation from B", testId: "tube-to-a", onClick: () => { const v = ctl.values(); ctl.set("maxMm", Math.round(approxBendMm({ lengthMm: v.segLenMm, wireOffsetMm: v.wireOffsetMm, epsPct: v.epsPct }) * 10) / 10); refresh(); } });
     c4.appendChild(toA.el);
-    const el = (tag: string, a: Record<string, string>) => { const e = doc.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
     const refresh = () => {
       const v = ctl.values(), o = tubeResult(v, tubeDrive()), nSeg = Math.max(1, Math.min(3, Math.round(v.segments))); if (tubeSel.i >= nSeg) { tubeSel.i = nSeg - 1; segIn.value = String(nSeg); }
       const chain = chainBend({ lengthMm: v.segLenMm, wireOffsetMm: v.wireOffsetMm, epsPct: v.epsPct }, tubeDrives.slice(0, nSeg));
       OR.forEach((k, i) => { const f = designFields.find((x) => x.key === k)!; orange[i].textContent = f.prov === "sourced" ? "" : `${f.ja}: ${f.prov === "none" ? "出典なし" : "推定"} / ${f.en}: ${f.prov === "none" ? "no source" : "estimate"}`; });
       tubeLines(v, o).forEach((t, i) => { lines[i].textContent = t; });
       lines[6].textContent = `全体 ${nSeg} 節: 先端 横 ${chain.tipDistMm.toFixed(1)} mm 高さ ${chain.tipHeightMm.toFixed(1)} mm 曲げ角の和 ${chain.totalAngleDeg.toFixed(0)}° / whole ${nSeg} seg: tip lateral ${chain.tipDistMm.toFixed(1)} mm height ${chain.tipHeightMm.toFixed(1)} mm sum of bends ${chain.totalAngleDeg.toFixed(0)}°`;
+    };
+    refresh();
+    const off = api.on(() => refresh());
+    return () => { off(); toA.dispose(); };
+  },
+};
+
+/** Tube × SMA Viewer: the cross-section (diameter, wire positions, strain) and the side view of the chain, in their own panel. The sliders and numbers are in the Tube × SMA panel; the two share the drive, so moving a slider redraws this at once. */
+export const tubeViewPanel: PanelDef = {
+  id: "actuator.tubeview",
+  title: "チューブ ビュー / Tube Viewer",
+  slot: "own", maxInstances: 1, minSize: { w: 240, h: 200 },
+  mount(container, api: PanelApi) {
+    const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";
+    const wrap = doc.createElement("div"); wrap.style.display = "flex"; wrap.style.gap = "12px"; wrap.style.alignItems = "flex-start"; wrap.style.padding = "6px"; host.appendChild(wrap);
+    const cs = doc.createElementNS(NS, "svg"); cs.setAttribute("viewBox", "0 0 200 160"); cs.style.width = "200px"; cs.style.height = "160px"; cs.style.flex = "0 0 auto"; wrap.appendChild(cs);
+    const sv = doc.createElementNS(NS, "svg"); sv.setAttribute("viewBox", "0 0 200 220"); sv.style.width = "200px"; sv.style.height = "210px"; sv.style.flex = "0 0 auto"; wrap.appendChild(sv);
+    const el = (tag: string, a: Record<string, string>) => { const e = doc.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
+    const refresh = () => {
+      const v = ctl.values(), o = tubeResult(v, tubeDrive()), nSeg = Math.max(1, Math.min(3, Math.round(v.segments)));
+      const chain = chainBend({ lengthMm: v.segLenMm, wireOffsetMm: v.wireOffsetMm, epsPct: v.epsPct }, tubeDrives.slice(0, nSeg));
       // cross-section: tube circle (to scale, 12 px/mm), wires at r, size by strain
       cs.textContent = ""; const sc = 12, R = (v.diaMm / 2) * sc, cx = 100, cy = 80;
       cs.appendChild(el("circle", { cx: String(cx), cy: String(cy), r: String(R), fill: "none", stroke: "currentColor", "stroke-width": "1.5" }));
@@ -90,7 +108,7 @@ export const tubeSimPanel: PanelDef = {
       for (const e of chain.ends) sv.appendChild(el("circle", { cx: String(100 + (e[0] * cph + e[2] * sph) * s2), cy: String(190 - e[1] * s2), r: "2.5", fill: "currentColor" }));
     };
     refresh();
-    const off = api.on(() => refresh());
-    return () => { off(); toA.dispose(); };
+    const off = api.on(() => refresh()), offD = onTubeDrive(() => refresh());
+    return () => { off(); offD(); };
   },
 };

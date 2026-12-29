@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { modes, unitLayout, designLayout } from "./modes";
 // Panel kinds that exist today: the four base parts and this app's own panels. A mode may only list kinds that exist.
-const known = new Set(["library", "canvas", "inspector", "scope", "actuator.train", "actuator.bench", "actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubesim", "actuator.tube3d", "actuator.poses", "sense", "body", "show.timeline", "actuator.live"]);
+const known = new Set(["library", "canvas", "inspector", "scope", "actuator.train", "actuator.bench", "actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubeview", "actuator.tubesim", "actuator.tube3d", "actuator.poses", "actuator.poseview", "sense", "body", "show.timeline", "actuator.live"]);
 describe("working modes", () => {
   it("has the four modes, unique ids, Unit first", () => { expect(modes.map((m) => m.id)).toEqual(["unit", "design", "install", "show", "live"]); });
   it("every mode has a canvas or scope in main and lists only existing panel kinds, each at most once", () => {
@@ -27,7 +27,7 @@ describe("default arrangement", () => {
   it("Unit is the standard four panels with the scope first (the smoke and size checks rely on a big canvas and a wide scope)", () => {
     const b = (unitLayout as unknown as { root: { b: { tabs: { kind: string }[]; active: number } } }).root.b;
     expect(b.tabs[0].kind).toBe("scope"); expect(b.active).toBe(0);
-    for (const k of ["actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubesim", "actuator.tube3d", "actuator.poses"]) expect(kindsOf(unitLayout), k).toContain(k);
+    for (const k of ["actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubeview", "actuator.tubesim", "actuator.tube3d", "actuator.poses", "actuator.poseview"]) expect(kindsOf(unitLayout), k).toContain(k);
   });
   it("Design shows the Structure numbers, the Structure Viewer, Swarm (single unit) and Swarm 3D in different areas, so they are seen at the same time", () => {
     const ls = leaves((designLayout as unknown as { root: N }).root), where = (k: string) => ls.findIndex((l) => l.tabs.some((t) => t.kind === k));
@@ -36,6 +36,6 @@ describe("default arrangement", () => {
   });
   it("Design places every panel kind once and keeps the library, canvas, inspector and scope", () => {
     const kinds = kindsOf(designLayout); expect(new Set(kinds).size).toBe(kinds.length);
-    for (const k of ["library", "canvas", "inspector", "scope", "actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubesim", "actuator.tube3d", "actuator.poses"]) expect(kinds, k).toContain(k);
+    for (const k of ["library", "canvas", "inspector", "scope", "actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubeview", "actuator.tubesim", "actuator.tube3d", "actuator.poses", "actuator.poseview"]) expect(kinds, k).toContain(k);
   });
 });
