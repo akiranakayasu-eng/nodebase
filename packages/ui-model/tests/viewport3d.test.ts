@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { attachViewport3D, hingeDragAngle, frameView, pivotView, axisNameOf, isTrackpad, panView, toAxis, turnView, viewCamera, viewKey, viewTitle, type ViewState } from "../src/viewport3d";
+import { attachViewport3D, hingeDragAngle, frameView, pivotView, axisNameOf, isTrackpad, panView, toAxis, turnView, projectView, viewCamera, viewKey, viewTitle, type ViewState } from "../src/viewport3d";
 
 const home: ViewState = { yawDeg: 40, pitchDeg: 20, distance: 100, target: [0, 0, 0], ortho: false };
 const key = (code: string, more: object = {}) => ({ key: code, code, ...more });
@@ -114,4 +114,14 @@ describe("hingeDragAngle", () => {
     const far = hingeDragAngle({ ...persp, axis: [0, 0, 1], grab: [10, 0, -40], dx: 0, dy: -10 }), nearer = hingeDragAngle({ ...persp, axis: [0, 0, 1], grab: [10, 0, 40], dx: 0, dy: -10 });
     expect(far).toBeGreaterThan(nearer); expect(nearer).toBeGreaterThan(0);
   });
+});
+
+describe("projectView", () => {
+  const front: ViewState = { yawDeg: 0, pitchDeg: 0, distance: 100, target: [0, 0, 0], ortho: false };
+  it("the target lands in the middle", () => { const q = projectView(front, 35, 400, 200, [0, 0, 0])!; expect(q.x).toBeCloseTo(200, 6); expect(q.y).toBeCloseTo(100, 6); expect(q.depth).toBeCloseTo(100, 6); });
+  it("right of the target is right in the picture, above it is higher up (smaller y)", () => { const q = projectView(front, 35, 400, 200, [10, 10, 0])!; expect(q.x).toBeGreaterThan(200); expect(q.y).toBeLessThan(100); });
+  it("both projections draw a point at the target depth in the same place", () => { const a = projectView(front, 35, 400, 200, [10, 5, 0])!, b = projectView({ ...front, ortho: true }, 35, 400, 200, [10, 5, 0])!; expect(a.x).toBeCloseTo(b.x, 6); expect(a.y).toBeCloseTo(b.y, 6); });
+  it("a farther point is smaller in perspective, the same size in orthographic", () => { const near = projectView(front, 35, 400, 200, [10, 0, 0])!, far = projectView(front, 35, 400, 200, [10, 0, -100])!; expect(far.x - 200).toBeLessThan(near.x - 200); const o1 = projectView({ ...front, ortho: true }, 35, 400, 200, [10, 0, 0])!, o2 = projectView({ ...front, ortho: true }, 35, 400, 200, [10, 0, -100])!; expect(o2.x).toBeCloseTo(o1.x, 6); });
+  it("a point behind the camera is not drawn in perspective", () => { expect(projectView(front, 35, 400, 200, [0, 0, 200])).toBeNull(); });
+  it("agrees with the camera: the camera position itself is not drawn, the turned view keeps the target in the middle", () => { const s: ViewState = { yawDeg: 40, pitchDeg: 20, distance: 80, target: [5, 6, 7], ortho: false }; const q = projectView(s, 35, 300, 300, [5, 6, 7])!; expect(q.x).toBeCloseTo(150, 6); expect(q.y).toBeCloseTo(150, 6); expect(projectView(s, 35, 300, 300, viewCamera(s, 35).position)).toBeNull(); });
 });

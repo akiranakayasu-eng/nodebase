@@ -1211,6 +1211,24 @@ await check("PARAMROW", "つまみの行: 印・札・手直しの点が出て�
   await p.evaluate(() => window.__rowDress(false)); await p.waitForTimeout(150);
   if (JSON.stringify(await rect(parts)) !== JSON.stringify(r0)) bad.push("moved when marks, tag and dot went away");
   await p.close(); return { ok: bad.length === 0, detail: bad.join("; ") }; });
+await check("NUMROW", "数値の行: Inspector と同じ数値欄（ドラッグ・入力・既定値と ↺）。印と単位が出ても消えても、値が変わっても、行と隣の行の位置が動かない。長い名前は「…」で切る。↺ で既定値に戻る", async () => { const p = await open(1400, 800, "?numrow"); const bad = [];
+  const rect = async (ids) => p.evaluate((q) => q.map((i) => { const e = document.querySelector(`[data-testid=${i}]`); if (!e) return "missing"; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(","); }), ids);
+  const parts = ["nrow-a", "nrow-b", "nrow-a-label", "nrow-a-box", "nrow-a-unit", "nrow-a-tag", "nrow-b-box"];
+  await p.getByTestId("nrow-a").waitFor(); const r0 = await rect(parts); if (r0.includes("missing")) bad.push("a part is missing " + r0.join(" | "));
+  const [ra, rb] = [r0[0].split(",").map(Number), r0[1].split(",").map(Number)]; if (ra[3] !== rb[3] || ra[2] !== rb[2]) bad.push("rows differ in size " + r0[0] + " / " + r0[1]);
+  if (ra[3] < 24) bad.push(`row height ${ra[3]} is below the 24px hit target`);
+  const lab = await p.getByTestId("nrow-a-label").evaluate((e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === "ellipsis"); if (!lab) bad.push("long label not cut with ellipsis " + r0[2]);
+  const shown = await p.getByTestId("nrow-a-box").locator("[data-testid=number-field]").textContent(); if (shown !== "12.5") bad.push(`value shown ${shown}`);
+  await p.evaluate(() => window.__numDress(true)); await p.waitForTimeout(150);
+  { const r = await rect(parts); if (JSON.stringify(r) !== JSON.stringify(r0)) bad.push("moved when the tag and the unit changed: " + parts.filter((_, i) => r[i] !== r0[i]).map((k) => `${k} ${r0[parts.indexOf(k)]} -> ${r[parts.indexOf(k)]}`).join("; ")); }
+  const box = await p.getByTestId("nrow-a-box").locator("[data-testid=number-field]").boundingBox(); await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await p.mouse.down(); await p.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(150);
+  const v1 = await p.getByTestId("nrow-a-box").locator("[data-testid=number-field]").textContent(); if (!(Number(v1) > 12.5)) bad.push(`drag did not change the value: ${v1}`);
+  { const r = await rect(parts); if (JSON.stringify(r) !== JSON.stringify(r0)) bad.push("moved when the value changed: " + parts.filter((_, i) => r[i] !== r0[i]).map((k) => `${k} ${r0[parts.indexOf(k)]} -> ${r[parts.indexOf(k)]}`).join("; ")); }
+  await p.getByTestId("nrow-a-box").locator("[data-testid=number-reset]").click(); await p.waitForTimeout(150);
+  const v2 = await p.getByTestId("nrow-a-box").locator("[data-testid=number-field]").textContent(); if (v2 !== "10.0") bad.push(`reset gave ${v2}`);
+  await p.evaluate(() => window.__numDress(false)); await p.waitForTimeout(150);
+  if (JSON.stringify(await rect(parts)) !== JSON.stringify(r0)) bad.push("moved when the tag and the unit went away");
+  await p.close(); return { ok: bad.length === 0, detail: bad.join("; ") || "ok" }; });
 await check("SHELF", "絵つきの棚: カードは同じ大きさで 1 段、えらぶ・足すで棚とほかの部品の位置が動かない。長い名前は「…」で切る", async () => { const p = await open(1400, 800, "?hintshelf"); const bad = [];
   const rect = async (sel) => p.evaluate((q) => [...document.querySelectorAll(q)].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v)).join(","); }), sel);
   const shelf0 = await rect("[data-testid=tshelf]"), cards0 = await rect("[data-testid=tshelf] [role=option]"), note0 = await rect("[data-testid=empty-note]");
