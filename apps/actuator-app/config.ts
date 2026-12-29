@@ -51,8 +51,8 @@ export function extend(graph: Graph): void {
   // Viewers: how much of the camera picture moves (0–0.3 → 0–0.7) is added to the gain, so the bunny reacts more when people move in front of it. Depth/skeleton nodes (sense.body.*) are available the same way.
   n("show.cam", "sense.camera.motion", [20, 1400]); n("show.cam.smooth", "link.smooth", [260, 1400], { attack: 0.1, release: 0.8 }); n("show.cam.gain", "link.map", [500, 1400], { inLo: 0, inHi: 0.3, outLo: 0, outHi: 0.7 }); n("show.sum", "std.add", [760, 1400]); n("show.limit", "std.clamp", [1000, 1400], { min: 0, max: 1.5 });
   graph.edges.push({ from: ["show.cam", "amount"], to: ["show.cam.smooth", "in"] }, { from: ["show.cam.smooth", "out"], to: ["show.cam.gain", "in"] }, { from: ["show.cam.gain", "out"], to: ["show.sum", "b"] });
-  // Unit: ONE tentacle with 3 segments and a travelling circle (the motion design of this unit type). Feed its drive to a swarm to repeat it.
-  n("unit.motion", "actuator.motion", [260, 1020], { kind: 2, segments: 3, periodS: 4, lagS: 0.5, angleDeg: 0 }); n("unit", "actuator.swarm", [520, 1020], { count: 1, cols: 1, segments: 3, surface: 0 });
+  // Unit: ONE tentacle (starts as one joint; the number of segments is set in Structure and reaches the swarm) and a travelling circle (the motion design of this unit type). Feed its drive to a swarm to repeat it.
+  n("unit.motion", "actuator.motion", [260, 1020], { kind: 2, segments: 1, periodS: 4, lagS: 0.5, angleDeg: 0 }); n("unit", "actuator.swarm", [520, 1020], { count: 1, cols: 1, segments: 1, surface: 0 });
   graph.edges.push({ from: ["unit.motion", "drive"], to: ["unit", "drive"] });
   graph.nodes.push({ id: "policy", type: "actuator.policy", pos: [740, 520], params: {} }); // kept last: a free node at the end of the list (the checks drop it onto a line)
   graph.edges.push({ from: ["bench.a", "out"], to: ["bench.sma", "drive"] }, { from: ["bench.b", "out"], to: ["bench.sma_b", "drive"] }, { from: ["bench.c", "out"], to: ["bench.sma_c", "drive"] }, { from: ["bench.d", "out"], to: ["bench.sma_d", "drive"] });
