@@ -1,0 +1,81 @@
+import type { PanelApi, PanelDef } from "../../core/src";
+import { domWidgets } from "./widgets";
+import { realizeDrive, LIMITS } from "./dmx";
+
+// 駆動グラフ: 選んだ 1 ユニットの 4 線 (E/N/W/S) の駆動を時間で重ねて見る。横軸 = 秒（直近 12 秒）、縦軸 = 電圧 V（= 駆動 × 電源電圧）。
+// Drive graph: the four wires (E/N/W/S) of one unit over time. X = seconds (last 12 s), Y = volts (= drive × supply voltage).
+/** The supply voltage of the wires is NOT known (no source): 5 V is a placeholder, shown in orange. Replace it when it is measured. / 電源電圧は出典なしの仮の値（橙）。 */
+export const SUPPLY_V = { value: 5, sourced: false } as const;
+export const GRAPH_SECONDS = 12;
+const COLORS = ["#e5484d", "#30a46c", "#3e63dd", "#f5a524"], NAMES = ["E", "N", "W", "S"];
+const ORANGE = "#c26a00";
+interface El { style: Record<string, string>; appendChild(c: unknown): unknown; getBoundingClientRect(): { width: number; height: number }; ownerDocument: { createElement(tag: string): El }; width?: number; height?: number; textContent?: string | null; getContext?(k: string): unknown }
+type G = { fillStyle: string; strokeStyle: string; lineWidth: number; font: string; textAlign: string; fillRect(...a: number[]): void; fillText(t: string, x: number, y: number): void; beginPath(): void; moveTo(x: number, y: number): void; lineTo(x: number, y: number): void; stroke(): void; setLineDash?(a: number[]): void; clearRect(...a: number[]): void };
+
+/** Which node feeds the unit: the single-unit swarm "unit" if there is one, else "swarm". Follows the edge into its `drive` input back to the output it comes from. */
+export function driveSource(api: Pick<PanelApi, "getGraph">): { swarm: string; from: [string, string] } | null {
+  const g = api.getGraph(), ids = new Set(g.nodes.map((n) => n.id));
+  for (const s of ["unit", "swarm"]) { if (!ids.has(s)) continue; const e = g.edges.find((x) => x.to[0] === s && x.to[1] === "drive"); if (e) return { swarm: s, from: [e.from[0], e.from[1]] }; }
+  return null;
+}
+/** The 4 wires of segment `seg` of unit `unit` out of a drive bundle (segments × 4 per unit, unit-major; one unit's drive is repeated for every tentacle). */
+export function wiresOf(d: ArrayLike<number>, per: number, unit: number, seg: number): number[] {
+  const base = d.length === per ? 0 : unit * per; return [0, 1, 2, 3].map((k) => d[base + seg * 4 + k] ?? 0);
+}
+
+export const driveGraphPanel: PanelDef = {
+  id: "actuator.drivegraph",
+  title: "電圧 / Voltage",
+  icon: "∿",
+  slot: "own",
+  minSize: { w: 240, h: 140 },
+  maxInstances: 1,
+  mount(container, api) {
+    const host = container as unknown as El, doc = host.ownerDocument;
+    const bar = doc.createElement("div"); bar.style.display = "flex"; bar.style.flexWrap = "wrap"; bar.style.gap = "6px"; bar.style.alignItems = "center"; bar.style.minHeight = "28px"; bar.style.fontSize = "11px"; host.appendChild(bar);
+    const cv = doc.createElement("canvas"); cv.style.display = "block"; host.appendChild(cv);
+    let unit = 0, seg = 0, real = false; const hist: { t: number; v: number[] }[] = []; let t0 = 0;
+    const W = domWidgets();
+    const lab = doc.createElement("span"); const info = doc.createElement("span"); info.style.color = ORANGE;
+    const btn = (label: string, title: string, testId: string, f: () => void) => { const b = W.domActionButton({ label, title, testId, onClick: f }); bar.appendChild(b.el); return b; };
+    btn("◀ ユニット / Unit", "前のユニット / previous unit", "dg-prev", () => { unit = Math.max(0, unit - 1); hist.length = 0; draw(); });
+    bar.appendChild(lab);
+    btn("▶", "次のユニット / next unit", "dg-next", () => { unit += 1; hist.length = 0; draw(); });
+    btn("節 / Seg +", "次の節 / next segment", "dg-seg", () => { seg = (seg + 1) % 3; hist.length = 0; draw(); });
+    const tg = W.domToggleButton({ label: "実機の出力 / Real output", title: "オン: 実機に出る形（1 本だけ・デューティ上限）。オフ: シミュレーションの駆動 / on: what the device gets (one wire, duty cap); off: the simulated drive", testId: "dg-real", on: real, onToggle: () => { real = !real; tg.update({ on: real }); hist.length = 0; draw(); } });
+    bar.appendChild(tg.el); bar.appendChild(info);
+    const sample = () => {
+      const src = driveSource(api); if (!src) return null;
+      const d = api.getOutput(src.from[0], src.from[1]) as Float32Array | undefined; if (!d || !d.length) return null;
+      const segs = Math.max(1, Math.round(((api.getGraph().nodes.find((n) => n.id === src.swarm)?.params as Record<string, number> | undefined)?.segments) ?? 1)), per = segs * 4, s = Math.min(seg, segs - 1);
+      const u = Math.min(unit, Math.max(0, Math.floor(d.length / per) - 1)); unit = u;
+      const one = Array.from(d.length === per ? d : d.subarray(u * per, u * per + per)), x = real ? realizeDrive(one) : one;
+      return { v: wiresOf(x, per, 0, s), segs, s };
+    };
+    function draw() {
+      const r = host.getBoundingClientRect(), w = Math.max(100, Math.floor(r.width)), h = Math.max(80, Math.floor(r.height - 30));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = `${w}px`; cv.style.height = `${h}px`; }
+      const g = cv.getContext?.("2d") as G | undefined; if (!g) return;
+      g.clearRect(0, 0, w, h); g.fillStyle = "#888"; g.font = "11px sans-serif";
+      const s = sample(); const now = Date.now() / 1000; if (!t0) t0 = now;
+      if (!s) { g.fillText("— drive がつながっていません / no drive connected to the unit", 12, 20); return; }
+      const maxDuty = real ? LIMITS.mainMax : 1, vmax = Math.max(0.1, maxDuty * SUPPLY_V.value);
+      lab.textContent = ` ${unit + 1} · 節 seg ${s.s + 1}/${s.segs} `;
+      info.textContent = `電源 ${SUPPLY_V.value} V は仮（出典なし）/ supply ${SUPPLY_V.value} V provisional (no source)` + (real ? ` · 上限 cap ${LIMITS.mainMax}` : "");
+      hist.push({ t: now, v: s.v.map((x) => x * SUPPLY_V.value) }); while (hist.length && now - hist[0].t > GRAPH_SECONDS) hist.shift();
+      const L = 44, R = 8, T = 6, B = 28, pw = w - L - R, ph = h - T - B, X = (t: number) => L + ((t - (now - GRAPH_SECONDS)) / GRAPH_SECONDS) * pw, Y = (v: number) => T + ph - (Math.min(v, vmax) / vmax) * ph;
+      g.strokeStyle = "#8884"; g.lineWidth = 1; g.font = "10px sans-serif"; g.fillStyle = "#888"; g.textAlign = "right";
+      for (let k = 0; k <= 4; k++) { const v = (vmax * k) / 4, y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke(); g.fillText(v.toFixed(2), L - 4, y + 3); }
+      g.textAlign = "center"; for (let k = 0; k <= 4; k++) { const x = L + (pw * k) / 4; g.fillText(`${-GRAPH_SECONDS + (GRAPH_SECONDS * k) / 4} s`, x, T + ph + 12); }
+      g.fillStyle = ORANGE; g.textAlign = "left"; g.fillText("V（仮 / provisional）", 4, 10);
+      g.fillStyle = "#888"; g.textAlign = "center"; g.fillText("時間 / time (s)", L + pw / 2, h - 3);
+      for (let k = 0; k < 4; k++) {
+        g.strokeStyle = COLORS[k]; g.lineWidth = 1.6; g.beginPath(); hist.forEach((p, i) => { const x = X(p.t), y = Y(p.v[k]); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
+        g.fillStyle = COLORS[k]; g.textAlign = "left"; g.fillText(NAMES[k], L + 6 + k * 22, T + 12);
+      }
+    }
+    const off = api.on((e) => { if (e.type === "tick") draw(); }, { tick: true });
+    draw();
+    return () => { off(); };
+  },
+};

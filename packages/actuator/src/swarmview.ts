@@ -56,6 +56,7 @@ const HOME_2D: View2D = { x: 0, y: 0, zoom: 1 };
 function drawSingle(g: Ctx2D, api: PanelApi, w: number, h: number, v: View2D = HOME_2D) {
   (g as unknown as { setTransform?(a: number, b: number, c: number, d: number, e: number, f: number): void }).setTransform?.(v.zoom, 0, 0, v.zoom, v.x, v.y); // zoom / pan of the two side views (attachView2D)
   const d = readSwarm(api, "unit") ?? readSwarm(api, "swarm");
+  const unitMax = (api.getGraph().nodes.find((n) => n.id === (readSwarm(api, "unit") ? "unit" : "swarm"))?.params as Record<string, number> | undefined)?.maxMm;
   g.fillStyle = "#888"; g.font = "11px sans-serif";
   if (!d) { g.fillText("— actuator.swarm (id: unit)", 12, 20); return; }
   const scale = (h * 0.78) / REAL_LEN_MM, base = h * 0.9, pw = w / 2;
@@ -63,12 +64,18 @@ function drawSingle(g: Ctx2D, api: PanelApi, w: number, h: number, v: View2D = H
   views.forEach(([label, bend], vi) => {
     const cx = pw * vi + pw / 2, c = singleCurve(bend);
     g.strokeStyle = "#555"; g.lineWidth = 1; g.beginPath(); g.moveTo(cx - 40, base); g.lineTo(cx + 40, base); g.moveTo(cx, base); g.lineTo(cx, base - REAL_LEN_MM * scale); g.stroke();
+    // centre line (no bend) and the maximum bend on both sides, dashed
+    const mx = (unitMax ?? 13), cm = singleCurve(mx), dash = (g as unknown as { setLineDash?(a: number[]): void }).setLineDash;
+    dash?.call(g, [5, 4]); g.strokeStyle = "#888"; g.lineWidth = 1; g.beginPath(); g.moveTo(cx, base); g.lineTo(cx, base - REAL_LEN_MM * scale); g.stroke();
+    dash?.call(g, [2, 4]); g.strokeStyle = "#8888"; g.beginPath();
+    for (const sg of [1, -1]) { for (let k = 0; k < cm.length / 2; k++) { const x = cx + sg * cm[k * 2] * scale, y = base - cm[k * 2 + 1] * scale; if (k) g.lineTo(x, y); else g.moveTo(x, y); } g.moveTo(cx, base); }
+    g.stroke(); dash?.call(g, []);
     g.strokeStyle = "#6aa8ff"; g.lineWidth = 6; g.beginPath();
     for (let k = 0; k < c.length / 2; k++) { const x = cx + c[k * 2] * scale, y = base - c[k * 2 + 1] * scale; if (k) g.lineTo(x, y); else g.moveTo(x, y); }
     g.stroke();
     g.fillStyle = "#888"; g.fillText(`${label}  ${bend.toFixed(1)} mm`, pw * vi + 10, 18);
   });
-  g.fillText("110 mm", 8, h - 8);
+  g.fillText("110 mm", 8, h - 8); g.fillText(`┄ 中心線 · ⋯ 最大 ±${(unitMax ?? 13).toFixed(0)} mm / ┄ centre · ⋯ max ±${(unitMax ?? 13).toFixed(0)} mm`, 8, h - 22);
 }
 /** True when the wave driver ("swarm.wave") was set up for a different count / cols / surface than the swarm: its drive length is not 4 wires x the swarm's tentacles. */
 export function driverMismatch(api: { getOutput(n: string, p: string): unknown }, swarmId = "swarm", driverId = "swarm.wave"): boolean {
@@ -97,10 +104,14 @@ return {
     const gate = (want: boolean): ViewElement => ({ style: cv.style as unknown as Record<string, string>, addEventListener: (t, f, o) => cv.addEventListener(t, ((e: never) => { if (singleMode === want) f(e); }) as never, o), setPointerCapture: () => {}, releasePointerCapture: () => {}, ...(({ getBoundingClientRect: () => (cv as unknown as { getBoundingClientRect(): { left: number; top: number } }).getBoundingClientRect() }) as object) });
     const size = () => Math.min(cv.width, cv.height) || 400;
     const fs = attachFullscreen(host as never, { onChange: () => draw() }); fsCtl = fs;
-    const ctl = attachView3D(gate(false), { base: () => ({ ...HOME_CAM, target: [...HOME_CAM.target] }), size, onHome: () => draw(), fullscreen: fs });
+    const ctl = attachView3D(gate(false), { base: () => ({ ...HOME_CAM, target: [...HOME_CAM.target] }), size, onHome: () => draw(), fullscreen: fs, distanceMin: 0.02, distanceMax: 60 });
     attachView2D(gate(true) as never, { get: () => v2, set: (v) => { v2 = v; draw(); }, home: () => ({ ...HOME_2D }), minZoom: 0.3, maxZoom: 8 });
     for (const t of ["pointermove", "pointerup", "wheel"]) cv.addEventListener(t, (() => draw()) as never, { passive: true });
     const stopResize = domWidgets().onPanelResize(host, () => draw());
+    // A mode switch may keep this panel mounted: take the new mode's default view again (the event of the base's workspaces; plain string, this package does not import the React ui).
+    const onMode = () => { if (!cfg.fixed3d && initialSingle) { singleMode = initialSingle(); draw(); } };
+    const gw = globalThis as unknown as { addEventListener?(t: string, f: () => void): void; removeEventListener?(t: string, f: () => void): void };
+    gw.addEventListener?.("nodebase:workspace", onMode);
     function draw() {
       const r = host.getBoundingClientRect(), w = Math.max(100, Math.floor(r.width)), h = Math.max(100, Math.floor(r.height));
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = `${w}px`; cv.style.height = `${h}px`; }
@@ -120,7 +131,7 @@ return {
     redraw = draw;
     const off = api.on((e) => { if (e.type === "tick") { draw(); return; } if (e.type === "graphChanged" && !pending) { pending = true; (globalThis as unknown as { requestAnimationFrame(f: () => void): void }).requestAnimationFrame(() => { pending = false; draw(); }); } }, { tick: true });
     draw();
-    return () => { off(); stopResize(); ctl.dispose(); fs.dispose(); if (fsCtl === fs) fsCtl = null; if (redraw === draw) redraw = null; };
+    return () => { gw.removeEventListener?.("nodebase:workspace", onMode); off(); stopResize(); ctl.dispose(); fs.dispose(); if (fsCtl === fs) fsCtl = null; if (redraw === draw) redraw = null; };
   },
 };
 }

@@ -4,15 +4,17 @@
 import type { PanelApi, PanelDef } from "../../core/src";
 import { unitCenterline } from "./unitgeom";
 import { defaultUnitDef, type UnitDef } from "./unit";
+import { domWidgets, type DomWidget, type NumberRowOpts } from "./widgets";
 
 /** Provenance of a value (reference-first rule): "sourced" = from a named source; "estimate" = rough estimate from a source with large error; "none" = no source (shown in orange). */
 export type Provenance = "sourced" | "estimate" | "none";
 export interface DesignField { key: string; ja: string; en: string; min: number; max: number; step: number; unit?: string; prov: Provenance; source: string }
 const SURVEY = "Tentacles Fever 論文 §2.2 / Parasitic Finger 論文 §3.1 (paper)";
+const REPORT = "財団レポート 23-B-7 §2.4・図 4・図 5: 同じアクチュエータを Joint で直列に連結 / foundation report 23-B-7 §2.4, Fig. 4–5: identical actuators joined in series by Joints";
 const POSTER = "多関節ポスター §2: 1〜3 節を吊り下げで検証 / multi-segment poster §2, verified hung at 1–3 segments";
 const VIDEO = "動画 1 本からの推定、誤差 ±30〜50%、実測なし / estimate from 1 video, ±30–50%, not measured";
 export const designFields: DesignField[] = [
-  { key: "segments", ja: "節の数", en: "Segments", min: 1, max: 3, step: 1, prov: "sourced", source: POSTER },
+  { key: "segments", ja: "節の数", en: "Segments", min: 1, max: 3, step: 1, prov: "sourced", source: `${POSTER}。${REPORT}` },
   { key: "segLenMm", ja: "1 節の長さ", en: "Segment length", min: 5, max: 300, step: 1, unit: "mm", prov: "none", source: `${SURVEY}: 1 本のチューブ長 110 mm。節に分けた長さはどの資料にも数値なし / tube 110 mm total; no source gives a per-segment length` },
   { key: "diaMm", ja: "直径", en: "Diameter", min: 1, max: 30, step: 0.5, unit: "mm", prov: "sourced", source: `${SURVEY}: シリコンチューブ径 5 mm（ChoreoSurf §2.2 も同じ） / silicone tube 5 mm` },
   { key: "wireCount", ja: "SMA の本数", en: "SMA wires", min: 2, max: 8, step: 1, prov: "sourced", source: `${SURVEY}: BioMetal Fiber 4 本（Flora は 3 方向で別機種） / 4 BioMetal Fiber wires (Flora has 3, a different model)` },
@@ -36,6 +38,12 @@ export class UnitDesignController {
   constructor(private api: PanelApi, private nodeType = "actuator.swarm") {}
   /** The design target: the single unit (node "unit") when present, else the first node of the type. */
   nodeId(): string | null { const ns = this.api.getGraph().nodes; return (ns.find((n) => n.id === "unit" && n.type === this.nodeType) ?? ns.find((n) => n.type === this.nodeType))?.id ?? null; }
+  /** The default of each field (the app's starting values; "back to default" of the number rows). */
+  defaults(): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const f of designFields) out[f.key] = f.key === "segLenMm" ? 110 : f.key === "diaMm" ? 5 : f.key === "wireCount" ? 4 : f.key === "tauMech" ? 0.25 : f.key === "wireOffsetMm" ? 1.5 : f.key === "epsPct" ? 4 : f.key === "segments" ? 1 : (defaultUnitDef as unknown as Record<string, number>)[f.key] ?? 1;
+    return out;
+  }
   values(): Record<string, number> {
     const n = this.api.getGraph().nodes.find((x) => x.id === this.nodeId()), out: Record<string, number> = {};
     for (const f of designFields) out[f.key] = Number((n?.params as Record<string, unknown> | undefined)?.[f.key] ?? (f.key === "segLenMm" ? 110 : f.key === "diaMm" ? 5 : f.key === "wireCount" ? 4 : f.key === "tauMech" ? 0.25 : f.key === "wireOffsetMm" ? 1.5 : f.key === "epsPct" ? 4 : (defaultUnitDef as unknown as Record<string, number>)[f.key] ?? 1));
@@ -69,19 +77,16 @@ export const unitDesignPanel: PanelDef = {
   slot: "own", maxInstances: 1, minSize: { w: 320, h: 200 },
   mount(container, api) {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api);
-    const inputs = new Map<string, El>();
+    // The base's number rows (same look and behaviour as the Inspector: drag, type, default value and ↺). Provenance = the small mark at the right end (orange "!" = no source / estimate).
+    const W = domWidgets(), rows = new Map<string, DomWidget<NumberRowOpts>>(), dflt = new UnitDesignController(api).defaults();
+    const tagOf = (f: DesignField) => ({ text: f.prov === "sourced" ? "✓" : "!", tone: (f.prov === "sourced" ? "ok" : "warn") as "ok" | "warn", title: `${provLabel(f.prov)}: ${f.source}` });
+    const v0 = ctl.values();
     for (const f of designFields) {
-      const row = doc.createElement("label"); row.style.display = "grid"; row.style.gridTemplateColumns = "minmax(0, 1fr) 72px 28px minmax(0, 84px)"; row.style.gap = "6px"; row.style.alignItems = "center"; host.appendChild(row);
-      const name = doc.createElement("span"); name.textContent = `${f.ja} / ${f.en}`; name.style.color = provColor(f.prov); row.appendChild(name);
-      const inp = doc.createElement("input"); inp.type = "number"; inp.setAttribute("data-testid", `design-${f.key}`); inp.setAttribute("min", String(f.min)); inp.setAttribute("max", String(f.max)); inp.setAttribute("step", String(f.step)); inp.style.width = "72px"; inp.style.boxSizing = "border-box"; row.appendChild(inp);
-      const u = doc.createElement("span"); u.textContent = f.unit ?? ""; row.appendChild(u);
-      const pv = doc.createElement("span"); pv.textContent = provLabel(f.prov); pv.style.color = provColor(f.prov); pv.style.fontSize = "10px"; pv.style.whiteSpace = "normal"; pv.setAttribute("title", f.source); pv.setAttribute("data-testid", `prov-${f.key}`); row.appendChild(pv);
-      inp.addEventListener("change", () => { ctl.set(f.key, Number(inp.value)); });
-      inputs.set(f.key, inp);
+      const digits = f.step >= 1 ? 0 : f.step >= 0.1 ? 1 : 2;
+      const r = W.domNumberRow?.({ label: `${f.ja} / ${f.en}`, value: v0[f.key], unit: f.unit, digits, min: f.min, max: f.max, step: f.step, defaultValue: dflt[f.key], tag: tagOf(f), testId: `design-${f.key}`, onCommit: (x) => { ctl.set(f.key, x); } });
+      if (!r) continue; host.appendChild(r.el); rows.set(f.key, r);
     }
-    const refresh = () => {
-      const v = ctl.values(); for (const [k, el] of inputs) if (String(el.value) !== String(v[k])) el.value = String(v[k]);
-    };
+    const refresh = () => { const v = ctl.values(); for (const [k, r] of rows) r.update({ value: v[k] }); };
     refresh();
     const off = api.on(() => refresh());
     return () => off();
@@ -91,11 +96,11 @@ export const unitDesignPanel: PanelDef = {
 /** Structure Viewer: the picture of the unit for the design values (centre line when the first wire is fully driven, to scale), with its main dimensions. It reads the same node as the Structure panel, so a changed number shows here at once. */
 export const unitDesignViewPanel: PanelDef = {
   id: "actuator.designview",
-  title: "構造ビュー / Structure Viewer",
+  title: "構造図 / Design View",
   slot: "own", maxInstances: 1, minSize: { w: 200, h: 200 },
   mount(container, api) {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";
-    const svg = doc.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 200 240"); svg.style.width = "100%"; svg.style.height = "100%"; svg.style.minHeight = "200px"; host.appendChild(svg);
+    const svg = doc.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 200 252"); svg.style.width = "100%"; svg.style.height = "100%"; svg.style.minHeight = "200px"; host.appendChild(svg);
     const el = (tag: string, a: Record<string, string>) => { const e = doc.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
     const text = (x: number, y: number, t: string, anchor = "start") => { const e = el("text", { x: String(x), y: String(y), "font-size": "9", fill: "currentColor", "text-anchor": anchor }); e.textContent = t; return e; };
     const refresh = () => {
@@ -103,10 +108,14 @@ export const unitDesignViewPanel: PanelDef = {
       svg.textContent = "";
       svg.appendChild(el("line", { x1: "40", y1: "200", x2: "160", y2: "200", stroke: "#666", "stroke-width": "1" }));
       const poly = pts.map((p) => `${100 + p[0] * s},${200 - p[2] * s}`).join(" ");
+      // centre line (no bend) and the mirror image of this maximum bend (the other side), both dashed
+      svg.appendChild(el("line", { x1: "100", y1: "200", x2: "100", y2: String(200 - top * s), stroke: "currentColor", "stroke-width": "1", "stroke-dasharray": "4 3", "stroke-opacity": "0.7" }));
+      svg.appendChild(el("polyline", { fill: "none", stroke: "currentColor", "stroke-width": "1.2", "stroke-dasharray": "2 3", "stroke-opacity": "0.45", points: pts.map((p) => `${100 - p[0] * s},${200 - p[2] * s}`).join(" ") }));
       svg.appendChild(el("polyline", { fill: "none", stroke: "currentColor", "stroke-width": String(Math.max(2, v.diaMm * s)), "stroke-opacity": "0.22", "stroke-linecap": "round", points: poly }));
       svg.appendChild(el("polyline", { fill: "none", stroke: "currentColor", "stroke-width": "1.5", points: poly }));
       const n = Math.round(v.segments);
       svg.appendChild(text(6, 14, `${n} 節 · 長さ ${v.segLenMm.toFixed(0)} mm · ⌀ ${v.diaMm.toFixed(1)} mm / ${n} seg · L ${v.segLenMm.toFixed(0)} mm · ⌀ ${v.diaMm.toFixed(1)} mm`));
+      svg.appendChild(text(6, 242, "┄ 中心線（曲げ 0） · ⋯ 反対側の最大 / ┄ centre line (no bend) · ⋯ max on the other side"));
       svg.appendChild(text(6, 228, `1 本を最大に駆動した曲げ（${v.maxMm.toFixed(1)} mm/節） / one wire at full drive (${v.maxMm.toFixed(1)} mm per segment)`));
     };
     refresh();

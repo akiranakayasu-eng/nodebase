@@ -1,20 +1,28 @@
-// 動きの型パネル（グー・チョキ・パー方式）: 形（ポーズ）を選んで線ごとの駆動を決め、形から形へ移る手順を一定時間で繰り返して見る。
+// 動きの型パネル: 形（ポーズ）を選んで線ごとの駆動を決め、形から形へ移る手順を一定時間で繰り返して見る。
 // Poses panel: pick a pose and set the wire drive of each segment, then play a clip that goes from pose to pose and loops. The drive layout equals motionDrive's.
 import type { PanelApi, PanelDef } from "../../core/src";
-import { domWidgets } from "./widgets";
+import { domWidgets, numberRow } from "./widgets";
 import { UnitDesignController } from "./unitdesign";
 import { chainBend } from "./tubebend";
-import { tubeDrives } from "./tubesim";
+import { tubeDrives, setTubeDriveSource, notifyTubeDrive } from "./tubesim";
 import { presetPoses, parseClip, clipDrive, clipLengthS, longestOnS, type Pose } from "./poses";
 
 /** Session state shared by the panel and the actuator.unitmotion node: the pose library (a copy of the presets, editable) and the clip text. Not saved yet. */
-export const poseState = { lib: presetPoses.map((p) => ({ name: p.name, drives: p.drives.map((d) => d.slice()) })) as Pose[], clip: "パー:1:1, グー:1:1, チョキ:1:1, パー:1:0", sel: 0, seg: 0 };
+export const poseState = { lib: presetPoses.map((p) => ({ name: p.name, drives: p.drives.map((d) => d.slice()) })) as Pose[], clip: "直立:1:1, E に曲げる:1:1, S 字:1:1, 直立:1:0", sel: 0, seg: 0 };
 /** Playback shared by the Poses panel (buttons, numbers) and the Poses Viewer (the picture). */
 export const posePlay = { on: false, t0: 0, t: 0 };
 const subs = new Set<() => void>();
+// While the clip plays, the Tube Viewer and Tube 3D show it too (and follow the clock).
+setTubeDriveSource((n) => (posePlay.on ? poseDriveNow(n) : null));
 export const onPoseState = (f: () => void): (() => void) => { subs.add(f); return () => { subs.delete(f); }; };
-const changed = () => subs.forEach((f) => f());
+const changed = () => { subs.forEach((f) => f()); if (posePlay.on) notifyTubeDrive(); };
 const WIRES = ["E", "N", "W", "S"];
+/** One line of what a pose is: for each segment the wires that are on (E/N/W/S with the drive), or "off". */
+export function describePose(p: Pose, nSeg: number): string {
+  const seg = (d: number[] | undefined) => { const on = WIRES.map((w, i) => ((d?.[i] ?? 0) > 0.005 ? `${w} ${(d![i]).toFixed(2)}` : "")).filter(Boolean); return on.length ? on.join(" ") : "off"; };
+  const parts = Array.from({ length: nSeg }, (_, i) => `${i + 1}: ${seg(p.drives[i])}`);
+  return `節ごとの駆動 ${parts.join(" | ")} / drive per segment ${parts.join(" | ")}`;
+}
 const nowMs = () => (globalThis as unknown as { performance: { now(): number } }).performance.now();
 /** The drive (per segment E,N,W,S) shown now: the clip at the playback time while playing, else the selected pose. Also moves the clock. */
 export function poseDriveNow(nSeg: number): [number, number, number, number][] {
@@ -40,20 +48,16 @@ export const posePanel: PanelDef = {
     const note = doc.createElement("div"); note.style.fontSize = "11px"; note.style.height = "42px"; note.textContent = "形は出発点の例で、実測ではありません。手順は「形:移る秒:止まる秒」を , でつなぐ。移りは直線で、加速・減速は機械応答が付けます。 / Poses are starting examples, not measured. A clip is pose:move s:hold s, comma-separated. Moves are linear; the mechanical response adds the ease."; c1.appendChild(note);
     const row = () => { const r = doc.createElement("div"); r.style.display = "flex"; r.style.gap = "4px"; r.style.flexWrap = "wrap"; r.style.minHeight = "26px"; c1.appendChild(r); return r; };
     const poseRow = row(); const poseBtns: { el: El; d: ReturnType<ReturnType<typeof domWidgets>["domToggleButton"]> }[] = [];
-    const segRow = doc.createElement("label"); segRow.style.display = "grid"; segRow.style.gridTemplateColumns = "1fr 56px"; segRow.style.gap = "6px"; segRow.style.alignItems = "center"; c1.appendChild(segRow);
-    const segName = doc.createElement("span"); segName.textContent = "節 / Segment"; segRow.appendChild(segName);
-    const segIn = doc.createElement("input"); segIn.type = "number"; segIn.setAttribute("min", "1"); segIn.setAttribute("max", "3"); segIn.setAttribute("step", "1"); segIn.value = "1"; segIn.setAttribute("data-testid", "pose-seg"); segIn.style.width = "56px"; segRow.appendChild(segIn);
+    const poseInfo = doc.createElement("div"); poseInfo.style.fontSize = "11px"; poseInfo.style.fontFamily = "monospace"; poseInfo.style.minHeight = "28px"; poseInfo.style.whiteSpace = "pre-wrap"; poseInfo.setAttribute("data-testid", "pose-info"); c1.appendChild(poseInfo);
     const nSegs = () => Math.max(1, Math.min(3, Math.round(ctl.values().segments)));
-    const sliders: { r: El; v: El }[] = [];
     const cur = () => poseState.lib[Math.max(0, Math.min(poseState.lib.length - 1, poseState.sel))];
     const drv = () => { const p = cur(), s = Math.max(0, Math.min(2, poseState.seg)); while (p.drives.length <= s) p.drives.push([0, 0, 0, 0]); return p.drives[s]; };
+    const segRow = numberRow({ label: "節 / Segment", value: 1, min: 1, max: 3, step: 1, digits: 0, defaultValue: 1, testId: "pose-seg", onCommit: (x) => { const n = Math.max(1, Math.min(nSegs(), Math.round(x || 1))); poseState.seg = n - 1; segRow.set(n); refresh(); } });
+    c1.appendChild(segRow.el);
+    const wireRows: { el: unknown; set(v: number): void }[] = [];
     for (let i = 0; i < 4; i++) {
-      const r1 = doc.createElement("label"); r1.style.display = "grid"; r1.style.gridTemplateColumns = "24px 1fr 40px"; r1.style.gap = "6px"; r1.style.alignItems = "center"; c1.appendChild(r1);
-      const n = doc.createElement("span"); n.textContent = WIRES[i]; r1.appendChild(n);
-      const r = doc.createElement("input"); r.type = "range"; r.setAttribute("min", "0"); r.setAttribute("max", "1"); r.setAttribute("step", "0.01"); r.value = "0"; r.setAttribute("data-testid", `pose-drive-${WIRES[i]}`); r1.appendChild(r);
-      const v = doc.createElement("span"); v.textContent = "0.00"; r1.appendChild(v); sliders.push({ r, v });
-      const set = () => { drv()[i] = Number(r.value); v.textContent = drv()[i].toFixed(2); refresh(); changed(); };
-      r.addEventListener("change", set); r.addEventListener("input", set);
+      const w = numberRow({ label: `${WIRES[i]} 線の駆動 / ${WIRES[i]} wire drive`, value: 0, min: 0, max: 1, step: 0.01, digits: 2, defaultValue: 0, testId: `pose-drive-${WIRES[i]}`, onCommit: (x) => { drv()[i] = Math.max(0, Math.min(1, x)); refresh(); changed(); } });
+      c1.appendChild(w.el); wireRows.push(w);
     }
     const btnRow = row();
     const capture = domWidgets().domActionButton({ label: "Tube × SMA から取り込む / Copy from Tube × SMA", title: "Tube × SMA パネルのスライダーの値を、この形の全節に写す / copies the Tube × SMA sliders into every segment of this pose", testId: "pose-capture", onClick: () => { const p = cur(); p.drives = tubeDrives.map((d) => d.slice()); refresh(); changed(); } });
@@ -66,13 +70,13 @@ export const posePanel: PanelDef = {
     const lines: El[] = []; for (let i = 0; i < 4; i++) { const d = doc.createElement("div"); d.style.fontFamily = "monospace"; d.style.fontSize = "11px"; d.style.whiteSpace = "pre-wrap"; d.style.minHeight = "30px"; c2.appendChild(d); lines.push(d); }
     const now = nowMs;
     clipIn.addEventListener("change", () => { poseState.clip = String(clipIn.value ?? ""); play.t = 0; play.t0 = now(); refresh(); changed(); });
-    segIn.addEventListener("change", () => { const n = Math.max(1, Math.min(nSegs(), Math.round(Number(segIn.value) || 1))); poseState.seg = n - 1; segIn.value = String(n); refresh(); });
     const refresh = () => {
       const v = ctl.values(), nSeg = nSegs(), steps = parseClip(poseState.clip, poseState.lib), total = clipLengthS(steps);
-      if (poseState.seg >= nSeg) { poseState.seg = nSeg - 1; segIn.value = String(nSeg); }
+      if (poseState.seg >= nSeg) { poseState.seg = nSeg - 1; segRow.set(nSeg); }
       poseBtns.length = 0; poseRow.textContent = "";
       poseState.lib.forEach((p, i) => { const b = domWidgets().domToggleButton({ label: p.name, testId: `pose-${i}`, on: i === poseState.sel, onToggle: () => { poseState.sel = i; refresh(); } }); poseRow.appendChild(b.el); poseBtns.push({ el: b.el as El, d: b }); });
-      const d = drv(); sliders.forEach((s, i) => { s.r.value = String(d[i]); s.v.textContent = d[i].toFixed(2); });
+      poseInfo.textContent = describePose(cur(), nSeg);
+      const d = drv(); wireRows.forEach((s, i) => s.set(d[i]));
       const rows = poseDriveNow(nSeg), t = play.t;
       const chain = chainBend({ lengthMm: v.segLenMm, wireOffsetMm: v.wireOffsetMm, epsPct: v.epsPct }, rows), worst = steps.length ? longestOnS(steps, poseState.lib, nSeg) : 0;
       lines[0].textContent = steps.length ? `${steps.length} 手順・全体 ${total.toFixed(1)} 秒で繰り返す / ${steps.length} steps, loop ${total.toFixed(1)} s` : "手順が読めません（形の名前を確かめる） / No steps: check the pose names";
@@ -91,7 +95,7 @@ export const posePanel: PanelDef = {
 /** Poses Viewer: the picture of the unit (side view of the chain) for the playing clip or the selected pose. The buttons and numbers are in the Poses panel. */
 export const poseViewPanel: PanelDef = {
   id: "actuator.poseview",
-  title: "動きビュー / Poses Viewer",
+  title: "動き図 / Pose View",
   slot: "own", maxInstances: 1, minSize: { w: 200, h: 200 },
   mount(container, api: PanelApi) {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";

@@ -8,7 +8,7 @@ import { standardFourPanel, kindOf } from "../../packages/app-kit/src";
 /** The standard four panels, with the Swarm views, the Structure panels, Tube × SMA, Tube 3D and Poses as further tabs of the scope area, so every panel kind of this app is in use in the default arrangement (no kind menu). The node canvas keeps its size and the scope its width here (the app's smoke and size checks look at this arrangement). */
 export const unitLayout = (() => {
   const l = JSON.parse(JSON.stringify(standardFourPanel)) as { root: { b: { tabs: { id: string; kind: string }[] } } };
-  for (const id of ["actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubeview", "actuator.tubesim", "actuator.tube3d", "actuator.poses", "actuator.poseview"]) { const k = kindOf(id); l.root.b.tabs.push({ id: `t-${k}`, kind: k }); }
+  for (const id of ["actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubeview", "actuator.tubesim", "actuator.tube3d", "actuator.poses", "actuator.poseview", "actuator.drivegraph"]) { const k = kindOf(id); l.root.b.tabs.push({ id: `t-${k}`, kind: k }); }
   return l;
 })();
 
@@ -18,7 +18,7 @@ const area = (kinds: string[]) => ({ tabs: kinds.map((k) => ({ id: `t-${k}`, kin
 export const designLayout = (() => {
   const k = (id: string) => kindOf(id);
   const std = standardFourPanel.root as unknown as { a: { a: unknown } };
-  return { version: 2, root: { axis: "v", ratio: 0.64, a: { axis: "h", ratio: 0.32, a: area([k("actuator.design"), k("actuator.tubesim"), k("actuator.poses")]), b: { axis: "h", ratio: 0.3, a: area([k("actuator.designview"), k("actuator.tubeview"), k("actuator.poseview")]), b: { axis: "h", ratio: 0.5, a: area([k("actuator.view")]), b: area([k("actuator.view3d"), k("actuator.tube3d")]) } } }, b: { axis: "h", ratio: 0.8, a: std.a.a, b: area(["inspector", "scope"]) } } };
+  return { version: 2, root: { axis: "v", ratio: 0.64, a: { axis: "h", ratio: 0.32, a: area([k("actuator.design"), k("actuator.tubesim"), k("actuator.poses")]), b: { axis: "h", ratio: 0.3, a: area([k("actuator.designview"), k("actuator.tubeview"), k("actuator.poseview")]), b: { axis: "h", ratio: 0.5, a: { axis: "v", ratio: 0.62, a: area([k("actuator.view")]), b: area([k("actuator.drivegraph")]) }, b: area([k("actuator.view3d"), k("actuator.tube3d")]) } } }, b: { axis: "h", ratio: 0.8, a: std.a.a, b: area(["inspector", "scope"]) } } };
 })();
 
 export const modes: WorkspaceDef[] = [
