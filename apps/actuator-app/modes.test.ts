@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { modes, unitLayout, designLayout } from "./modes";
+import { modes, unitLayout, chainLayout } from "./modes";
 // Panel kinds that exist today: the four base parts and this app's own panels. A mode may only list kinds that exist.
 const known = new Set(["library", "canvas", "inspector", "scope", "actuator.train", "actuator.bench", "actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubeview", "actuator.tubesim", "actuator.tube3d", "actuator.poses", "actuator.poseview", "sense", "body", "show.timeline", "actuator.live"]);
 describe("working modes", () => {
-  it("has the four modes, unique ids, Unit first", () => { expect(modes.map((m) => m.id)).toEqual(["unit", "design", "install", "show", "live"]); });
+  it("has the four modes (Single, Chain, Install & Show, Live), unique ids, Single first", () => { expect(modes.map((m) => m.id)).toEqual(["unit", "chain", "install", "live"]); });
   it("every mode has a canvas or scope in main and lists only existing panel kinds, each at most once", () => {
     for (const m of modes) {
       if (!m.areas) { expect(m.layout, m.id).toBeTruthy(); continue; }
@@ -27,15 +27,16 @@ describe("default arrangement", () => {
   it("Unit is the standard four panels with the scope first (the smoke and size checks rely on a big canvas and a wide scope)", () => {
     const b = (unitLayout as unknown as { root: { b: { tabs: { kind: string }[]; active: number } } }).root.b;
     expect(b.tabs[0].kind).toBe("scope"); expect(b.active).toBe(0);
-    for (const k of ["actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubeview", "actuator.tubesim", "actuator.tube3d", "actuator.poses", "actuator.poseview"]) expect(kindsOf(unitLayout), k).toContain(k);
+    for (const k of ["actuator.view", "actuator.design", "actuator.designview", "actuator.tubeview", "actuator.tubesim", "actuator.drivegraph"]) expect(kindsOf(unitLayout), k).toContain(k);
+    for (const k of ["actuator.view3d", "actuator.tube3d", "actuator.poses", "actuator.poseview"]) expect(kindsOf(unitLayout), `${k} belongs to the Chain mode`).not.toContain(k);
   });
-  it("Design shows the Structure numbers, the Structure Viewer, Swarm (single unit) and Swarm 3D in different areas, so they are seen at the same time", () => {
-    const ls = leaves((designLayout as unknown as { root: N }).root), where = (k: string) => ls.findIndex((l) => l.tabs.some((t) => t.kind === k));
+  it("Chain shows the Structure numbers, the Structure Viewer, Swarm (single unit) and Swarm 3D in different areas, so they are seen at the same time", () => {
+    const ls = leaves((chainLayout as unknown as { root: N }).root), where = (k: string) => ls.findIndex((l) => l.tabs.some((t) => t.kind === k));
     const idx = ["actuator.design", "actuator.designview", "actuator.view", "actuator.view3d"].map(where);
     expect(Math.min(...idx)).toBeGreaterThanOrEqual(0); expect(new Set(idx).size).toBe(4);
   });
-  it("Design places every panel kind once and keeps the library, canvas, inspector and scope", () => {
-    const kinds = kindsOf(designLayout); expect(new Set(kinds).size).toBe(kinds.length);
-    for (const k of ["library", "canvas", "inspector", "scope", "actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubeview", "actuator.tubesim", "actuator.tube3d", "actuator.drivegraph", "actuator.poses", "actuator.poseview"]) expect(kinds, k).toContain(k);
+  it("Chain places every panel kind once and keeps the library, canvas, inspector and scope", () => {
+    const kinds = kindsOf(chainLayout); expect(new Set(kinds).size).toBe(kinds.length);
+    for (const k of ["library", "canvas", "inspector", "scope", "actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tube3d", "actuator.drivegraph", "actuator.poses", "actuator.poseview"]) expect(kinds, k).toContain(k);
   });
 });
