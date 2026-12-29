@@ -35,9 +35,9 @@ function applyDefaults(p: SidebarPanel, r: RowState): RowState {
   for (const [k, v] of Object.entries(d.on)) p.onChange?.(k, v); for (const [k, v] of Object.entries(d.values)) p.onValue?.(k, v); for (const [k, v] of Object.entries(d.colors)) p.onColor?.(k, overlayColor(v));
   return { on: { ...r.on, ...d.on }, val: { ...r.val, ...d.values }, col: { ...r.col, ...Object.fromEntries(Object.entries(d.colors).map(([k, v]) => [k, overlayColor(v)])) } };
 }
-function DefaultsRow({ id, any, onClick }: { id: string; any: boolean; onClick(): void }) {
+function DefaultsRow({ id, any, onClick, all }: { id: string; any: boolean; onClick(): void; /** The sidebar-wide button: named "All defaults" so it is not mistaken for a panel's. */ all?: boolean }) {
   const lang = useLang();
-  return <ActionButton testId={id} disabled={!any} title={lang === "ja" ? "初期の状態に戻す" : "Put back the defaults"} onClick={onClick}><span style={{ display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)" }}><ResetIcon />{lang === "ja" ? "初期値" : "Defaults"}</span></ActionButton>;
+  return <ActionButton testId={id} disabled={!any} title={all ? (lang === "ja" ? "すべてのパネルを初期の状態に戻す" : "Put every panel back to its defaults") : (lang === "ja" ? "このパネルを初期の状態に戻す" : "Put this panel back to its defaults")} onClick={onClick}><span style={{ display: "inline-flex", alignItems: "center", gap: "var(--nb-space-1)" }}><ResetIcon />{all ? (lang === "ja" ? "すべて初期値" : "All defaults") : (lang === "ja" ? "初期値" : "Defaults")}</span></ActionButton>;
 }
 function Rows({ p, r, setR }: { p: SidebarPanel; r: RowState; setR(r: RowState): void }) {
   const lang = useLang(), { on, val, col } = r;
@@ -95,7 +95,7 @@ function Sidebar({ o, panels, api }: { o: DomSidebarOptions; panels: SidebarPane
             <span aria-hidden style={{ width: "1em", color: "var(--nb-muted)" }}>{folded ? "▸" : "▾"}</span>{lang === "ja" ? p.title.ja : p.title.en}</button>
           {!folded && <Rows p={p} r={rowOf(p)} setR={(r) => setRows((x) => ({ ...x, [p.id]: r }))} />}
         </section>; })}
-      {o.defaults && <div style={{ padding: "var(--nb-space-2)" }}><DefaultsRow id={`${tid}-defaults`} any={panels.some((p) => !!panelDiff(p, rowOf(p))?.any)} onClick={() => setRows((x) => Object.fromEntries(panels.map((p) => [p.id, applyDefaults(p, x[p.id] ?? initRows(p))])))} /></div>}
+      {o.defaults && <div style={{ padding: "var(--nb-space-2)" }}><DefaultsRow all id={`${tid}-defaults`} any={panels.some((p) => !!panelDiff(p, rowOf(p))?.any)} onClick={() => setRows((x) => Object.fromEntries(panels.map((p) => [p.id, applyDefaults(p, x[p.id] ?? initRows(p))])))} /></div>}
     </div>
     <div role="tablist" aria-orientation="vertical" data-testid={`${tid}-tabs`} style={{ flex: "0 0 auto", display: "flex", flexDirection: "column", borderLeft: "var(--nb-border-w) solid var(--nb-line)" }}>
       <button type="button" data-testid={`${tid}-close`} title={L("サイドバーを閉じる（N）", "Close the sidebar (N)")} aria-label={L("閉じる", "Close")} onClick={() => api.set((x) => ({ ...x, open: false }))}
@@ -116,7 +116,9 @@ export function domSidebar(o: DomSidebarOptions): DomSidebar {
   let over = false; const on = (t: string, f: (e: any) => void) => { o.host.addEventListener(t, f); return () => o.host.removeEventListener(t, f); };
   const offs = [on("pointerenter", () => { over = true; }), on("pointerleave", () => { over = false; })];
   const key = (e: KeyboardEvent) => { if (over && e.key.toLowerCase() === "n" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.defaultPrevented && !typing(e.target)) { e.preventDefault(); set((x) => ({ ...x, open: !x.open })); } };
-  window.addEventListener("keydown", key); draw();
+  window.addEventListener("keydown", key);
+  // The host can change size while the sidebar is open: work the width out again (and the `--nb-sidebar-w` the gizmo and the app's corner text follow).
+  const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => draw()) : null; ro?.observe(o.host); draw();
   return { el, setPanels(p) { panels = p; draw(); }, open(v) { if (v !== undefined) set((x) => ({ ...x, open: v })); return st.open; }, isOpen: () => st.open,
-    dispose() { dead = true; o.host.style.removeProperty("--nb-sidebar-w"); window.removeEventListener("keydown", key); offs.forEach((f) => f()); queueMicrotask(() => root.unmount()); } };
+    dispose() { dead = true; ro?.disconnect(); o.host.style.removeProperty("--nb-sidebar-w"); window.removeEventListener("keydown", key); offs.forEach((f) => f()); queueMicrotask(() => root.unmount()); } };
 }

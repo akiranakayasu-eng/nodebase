@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.120.0 — domSidebar: "All defaults" is named apart from a panel's "Defaults"; the width follows the host's size
+- 日本語: サイドバー全体の戻すボタンを「すべて初期値 / All defaults」にし、パネルの「初期値 / Defaults」と区別した（ツールチップも別）。ホストの大きさが変わったとき（開いたまま窓を狭くしたとき）に `ResizeObserver` で幅と `--nb-sidebar-w` を計算し直す（ホストの幅 − 80 px が上限、最小 200 px）。
+- English: The sidebar-wide reset button is now "All defaults" (distinct from a panel's "Defaults", with its own tooltip). When the host changes size (the window narrows while it is open) a `ResizeObserver` works the width and `--nb-sidebar-w` out again (limit: host width − 80 px, minimum 200 px).
+
 ## ui 0.119.0 — domSidebar: Defaults rows, "own colour" swatch, onOpen; `--nb-sidebar-w` is a public contract
 - 日本語: `domSidebar` に、Overlays メニューにあって足りなかった物を足した。(1) パネルの `defaults`（`on` / `values` / `colors`）で、そのパネルの末尾に「初期値」行（常に有り、違いがあるときだけ押せる＝大きさが変わらない）。サイドバー全体の `defaults: true` で、全パネルを戻す 1 つのボタン。戻す行の `onChange` は false へ戻る行にも呼ばれる。(2) 色の行の「もとの色」（`color: null`）に戻す印（ResetIcon）。(3) `onOpen(open)`: N・矢印・閉じるボタン・`open()` のどれで開閉しても呼ばれる（アプリのボタンの押された見た目を合わせる用）。(4) 開いている間ホストに入る CSS 変数 `--nb-sidebar-w`（閉じているときは 0）は公開の約束とし、今後も残す。アプリはビューの隅の文字をこの分だけ左へ寄せる。
 - English: `domSidebar` gains what the Overlays menu had and it lacked. (1) Panel `defaults` (`on` / `values` / `colors`): a "Defaults" row at the foot of the panel (always there, enabled only while something differs, so the size never changes); `defaults: true` on the sidebar adds one button that puts back every panel. `onChange` is also called for rows that go back to false. (2) The "own colour" swatch (`color: null`) shows the reset mark. (3) `onOpen(open)`: called however it opens or closes (N, the arrow, the close button, `open()`), so an app can keep a button's pressed look in step. (4) The CSS variable `--nb-sidebar-w` set on the host while open (0 when closed) is a public contract and stays; apps shift corner text left by it.
