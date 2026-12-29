@@ -23,6 +23,8 @@ export function wiresOf(d: ArrayLike<number>, per: number, unit: number, seg: nu
   const base = d.length === per ? 0 : unit * per; return [0, 1, 2, 3].map((k) => d[base + seg * 4 + k] ?? 0);
 }
 
+/** The bend (mm) of one segment at full drive on the node (13 mm unless set). */
+const NODE_MAX = (api: Pick<PanelApi, "getGraph">, id?: string): number => Number((api.getGraph().nodes.find((n) => n.id === id)?.params as Record<string, number> | undefined)?.maxMm ?? 13);
 export const driveGraphPanel: PanelDef = {
   id: "actuator.drivegraph",
   title: "電圧 / Voltage",
@@ -34,16 +36,18 @@ export const driveGraphPanel: PanelDef = {
     const host = container as unknown as El, doc = host.ownerDocument;
     const bar = doc.createElement("div"); bar.style.display = "flex"; bar.style.flexWrap = "wrap"; bar.style.gap = "6px"; bar.style.alignItems = "center"; bar.style.minHeight = "28px"; bar.style.fontSize = "11px"; host.appendChild(bar);
     const cv = doc.createElement("canvas"); cv.style.display = "block"; host.appendChild(cv);
-    let unit = 0, seg = 0, real = false; const hist: { t: number; v: number[] }[] = []; let t0 = 0;
+    let unit = 0, seg = 0, real = false; const shown = [true, true, true, true]; let legendBoxes: { x: number; y: number; w: number; h: number }[] = []; const hist: { t: number; v: number[]; d: number[] }[] = []; let paused = false, frozen = 0, cursorT: number | null = null, dragging = false; let t0 = 0;
     const W = domWidgets();
-    const lab = doc.createElement("span"); const info = doc.createElement("span"); info.style.color = ORANGE;
+    const lab = doc.createElement("span"); const info = doc.createElement("span"); info.style.color = ORANGE; info.style.flexBasis = "100%"; info.style.fontSize = "10px";
     const btn = (label: string, title: string, testId: string, f: () => void) => { const b = W.domActionButton({ label, title, testId, onClick: f }); bar.appendChild(b.el); return b; };
     btn("◀ ユニット / Unit", "前のユニット / previous unit", "dg-prev", () => { unit = Math.max(0, unit - 1); hist.length = 0; draw(); });
     bar.appendChild(lab);
     btn("▶", "次のユニット / next unit", "dg-next", () => { unit += 1; hist.length = 0; draw(); });
     btn("節 / Seg +", "次の節 / next segment", "dg-seg", () => { seg = (seg + 1) % 3; hist.length = 0; draw(); });
     const tg = W.domToggleButton({ label: "実機の出力 / Real output", title: "オン: 実機に出る形（1 本だけ・デューティ上限）。オフ: シミュレーションの駆動 / on: what the device gets (one wire, duty cap); off: the simulated drive", testId: "dg-real", on: real, onToggle: () => { real = !real; tg.update({ on: real }); hist.length = 0; draw(); } });
-    bar.appendChild(tg.el); bar.appendChild(info);
+    bar.appendChild(tg.el);
+    const pz = W.domToggleButton({ label: "止める / Pause", title: "グラフを止めて、縦の時刻線（グラフを押す・ドラッグ）で、その瞬間の各線の電圧と曲がりを見る / freeze the graph, then press or drag in it to read each wire's voltage and the bend at that moment", testId: "dg-pause", on: paused, onToggle: () => { paused = !paused; frozen = Date.now() / 1000; pz.update({ on: paused }); draw(); } });
+    bar.appendChild(pz.el); bar.appendChild(info);
     const sample = () => {
       const src = driveSource(api); if (!src) return null;
       const d = api.getOutput(src.from[0], src.from[1]) as Float32Array | undefined; if (!d || !d.length) return null;
@@ -57,23 +61,45 @@ export const driveGraphPanel: PanelDef = {
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = `${w}px`; cv.style.height = `${h}px`; }
       const g = cv.getContext?.("2d") as G | undefined; if (!g) return;
       g.clearRect(0, 0, w, h); g.fillStyle = "#888"; g.font = "11px sans-serif";
-      const s = sample(); const now = Date.now() / 1000; if (!t0) t0 = now;
+      const s = sample(); const now = paused ? frozen : Date.now() / 1000; if (!t0) t0 = now;
       if (!s) { g.fillText("— drive がつながっていません / no drive connected to the unit", 12, 20); return; }
       const maxDuty = real ? LIMITS.mainMax : 1, vmax = Math.max(0.1, maxDuty * SUPPLY_V.value);
       lab.textContent = ` ${unit + 1} · 節 seg ${s.s + 1}/${s.segs} `;
       info.textContent = `電源 ${SUPPLY_V.value} V は仮（出典なし）/ supply ${SUPPLY_V.value} V provisional (no source)` + (real ? ` · 上限 cap ${LIMITS.mainMax}` : "");
-      hist.push({ t: now, v: s.v.map((x) => x * SUPPLY_V.value) }); while (hist.length && now - hist[0].t > GRAPH_SECONDS) hist.shift();
-      const L = 44, R = 8, T = 6, B = 28, pw = w - L - R, ph = h - T - B, X = (t: number) => L + ((t - (now - GRAPH_SECONDS)) / GRAPH_SECONDS) * pw, Y = (v: number) => T + ph - (Math.min(v, vmax) / vmax) * ph;
+      if (!paused) hist.push({ t: now, v: s.v.map((x) => x * SUPPLY_V.value), d: s.v }); while (hist.length && now - hist[0].t > GRAPH_SECONDS) hist.shift();
+      const L = 44, R = 8, T = 22, B = 28, pw = w - L - R, ph = h - T - B, X = (t: number) => L + ((t - (now - GRAPH_SECONDS)) / GRAPH_SECONDS) * pw, Y = (v: number) => T + ph - (Math.min(v, vmax) / vmax) * ph;
       g.strokeStyle = "#8884"; g.lineWidth = 1; g.font = "10px sans-serif"; g.fillStyle = "#888"; g.textAlign = "right";
       for (let k = 0; k <= 4; k++) { const v = (vmax * k) / 4, y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke(); g.fillText(v.toFixed(2), L - 4, y + 3); }
       g.textAlign = "center"; for (let k = 0; k <= 4; k++) { const x = L + (pw * k) / 4; g.fillText(`${-GRAPH_SECONDS + (GRAPH_SECONDS * k) / 4} s`, x, T + ph + 12); }
-      g.fillStyle = ORANGE; g.textAlign = "left"; g.fillText("V（仮 / provisional）", 4, 10);
+      g.fillStyle = ORANGE; g.textAlign = "left"; g.fillText("V（仮 / provisional）", 4, 12);
       g.fillStyle = "#888"; g.textAlign = "center"; g.fillText("時間 / time (s)", L + pw / 2, h - 3);
+      if (cursorT !== null && (cursorT < now - GRAPH_SECONDS || cursorT > now)) cursorT = null;
+      if (cursorT !== null && hist.length) {
+        const ct = cursorT, p = hist.reduce((a, b) => (Math.abs(b.t - ct) < Math.abs(a.t - ct) ? b : a)), cx = X(p.t), mm = NODE_MAX(api, driveSource(api)?.swarm);
+        g.strokeStyle = "#888"; g.lineWidth = 1; g.beginPath(); g.moveTo(cx, T); g.lineTo(cx, T + ph); g.stroke();
+        const ew = mm * (p.d[0] - p.d[2]), ns = mm * (p.d[1] - p.d[3]);
+        info.style.color = "inherit"; info.textContent = `${(p.t - now).toFixed(1)} s: E ${p.v[0].toFixed(2)} N ${p.v[1].toFixed(2)} W ${p.v[2].toFixed(2)} S ${p.v[3].toFixed(2)} V → 曲がり E–W ${ew >= 0 ? "+" : ""}${ew.toFixed(1)} mm（+ = E 側）· N–S ${ns >= 0 ? "+" : ""}${ns.toFixed(1)} mm（+ = N 側） / bend E–W ${ew.toFixed(1)} mm (+ = E), N–S ${ns.toFixed(1)} mm (+ = N)`;
+      } else info.style.color = ORANGE;
+      legendBoxes = [];
       for (let k = 0; k < 4; k++) {
+        const bx = w - R - 100 + k * 25, by = T - 18; legendBoxes.push({ x: bx, y: by, w: 22, h: 14 });
+        g.strokeStyle = COLORS[k]; g.lineWidth = 1; g.fillStyle = shown[k] ? COLORS[k] : "#8883"; g.fillRect(bx, by, 22, 14); g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + 22, by); g.lineTo(bx + 22, by + 14); g.lineTo(bx, by + 14); g.lineTo(bx, by); g.stroke();
+        g.fillStyle = shown[k] ? "#fff" : "#888"; g.textAlign = "center"; g.fillText(NAMES[k], bx + 11, by + 11);
+        if (!shown[k]) continue;
         g.strokeStyle = COLORS[k]; g.lineWidth = 1.6; g.beginPath(); hist.forEach((p, i) => { const x = X(p.t), y = Y(p.v[k]); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
-        g.fillStyle = COLORS[k]; g.textAlign = "left"; g.fillText(NAMES[k], L + 6 + k * 22, T + 12);
       }
     }
+    type Ev = { clientX: number; clientY: number };
+    const cvx = cv as unknown as { addEventListener(t: string, f: (e: Ev) => void): void; getBoundingClientRect(): { left: number; top: number; width: number } };
+    const place = (e: Ev) => { const r = cvx.getBoundingClientRect(), x = e.clientX - r.left, now = paused ? frozen : Date.now() / 1000; cursorT = now - GRAPH_SECONDS + ((x - 44) / Math.max(1, r.width - 52)) * GRAPH_SECONDS; if (!paused) { paused = true; frozen = now; pz.update({ on: true }); } draw(); };
+    cvx.addEventListener("pointerdown", (e) => {
+      const r = cvx.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let hit = false;
+      legendBoxes.forEach((b, k) => { if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { shown[k] = !shown[k]; hit = true; draw(); } });
+      if (!hit && x > 44) { dragging = true; place(e); }
+    });
+    cvx.addEventListener("pointermove", (e) => { if (dragging) place(e); });
+    cvx.addEventListener("pointerup", () => { dragging = false; });
+    (cv as unknown as { setAttribute(k: string, v: string): void }).setAttribute("data-testid", "dg-canvas"); (cv as unknown as { setAttribute(k: string, v: string): void }).setAttribute("title", "E/N/W/S の色を押すと線を表示/非表示 / click an E/N/W/S colour to show or hide its line");
     const off = api.on((e) => { if (e.type === "tick") draw(); }, { tick: true });
     draw();
     return () => { off(); };

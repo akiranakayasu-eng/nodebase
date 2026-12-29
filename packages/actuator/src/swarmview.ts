@@ -86,7 +86,8 @@ export function driverMismatch(api: { getOutput(n: string, p: string): unknown }
 let initialSingle: (() => boolean) | null = null;
 export const setViewInitial = (fn: (() => boolean) | null): void => { initialSingle = fn; };
 /** The Swarm view comes in two panels: "actuator.view" (the app chooses 2D single unit or the swarm per mode; the │ button switches) and "actuator.view3d" (always the 3D swarm, so the swarm and the single unit can be shown side by side). */
-function makeSwarmView(cfg: { id: string; title: string; icon: string; fixed3d: boolean }): PanelDef { let singleMode = false, redraw: (() => void) | null = null, fsCtl: FullscreenControl | null = null;
+const SHAPES = [{ id: 0, ja: "平面", en: "Plane" }, { id: 1, ja: "波", en: "Wave" }, { id: 2, ja: "うさぎ", en: "Bunny" }] as const;
+function makeSwarmView(cfg: { id: string; title: string; icon: string; fixed3d: boolean }): PanelDef { let singleMode = false, thick = false, redraw: (() => void) | null = null, fsCtl: FullscreenControl | null = null, apiRef: PanelApi | null = null;
 return {
   id: cfg.id,
   title: cfg.title,
@@ -94,9 +95,9 @@ return {
   slot: "own",
   minSize: { w: 240, h: 200 },
   maxInstances: 1,
-  actions() { return [...(cfg.fixed3d ? [] : [{ id: "single", icon: "│", ja: "単体", en: "Single", pressed: singleMode, run() { singleMode = !singleMode; redraw?.(); } }]), ...(fsCtl?.supported() ? [{ id: "fullscreen", icon: "⛶", ja: "フルスクリーン（F、Esc で戻る）", en: "Full screen (F; Esc leaves)", pressed: fsCtl.on(), run() { fsCtl?.toggle(); } }] : [])]; },
+  actions() { const cur = Number((apiRef?.getGraph().nodes.find((n) => n.id === "swarm")?.params as Record<string, number> | undefined)?.surface ?? 2); const shape = (sh: (typeof SHAPES)[number]) => ({ id: `shape-${sh.id}`, icon: sh.id === 2 ? "🐇" : sh.id === 1 ? "≈" : "▦", ja: `形: ${sh.ja}（多数の並べ方）`, en: `Shape: ${sh.en} (how the many are laid out)`, pressed: cur === sh.id, run() { const g = apiRef?.getGraph(); if (!g || !apiRef) return; for (const n of g.nodes) if ((n.type === "actuator.swarm" && n.id === "swarm") || n.type === "actuator.wave4") apiRef.send({ type: "setParam", node: n.id, key: "surface", value: sh.id }); redraw?.(); } }); return [...(cfg.fixed3d ? SHAPES.map(shape) : []), ...(cfg.fixed3d ? [{ id: "thick", icon: "●", ja: "太さも表示（オフ: 中心線だけ）", en: "Show thickness (off: centre line only)", pressed: thick, run() { thick = !thick; redraw?.(); } }] : []), ...(cfg.fixed3d ? [] : [{ id: "single", icon: "│", ja: "単体", en: "Single", pressed: singleMode, run() { singleMode = !singleMode; redraw?.(); } }]), ...(fsCtl?.supported() ? [{ id: "fullscreen", icon: "⛶", ja: "フルスクリーン（F、Esc で戻る）", en: "Full screen (F; Esc leaves)", pressed: fsCtl.on(), run() { fsCtl?.toggle(); } }] : [])]; },
   mount(container, api) {
-    const host = container as unknown as Host;
+    const host = container as unknown as Host; apiRef = api;
     singleMode = cfg.fixed3d ? false : initialSingle ? initialSingle() : singleMode;
     const cv = host.ownerDocument.createElement("canvas") as CanvasEl; cv.style.display = "block"; host.appendChild(cv);
     let nodeId = "swarm", pending = false, v2: View2D = { ...HOME_2D };
@@ -119,7 +120,9 @@ return {
       if (singleMode) { drawSingle(g, api, w, h, v2); (g as unknown as { setTransform?(...a: number[]): void }).setTransform?.(1, 0, 0, 1, 0, 0); return; }
       const d = readSwarm(api, nodeId); if (!d) { g.fillStyle = "#888"; g.font = "12px sans-serif"; g.fillText("— actuator.swarm (id: swarm)", 12, 20); return; }
       const { lines, bend } = projectSwarm(d, ctl.user() ?? HOME_CAM, w, h);
-      g.lineWidth = 1;
+      let lw = 1;
+      if (thick && bend.length) { let sum = 0; for (let i = 0; i < bend.length; i++) sum += Math.hypot(lines[i * 4 + 2] - lines[i * 4], lines[i * 4 + 3] - lines[i * 4 + 1]); const dia = Number((api.getGraph().nodes.find((n) => n.id === nodeId)?.params as Record<string, number> | undefined)?.diaMm ?? 5); lw = Math.max(1, (sum / bend.length) * (dia / REAL_LEN_MM)); } // diameter on the screen = mean projected length x (diameter / length)
+      g.lineWidth = lw; (g as unknown as { lineCap: string }).lineCap = thick ? "round" : "butt";
       for (let b = 0; b < 4; b++) { // 4 colour steps by bend, so the canvas state is changed only 4 times
         g.strokeStyle = `hsl(${210 - b * 55},75%,${60 - b * 4}%)`; g.beginPath();
         for (let i = 0; i < bend.length; i++) if (Math.min(3, Math.floor(bend[i] * 4)) === b) { g.moveTo(lines[i * 4], lines[i * 4 + 1]); g.lineTo(lines[i * 4 + 2], lines[i * 4 + 3]); }

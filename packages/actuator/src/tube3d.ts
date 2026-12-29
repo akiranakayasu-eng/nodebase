@@ -6,6 +6,7 @@ import { attachFullscreen, attachView3D, type FullscreenControl, type OrbitState
 import { UnitDesignController } from "./unitdesign";
 import { tubeBend, tubePoints3D, chainBend, applyFrame } from "./tubebend";
 import { tubeRows, onTubeDrive } from "./tubesim";
+import { driveSource } from "./drivegraph";
 import { domWidgets } from "./widgets";
 
 export const HOME_TUBE_CAM: OrbitState = { yawDeg: -34, pitchDeg: 14, distance: 1.7, target: [0, 0.45, 0] };
@@ -39,12 +40,19 @@ export const tube3dPanel: PanelDef = {
     const cam = attachView3D(el, { base: () => ({ ...HOME_TUBE_CAM, target: [...HOME_TUBE_CAM.target] }), size, onHome: () => draw(), fullscreen: fs, distanceMin: 0.05, distanceMax: 60 });
     for (const t of ["pointermove", "pointerup", "wheel"]) cv.addEventListener(t, (() => draw()) as never, { passive: true });
     const stopResize = domWidgets().onPanelResize(host, () => draw());
+    // With the sliders at 0 and no clip playing, follow the drive that really moves the unit (the node graph), so the 3D tube shows what the Swarm shows.
+    const unitRows = (nSeg: number): [number, number, number, number][] | null => {
+      const src = driveSource(api); if (!src) return null;
+      const d = api.getOutput(src.from[0], src.from[1]) as Float32Array | undefined; if (!d || d.length < nSeg * 4) return null;
+      const rows = Array.from({ length: nSeg }, (_, i): [number, number, number, number] => [d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3]]);
+      return rows.every((r) => r.every((x) => x === 0)) ? null : rows;
+    };
     function draw() {
       const r = host.getBoundingClientRect(), w = Math.max(100, Math.floor(r.width)), h = Math.max(100, Math.floor(r.height));
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = `${w}px`; cv.style.height = `${h}px`; }
       const g = cv.getContext("2d"); if (!g) return; g.clearRect(0, 0, w, h);
       const v = ctl.values(), c = cam.user() ?? HOME_TUBE_CAM, L = v.segLenMm;
-      const nSeg = Math.max(1, Math.min(3, Math.round(v.segments))), base = { lengthMm: L, wireOffsetMm: v.wireOffsetMm, epsPct: v.epsPct }, drives = tubeRows(nSeg), chain = chainBend(base, drives);
+      const nSeg = Math.max(1, Math.min(3, Math.round(v.segments))), base = { lengthMm: L, wireOffsetMm: v.wireOffsetMm, epsPct: v.epsPct }, sl = tubeRows(nSeg), liveRows = sl.every((d) => d.every((x) => x === 0)) ? unitRows(nSeg) : null, drives = liveRows ?? sl, chain = chainBend(base, drives);
       const poly = (line: number[][], style: string, lw: number) => { g.strokeStyle = style; g.lineWidth = lw; g.beginPath(); line.forEach((p, i) => { const [x, y] = projectTubePoint(p, L * nSeg, c, w, h); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); };
       // floor cross at the base, then for each segment its rings and wires (placed by the chain frames), then the centre line
       poly([[-L * 0.3, 0, 0], [L * 0.3, 0, 0]], "#666", 1); poly([[0, 0, -L * 0.3], [0, 0, L * 0.3]], "#666", 1);
@@ -57,10 +65,12 @@ export const tube3dPanel: PanelDef = {
       g.fillStyle = "#888"; g.font = "11px sans-serif";
       g.fillText(`⌀ ${v.diaMm.toFixed(1)} mm · L ${L.toFixed(0)} mm · ${nSeg} seg · Σ${chain.totalAngleDeg.toFixed(0)}° · tip ${chain.tipDistMm.toFixed(1)} / ${chain.tipHeightMm.toFixed(1)} mm`, 8, h - 8);
       g.fillText("E→ (x) · N (z) · ↑", 8, 16);
-      if (drives.every((d) => d.every((x) => x === 0))) g.fillText("駆動 0: Tube × SMA のスライダーを動かすか Poses を再生 / drive 0: move the Tube × SMA sliders or play Poses", 8, 32);
+      if (liveRows) g.fillText("駆動の元: ユニットのドライブ（ノード） / source: the unit's drive (node)", 8, 32);
+      else g.fillText("駆動の元: Tube × SMA のスライダー / Poses の再生 / source: Tube × SMA sliders or a playing Poses clip", 8, 32);
+      if (drives.every((d) => d.every((x) => x === 0))) g.fillText("駆動 0: スライダーを動かすか Poses を再生 / drive 0: move the sliders or play Poses", 8, 46);
     }
     const offDrive = onTubeDrive(draw);
-    const off = api.on((e) => { if (e.type === "graphChanged") draw(); });
+    const off = api.on((e) => { if (e.type === "graphChanged" || e.type === "tick") draw(); }, { tick: true });
     draw();
     return () => { off(); offDrive(); stopResize(); cam.dispose(); fs.dispose(); if (fsCtl === fs) fsCtl = null; };
   },
