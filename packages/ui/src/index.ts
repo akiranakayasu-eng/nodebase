@@ -70,7 +70,7 @@ export * from "./handLayer";
 export * from "./HandLayerButton";
 export * from "./valueSteps";
 export * from "./fullscreen";
-export { domOverlayMenu, domViewGizmo, type OverlayItem, type OverlaySwatch, type DomOverlayMenuOptions } from "./domViewport";
+export { domOverlayMenu, domViewGizmo, type DomViewGizmoOptions, type OverlayItem, type OverlaySwatch, type DomOverlayMenuOptions } from "./domViewport";
 export { overlayDefaultsDiff, overlayColor, overlayMenuRoom, overlaySubTop, type OverlayDefaults, type OverlayDefaultsDiff } from "./overlayDefaults";
 export { domSketch, type DomSketch, type DomSketchOptions } from "./domSketch";
 export { sketchPoint, sketchExtend, sketchErase, sketchDraw, type SketchStroke } from "./sketch";
