@@ -18,7 +18,7 @@ export * from "./headerActions";
 export * from "./autolayout";
 export * from "./nodeCatalog";
 export * from "./panelPrefs";
-export { IconButton, ActionButton, ToggleButton, ChoiceButton, StatusButton, FieldRow, TextField, MonoValue, Fixed, Section, SectionHead, type ChoiceOption, type StatusVariant } from "./Controls";
+export { IconButton, ActionButton, PrimaryButton, ToggleButton, ChoiceButton, StatusButton, FieldRow, TextField, MonoValue, Fixed, Section, SectionHead, type ChoiceOption, type StatusVariant } from "./Controls";
 export { assistantPanel, type AssistantPanelOptions } from "./AssistantPanel";
 export { reactPanel } from "./reactPanel";
 export { domActionButton, domToggleButton, domSection, onPanelResize, type DomButtonOptions, type DomToggleOptions, type DomSectionOptions, type DomWidget } from "./domWidgets";
@@ -80,3 +80,5 @@ export { domShelf, domEmptyNote, type ShelfItem, type DomShelfOptions } from "./
 export { domParamRow, type DomParamRowOptions, type ParamRange, type ParamTone } from "./domParamRow";
 export { ResetIcon } from "./icons";
 export { PointFigure, MapTable, mapRowEdited, type PointFigureProps, type MapTableProps, type MapRow } from "./MapTable";
+
+export { FileDrop } from "./FileDrop";

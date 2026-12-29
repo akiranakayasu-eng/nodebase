@@ -36,7 +36,7 @@ export interface AppProps {
   engine?: { setParam(id: string, k: string, v: unknown): void; output(id: string, port: string): unknown };
   theme?: ThemeName;
   /** Optional host layout. Receives the four main parts as ReactNodes (library, canvas, inspector, scope) and arranges them; the default is the built-in 4-panel layout. */
-  layout?: ((slots: AppSlots) => ReactNode) & { headerPanel?: boolean };
+  layout?: ((slots: AppSlots) => ReactNode) & { headerPanel?: boolean; headerless?: boolean };
   /** Optional extra controls shown in the top bar (the host app decides what). */
   toolbarExtra?: ReactNode;
   /** Optional: items the app adds to the right-click menu (the base shows the common ones). */
@@ -400,7 +400,7 @@ export function App({ graph: rootGraph, registry, jobs = {}, engine, theme: them
             <button data-testid="replace-confirm" onClick={() => applyOpened(pendingOpen, pendingFile)} style={{ padding: "var(--nb-space-2) var(--nb-space-3)", cursor: "pointer", color: "var(--nb-warn)" }}>{tr("置き換える", "Replace")}</button>
           </div></div></div>}
       {openError && <div data-testid="open-error" role="alert" style={{ ...card, padding: "var(--nb-space-2) var(--nb-space-3)", color: "var(--nb-warn)", flexShrink: 0 }}>ファイルを開けませんでした / Could not open the file: {openError} <button onClick={() => setOpenError(null)} style={{ marginLeft: 8, background: "none", border: "var(--nb-border-w) solid var(--nb-line)", color: "var(--nb-fg)", borderRadius: 6, cursor: "pointer" }}>×</button></div>}
-      {!headerInLayout && <div style={card}>{topBar}</div>}
+      {!headerInLayout && !(layout as { headerless?: boolean } | undefined)?.headerless && <div style={card}>{topBar}</div>}
       {layout ? <div style={{ flex: 1, minHeight: 0, position: "relative" }}>{layout({ ...slots, header: topBar })}</div> : <>
         <div style={{ display: "flex", gap: 8, flex: 1, minHeight: 0 }}>
           <div style={{ ...card, width: 220 }}>{slots.library}</div>

@@ -1,11 +1,12 @@
 // Slide Extractor panels (app side). Generic pieces (the transport preview, the staged progress bar, the step list) are kept apart in the `Generic*` components
 // below so that they can move into @nodebase/ui through a base PR; nothing here is copied into the base.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { reactPanel, ActionButton, ToggleButton, ChoiceButton, StatusButton, FieldRow, MonoValue, TextField, SubTabs, tr, useLang } from "../../packages/ui/src";
-import { useEngine, pickVideo, setRoi, setWithSubs, setSensitivity, detect, cancel, exportAll, exportFiles, editSlides, addSlideAt, editCue, seekTo, wire, type State } from "./engine";
+import { reactPanel, ActionButton, PrimaryButton, FileDrop, ToggleButton, ChoiceButton, StatusButton, FieldRow, MonoValue, TextField, SubTabs, tr, useLang } from "../../packages/ui/src";
+import { useEngine, pickVideo, openVideo, setRoi, setWithSubs, setSensitivity, detect, cancel, exportAll, exportFiles, editSlides, addSlideAt, editCue, seekTo, wire, type State } from "./engine";
 
 const mmss = (t: number): string => { const s = Math.floor(t); return `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
 let currentTime = 0;
+const VIDEO_EXT = [".mp4", ".mov", ".m4v", ".mkv", ".avi", ".webm"];
 
 // ---- generic parts (to move into the base) ----
 /** A step in a flow: number, title, one line of explanation, then the controls. */
@@ -46,7 +47,7 @@ function Steps({ s }: { s: State }) {
       <FieldRow label={tr("字幕", "Subtitles")} labelWidth={5}><ToggleButton on={s.withSubs} onToggle={() => setWithSubs(!s.withSubs)} disabled={s.running} testId="slide-subs">{tr("字幕も文字起こしする", "Also transcribe subtitles")}</ToggleButton></FieldRow>
       <FieldRow label={tr("感度", "Sensitivity")} labelWidth={5}><ChoiceButton value={s.sensitivity} options={SENS} onChange={setSensitivity} disabled={s.running} width="14em" /></FieldRow>
       <FieldRow label="" labelWidth={5}>
-        {s.running ? <ActionButton onClick={cancel} testId="slide-cancel">{tr("中止", "Cancel")}</ActionButton> : <ActionButton onClick={detect} disabled={!ready} testId="slide-detect">{tr("検出する", "Detect")}</ActionButton>}
+        <PrimaryButton labels={[tr("検出する", "Detect"), tr("中止", "Cancel")]} onClick={s.running ? cancel : detect} disabled={!s.running && !ready} testId="slide-detect">{s.running ? tr("中止", "Cancel") : tr("検出する", "Detect")}</PrimaryButton>
       </FieldRow>
       <GenericStagedProgress stage={s.stage} ratio={s.stage === "idle" ? (s.slides.length ? 1 : 0) : s.ratio} labels={stageLabels} />
       {s.error && <div style={{ color: "var(--nb-warn)" }}>{s.error}</div>}
@@ -54,9 +55,7 @@ function Steps({ s }: { s: State }) {
     <GenericStep n={4} title={tr("確認して直す", "Review and fix")} what={tr("下のタブで、スライドと字幕を確かめます。不要なものは削除、足りないスライドは動画を止めて「今の位置を追加」、字幕は文字を直せます。", "Use the tabs below. Delete what you do not need, add a missing slide at the paused position, and edit subtitle text.")} />
     <GenericStep n={5} title={tr("書き出す", "Export")} what={tr("書き出し先のフォルダを選ぶと、次のファイルを作ります。", "Choose a folder; these files are written.")}>
       <FieldRow label="" labelWidth={5}>
-        <StatusButton labels={[tr("画像・PDF・Markdown・字幕を書き出す…", "Export images, PDF, Markdown and subtitles…"), tr("画像・PDF・Markdown を書き出す…", "Export images, PDF and Markdown…")]} onClick={exportAll} disabled={!s.slides.length || s.running} testId="slide-export">
-          {hasCues ? tr("画像・PDF・Markdown・字幕を書き出す…", "Export images, PDF, Markdown and subtitles…") : tr("画像・PDF・Markdown を書き出す…", "Export images, PDF and Markdown…")}
-        </StatusButton>
+        <PrimaryButton labels={[tr("画像・PDF・Markdown・字幕を書き出す…", "Export images, PDF, Markdown and subtitles…"), tr("画像・PDF・Markdown を書き出す…", "Export images, PDF and Markdown…")]} onClick={exportAll} disabled={!s.slides.length || s.running} testId="slide-export">{hasCues ? tr("画像・PDF・Markdown・字幕を書き出す…", "Export images, PDF, Markdown and subtitles…") : tr("画像・PDF・Markdown を書き出す…", "Export images, PDF and Markdown…")}</PrimaryButton>
       </FieldRow>
       <div style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-small)" }}>{exportFiles(hasCues).join("  ·  ")}</div>
       {!hasCues && <div style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-small)" }}>{tr("字幕のファイルは、字幕を文字起こししたときだけ作られます。画像の中の字幕の文字は、そのまま写ります。", "Subtitle files are written only when subtitles were transcribed. Subtitle text burned into the picture stays in the images.")}</div>}
@@ -70,31 +69,39 @@ function Preview({ s }: { s: State }) {
   const v = useRef<HTMLVideoElement>(null); const box = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<[number, number] | null>(null); const [cur, setCur] = useState<[number, number] | null>(null);
   useEffect(() => { if (s.seek !== null && v.current) { v.current.currentTime = s.seek; } }, [s.seek]);
-  if (!s.path) return <div style={{ color: "var(--nb-muted)", padding: "var(--nb-space-3)" }}>{tr("左の「動画を開く」から動画を選んでください。", "Choose a video with “Open video” on the left.")}</div>;
+  const empty = <div style={{ height: "100%", display: "grid", placeItems: "center", alignContent: "center", gap: "var(--nb-space-3)", color: "var(--nb-muted)", textAlign: "center" }}>
+    <div>{tr("ここに動画（mp4 / mov）をドラッグ＆ドロップ", "Drag and drop a video (mp4 / mov) here")}</div>
+    <PrimaryButton onClick={pickVideo} testId="slide-open-main">{tr("動画を開く…", "Open video…")}</PrimaryButton>
+  </div>;
+  if (!s.path) return <FileDrop accept={VIDEO_EXT} onPath={openVideo} testId="slide-drop">{empty}</FileDrop>;
   const frac = (e: React.PointerEvent): [number, number] => { const r = box.current!.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
   const roi = drag && cur ? [Math.min(drag[0], cur[0]), Math.min(drag[1], cur[1]), Math.abs(drag[0] - cur[0]), Math.abs(drag[1] - cur[1])] as [number, number, number, number] : s.roi;
-  const band = s.info?.subtitle_band;
-  return <div style={{ display: "grid", gap: "var(--nb-space-1)", justifyItems: "center" }}>
-    <div ref={box} style={{ position: "relative", width: "100%", maxWidth: "100%", aspectRatio: s.info ? `${s.info.width} / ${s.info.height}` : "16 / 9", background: "var(--nb-panel)" }}>
-      <video ref={v} src={"file://" + encodeURI(s.path)} controls={false} onTimeUpdate={(e) => { currentTime = e.currentTarget.currentTime; }} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} data-testid="slide-video" />
-      {band && <div style={{ position: "absolute", left: 0, right: 0, top: `${band[0] * 100}%`, height: `${(band[1] - band[0]) * 100}%`, background: "color-mix(in srgb, var(--nb-warn) 30%, transparent)", pointerEvents: "none" }} />}
-      {roi && roi[2] > 0 && <div style={{ position: "absolute", left: `${roi[0] * 100}%`, top: `${roi[1] * 100}%`, width: `${roi[2] * 100}%`, height: `${roi[3] * 100}%`, border: "var(--nb-border-w) solid var(--nb-accent)", pointerEvents: "none" }} />}
-      <div onPointerDown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); const p = frac(e); setDrag(p); setCur(p); }} onPointerMove={(e) => { if (drag) setCur(frac(e)); }}
-        onPointerUp={() => { if (drag && cur && Math.abs(drag[0] - cur[0]) > 0.05 && Math.abs(drag[1] - cur[1]) > 0.05) setRoi([Math.min(drag[0], cur[0]), Math.min(drag[1], cur[1]), Math.abs(drag[0] - cur[0]), Math.abs(drag[1] - cur[1])]); setDrag(null); setCur(null); }}
-        style={{ position: "absolute", inset: 0, cursor: "crosshair" }} data-testid="slide-roi" />
+  const band = s.info?.subtitle_band; const ratio = s.info ? s.info.width / s.info.height : 16 / 9;
+  return <FileDrop accept={VIDEO_EXT} onPath={openVideo} testId="slide-drop">
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", gap: "var(--nb-space-2)", padding: "var(--nb-space-2)", boxSizing: "border-box" }}>
+      <div style={{ flex: "1 1 0", minHeight: 0, containerType: "size", display: "grid", placeItems: "center" }}>
+        <div ref={box} style={{ position: "relative", width: `min(100cqw, calc(100cqh * ${ratio}))`, aspectRatio: String(ratio), background: "var(--nb-panel)" }}>
+          <video ref={v} src={"file://" + encodeURI(s.path)} preload="auto" controls={false} onTimeUpdate={(e) => { currentTime = e.currentTarget.currentTime; }} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} data-testid="slide-video" />
+          {band && <div style={{ position: "absolute", left: 0, right: 0, top: `${band[0] * 100}%`, height: `${(band[1] - band[0]) * 100}%`, background: "color-mix(in srgb, var(--nb-warn) 30%, transparent)", pointerEvents: "none" }} />}
+          {roi && roi[2] > 0 && <div style={{ position: "absolute", left: `${roi[0] * 100}%`, top: `${roi[1] * 100}%`, width: `${roi[2] * 100}%`, height: `${roi[3] * 100}%`, border: "var(--nb-border-w) solid var(--nb-accent)", pointerEvents: "none" }} />}
+          <div onPointerDown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); const p = frac(e); setDrag(p); setCur(p); }} onPointerMove={(e) => { if (drag) setCur(frac(e)); }}
+            onPointerUp={() => { if (drag && cur && Math.abs(drag[0] - cur[0]) > 0.05 && Math.abs(drag[1] - cur[1]) > 0.05) setRoi([Math.min(drag[0], cur[0]), Math.min(drag[1], cur[1]), Math.abs(drag[0] - cur[0]), Math.abs(drag[1] - cur[1])]); setDrag(null); setCur(null); }}
+            style={{ position: "absolute", inset: 0, cursor: "crosshair" }} data-testid="slide-roi" />
+        </div>
+      </div>
+      <Transport video={v} />
     </div>
-    <Transport video={v} />
-  </div>;
+  </FileDrop>;
 }
 /** play / pause, seek and the time: a generic transport for a <video>. */
 function Transport({ video }: { video: React.RefObject<HTMLVideoElement | null> }) {
   const [t, setT] = useState(0); const [d, setD] = useState(0); const [playing, setPlaying] = useState(false);
   useEffect(() => { const el = video.current; if (!el) return; const a = () => { setT(el.currentTime); setD(el.duration || 0); setPlaying(!el.paused); };
-    const evs = ["timeupdate", "loadedmetadata", "play", "pause", "seeked"]; evs.forEach((e) => el.addEventListener(e, a)); return () => evs.forEach((e) => el.removeEventListener(e, a)); }, [video]);
+    a(); const evs = ["timeupdate", "loadedmetadata", "durationchange", "play", "pause", "seeked"]; evs.forEach((e) => el.addEventListener(e, a)); return () => evs.forEach((e) => el.removeEventListener(e, a)); }, [video]);
   return <div style={{ display: "flex", alignItems: "center", gap: "var(--nb-space-2)", width: "100%" }}>
     <StatusButton labels={[tr("▶ 再生", "▶ Play"), tr("❚❚ 停止", "❚❚ Pause")]} onClick={() => { const el = video.current; if (el) { if (el.paused) void el.play(); else el.pause(); } }} testId="slide-play">{playing ? tr("❚❚ 停止", "❚❚ Pause") : tr("▶ 再生", "▶ Play")}</StatusButton>
     <input type="range" min={0} max={d || 1} step={0.1} value={t} onChange={(e) => { if (video.current) video.current.currentTime = Number(e.target.value); }} style={{ flex: "1 1 auto" }} aria-label="seek" />
-    <MonoValue chars={18}>{mmss(t)} / {mmss(d)}</MonoValue>
+    <MonoValue chars={20}>{mmss(t)} / {mmss(d)}</MonoValue>
   </div>;
 }
 

@@ -17,7 +17,7 @@ export function extend(graph: Graph): void { graph.nodes.length = 0; graph.edges
 export async function makeHost(graph: Graph) {
   const core = await loadUiCore(), one = createOneUndo(core);
   return {
-    layout: makeLayout(graph, core, { appId: APP_ID, standard: standardFourPanel }),
+    layout: makeLayout(graph, core, { appId: APP_ID, standard: standardFourPanel, headerless: true }),
     toolbarExtra: createElement(Fragment, null, createElement(VersionLabel as (p: { appName?: string }) => JSX.Element, { appName: "Slide Extractor" })),
     historyFor: (g: Graph, owner: string) => { const h = createHistory(g, { max: Infinity, onStep: one.onStep(owner) }); one.detach(owner); one.attach(owner, h); return h; },
     undoRedo: (redo: boolean) => { if (redo) one.redo(); else one.undo(); },
