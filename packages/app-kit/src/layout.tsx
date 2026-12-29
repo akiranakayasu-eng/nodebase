@@ -57,7 +57,7 @@ export function ResetLayoutButton() { return null; }
 
 /** Registry for loading a workspace's layout: the kinds the mode leaves out (`without`) need not be present. */
 function wsRegistry(panels: Map<string, PanelDef>, d: WorkspaceDef | undefined) {
-  const o: Record<string, any> = { ...REG }; for (const k of d?.without ?? []) o[k] = { ...(o[k] ?? {}), minInstances: 0 };
+  const o: Record<string, any> = { ...regNow() }; for (const k of d?.without ?? []) o[k] = { ...(o[k] ?? {}), minInstances: 0 };
   return toUiCoreRegistry(panels, o);
 }
 
@@ -74,9 +74,12 @@ function wsInput(d: WorkspaceDef): unknown {
 }
 
 /** Registry overrides: exactly one Canvas and one Header (the top bar is a panel; it can be folded and moved but never closed). */
-const REG = { canvas: { minInstances: 1, maxInstances: 1 }, header: { minInstances: 1, maxInstances: 1, fixed: true }, library: { pin: true }, inspector: { pin: true } };
+const REG_BASE = { canvas: { minInstances: 1, maxInstances: 1 }, header: { minInstances: 1, maxInstances: 1, fixed: true }, library: { pin: true }, inspector: { pin: true } };
+const regNow = () => (NO_HEADER ? { ...REG_BASE, header: { minInstances: 0, maxInstances: 1 } } : REG_BASE);
 /** A layout saved before the header became a panel has none: put it on top (about 84px high), the way the top bar always was. */
+let NO_HEADER = false;
 function withHeader(l: any, height: number): any {
+  if (NO_HEADER) return l;
   const has = (n: any): boolean => (n?.tabs ? n.tabs.some((t: { kind: string }) => t.kind === "header") : n?.axis ? has(n.a) || has(n.b) : false);
   if (!l?.root || has(l.root)) return l;
   return { ...l, root: { axis: "v", ratio: Math.min(0.3, 84 / Math.max(300, height)), a: area("header"), b: l.root } };
@@ -99,11 +102,14 @@ const area = (tab: string) => ({ tabs: [{ id: `t-${tab}`, kind: tab }], active: 
 export const standardFourPanel = { version: 2, root: { axis: "v", ratio: 0.72, a: { axis: "h", ratio: 0.8, a: { axis: "h", ratio: 0.22, a: area("library"), b: area("canvas") }, b: area("inspector") }, b: area("scope") } };
 /** What differs between apps: the id under which the layout is saved (`app.<appId>`), and the standard arrangement (ui-core layout JSON of the four base panels). */
 export interface LayoutOptions { appId: string; standard: unknown;
+  /** A simple app with no top bar: the Header panel is neither added to the layout nor required. Default false. */
+  headerless?: boolean;
   /** Text shown (monospaced, fixed width) right after the Header tab, e.g. the app's version/revision. Default: build revision and ui-core version. */
   headerNote?: () => string; headerNoteChars?: number }
 /** The layout of the base panels (library / canvas / inspector / scope) as a ui-core arrangement. */
-export function makeLayout(graph: Graph, core: UiCore, opts: LayoutOptions): ((slots: AppSlots) => ReactNode) & { headerPanel?: boolean } {
-  const UiCoreLayout = Object.assign(function UiCoreLayout(slots: AppSlots) { return <Host graph={graph} core={core} slots={slots} opts={opts} />; }, { headerPanel: true });
+export function makeLayout(graph: Graph, core: UiCore, opts: LayoutOptions): ((slots: AppSlots) => ReactNode) & { headerPanel?: boolean; headerless?: boolean } {
+  NO_HEADER = !!opts.headerless;
+  const UiCoreLayout = Object.assign(function UiCoreLayout(slots: AppSlots) { return <Host graph={graph} core={core} slots={slots} opts={opts} />; }, { headerPanel: !opts.headerless, headerless: !!opts.headerless });
   return UiCoreLayout;
 }
 /** The ui-core wasm wrapper (plain JS module, typed structurally here). */
@@ -128,7 +134,7 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
     let fsFlush: (() => void) | undefined; let dead = false; let ro: ResizeObserver | undefined; let mo: MutationObserver | undefined; let hro: ResizeObserver | undefined; let narrow = false; let saved: any = null; let r: { destroy(): void; setLayout(l: unknown): void } | undefined; let tooNew = false; const fitMem: FitMemory = new Map(); let modeSync: () => void = () => {}; let unfit: (() => void) | undefined;
     // ui-core's autosave: the arrangement survives a reload even before any file is saved (a layout stored in the opened file wins).
     const auto = createAutosave({ storage: (() => { try { return window.localStorage; } catch { return null; } })(), key: `nodebase.layout.${APP_ID}` });
-    const reset = () => { if (!r) return; if (getWorkspaces().length) { resetWorkspace(); return; } const s = withHeader(core.loadLayout({ input: standard, registry: toUiCoreRegistry(panels, REG), standard }).layout, root.current?.clientHeight ?? 800); tooNew = false; fitMem.clear(); saved = s; r.setLayout(narrow ? narrowLayout(s, root.current?.clientHeight ?? 800) : s); saveLayout(graph, APP_ID, s); auto.save(s); };
+    const reset = () => { if (!r) return; if (getWorkspaces().length) { resetWorkspace(); return; } const s = withHeader(core.loadLayout({ input: standard, registry: toUiCoreRegistry(panels, regNow()), standard }).layout, root.current?.clientHeight ?? 800); tooNew = false; fitMem.clear(); saved = s; r.setLayout(narrow ? narrowLayout(s, root.current?.clientHeight ?? 800) : s); saveLayout(graph, APP_ID, s); auto.save(s); };
     window.addEventListener(RESET_EVENT, reset);
     // A working mode (workspace) was chosen or reset: show its arrangement (the one the user left there, else the registered one).
     const onWs = (e: Event) => { if (!r) return; modeSync(); const id = (e as CustomEvent).detail?.id as string; const d = workspaceDef(id); if (!d) return; const mine = (e as CustomEvent).detail?.reset ? undefined : storedWorkspaceLayout(id); const h = root.current?.clientHeight ?? 800; const l = withHeader(core.loadLayout({ input: withHeader(mine ?? wsInput(d), h), registry: wsRegistry(panels, d), standard }).layout, h); tooNew = false; fitMem.clear(); saved = l; r.setLayout(narrow ? narrowLayout(l, h) : l); saveLayout(graph, APP_ID, l); auto.save(l); rememberWorkspaceLayout(l, id); window.dispatchEvent(new Event("nodebase:fit-view")); for (const ms of [0, 120, 500]) setTimeout(() => window.dispatchEvent(new Event("nodebase:header-fit")), ms); };
@@ -136,11 +142,11 @@ function Host({ graph, core, slots, opts }: { graph: Graph; core: UiCore; slots:
     const onWsReg = () => { if (!r) return; modeSync(); r.setLayout((r as unknown as { layout: unknown }).layout); };
     window.addEventListener(WORKSPACES_REGISTERED_EVENT, onWsReg);
     // A file was opened into this graph: show the arrangement saved in it (or the standard one).
-    const reload = () => { if (!r) return; if (getWorkspaces().length && workspaceDef(activeWorkspace())) { onWs(new CustomEvent(WORKSPACE_EVENT, { detail: { id: activeWorkspace() } })); return; } /* with working modes the screen after opening / restoring is the one choosing the current mode again shows (never another mode's arrangement) */ const l = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? standard, registry: toUiCoreRegistry(panels, REG), standard }); tooNew = !!l.tooNew; fitMem.clear(); saved = withHeader(l.layout, root.current?.clientHeight ?? 800); r.setLayout(narrow ? narrowLayout(saved, root.current?.clientHeight ?? 800) : saved); };
+    const reload = () => { if (!r) return; if (getWorkspaces().length && workspaceDef(activeWorkspace())) { onWs(new CustomEvent(WORKSPACE_EVENT, { detail: { id: activeWorkspace() } })); return; } /* with working modes the screen after opening / restoring is the one choosing the current mode again shows (never another mode's arrangement) */ const l = core.loadLayout({ input: loadLayout(graph, APP_ID) ?? standard, registry: toUiCoreRegistry(panels, regNow()), standard }); tooNew = !!l.tooNew; fitMem.clear(); saved = withHeader(l.layout, root.current?.clientHeight ?? 800); r.setLayout(narrow ? narrowLayout(saved, root.current?.clientHeight ?? 800) : saved); };
     window.addEventListener("nodebase:graph-replaced", reload);
     (async () => {
       try {
-        const reg = toUiCoreRegistry(panels, REG);
+        const reg = toUiCoreRegistry(panels, regNow());
         // Kinds a mode declares in `panels` are offered only in that mode (ui-core poll on the live context).
         const ctx = { workspace: activeWorkspace() }; const basePoll = new Map<string, unknown>(reg.map((k: any) => [k.kind, k.poll ?? null]));
         const syncModes = () => { ctx.workspace = activeWorkspace(); for (const k of reg as any[]) { const m = modeKindPoll(k.kind, getWorkspaces(), kindOf), b = basePoll.get(k.kind) ?? null; k.poll = m ? (b ? { all: [b, m] } : m) : b; } };

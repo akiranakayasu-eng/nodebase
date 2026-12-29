@@ -26,6 +26,12 @@ export function ActionButton({ children, onClick, testId, title, disabled }: Com
   return <button data-testid={testId} data-kind="action" title={title} disabled={disabled} onClick={onClick} style={{ ...frame, ...raised, opacity: disabled ? 0.5 : 1, cursor: disabled ? "default" : "pointer" }}>{children}</button>;
 }
 
+/** The one main action of a screen (Export, Detect): accent-filled, taller than the others, so it cannot be missed. Same rules as ActionButton (STAB1: no layout shift; give `labels` if the text changes). */
+export function PrimaryButton({ children, onClick, testId, title, disabled, labels }: Common & { children: React.ReactNode; onClick(): void; labels?: React.ReactNode[] }) {
+  const label = labels && labels.length ? <Fixed all={labels}>{children}</Fixed> : children;
+  return <button type="button" data-testid={testId} data-kind="primary" data-primary="1" title={title} disabled={disabled} onClick={onClick} style={{ boxSizing: "border-box", minHeight: "calc(var(--nb-ctl-h) * 1.5)", padding: "0 var(--nb-space-3)", display: "inline-flex", alignItems: "center", justifyContent: "center", maxWidth: "100%", textAlign: "center", font: "inherit", fontWeight: 700, borderRadius: "var(--nb-radius-sm)", border: "var(--nb-border-w) solid var(--nb-accent)", background: "var(--nb-accent)", color: "var(--nb-on-accent)", opacity: disabled ? 0.4 : 1, cursor: disabled ? "default" : "pointer" }}>{label}</button>;
+}
+
 export function ToggleButton({ on, onToggle, children, testId, title, disabled }: Common & { on: boolean; onToggle(): void; children: React.ReactNode }) {
   return <StatusButton variant="toggle" on={on} onClick={onToggle} testId={testId} title={title} disabled={disabled}>{children}</StatusButton>;
 }

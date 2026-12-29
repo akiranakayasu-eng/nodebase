@@ -1,10 +1,12 @@
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webUtils } from "electron";
 ipcRenderer.on("nb:prefs", () => { window.dispatchEvent(new Event("nodebase:preferences")); }); // OS menu → Preferences pop-up
 contextBridge.exposeInMainWorld("nodebaseFile", {
   save: (text: string): Promise<boolean> => ipcRenderer.invoke("nb:save", text),
   open: (): Promise<string | null> => ipcRenderer.invoke("nb:open"),
   saveDoc: (text: string, o: { path?: string; saveAs?: boolean }): Promise<{ path: string } | null> => ipcRenderer.invoke("nb:save-doc", text, o),
   openDoc: (): Promise<{ text: string; path: string } | null> => ipcRenderer.invoke("nb:open-doc"),
+  /** The path of a file the user dropped on the window (the sandboxed page has no File.path any more). */
+  pathOf: (f: File): string => webUtils.getPathForFile(f),
   openPath: (p: string): Promise<string | null> => ipcRenderer.invoke("nb:open-path", p),
 });
 contextBridge.exposeInMainWorld("nodebaseWindow", {
