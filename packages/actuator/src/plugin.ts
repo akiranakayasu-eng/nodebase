@@ -17,6 +17,7 @@ import { benchPanel } from "./bench";
 import { swarmViewPanel, swarm3dPanel } from "./swarmview";
 import { unitDesignPanel, unitDesignViewPanel } from "./unitdesign";
 import { tubeSimPanel, tubeViewPanel } from "./tubesim";
+import { arrayPanel } from "./arraypanel";
 import { tube3dPanel } from "./tube3d";
 import { defaultPlatform, solvePlatform } from "./mechanism";
 import { mlpForward, paramCount } from "./mlp";
@@ -322,5 +323,5 @@ export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
   name: "Soft actuator", description: "Actuator nodes, drivers and the bench / training panels.", requires: ["std"],
-  register(host: PluginHost) { [sma, joint, joint4, platformNode, swarmNode, wave4, motionNode, unitMotionNode, trackNode, realizeNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(swarm3dPanel); host.registerPanel(driveGraphPanel); host.registerPanel(unitDesignPanel); host.registerPanel(unitDesignViewPanel); host.registerPanel(tubeSimPanel); host.registerPanel(tubeViewPanel); host.registerPanel(tube3dPanel); host.registerPanel(posePanel); host.registerPanel(poseViewPanel); host.registerPanel(liveOutputPanel); },
+  register(host: PluginHost) { [sma, joint, joint4, platformNode, swarmNode, wave4, motionNode, unitMotionNode, trackNode, realizeNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(swarm3dPanel); host.registerPanel(driveGraphPanel); host.registerPanel(unitDesignPanel); host.registerPanel(unitDesignViewPanel); host.registerPanel(tubeSimPanel); host.registerPanel(tubeViewPanel); host.registerPanel(tube3dPanel); host.registerPanel(posePanel); host.registerPanel(poseViewPanel); host.registerPanel(liveOutputPanel); host.registerPanel(arrayPanel); },
 };

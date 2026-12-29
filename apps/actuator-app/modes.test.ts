@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { modes } from "./modes";
 // Panel kinds that exist today: the four base parts and this app's own panels. A mode may only list kinds that exist.
-const known = new Set(["library", "canvas", "inspector", "scope", "actuator.train", "actuator.bench", "actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubeview", "actuator.tubesim", "actuator.tube3d", "actuator.poses", "actuator.poseview", "actuator.drivegraph", "sense", "body", "show.timeline", "actuator.live"]);
+const known = new Set(["library", "canvas", "inspector", "scope", "actuator.train", "actuator.bench", "actuator.view", "actuator.view3d", "actuator.design", "actuator.designview", "actuator.tubeview", "actuator.tubesim", "actuator.tube3d", "actuator.poses", "actuator.poseview", "actuator.drivegraph", "actuator.array", "sense", "body", "show.timeline", "actuator.live"]);
 const placed = (m: (typeof modes)[number]) => { const a = m.areas!; return [...a.main, ...(a.left ?? []), ...(a.right ?? []), ...(a.top ?? []), ...(a.bottom ?? [])]; };
 describe("working modes (MODES.md v1.2)", () => {
   it("has the five modes Build, Motion, Show, Live, Graph, unique ids, Build first", () => { expect(modes.map((m) => m.id)).toEqual(["build", "motion", "show", "live", "graph"]); });
