@@ -1,6 +1,6 @@
 import type { PanelApi, PanelDef } from "../../core/src";
 import { domWidgets } from "./widgets";
-import { attachFullscreen, attachView2D, attachView3D, type FullscreenControl, type OrbitState, type View2D, type ViewElement } from "@nodebase/ui-model";
+import { attachFullscreen, attachView2D, attachViewport3D, frameView, projectView, type FullscreenControl, type OrbitState, type SelectionBounds, type View2D, type ViewState, type ViewportElement } from "@nodebase/ui-model";
 
 // 数千本の見える化（Install／Show）。根元から先端まで 1 本の線で描く。ドラッグで回し、ホイールで拡大。
 // Shows thousands of tentacles as one line each (root to tip). Drag to turn, wheel to zoom. Reads the outputs of an `actuator.swarm` node.
@@ -13,6 +13,27 @@ export function fitCam(d: Pick<SwarmData, "x" | "y" | "z">, yawDeg = HOME_CAM.ya
   for (let i = 0; i < n; i++) { if (d.x[i] < x0) x0 = d.x[i]; if (d.x[i] > x1) x1 = d.x[i]; if (d.y[i] < y0) y0 = d.y[i]; if (d.y[i] > y1) y1 = d.y[i]; if (d.z[i] < z0) z0 = d.z[i]; if (d.z[i] > z1) z1 = d.z[i]; }
   const r = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + VIEW_LEN;
   return { yawDeg, pitchDeg, distance: Math.max(0.2, 2.5 * r), target: [(x0 + x1) / 2, (y0 + y1) / 2 + VIEW_LEN / 2, (z0 + z1) / 2] };
+}
+/** The standard (Blender-like) viewport of ui-core: the whole swarm as a sphere (Fit / Home frame it), the home view, and the projection of the tentacles through the same camera. */
+export const FOV = 35;
+/** `aspect` = width / height of the canvas: a tall canvas needs a larger sphere, because the view is framed by its height. */
+export function swarmBounds(d: Pick<SwarmData, "x" | "y" | "z">, aspect = 1): SelectionBounds | null {
+  const n = d.x.length; if (!n) return null;
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < n; i++) { if (d.x[i] < x0) x0 = d.x[i]; if (d.x[i] > x1) x1 = d.x[i]; if (d.y[i] < y0) y0 = d.y[i]; if (d.y[i] > y1) y1 = d.y[i]; if (d.z[i] < z0) z0 = d.z[i]; if (d.z[i] > z1) z1 = d.z[i]; }
+  const c: [number, number, number] = [(x0 + x1) / 2, (y0 + y1) / 2 + VIEW_LEN / 2, (z0 + z1) / 2];
+  return { center: c, radius: Math.max(0.02, Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + VIEW_LEN) / Math.min(1, Math.max(0.2, aspect)) };
+}
+export const DEFAULT_VIEW: ViewState = { yawDeg: 30, pitchDeg: 14, distance: 1.4, target: [0, 0.4, 0], ortho: false };
+export function homeView(d: Pick<SwarmData, "x" | "y" | "z"> | null, aspect = 1): ViewState { const b = d ? swarmBounds(d, aspect) : null; return b ? frameView({ ...DEFAULT_VIEW, target: [...b.center] as [number, number, number] }, b, FOV) : { ...DEFAULT_VIEW, target: [...DEFAULT_VIEW.target] as [number, number, number] }; }
+export function projectSwarmView(d: SwarmData, view: ViewState, w: number, h: number, maxMm = 13): { lines: Float32Array; bend: Float32Array } {
+  const n = d.x.length, lines = new Float32Array(n * 4), bend = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const e = tentacleEnds(d, i), a = projectView(view, FOV, w, h, [e[0], e[1], e[2]]), b = projectView(view, FOV, w, h, [e[3], e[4], e[5]]);
+    if (a && b) { lines[i * 4] = a.x; lines[i * 4 + 1] = a.y; lines[i * 4 + 2] = b.x; lines[i * 4 + 3] = b.y; } else { lines[i * 4] = lines[i * 4 + 1] = lines[i * 4 + 2] = lines[i * 4 + 3] = -1e6; }
+    bend[i] = Math.min(1, Math.hypot(d.tipX[i], d.tipY[i]) / Math.max(maxMm, 1e-6));
+  }
+  return { lines, bend };
 }
 export interface SwarmData { x: Float32Array; y: Float32Array; z: Float32Array; nx: Float32Array; ny: Float32Array; nz: Float32Array; tipX: Float32Array; tipY: Float32Array }
 
@@ -120,10 +141,12 @@ return {
     }
     let nodeId = "swarm", pending = false, v2: View2D = { ...HOME_2D };
     // The standard camera of the base (ui-model): the 3D controller works in the Swarm view, the 2D one in the single-unit view. Each ignores events of the other mode.
-    const gate = (want: boolean): ViewElement => ({ style: cv.style as unknown as Record<string, string>, addEventListener: (t, f, o) => cv.addEventListener(t, ((e: never) => { if (singleMode === want) f(e); }) as never, o), setPointerCapture: () => {}, releasePointerCapture: () => {}, ...(({ getBoundingClientRect: () => (cv as unknown as { getBoundingClientRect(): { left: number; top: number } }).getBoundingClientRect() }) as object) });
-    const size = () => Math.min(cv.width, cv.height) || 400;
+    const gate = (want: boolean): ViewportElement => { const map = new Map<unknown, unknown>(); const el = cv as unknown as { addEventListener(t: string, f: (e: never) => void, o?: unknown): void; removeEventListener(t: string, f: (e: never) => void): void; setPointerCapture?(id: number): void; getBoundingClientRect(): unknown };
+      return { style: cv.style as unknown as Record<string, string>, get clientHeight() { return cv.height; }, addEventListener: (t: string, f: (e: never) => void, o?: unknown) => { const wrapped = (e: never) => { if (singleMode === want) f(e); }; map.set(f, wrapped); el.addEventListener(t, wrapped, o); }, removeEventListener: (t: string, f: (e: never) => void) => { const wrapped = map.get(f) as ((e: never) => void) | undefined; if (wrapped) el.removeEventListener(t, wrapped); }, setPointerCapture: (id: number) => el.setPointerCapture?.(id), getBoundingClientRect: () => el.getBoundingClientRect() } as unknown as ViewportElement; };
     const fs = attachFullscreen(host as never, { onChange: () => draw() }); fsCtl = fs;
-    const ctl = attachView3D(gate(false), { base: () => { const dd = readSwarm(api, nodeId); return dd ? fitCam(dd) : { ...HOME_CAM, target: [...HOME_CAM.target] }; }, size, onHome: () => draw(), fullscreen: fs, distanceMin: 0.02, distanceMax: 60 });
+    let fitted = false;
+    const ctl = attachViewport3D(gate(false), { home: homeView(readSwarm(api, nodeId)), bounds: () => { const dd = readSwarm(api, nodeId); return dd ? swarmBounds(dd, cv.width / Math.max(1, cv.height)) : null; }, onChange: () => draw(), fovDeg: FOV, distanceMin: 0.02, distanceMax: 60 });
+    const gizmo = domWidgets().domViewGizmo?.(ctl, { fit: true, corner: true }); if (gizmo) host.appendChild(gizmo.el);
     attachView2D(gate(true) as never, { get: () => v2, set: (v) => { v2 = v; draw(); }, home: () => ({ ...HOME_2D }), minZoom: 0.3, maxZoom: 8 });
     for (const t of ["pointermove", "pointerup", "wheel"]) cv.addEventListener(t, (() => draw()) as never, { passive: true });
     const stopResize = domWidgets().onPanelResize(host, () => draw());
@@ -132,13 +155,14 @@ return {
     const gw = globalThis as unknown as { addEventListener?(t: string, f: () => void): void; removeEventListener?(t: string, f: () => void): void };
     gw.addEventListener?.("nodebase:workspace", onMode);
     function draw() {
+      gizmo?.update();
       for (const sb of shapeBtns) sb.b.update({ on: curShape() === sb.id });
       const r = host.getBoundingClientRect(), w = Math.max(100, Math.floor(r.width)), h = Math.max(100, Math.floor(r.height));
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = `${w}px`; cv.style.height = `${h}px`; }
       const g = cv.getContext("2d"); if (!g) return; g.clearRect(0, 0, w, h);
       if (singleMode) { drawSingle(g, api, w, h, v2); (g as unknown as { setTransform?(...a: number[]): void }).setTransform?.(1, 0, 0, 1, 0, 0); return; }
       const d = readSwarm(api, nodeId); if (!d) { g.fillStyle = "#888"; g.font = "12px sans-serif"; g.fillText("— actuator.swarm (id: swarm)", 12, 20); return; }
-      const { lines, bend } = projectSwarm(d, ctl.user() ?? fitCam(d), w, h);
+      if (!fitted) { fitted = true; ctl.set(homeView(d, w / h)); } const { lines, bend } = projectSwarmView(d, ctl.state(), w, h); gizmo?.update();
       let lw = 1;
       if (thick && bend.length) { let sum = 0; for (let i = 0; i < bend.length; i++) sum += Math.hypot(lines[i * 4 + 2] - lines[i * 4], lines[i * 4 + 3] - lines[i * 4 + 1]); const dia = Number((api.getGraph().nodes.find((n) => n.id === nodeId)?.params as Record<string, number> | undefined)?.diaMm ?? 5); lw = Math.max(1, (sum / bend.length) * (dia / REAL_LEN_MM)); } // diameter on the screen = mean projected length x (diameter / length)
       g.lineWidth = lw; (g as unknown as { lineCap: string }).lineCap = thick ? "round" : "butt";
@@ -153,7 +177,7 @@ return {
     redraw = draw;
     const off = api.on((e) => { if (e.type === "tick") { draw(); return; } if (e.type === "graphChanged" && !pending) { pending = true; (globalThis as unknown as { requestAnimationFrame(f: () => void): void }).requestAnimationFrame(() => { pending = false; draw(); }); } }, { tick: true });
     draw();
-    return () => { gw.removeEventListener?.("nodebase:workspace", onMode); off(); stopResize(); ctl.dispose(); fs.dispose(); if (fsCtl === fs) fsCtl = null; if (redraw === draw) redraw = null; };
+    return () => { gw.removeEventListener?.("nodebase:workspace", onMode); off(); stopResize(); ctl.dispose(); gizmo?.dispose(); fs.dispose(); if (fsCtl === fs) fsCtl = null; if (redraw === draw) redraw = null; };
   },
 };
 }

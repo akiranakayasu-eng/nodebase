@@ -7,10 +7,11 @@ import { swarmViewPanel } from "../../packages/actuator/src/swarmview";
 import { createStagePanel } from "../../packages/lighting/src/stagePanel";
 import { portColor } from "../../packages/ui/src/theme";
 import { testlabPlugin } from "../../packages/testlab/src";
-import { domActionButton, domToggleButton, domNumberRow, onPanelResize, sensePlugin, sensePanel, bodyPanel, bodyPlugin, bodyFeaturesPlugin, linkPlugin } from "../../packages/ui/src";
+import { domActionButton, domToggleButton, domNumberRow, domViewGizmo, onPanelResize, sensePlugin, sensePanel, bodyPanel, bodyPlugin, bodyFeaturesPlugin, linkPlugin } from "../../packages/ui/src";
 import { registerModes } from "./modes";
 import { activeWorkspace } from "../../packages/ui/src";
 import { sessionArm } from "../../packages/actuator/src";
+import { bindSettings } from "./settings";
 import type { Registry } from "../../packages/core/src";
 import { nagiScenario } from "./demo-scenario";
 import { saveGraph, loadGraph } from "../../packages/core/src";
@@ -28,7 +29,7 @@ const sameColourPlugin: Plugin = {
 // Show inputs: microphone / camera and depth / skeleton nodes, the link nodes that turn them into gains (wired in extend()), and the Inputs / Body panels, which only the Show mode offers (modes.ts `panels`).
 const showInputsPlugin: Plugin = { id: "app.show-inputs", version: "1.0.0", name: "Show inputs", description: "Inputs and Body input panels for the Show mode.", requires: ["sense", "sense-body"], register(host) { host.registerPanel(sensePanel()); host.registerPanel(bodyPanel()); } };
 // The base's DOM buttons and resize helper for the hand-drawn panels (the actuator package does not import the React ui itself).
-setDomWidgets({ domActionButton, domToggleButton, domNumberRow, onPanelResize: (el: unknown, cb: () => void) => onPanelResize(el as Element, cb) } as never);
+setDomWidgets({ domActionButton, domToggleButton, domNumberRow, domViewGizmo: (ctl: unknown, opt?: object) => domViewGizmo(ctl as never, opt as never), onPanelResize: (el: unknown, cb: () => void) => onPanelResize(el as Element, cb) } as never);
 export const plugins: Plugin[] = [stdPlugin, actuatorPlugin, testlabPlugin, sensePlugin, bodyPlugin, bodyFeaturesPlugin, linkPlugin, showInputsPlugin, ...showTimelinePlugins, sameColourPlugin];
 startShowClock();
 export const jobIds: string[] = Object.keys(actuatorJobs);
@@ -36,6 +37,7 @@ export const jobIds: string[] = Object.keys(actuatorJobs);
 export const spawnWorker = (): Worker => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
 /** App-side additions to the neutral demo graph. */
 export function extend(graph: Graph): void {
+  bindSettings(graph); // the Poses are saved with the file (app.actuator-lab.poses)
   // Bench panel: its sliders write the value of bench.a / .b / .c / .led (std.const); it reads x, ue and locked of bench.sma. b and c each drive their own sma.
   const n = (id: string, type: string, pos: [number, number], params: Record<string, unknown> = {}) => graph.nodes.push({ id, type, pos, params });
   n("bench.a", "std.const", [20, 540], { value: 0 }); n("bench.b", "std.const", [20, 640], { value: 0 }); n("bench.c", "std.const", [20, 740], { value: 0 }); n("bench.led", "std.const", [20, 840], { value: 0 }); n("bench.d", "std.const", [20, 440], { value: 0 });

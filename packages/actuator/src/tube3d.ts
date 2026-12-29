@@ -2,7 +2,7 @@
 // 駆動は Tube × SMA パネルのスライダーと共有。幾何だけ（剛性・摩擦・熱は含まない）。
 // B in 3D: tube rings and the four SMA wires (red when contracted), with the base's standard camera. The drive is shared with the Tube × SMA panel sliders. Geometry only.
 import type { PanelApi, PanelDef } from "../../core/src";
-import { attachFullscreen, attachView3D, type FullscreenControl, type OrbitState, type ViewElement } from "@nodebase/ui-model";
+import { attachFullscreen, attachViewport3D, frameView, projectView, type FullscreenControl, type OrbitState, type SelectionBounds, type ViewState, type ViewportElement } from "@nodebase/ui-model";
 import { UnitDesignController } from "./unitdesign";
 import { tubeBend, tubePoints3D, chainBend, applyFrame } from "./tubebend";
 import { tubeRows, onTubeDrive } from "./tubesim";
@@ -17,6 +17,13 @@ interface Host { ownerDocument: { createElement(tag: string): unknown }; appendC
 let fsCtl: FullscreenControl | null = null;
 
 /** Project a mm point (x East, y up, z North) with the camera; the tube length is the unit. */
+/** The standard viewport (ui-core): the chain is drawn in units of its own length, so the whole tube is a sphere about [0, 0.5, 0]. */
+export const TUBE_FOV = 35;
+export const TUBE_BOUNDS: SelectionBounds = { center: [0, 0.5, 0], radius: 0.7 };
+export const TUBE_HOME: ViewState = frameView({ yawDeg: 30, pitchDeg: 14, distance: 1, target: [0, 0.5, 0], ortho: false }, TUBE_BOUNDS, TUBE_FOV);
+export function projectTubeView(pt: number[], lenMm: number, view: ViewState, w: number, h: number): [number, number] {
+  const p = projectView(view, TUBE_FOV, w, h, [pt[0] / lenMm, pt[1] / lenMm, pt[2] / lenMm]); return p ? [p.x, p.y] : [-1e6, -1e6];
+}
 export function projectTubePoint(pt: number[], lenMm: number, cam: OrbitState, w: number, h: number): [number, number] {
   const yo = (-cam.yawDeg * Math.PI) / 180, po = (cam.pitchDeg * Math.PI) / 180, cy = Math.cos(yo), sy = Math.sin(yo), cp = Math.cos(po), sp = Math.sin(po), s = (Math.min(w, h) * 1.1) / cam.distance;
   const X = pt[0] / lenMm - cam.target[0], Y = pt[1] / lenMm - cam.target[1], Z = pt[2] / lenMm - cam.target[2], x1 = X * cy + Z * sy, z1 = -X * sy + Z * cy, y1 = Y * cp - z1 * sp;
@@ -33,11 +40,12 @@ export const tube3dPanel: PanelDef = {
   actions() { return fsCtl?.supported() ? [{ id: "fullscreen", icon: "⛶", ja: "フルスクリーン（F、Esc で戻る）", en: "Full screen (F; Esc leaves)", pressed: fsCtl.on(), run() { fsCtl?.toggle(); } }] : []; },
   mount(container, api: PanelApi) {
     const host = container as unknown as Host, ctl = new UnitDesignController(api);
+    const hs = (host as unknown as { style?: Record<string, string> }).style; if (hs) { hs.position = "relative"; hs.overflow = "hidden"; }
     const cv = host.ownerDocument.createElement("canvas") as CanvasEl; cv.style.display = "block"; host.appendChild(cv);
-    const el: ViewElement = { style: cv.style as unknown as Record<string, string>, addEventListener: (t, f, o) => cv.addEventListener(t, f as never, o), setPointerCapture: () => {}, releasePointerCapture: () => {}, ...(({ getBoundingClientRect: () => (cv as unknown as { getBoundingClientRect(): { left: number; top: number } }).getBoundingClientRect() }) as object) };
-    const size = () => Math.min(cv.width, cv.height) || 400;
+    const el = { style: cv.style as unknown as Record<string, string>, get clientHeight() { return cv.height; }, addEventListener: (t: string, f: (e: never) => void, o?: unknown) => cv.addEventListener(t, f as never, o), removeEventListener: (t: string, f: (e: never) => void) => (cv as unknown as { removeEventListener(t: string, f: unknown): void }).removeEventListener(t, f), setPointerCapture: () => {}, getBoundingClientRect: () => (cv as unknown as { getBoundingClientRect(): unknown }).getBoundingClientRect() } as unknown as ViewportElement;
     const fs = attachFullscreen(host as never, { onChange: () => draw() }); fsCtl = fs;
-    const cam = attachView3D(el, { base: () => ({ ...HOME_TUBE_CAM, target: [...HOME_TUBE_CAM.target] }), size, onHome: () => draw(), fullscreen: fs, distanceMin: 0.05, distanceMax: 60 });
+    const cam = attachViewport3D(el, { home: TUBE_HOME, bounds: () => ({ ...TUBE_BOUNDS, radius: TUBE_BOUNDS.radius / Math.min(1, Math.max(0.2, cv.width / Math.max(1, cv.height))) }), onChange: () => draw(), fovDeg: TUBE_FOV, distanceMin: 0.05, distanceMax: 60 });
+    const gizmo = domWidgets().domViewGizmo?.(cam, { fit: true, corner: true }); if (gizmo) host.appendChild(gizmo.el);
     for (const t of ["pointermove", "pointerup", "wheel"]) cv.addEventListener(t, (() => draw()) as never, { passive: true });
     const stopResize = domWidgets().onPanelResize(host, () => draw());
     // With the sliders at 0 and no clip playing, follow the drive that really moves the unit (the node graph), so the 3D tube shows what the Swarm shows.
@@ -54,12 +62,13 @@ export const tube3dPanel: PanelDef = {
       return rows.every((r) => r.every((x) => x < 0.002)) && d.every((x) => x === 0) ? null : rows;
     };
     function draw() {
+      gizmo?.update();
       const r = host.getBoundingClientRect(), w = Math.max(100, Math.floor(r.width)), h = Math.max(100, Math.floor(r.height));
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = `${w}px`; cv.style.height = `${h}px`; }
       const g = cv.getContext("2d"); if (!g) return; g.clearRect(0, 0, w, h);
-      const v = ctl.values(), c = cam.user() ?? HOME_TUBE_CAM, L = v.segLenMm;
+      const v = ctl.values(), c = cam.state(), L = v.segLenMm;
       const nSeg = Math.max(1, Math.min(3, Math.round(v.segments))), base = { lengthMm: L, wireOffsetMm: v.wireOffsetMm, epsPct: v.epsPct }, sl = tubeRows(nSeg), liveRows = sl.every((d) => d.every((x) => x === 0)) ? unitRows(nSeg) : null, drives = liveRows ?? sl, chain = chainBend(base, drives);
-      const poly = (line: number[][], style: string, lw: number) => { g.strokeStyle = style; g.lineWidth = lw; g.beginPath(); line.forEach((p, i) => { const [x, y] = projectTubePoint(p, L * nSeg, c, w, h); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); };
+      const poly = (line: number[][], style: string, lw: number) => { g.strokeStyle = style; g.lineWidth = lw; g.beginPath(); line.forEach((p, i) => { const [x, y] = projectTubeView(p, L * nSeg, c, w, h); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); };
       // floor cross at the base, then for each segment its rings and wires (placed by the chain frames), then the centre line
       poly([[-L * 0.3, 0, 0], [L * 0.3, 0, 0]], "#666", 1); poly([[0, 0, -L * 0.3], [0, 0, L * 0.3]], "#666", 1);
       drives.forEach((d, si) => {
@@ -84,6 +93,6 @@ export const tube3dPanel: PanelDef = {
     const offDrive = onTubeDrive(draw);
     const off = api.on((e) => { if (e.type === "graphChanged" || e.type === "tick") draw(); }, { tick: true });
     draw();
-    return () => { off(); offDrive(); stopResize(); cam.dispose(); fs.dispose(); if (fsCtl === fs) fsCtl = null; };
+    return () => { off(); offDrive(); stopResize(); cam.dispose(); gizmo?.dispose(); fs.dispose(); if (fsCtl === fs) fsCtl = null; };
   },
 };
