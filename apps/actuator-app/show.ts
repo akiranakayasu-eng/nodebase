@@ -3,6 +3,7 @@
 import type { Plugin } from "../../packages/core/src";
 import { Player, createPlayerClock, timelineValuePlugin, type Project } from "../../packages/timeline-core/src";
 import { timelinePanel } from "../../packages/ui/src";
+import { sessionGo } from "../../packages/actuator/src";
 
 export const SHOW_COMP = "show";
 export const showProject: Project = {
@@ -19,9 +20,11 @@ export const showPlayer = new Player(showProject);
 let started = false;
 export function startShowClock(): void {
   if (started || typeof window === "undefined") return; started = true;
-  showPlayer.play(SHOW_COMP); createPlayerClock(showPlayer).start();
+  createPlayerClock(showPlayer).start(); // the clock runs, but nothing plays by itself: Live starts the show with Go, Show with the timeline's play button
 }
 
+/** Go in Live: play the show from its head (on), or stop it back to the head (off). */
+sessionGo.onGo = (on) => { if (on) { showPlayer.stop(SHOW_COMP); showPlayer.play(SHOW_COMP); } else showPlayer.stop(SHOW_COMP); };
 export const SHOW_TIMELINE_PANEL = "show.timeline";
 const showTimelinePanelPlugin: Plugin = { id: "app.show-timeline", version: "1.0.0", name: "Show timeline", description: "Timeline panel of the Show mode.", register(host) { host.registerPanel(timelinePanel({ player: showPlayer, id: SHOW_TIMELINE_PANEL, title: "Timeline" })); } };
 export const showTimelinePlugins: Plugin[] = [timelineValuePlugin(() => showPlayer), showTimelinePanelPlugin];

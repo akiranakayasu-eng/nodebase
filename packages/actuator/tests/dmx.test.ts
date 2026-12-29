@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { wiresToMainSelect, packFrames, packChannels5, sessionArm } from "../src/dmx";
+import { wiresToMainSelect, packFrames, packChannels5, sessionArm, sessionGo } from "../src/dmx";
 describe("DMX 5ch packing (meaning read from the PIC firmware source)", () => {
   it("the firmware drives ONE wire: the strongest one, select = 1..4 (E, N, W, S)", () => {
     expect(wiresToMainSelect(1, 0, 0, 0)).toEqual({ main: 1, select: 1 });
@@ -51,4 +51,5 @@ describe("stop notification", () => {
 });
 describe("session arm", () => {
   it("is off at start, so a saved armed=1 cannot arm a loaded project", () => { expect(sessionArm.on).toBe(false); });
+  it("Go is off at start too: output needs ARM and Go", () => { expect(sessionGo.on).toBe(false); });
 });

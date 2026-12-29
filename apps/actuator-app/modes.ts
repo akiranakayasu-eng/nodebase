@@ -2,7 +2,7 @@
 // Working modes of this app: which panels sit where. The base only switches and remembers the arrangement.
 // Panel kinds that do not exist yet (3D views, patch table, camera) are added here when their plugin ships; unknown kinds are not listed.
 import { resetWorkspace, registerWorkspaces, activeWorkspace, type WorkspaceDef } from "../../packages/ui/src";
-import { setViewInitial } from "../../packages/actuator/src";
+import { setViewInitial, sessionArm, sessionGo } from "../../packages/actuator/src";
 import { standardFourPanel } from "../../packages/app-kit/src";
 
 const BUILD = ["actuator.tube3d", "actuator.tubesim", "actuator.design", "actuator.tubeview", "actuator.designview"];
@@ -24,6 +24,8 @@ const hashOf = (x: unknown): string => { const s = JSON.stringify(x); let h = 53
 export const registerModes = (appId: string): void => {
   setViewInitial(() => activeWorkspace() === "build" || activeWorkspace() === "motion");
   registerWorkspaces(appId, modes, { initial: "graph" });
+  // Leaving Live switches ARM and Go off (session-only switches; a mode change must never leave the output armed).
+  (globalThis as unknown as { addEventListener?(t: string, f: () => void): void }).addEventListener?.("nodebase:workspace", () => { if (activeWorkspace() !== "live" && (sessionArm.on || sessionGo.on)) { sessionArm.on = false; if (sessionGo.on) { sessionGo.on = false; sessionGo.onGo?.(false); } } });
   try {
     const ls = (globalThis as unknown as { localStorage?: Storage }).localStorage;
     if (ls) for (const m of modes) { const key = `${appId}.layoutHash.${m.id}`, h = hashOf(m.layout ?? m.areas ?? m.panels); if (ls.getItem(key) !== h) { resetWorkspace(m.id); ls.setItem(key, h); } }
