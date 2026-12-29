@@ -34,9 +34,9 @@ export const driveGraphPanel: PanelDef = {
     const host = container as unknown as El, doc = host.ownerDocument;
     const bar = doc.createElement("div"); bar.style.display = "flex"; bar.style.flexWrap = "wrap"; bar.style.gap = "6px"; bar.style.alignItems = "center"; bar.style.minHeight = "28px"; bar.style.fontSize = "11px"; host.appendChild(bar);
     const cv = doc.createElement("canvas"); cv.style.display = "block"; host.appendChild(cv);
-    let unit = 0, seg = 0, real = false; const hist: { t: number; v: number[] }[] = []; let t0 = 0;
+    let unit = 0, seg = 0, real = false; const shown = [true, true, true, true]; let legendBoxes: { x: number; y: number; w: number; h: number }[] = []; const hist: { t: number; v: number[] }[] = []; let t0 = 0;
     const W = domWidgets();
-    const lab = doc.createElement("span"); const info = doc.createElement("span"); info.style.color = ORANGE;
+    const lab = doc.createElement("span"); const info = doc.createElement("span"); info.style.color = ORANGE; info.style.flexBasis = "100%"; info.style.fontSize = "10px";
     const btn = (label: string, title: string, testId: string, f: () => void) => { const b = W.domActionButton({ label, title, testId, onClick: f }); bar.appendChild(b.el); return b; };
     btn("◀ ユニット / Unit", "前のユニット / previous unit", "dg-prev", () => { unit = Math.max(0, unit - 1); hist.length = 0; draw(); });
     bar.appendChild(lab);
@@ -67,13 +67,22 @@ export const driveGraphPanel: PanelDef = {
       g.strokeStyle = "#8884"; g.lineWidth = 1; g.font = "10px sans-serif"; g.fillStyle = "#888"; g.textAlign = "right";
       for (let k = 0; k <= 4; k++) { const v = (vmax * k) / 4, y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke(); g.fillText(v.toFixed(2), L - 4, y + 3); }
       g.textAlign = "center"; for (let k = 0; k <= 4; k++) { const x = L + (pw * k) / 4; g.fillText(`${-GRAPH_SECONDS + (GRAPH_SECONDS * k) / 4} s`, x, T + ph + 12); }
-      g.fillStyle = ORANGE; g.textAlign = "left"; g.fillText("V（仮 / provisional）", 4, 10);
+      g.fillStyle = ORANGE; g.textAlign = "left"; g.fillText("V（仮 / provisional）", 4, 12);
       g.fillStyle = "#888"; g.textAlign = "center"; g.fillText("時間 / time (s)", L + pw / 2, h - 3);
+      legendBoxes = [];
       for (let k = 0; k < 4; k++) {
+        const bx = w - R - 100 + k * 25, by = T - 18; legendBoxes.push({ x: bx, y: by, w: 22, h: 14 });
+        g.strokeStyle = COLORS[k]; g.lineWidth = 1; g.fillStyle = shown[k] ? COLORS[k] : "#8883"; g.fillRect(bx, by, 22, 14); g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + 22, by); g.lineTo(bx + 22, by + 14); g.lineTo(bx, by + 14); g.lineTo(bx, by); g.stroke();
+        g.fillStyle = shown[k] ? "#fff" : "#888"; g.textAlign = "center"; g.fillText(NAMES[k], bx + 11, by + 11);
+        if (!shown[k]) continue;
         g.strokeStyle = COLORS[k]; g.lineWidth = 1.6; g.beginPath(); hist.forEach((p, i) => { const x = X(p.t), y = Y(p.v[k]); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
-        g.fillStyle = COLORS[k]; g.textAlign = "left"; g.fillText(NAMES[k], w - R - 90 + k * 22, T - 8);
       }
     }
+    (cv as unknown as { addEventListener(t: string, f: (e: { clientX: number; clientY: number }) => void): void }).addEventListener("pointerdown", (e) => {
+      const r = (cv as unknown as { getBoundingClientRect(): { left: number; top: number } }).getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      legendBoxes.forEach((b, k) => { if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { shown[k] = !shown[k]; draw(); } });
+    });
+    (cv as unknown as { setAttribute(k: string, v: string): void }).setAttribute("data-testid", "dg-canvas"); (cv as unknown as { setAttribute(k: string, v: string): void }).setAttribute("title", "E/N/W/S の色を押すと線を表示/非表示 / click an E/N/W/S colour to show or hide its line");
     const off = api.on((e) => { if (e.type === "tick") draw(); }, { tick: true });
     draw();
     return () => { off(); };
