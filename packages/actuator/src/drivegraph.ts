@@ -53,7 +53,7 @@ export const driveGraphPanel: PanelDef = {
       return { v: wiresOf(x, per, 0, s), segs, s };
     };
     function draw() {
-      const r = host.getBoundingClientRect(), w = Math.max(100, Math.floor(r.width)), h = Math.max(80, Math.floor(r.height - 30));
+      const r = host.getBoundingClientRect(), w = Math.max(100, Math.floor(r.width)), h = Math.max(80, Math.floor(r.height - Math.max(28, bar.getBoundingClientRect().height) - 2));
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = `${w}px`; cv.style.height = `${h}px`; }
       const g = cv.getContext?.("2d") as G | undefined; if (!g) return;
       g.clearRect(0, 0, w, h); g.fillStyle = "#888"; g.font = "11px sans-serif";
