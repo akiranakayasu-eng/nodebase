@@ -8,6 +8,8 @@ export interface NumberRowOpts { label: string; value: number; unit?: string; di
 export interface DomWidgets {
   /** The base's number row (name, number box with drag / type / default and ↺, unit, small mark). Optional: older hosts and tests get a plain row. */
   domNumberRow?(o: NumberRowOpts): DomWidget<NumberRowOpts>;
+  /** The base's navigation gizmo (axis ball, zoom / pan / projection / Fit handles) for a viewport controller of ui-model. Optional: older hosts and tests have none. */
+  domViewGizmo?(ctl: unknown, opt?: { handles?: boolean; fit?: boolean; corner?: boolean }): { el: unknown; update(): void; dispose(): void };
   domActionButton(o: ActionOpts): DomWidget<ActionOpts>;
   domToggleButton(o: ToggleOpts): DomWidget<ToggleOpts>;
   onPanelResize(el: unknown, cb: (w: number, h: number) => void): () => void;

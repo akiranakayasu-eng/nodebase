@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { panBy, orbitBy } from "@nodebase/ui-model";
 import { surfacePoints } from "../src/surfaces";
-import { HOME_CAM, projectSwarm, singleCurve, tentacleEnds, VIEW_LEN, type SwarmData } from "../src/swarmview";
-const data = (kind: "plane" | "bunny", n: number, tx = 0, ty = 0): SwarmData => { const p = surfacePoints(kind, n, 20); return { ...p, tipX: new Float32Array(p.x.length).fill(tx), tipY: new Float32Array(p.x.length).fill(ty) }; };
+import { HOME_CAM, homeView, projectSwarmView, projectSwarm, singleCurve, tentacleEnds, VIEW_LEN, type SwarmData } from "../src/swarmview";
+const data = (kind: "plane" | "wave" | "bunny", n: number, tx = 0, ty = 0): SwarmData => { const p = surfacePoints(kind, n, 20); return { ...p, tipX: new Float32Array(p.x.length).fill(tx), tipY: new Float32Array(p.x.length).fill(ty) }; };
 describe("swarm view", () => {
   it("an unbent tentacle stands VIEW_LEN along its normal; a bent one is displaced sideways by tip/110*VIEW_LEN", () => {
     const a = tentacleEnds(data("plane", 4), 0); expect(Math.abs(a[4] - a[1] - VIEW_LEN)).toBeLessThan(1e-6); expect(Math.abs(a[3] - a[0])).toBeLessThan(1e-6);
@@ -50,5 +50,13 @@ describe("driver / swarm mismatch warning", () => {
   it("is quiet when the drive is 4 wires per tentacle and warns otherwise", () => {
     expect(driverMismatch(api(4000, 1000))).toBe(false);
     expect(driverMismatch(api(2000, 1000))).toBe(true);
+  });
+});
+
+describe("standard viewport (ui-core): the home view frames the whole swarm", () => {
+  for (const kind of ["plane", "wave", "bunny"] as const) for (const [w, h] of [[800, 600], [1200, 400], [500, 700]] as [number, number][]) it(`${kind} ${w}x${h}: every tentacle end is inside the canvas`, () => {
+    const d = data(kind, 1500, 5, 0), r = projectSwarmView(d, homeView(d, w / h), w, h, 13);
+    for (let i = 0; i < r.lines.length; i++) expect(r.lines[i], `${kind} ${i}`).toBeGreaterThanOrEqual(-1);
+    for (let i = 0; i < r.bend.length; i++) { expect(r.lines[i * 4]).toBeLessThanOrEqual(w + 1); expect(r.lines[i * 4 + 1]).toBeLessThanOrEqual(h + 1); expect(r.lines[i * 4 + 2]).toBeLessThanOrEqual(w + 1); expect(r.lines[i * 4 + 3]).toBeLessThanOrEqual(h + 1); }
   });
 });
