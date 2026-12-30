@@ -225,7 +225,7 @@ export function gizmoControlFor(ctl: View3DControl, o: GizmoControlOptions): Omi
   };
   const fit = () => { const b = o.bounds?.() ?? null; if (b) goto({ ...toView(cur()), target: [...b.center] as [number, number, number], distance: Math.min(dmax, Math.max(dmin, b.radius * 2.42)) }); else { glide++; ctl.reset(); o.onChange(); } };
   return {
-    state: () => toView(cur()), fovDeg: 35, set: (s) => put(s), dispose() { glide++; },
+    state: () => toView(cur()), fovDeg: 35, perspectiveOnly: false, set: (s) => put(s), dispose() { glide++; },
     axis: (a: AxisView) => goto({ ...toView(cur()), yawDeg: AXIS_VIEWS[a].yawDeg, pitchDeg: AXIS_VIEWS[a].pitchDeg }), clickAxis: (a: AxisView) => goto(clickAxisView(toView(cur()), a)),
     home: () => { glide++; ctl.reset(); o.onChange(); }, fit, orbit: (dx, dy) => { glide++; put(toView(orbitBy(cur(), dx, dy))); },
     frameSelected: () => false, orbitSelection: () => false,

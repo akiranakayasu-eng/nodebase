@@ -163,9 +163,9 @@ function Gizmo({ ctl }: { ctl: Viewport3DControl }) {
 
 /** The four handles under the axis ball (Blender's navigation gizmo): zoom and pan are dragged, projection and Fit are pressed. Fixed size and place (STAB1). */
 /** What the handles need of a view: 3D controls have `toggleOrtho` / `state` too (the projection button shows only then); 2D views have zoom, pan and fit. */
-export interface HandlesCtl { zoom(factor: number): void; pan(dx: number, dy: number): void; fit(): void; toggleOrtho?(): void; state?(): { ortho: boolean } }
+export interface HandlesCtl { zoom(factor: number): void; pan(dx: number, dy: number): void; fit(): void; toggleOrtho?(): void; state?(): { ortho: boolean }; perspectiveOnly?: boolean }
 function Handles({ ctl, fit }: { ctl: HandlesCtl; fit: boolean }) {
-  const lang = useLang(), drag = useRef<{ x: number; y: number; kind: "zoom" | "pan" } | null>(null), ortho = ctl.state?.().ortho ?? false, projection = !!ctl.toggleOrtho;
+  const lang = useLang(), drag = useRef<{ x: number; y: number; kind: "zoom" | "pan" } | null>(null), ortho = ctl.state?.().ortho ?? false, projection = !ctl.perspectiveOnly && !!ctl.toggleOrtho;
   const L = (ja: string, en: string) => (lang === "ja" ? ja : en);
   const box: React.CSSProperties = { width: "var(--nb-ctl-h)", height: "var(--nb-ctl-h)", boxSizing: "border-box", padding: 0, display: "grid", placeItems: "center", cursor: "pointer", touchAction: "none", userSelect: "none",
     border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", background: "color-mix(in srgb, var(--nb-fg) 10%, var(--nb-panel))", color: "var(--nb-fg)", font: "inherit", fontSize: "var(--nb-font-small)", lineHeight: 1 };
