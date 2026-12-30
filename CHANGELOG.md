@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.123.0 — The background of a 2D / 3D view is a colour apart from the UI around it
+- 日本語: 2D / 3D ビューの背景を、パネルの地とはっきり別の色にした（ダーク #08090b・ライト #e3e7ed、トークン `--nb-view-bg`）。`attachViewport3D` / `attachView3D` が、ホストが背景を決めていなければ `VIEW_SURFACE` を付けるので、使っているアプリは版を上げるだけで変わる。stage3d の固定色（#0e1117）もトークンに置き換えた。ハイコントラスト系は `--uw-field` に落ちる。画面試験 VIEWBG。
+- English: The background of a 2D / 3D view is now clearly apart from the panel body (dark #08090b, light #e3e7ed; token `--nb-view-bg`). `attachViewport3D` / `attachView3D` set `VIEW_SURFACE` when the host did not choose a background, so apps change by taking the new version. stage3d's fixed colour (#0e1117) became the token. High-contrast themes fall back to `--uw-field`. Screen test VIEWBG.
+
 ## ui 0.122.0 — sanitizeMenuModel: the OS menu keeps a command's submenu (Help > Learn is nested again)
 - 日本語: Electron main が受ける OS メニューのモデルの検査を `sanitizeMenuModel`（packages/ui/src/menuModel.ts）にまとめ、`submenu` 欄を落とさないようにした（落とすと Help の Learn が深さごとの入れ子にならず、同じ名前が平らに並んでいた）。自前の main を持つアプリは、モデルの詰め替えをこの関数に置き換える。試験は packages/ui/tests/menuModel.test.ts。
 - English: The host-side check of the OS-menu model is now `sanitizeMenuModel` (packages/ui/src/menuModel.ts) and no longer drops the `submenu` field (it made Help > Learn a flat list of equal names instead of one nested menu per depth). Apps with their own Electron main should replace their copy of the model filter with this function. Test: packages/ui/tests/menuModel.test.ts.

@@ -1,8 +1,8 @@
 /** High-contrast Light/Dark themes (CSS variables). Layout and green accent follow the OpenReel Video look (MIT). */
 export const themes = {
   // The look belongs to ui-core's `--uw-*` (the single owner); this app-side palette overrides them. Values that only the node editor uses (node, node-line, warn) stay `--nb-*`.
-  light: { "--uw-toolbar": "#eef0f3", "--uw-surface": "#ffffff", "--uw-text": "#111418", "--uw-text-dim": "#4f5868", "--uw-border": "#cfd5de", "--uw-accent": "#0d7f53", "--uw-active-text": "#ffffff", "--nb-node": "#ffffff", "--nb-node-line": "#7c8697", "--nb-warn": "#c62828", "--nb-on-warn": "#ffffff" },
-  dark: { "--uw-toolbar": "#0d0f11", "--uw-surface": "#1a1d21", "--uw-text": "#f2f4f8", "--uw-text-dim": "#9aa3b2", "--uw-border": "#333a44", "--uw-accent": "#3ddc97", "--uw-active-text": "#06130d", "--nb-node": "#2b313a", "--nb-node-line": "#8b97aa", "--nb-warn": "#ff5a4d", "--nb-on-warn": "#1a0604" },
+  light: { "--nb-view-bg": "#e3e7ed", "--uw-toolbar": "#eef0f3", "--uw-surface": "#ffffff", "--uw-text": "#111418", "--uw-text-dim": "#4f5868", "--uw-border": "#cfd5de", "--uw-accent": "#0d7f53", "--uw-active-text": "#ffffff", "--nb-node": "#ffffff", "--nb-node-line": "#7c8697", "--nb-warn": "#c62828", "--nb-on-warn": "#ffffff" },
+  dark: { "--nb-view-bg": "#08090b", "--uw-toolbar": "#0d0f11", "--uw-surface": "#1a1d21", "--uw-text": "#f2f4f8", "--uw-text-dim": "#9aa3b2", "--uw-border": "#333a44", "--uw-accent": "#3ddc97", "--uw-active-text": "#06130d", "--nb-node": "#2b313a", "--nb-node-line": "#8b97aa", "--nb-warn": "#ff5a4d", "--nb-on-warn": "#1a0604" },
 } as const;
 /** nodebase's colour names are aliases of ui-core's, so one override of `--uw-*` restyles both. */
 export const colourAliases = {
