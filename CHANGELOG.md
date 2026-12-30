@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.127.0 — attachChartViewport (ui-model): zoom / pan for charts with two different axes; HeatChart uses it
+- 日本語: 時間と値のように単位が違う 2 軸のグラフ用の共通部品 `attachChartViewport`（ui-model: ホイール=縦横拡大縮小、Ctrl+ホイール=横移動、Shift+ホイール=縦移動、中ボタン=移動、Ctrl+中ボタン=縦横別に拡大縮小、Home=全体）と `zoomRange` / `panRange`。GraphEditor はこれを使う形に整理。HeatChart（時間×チャンネル）が同じ操作で拡大・移動でき、ホバーの読み値は拡大後の位置のものになる。画面試験 HEATZOOM を追加。
+- English: `attachChartViewport` (ui-model) for charts whose two axes have different units (wheel = zoom both, Ctrl+wheel = pan x, Shift+wheel = pan y, middle drag = pan, Ctrl+middle drag = zoom separately, Home = all) with `zoomRange` / `panRange`. GraphEditor now uses it. HeatChart (time × channel) zooms and pans the same way and its hover readout follows the zoomed position. New screen test HEATZOOM.
+
 ## ui 0.126.0 — GraphEditor zooms and pans like Blender's Graph Editor (time and value separately)
 - 日本語: カーブ編集（GraphEditor）が Blender の Graph Editor と同じ操作に。ホイール=カーソル位置で縦横を拡大縮小、Ctrl+ホイール=横（時間）移動、Shift+ホイール=縦（値）移動、中ボタンドラッグ=移動、Ctrl+中ボタンドラッグ=縦横を別々に拡大縮小、Home / Fit ボタン=全体表示。枠の外に出た線・キーは切り取る。画面試験 GRAPHZOOM を追加（操作しても枠と隣の部品は動かない）。Scope（TimelineChart）は以前から横ホイール拡大・Shift+ホイールで縦範囲・中ボタン移動・ダブルクリックで全体表示。
 - English: GraphEditor now follows Blender's Graph Editor: wheel zooms both axes at the pointer, Ctrl+wheel pans time, Shift+wheel pans value, middle drag pans, Ctrl+middle drag zooms time and value separately, Home / Fit = view all; lines and keys outside the plot are clipped. New screen test GRAPHZOOM (the frame and its neighbour never move). Scope (TimelineChart) already had wheel zoom in time, Shift+wheel for the value range, middle-drag pan and double-click for all.
