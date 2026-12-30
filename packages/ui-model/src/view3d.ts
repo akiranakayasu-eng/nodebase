@@ -1,7 +1,7 @@
 // Standard operation of every 3D / plan view (Akira 12/19: "3D views can all be rotated and moved; this is common spec").
 // Drag = orbit, wheel / pinch = zoom, Shift-drag / middle / right button / two fingers = pan, double-click = back to Home.
 // Pure maths plus one DOM-agnostic controller, so a canvas, an SVG or a three.js view all behave the same.
-import { VIEW_SURFACE } from "./viewport3d";
+import { VIEW_SURFACE, clickAxis as clickAxisView, lerpView, AXIS_VIEWS, type AxisView, type SelectionBounds, type ViewState, type Viewport3DControl } from "./viewport3d";
 
 export interface OrbitState { yawDeg: number; pitchDeg: number; distance: number; target: [number, number, number] }
 export const PITCH_LIMIT = 89, DIST_MIN = 0.5, DIST_MAX = 400;
@@ -42,6 +42,10 @@ export interface View3DControl {
   reset(): void;
   /** True once after a drag that moved more than 3 px: lets a click handler ignore the click that ends a drag. */
   consumeMoved(): boolean;
+  /** The camera now shown: the user's, else the app's own (null while the app has none). */
+  state(): OrbitState | null;
+  /** Make this the user's camera (the navigation gizmo and its handles do this). */
+  set(o: OrbitState): void;
   dispose(): void;
 }
 
@@ -71,7 +75,7 @@ export function attachView3D(el: ViewElement, o: View3DOptions): View3DControl {
   add("dblclick", (e) => { if (e.shiftKey && o.fullscreen) { o.fullscreen.toggle(); return; } user = null; o.onHome?.(); });
   add("contextmenu", (e) => e.preventDefault?.());
   if (el.style) { el.style.touchAction = "none"; if (o.cursor !== false) el.style.cursor = "grab"; if (!el.style.background) el.style.background = VIEW_SURFACE; }
-  return { user: () => user, reset: () => { user = null; }, consumeMoved: () => { const m = moved; moved = false; return m; }, dispose: () => { for (const [t, f] of on) el.removeEventListener?.(t, f); } };
+  return { user: () => user, state: () => has(), set: (o) => { user = { ...o, target: [...o.target] as [number, number, number] }; }, reset: () => { user = null; }, consumeMoved: () => { const m = moved; moved = false; return m; }, dispose: () => { for (const [t, f] of on) el.removeEventListener?.(t, f); } };
 }
 
 // ---- 2D (a plan or side view on its own): the same operation without the rotation --------------------------------
@@ -191,4 +195,52 @@ export function attachViewport2D(el: ViewElement & { getBoundingClientRect?(): {
   if (el.style) { el.style.touchAction = "none"; el.style.cursor = sel ? "default" : "grab"; }
   return { fit, zoom: (f) => { const [cx, cy] = centre(); set(zoomView2D(o.get(), f, cx, cy, lo, hi)); }, pan: (dx, dy) => set(panView2D(o.get(), dx, dy)),
     consumeMoved: () => { const m = moved; moved = false; return m; }, dispose: () => { for (const f of off) f(); } };
+}
+
+// ---- the navigation gizmo for a view that keeps the "user camera ?? app camera" model (attachView3D) -------------------------------------
+export interface GizmoControlOptions {
+  /** Called after every change made through the gizmo (redraw the view and the gizmo). */
+  onChange(): void;
+  /** The picture's smaller side in px (pan speed, as attachView3D). */
+  size(): number;
+  /** The whole scene as a sphere: Fit frames it (direction kept). Without it Fit = back to the app's own camera. */
+  bounds?(): SelectionBounds | null;
+  easeMs?: number; raf?: (f: (nowMs: number) => void) => unknown;
+  distanceMin?: number; distanceMax?: number;
+}
+/** What `domViewGizmo` needs, on top of an `attachView3D` control: axis balls (a second click = the opposite side), zoom / pan handles, Fit. No projection switch: those views draw in perspective only. */
+export function gizmoControlFor(ctl: View3DControl, o: GizmoControlOptions): Omit<Viewport3DControl, "toggleOrtho"> & { toggleOrtho?: undefined } {
+  const dmin = o.distanceMin ?? DIST_MIN, dmax = o.distanceMax ?? DIST_MAX;
+  const toView = (c: OrbitState): ViewState => ({ yawDeg: c.yawDeg, pitchDeg: c.pitchDeg, distance: c.distance, target: [...c.target] as [number, number, number], ortho: false });
+  const cur = (): OrbitState => ctl.state() ?? { yawDeg: 0, pitchDeg: 0, distance: 5, target: [0, 0, 0] };
+  const put = (v: ViewState) => { ctl.set({ yawDeg: v.yawDeg, pitchDeg: v.pitchDeg, distance: v.distance, target: v.target }); o.onChange(); };
+  let glide = 0;
+  const goto = (n: ViewState) => {
+    const ms = o.easeMs ?? 220, raf = o.raf ?? (typeof requestAnimationFrame === "function" ? (f: (t: number) => void) => requestAnimationFrame(f) : null);
+    let reduced = false; try { reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { /* no media */ }
+    glide++; if (!(ms > 0) || !raf || reduced) { put(n); return; }
+    const id = glide, a = toView(cur()); let t0 = -1;
+    const step = (now: number) => { if (id !== glide) return; if (t0 < 0) t0 = now; const t = Math.min(1, (now - t0) / ms); put(lerpView(a, n, t * t * (3 - 2 * t))); if (t < 1) raf(step); };
+    raf(step);
+  };
+  const fit = () => { const b = o.bounds?.() ?? null; if (b) goto({ ...toView(cur()), target: [...b.center] as [number, number, number], distance: Math.min(dmax, Math.max(dmin, b.radius * 2.42)) }); else { glide++; ctl.reset(); o.onChange(); } };
+  return {
+    state: () => toView(cur()), fovDeg: 35, set: (s) => put(s), dispose() { glide++; },
+    axis: (a: AxisView) => goto({ ...toView(cur()), yawDeg: AXIS_VIEWS[a].yawDeg, pitchDeg: AXIS_VIEWS[a].pitchDeg }), clickAxis: (a: AxisView) => goto(clickAxisView(toView(cur()), a)),
+    home: () => { glide++; ctl.reset(); o.onChange(); }, fit, orbit: (dx, dy) => { glide++; put(toView(orbitBy(cur(), dx, dy))); },
+    frameSelected: () => false, orbitSelection: () => false,
+    zoom: (f) => { glide++; put(toView(zoomBy(cur(), Math.log(f) / 0.0015, dmin, dmax))); }, pan: (dx, dy) => { glide++; put(toView(panBy(cur(), dx, dy, o.size()))); },
+  };
+}
+
+// ---- mounting the gizmo from a package that does not import the DOM kit ----------------------------------------------------------------
+// `@nodebase/ui` registers its `domViewGizmo` here when it is loaded (every app loads it); a view in an app package then calls `mountViewGizmo`. Without ui (tests) nothing is mounted.
+type GizmoFactory = (ctl: never, opt: { fit?: boolean; corner?: boolean; handles?: boolean }) => { el: { style: Record<string, string>; remove?(): void }; update(): void; dispose(): void };
+let gizmoFactory: GizmoFactory | null = null;
+export function registerViewGizmo(f: GizmoFactory): void { gizmoFactory = f; }
+/** Put the navigation gizmo (axis balls, zoom / pan handles, Fit) in the top right of `host` (a positioned element). `right` is where it stops (e.g. left of a button already there). `update()` redraws it after the camera changed. */
+export function mountViewGizmo(host: { appendChild(c: unknown): void }, ctl: unknown, opt: { right?: string; top?: string } = {}): { update(): void; dispose(): void } {
+  const g = gizmoFactory?.(ctl as never, { fit: true, corner: true }); if (!g) return { update() {}, dispose() {} };
+  if (opt.right) g.el.style.right = `calc(${opt.right} + var(--nb-sidebar-w, 0rem))`; if (opt.top) g.el.style.top = opt.top; host.appendChild(g.el);
+  return { update: () => g.update(), dispose: () => { g.dispose(); g.el.remove?.(); } };
 }

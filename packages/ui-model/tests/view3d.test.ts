@@ -86,3 +86,18 @@ describe("attachViewport2D (Blender-like 2D views)", () => {
     const z = v.zoom; el.fire("wheel", { clientX: 0, clientY: 0, deltaX: 0, deltaY: -20, wheelDeltaY: 60, ctrlKey: true }); expect(v.zoom).toBeGreaterThan(z);
   });
 });
+
+describe("gizmoControlFor (legacy camera + navigation gizmo)", () => {
+  it("axis, second click = opposite side, zoom, pan, Fit back to the app camera", async () => {
+    const { attachView3D, gizmoControlFor } = await import("../src/view3d");
+    const el = fakeEl(), base = { yawDeg: -34, pitchDeg: 20, distance: 6, target: [0, 1, 0] as [number, number, number] };
+    const ctl = attachView3D(el as never, { base: () => base, size: () => 400 });
+    let n = 0; const g = gizmoControlFor(ctl, { onChange: () => n++, size: () => 400, easeMs: 0 });
+    g.clickAxis("front"); expect(ctl.user()!.yawDeg).toBe(0); expect(ctl.user()!.pitchDeg).toBe(0);
+    g.clickAxis("front"); expect(ctl.user()!.yawDeg).toBe(180);
+    const d0 = ctl.user()!.distance; g.zoom(2); expect(ctl.user()!.distance).toBeCloseTo(d0 * 2, 5);
+    g.pan(40, 0); expect(ctl.user()!.target[0]).not.toBe(0);
+    g.fit(); expect(ctl.user()).toBeNull(); expect(n).toBeGreaterThan(3);
+    g.fit(); g.clickAxis("top"); g.fit(); expect(ctl.user()).toBeNull();
+  });
+});

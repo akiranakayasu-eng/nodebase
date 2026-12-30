@@ -1,6 +1,6 @@
 // "Stage 3D" panel: a canvas with the physically based view, camera control, view buttons, fixture labels, click-to-select and a display switch.
 // App-neutral: the app passes scene() / looks() / selected() / onSelect(); everything else (resize, devicePixelRatio, orbit, labels, picking) is here.
-import { attachFullscreen, attachView3D, type FullscreenControl, type View3DControl, type ViewElement } from "@nodebase/ui-model";
+import { attachFullscreen, attachView3D, gizmoControlFor, mountViewGizmo, type FullscreenControl, type View3DControl, type ViewElement } from "@nodebase/ui-model";
 import { viewCamera, contentPoints, pickLight, project, type Camera, type StageLook, type StageView, type StageFraming, type StageScene } from "@nodebase/lighting";
 import type { PanelDef } from "../../core/src";
 import { createStageView3D, type StageView3D } from "./view";
@@ -54,6 +54,8 @@ export function stage3dPanel(o: Stage3DPanelOptions): PanelDef {
         canvas.addEventListener("keydown", (e) => { if (e.key === "Escape") o.onSelect!(null); });
       }
       if (o.orbit !== false) ctl = attachView3D(canvas as unknown as ViewElement, { base: () => (cam ? { yawDeg: cam.yawDeg, pitchDeg: cam.pitchDeg, distance: cam.distance, target: [...(cam.target ?? [0, 0, 0])] as [number, number, number] } : null), size: () => (cam ? Math.min(cam.width, cam.height) : 300), onHome: () => { view = "home"; mark(); }, cursor: !o.onSelect, fullscreen: fs ?? undefined });
+      // Navigation gizmo (axis balls, zoom / pan handles, Fit = back to the framing of this view); redrawn only when the camera changed.
+      const gz = ctl ? mountViewGizmo(wrap, gizmoControlFor(ctl, { onChange: () => {}, size: () => (cam ? Math.min(cam.width, cam.height) : 300) }), { right: "calc(var(--nb-ctl-h, 1.5rem) + 0.5rem)" }) : null; let gzKey = "";
       const labelEls = new Map<string, HTMLDivElement>(); let ring: HTMLDivElement | null = null;
       const drawLabels = (scene: Stage3DScene, c: Camera) => {
         const lm = scene.labels ?? "both", seen = new Set<string>(); const placed: { x: number; y: number; w: number; h: number }[] = [];
@@ -83,11 +85,12 @@ export function stage3dPanel(o: Stage3DPanelOptions): PanelDef {
           cam = fit.cam; const user = ctl?.user(); const want = user ? null : view; if (want !== shown) mark(want); if (user) cam = { ...cam, yawDeg: user.yawDeg, pitchDeg: user.pitchDeg, distance: user.distance, target: user.target };
           v3.setCamera({ yawDeg: cam.yawDeg, pitchDeg: cam.pitchDeg, distance: cam.distance, target: [...(cam.target ?? [0, 0, 0])] as [number, number, number] });
           v3.render(); drawLabels(scene, cam);
+          const gk = `${cam.yawDeg}|${cam.pitchDeg}|${cam.distance}|${(cam.target ?? []).join(",")}`; if (gk !== gzKey) { gzKey = gk; gz?.update(); }
         } catch (e) { if (!warned) { warned = true; console.warn("stage3d frame failed", e); } }
         handle = globalThis.requestAnimationFrame ? globalThis.requestAnimationFrame(frame) : 0;
       };
       frame();
-      return () => { dead = true; ctl?.dispose(); fs?.dispose(); if (handle) globalThis.cancelAnimationFrame?.(handle); v3.dispose(); wrap.remove(); };
+      return () => { dead = true; gz?.dispose(); ctl?.dispose(); fs?.dispose(); if (handle) globalThis.cancelAnimationFrame?.(handle); v3.dispose(); wrap.remove(); };
     },
   };
 }

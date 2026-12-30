@@ -86,3 +86,7 @@ export { ResetIcon } from "./icons";
 export { PointFigure, MapTable, mapRowEdited, type PointFigureProps, type MapTableProps, type MapRow } from "./MapTable";
 
 export { FileDrop } from "./FileDrop";
+
+import { registerViewGizmo } from "../../ui-model/src/view3d";
+import { domViewGizmo as _dvg } from "./domViewport";
+registerViewGizmo(_dvg as never);
