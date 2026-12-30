@@ -10,6 +10,7 @@ import { createDemoRunner, DEMO_SCHEMA } from "../../../packages/demo/src";
 import { CueListPlayer, Player, createPlayerClock, timelineValuePlugin, type Composition } from "../../../packages/timeline-core/src";
 import { TimelinePanel, registerValueSteps, type DocumentOptions } from "../../../packages/ui/src";
 import { HeatChart } from "../../../packages/ui/src/HeatChart";
+import { GraphEditor } from "../../../packages/ui/src/GraphEditor";
 import { domPictureView } from "../../../packages/ui/src/domPicture";
 import { registerCommand, runCommand, notifyCommands, commandItems, showContextMenu } from "../../../packages/ui/src/commands";
 import { IconButton } from "../../../packages/ui/src/Controls";
@@ -166,6 +167,12 @@ if (location.hash.startsWith("#hdr-keep=")) {
   const pic = domPictureView(document.getElementById("pv")!, { bounds: { x0: 0, y0: 0, x1: 200, y1: 220 } });
   const ns = "http://www.w3.org/2000/svg"; const r = document.createElementNS(ns, "rect"); r.setAttribute("x", "20"); r.setAttribute("y", "20"); r.setAttribute("width", "160"); r.setAttribute("height", "180"); r.setAttribute("fill", "none"); r.setAttribute("stroke", "currentColor"); r.setAttribute("data-testid", "pv-rect"); pic.world.appendChild(r);
   (window as unknown as Record<string, unknown>).__pic = pic;
+} else if (location.hash === "#graph-demo") {
+  // Demo for the GRAPHZOOM criterion: the curve editor in a box next to a neighbour that must never move.
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  const tr0 = { id: "a", kind: "value", name: "a", keys: [{ t: 0, v: 0, interp: "linear" }, { t: 2, v: 10, interp: "linear" }, { t: 4, v: 2, interp: "linear" }] } as never;
+  createRoot(document.getElementById("root")!).render(<div className="nb-app" style={{ ...tstyle, colorScheme: th, background: "var(--nb-bg)", color: "var(--nb-fg)", width: 600, padding: 8 } as React.CSSProperties}>
+    <GraphEditor testId="ge" tracks={[tr0]} duration={4} time={1} selTrack="a" selKey={0} onSelect={() => {}} onEdit={() => {}} /><button data-testid="ge-neighbour" style={{ height: 24 }}>Neighbour</button></div>);
 } else if (location.hash === "#body-demo") {
   // Demo for the BODY criterion: the Body input panel in a fixed box; window.__bodyNodes() reads what the nodes would output.
   const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
