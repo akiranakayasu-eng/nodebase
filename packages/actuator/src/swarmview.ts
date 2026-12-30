@@ -131,13 +131,15 @@ return {
     const hs = (host as unknown as { style?: Record<string, string> }).style; if (hs) { hs.height = "100%"; hs.minHeight = "0"; hs.overflow = "hidden"; hs.position = "relative"; } // fill the panel: without it the canvas default (150 px) sets the host height
     const cv = host.ownerDocument.createElement("canvas") as CanvasEl; cv.style.display = "block"; host.appendChild(cv);
     // Swarm 3D: shape (plane / wave / bunny) and thickness buttons, in a fixed bar over the top-left corner of the canvas (it never moves anything).
-    const shapeBtns: { b: ReturnType<ReturnType<typeof domWidgets>["domToggleButton"]>; id: number }[] = []; let thickBtn: ReturnType<ReturnType<typeof domWidgets>["domToggleButton"]> | null = null;
+    const shapeBtns: { b: ReturnType<ReturnType<typeof domWidgets>["domToggleButton"]>; id: number }[] = []; let thickBtn: ReturnType<ReturnType<typeof domWidgets>["domToggleButton"]> | null = null, srcBtn: ReturnType<ReturnType<typeof domWidgets>["domToggleButton"]> | null = null;
     const curShape = () => Number((api.getGraph().nodes.find((n) => n.id === "swarm")?.params as Record<string, number> | undefined)?.surface ?? 2);
     if (cfg.fixed3d) {
       const bar = host.ownerDocument.createElement("div") as { style: Record<string, string>; appendChild(c: unknown): unknown }; bar.style.position = "absolute"; bar.style.top = "4px"; bar.style.left = "4px"; bar.style.zIndex = "2"; bar.style.display = "flex"; bar.style.gap = "4px"; (host as unknown as { style: Record<string, string> }).style.position = "relative";
       for (const sh of SHAPES) { const b = domWidgets().domToggleButton({ label: `${sh.ja} / ${sh.en}`, title: "多数の並べ方 / how the many are laid out", testId: `swarm-shape-${sh.id}`, on: curShape() === sh.id, onToggle: () => { for (const n of api.getGraph().nodes) if ((n.type === "actuator.swarm" && n.id === "swarm") || n.type === "actuator.wave4") api.send({ type: "setParam", node: n.id, key: "surface", value: sh.id }); } }); bar.appendChild(b.el); shapeBtns.push({ b, id: sh.id }); }
+      const srcOn = () => Number((api.getGraph().nodes.find((n) => n.id === "show.src")?.params as Record<string, number> | undefined)?.sel ?? 0) >= 0.5;
+      srcBtn = domWidgets().domToggleButton({ label: "Motion の動き / Motion", title: "オン: Motion モードで作った 1 ユニットの動きを全員が踏襲、オフ: Show の波 / on: every tentacle repeats the one-unit motion made in Motion, off: the Show waves", testId: "swarm-from-motion", on: srcOn(), onToggle: () => { api.send({ type: "setParam", node: "show.src", key: "sel", value: srcOn() ? 0 : 1 }); srcBtn?.update({ on: !srcOn() }); } });
       thickBtn = domWidgets().domToggleButton({ label: "太さ / Thick", title: "オン: 太さも表示、オフ: 中心線だけ / on: show thickness, off: centre line only", testId: "swarm-thick", on: thick, onToggle: () => { thick = !thick; thickBtn?.update({ on: thick }); redraw?.(); } });
-      bar.appendChild(thickBtn.el); host.appendChild(bar);
+      bar.appendChild(srcBtn.el); bar.appendChild(thickBtn.el); host.appendChild(bar);
     }
     let nodeId = "swarm", pending = false, v2: View2D = { ...HOME_2D };
     // The standard camera of the base (ui-model): the 3D controller works in the Swarm view, the 2D one in the single-unit view. Each ignores events of the other mode.
@@ -157,6 +159,7 @@ return {
     function draw() {
       gizmo?.update();
       for (const sb of shapeBtns) sb.b.update({ on: curShape() === sb.id });
+      srcBtn?.update({ on: Number((api.getGraph().nodes.find((n) => n.id === "show.src")?.params as Record<string, number> | undefined)?.sel ?? 0) >= 0.5 });
       const r = host.getBoundingClientRect(), w = Math.max(100, Math.floor(r.width)), h = Math.max(100, Math.floor(r.height));
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = `${w}px`; cv.style.height = `${h}px`; }
       const g = cv.getContext("2d"); if (!g) return; g.clearRect(0, 0, w, h);

@@ -151,6 +151,15 @@ const pattern4Node: NodeTypeDef = {
   evaluate(c) { c.outputs.drive = pickPattern([asBundle(c.inputs.a), asBundle(c.inputs.b), asBundle(c.inputs.c), asBundle(c.inputs.d)], asBundle(c.inputs.sel)[0] ?? 0); },
 };
 
+const driveSwitchNode: NodeTypeDef = {
+  type: "actuator.driveswitch",
+  inputs: () => [bun("a", Float32Array.of(0)), bun("b", Float32Array.of(0))],
+  outputs: () => [bun("drive")],
+  // `sel` 0 passes input a (the show), 1 passes input b (one unit's motion from the Motion mode; the swarm repeats it for every tentacle). It never mixes the two.
+  params: [{ name: "sel", default: 0, min: 0, max: 1 }],
+  evaluate(c) { const a = asBundle(c.inputs.a), b = asBundle(c.inputs.b); c.outputs.drive = (Number(c.params.sel) >= 0.5 && b.length > 1) ? b : a; },
+};
+
 const unitMotionNode: NodeTypeDef = {
   type: "actuator.unitmotion",
   inputs: () => [],
@@ -345,5 +354,5 @@ export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
   name: "Soft actuator", description: "Actuator nodes, drivers and the bench / training panels.", requires: ["std"],
-  register(host: PluginHost) { [sma, joint, joint4, platformNode, swarmNode, wave4, motionNode, lfo4Node, pattern4Node, unitMotionNode, trackNode, realizeNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns", "actuator.lfo4": "Actuator/Patterns", "actuator.pattern4": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(swarm3dPanel); host.registerPanel(driveGraphPanel); host.registerPanel(unitDesignPanel); host.registerPanel(unitDesignViewPanel); host.registerPanel(tubeSimPanel); host.registerPanel(tubeViewPanel); host.registerPanel(tube3dPanel); host.registerPanel(posePanel); host.registerPanel(poseViewPanel); host.registerPanel(liveOutputPanel); host.registerPanel(arrayPanel); },
+  register(host: PluginHost) { [sma, joint, joint4, platformNode, swarmNode, wave4, motionNode, lfo4Node, pattern4Node, driveSwitchNode, unitMotionNode, trackNode, realizeNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns", "actuator.lfo4": "Actuator/Patterns", "actuator.pattern4": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(swarm3dPanel); host.registerPanel(driveGraphPanel); host.registerPanel(unitDesignPanel); host.registerPanel(unitDesignViewPanel); host.registerPanel(tubeSimPanel); host.registerPanel(tubeViewPanel); host.registerPanel(tube3dPanel); host.registerPanel(posePanel); host.registerPanel(poseViewPanel); host.registerPanel(liveOutputPanel); host.registerPanel(arrayPanel); },
 };
