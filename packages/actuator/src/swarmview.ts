@@ -1,5 +1,6 @@
 import type { PanelApi, PanelDef } from "../../core/src";
 import { domWidgets } from "./widgets";
+import type { RodFieldView } from "@nodebase/stage3d";
 import { attachFullscreen, attachView2D, attachViewport3D, frameView, projectView, type FullscreenControl, type OrbitState, type SelectionBounds, type View2D, type ViewState, type ViewportElement } from "@nodebase/ui-model";
 
 // 数千本の見える化（Install／Show）。根元から先端まで 1 本の線で描く。ドラッグで回し、ホイールで拡大。
@@ -131,15 +132,16 @@ return {
     const hs = (host as unknown as { style?: Record<string, string> }).style; if (hs) { hs.height = "100%"; hs.minHeight = "0"; hs.overflow = "hidden"; hs.position = "relative"; } // fill the panel: without it the canvas default (150 px) sets the host height
     const cv = host.ownerDocument.createElement("canvas") as CanvasEl; cv.style.display = "block"; host.appendChild(cv);
     // Swarm 3D: shape (plane / wave / bunny) and thickness buttons, in a fixed bar over the top-left corner of the canvas (it never moves anything).
-    const shapeBtns: { b: ReturnType<ReturnType<typeof domWidgets>["domToggleButton"]>; id: number }[] = []; let thickBtn: ReturnType<ReturnType<typeof domWidgets>["domToggleButton"]> | null = null, srcBtn: ReturnType<ReturnType<typeof domWidgets>["domToggleButton"]> | null = null;
+    const shapeBtns: { b: ReturnType<ReturnType<typeof domWidgets>["domToggleButton"]>; id: number }[] = []; let thickBtn: ReturnType<ReturnType<typeof domWidgets>["domToggleButton"]> | null = null, srcBtn: ReturnType<ReturnType<typeof domWidgets>["domToggleButton"]> | null = null, realBtn: ReturnType<ReturnType<typeof domWidgets>["domToggleButton"]> | null = null;
     const curShape = () => Number((api.getGraph().nodes.find((n) => n.id === "swarm")?.params as Record<string, number> | undefined)?.surface ?? 2);
     if (cfg.fixed3d) {
       const bar = host.ownerDocument.createElement("div") as { style: Record<string, string>; appendChild(c: unknown): unknown }; bar.style.position = "absolute"; bar.style.top = "4px"; bar.style.left = "4px"; bar.style.zIndex = "2"; bar.style.display = "flex"; bar.style.gap = "4px"; (host as unknown as { style: Record<string, string> }).style.position = "relative";
       for (const sh of SHAPES) { const b = domWidgets().domToggleButton({ label: `${sh.ja} / ${sh.en}`, title: "多数の並べ方 / how the many are laid out", testId: `swarm-shape-${sh.id}`, on: curShape() === sh.id, onToggle: () => { for (const n of api.getGraph().nodes) if ((n.type === "actuator.swarm" && n.id === "swarm") || n.type === "actuator.wave4") api.send({ type: "setParam", node: n.id, key: "surface", value: sh.id }); } }); bar.appendChild(b.el); shapeBtns.push({ b, id: sh.id }); }
       const srcOn = () => Number((api.getGraph().nodes.find((n) => n.id === "show.src")?.params as Record<string, number> | undefined)?.sel ?? 0) >= 0.5;
       srcBtn = domWidgets().domToggleButton({ label: "Motion の動き / Motion", title: "オン: Motion モードで作った 1 ユニットの動きを全員が踏襲、オフ: Show の波 / on: every tentacle repeats the one-unit motion made in Motion, off: the Show waves", testId: "swarm-from-motion", on: srcOn(), onToggle: () => { api.send({ type: "setParam", node: "show.src", key: "sel", value: srcOn() ? 0 : 1 }); srcBtn?.update({ on: !srcOn() }); } });
+      realBtn = domWidgets().domToggleButton({ label: "実写風 / Realistic", title: "オン: 物理ベースの質感と環境光で描く（材質は仮の値）、オフ: 線画 / on: physically based material and environment light (material values are provisional), off: line drawing", testId: "swarm-realistic", on: false, onToggle: () => { void setReal(!realOn); } });
       thickBtn = domWidgets().domToggleButton({ label: "太さ / Thick", title: "オン: 太さも表示、オフ: 中心線だけ / on: show thickness, off: centre line only", testId: "swarm-thick", on: thick, onToggle: () => { thick = !thick; thickBtn?.update({ on: thick }); redraw?.(); } });
-      bar.appendChild(srcBtn.el); bar.appendChild(thickBtn.el); host.appendChild(bar);
+      bar.appendChild(srcBtn.el); bar.appendChild(realBtn.el); bar.appendChild(thickBtn.el); host.appendChild(bar);
     }
     let nodeId = "swarm", pending = false, v2: View2D = { ...HOME_2D };
     // The standard camera of the base (ui-model): the 3D controller works in the Swarm view, the 2D one in the single-unit view. Each ignores events of the other mode.
@@ -156,6 +158,28 @@ return {
     const onMode = () => { if (!cfg.fixed3d && initialSingle) { singleMode = initialSingle(); draw(); } };
     const gw = globalThis as unknown as { addEventListener?(t: string, f: () => void): void; removeEventListener?(t: string, f: () => void): void };
     gw.addEventListener?.("nodebase:workspace", onMode);
+    // Realistic look (the base's rod-field view, stage3d): one InstancedMesh on a transparent WebGL canvas over the 2D canvas; the material values are provisional (no source).
+    let realOn = false, rv: RodFieldView | null = null, glCv: (HTMLCanvasElement & { style: Record<string, string> }) | null = null, realNote: { style: Record<string, string>; textContent: string } | null = null;
+    const setReal = async (on: boolean) => {
+      realOn = on;
+      if (on && !rv) {
+        const make = await domWidgets().loadRodFieldView?.(); if (!make || !realOn) { realOn = false; realBtn?.update({ on: false }); return; }
+        const doc = host.ownerDocument as unknown as Document; glCv = doc.createElement("canvas") as never;
+        const gs = (glCv as unknown as { style: Record<string, string> }).style; gs.position = "absolute"; gs.left = "0"; gs.top = "0"; gs.pointerEvents = "none"; gs.display = "block";
+        (host as unknown as { insertBefore(a: unknown, b: unknown): void }).insertBefore(glCv, cv as unknown);
+        try { rv = make({ canvas: glCv, width: cv.width, height: cv.height, material: { color: 0xc26a00, roughness: 0.45, metalness: 0, opacity: 1 } }) as RodFieldView; } catch { rv = null; realOn = false; (glCv as unknown as { remove(): void } | null)?.remove(); glCv = null; }
+        const note = doc.createElement("div") as unknown as { style: Record<string, string>; textContent: string }; note.style.position = "absolute"; note.style.left = "8px"; note.style.bottom = "22px"; note.style.fontSize = "11px"; note.style.color = "#c26a00"; note.style.pointerEvents = "none";
+        note.textContent = "材質は仮（出典なし） / material is provisional (no source)"; (host as unknown as { appendChild(c: unknown): void }).appendChild(note); realNote = note;
+      }
+      if (glCv) glCv.style.display = realOn ? "block" : "none"; if (realNote) realNote.style.display = realOn ? "block" : "none";
+      realBtn?.update({ on: realOn }); draw();
+    };
+    function realDraw(d: SwarmData, w: number, h: number) {
+      if (!rv || !glCv) return;
+      const n = d.x.length, rods = new Array(n), dia = Number((api.getGraph().nodes.find((x) => x.id === nodeId)?.params as Record<string, number> | undefined)?.diaMm ?? 5);
+      for (let i = 0; i < n; i++) { const bx = d.tipX[i], by = d.tipY[i]; rods[i] = { base: [d.x[i], d.y[i], d.z[i]], dir: [d.nx[i], d.ny[i], d.nz[i]], bendDeg: ((2 * Math.hypot(bx, by)) / REAL_LEN_MM) * (180 / Math.PI), bendAzDeg: Math.atan2(by, bx) * (180 / Math.PI), segments: 4 }; }
+      rv.resize(w, h); rv.setRods(rods, { length: VIEW_LEN, diameter: (VIEW_LEN * dia) / REAL_LEN_MM }); rv.setView(ctl.state()); rv.render();
+    }
     function draw() {
       gizmo?.update();
       for (const sb of shapeBtns) sb.b.update({ on: curShape() === sb.id });
@@ -165,7 +189,7 @@ return {
       const g = cv.getContext("2d"); if (!g) return; g.clearRect(0, 0, w, h);
       if (singleMode) { drawSingle(g, api, w, h, v2); (g as unknown as { setTransform?(...a: number[]): void }).setTransform?.(1, 0, 0, 1, 0, 0); return; }
       const d = readSwarm(api, nodeId); if (!d) { g.fillStyle = "#888"; g.font = "12px sans-serif"; g.fillText("— actuator.swarm (id: swarm)", 12, 20); return; }
-      if (!fitted) { fitted = true; ctl.set(homeView(d, w / h)); } const { lines, bend } = projectSwarmView(d, ctl.state(), w, h); gizmo?.update();
+      if (!fitted) { fitted = true; ctl.set(homeView(d, w / h)); } if (realOn && rv) { realDraw(d, w, h); g.fillStyle = "#888"; g.font = "11px sans-serif"; g.fillText(`${d.x.length}`, 8, h - 8); return; } const { lines, bend } = projectSwarmView(d, ctl.state(), w, h); gizmo?.update();
       let lw = 1;
       if (thick && bend.length) { let sum = 0; for (let i = 0; i < bend.length; i++) sum += Math.hypot(lines[i * 4 + 2] - lines[i * 4], lines[i * 4 + 3] - lines[i * 4 + 1]); const dia = Number((api.getGraph().nodes.find((n) => n.id === nodeId)?.params as Record<string, number> | undefined)?.diaMm ?? 5); lw = Math.max(1, (sum / bend.length) * (dia / REAL_LEN_MM)); } // diameter on the screen = mean projected length x (diameter / length)
       g.lineWidth = lw; (g as unknown as { lineCap: string }).lineCap = thick ? "round" : "butt";
@@ -180,7 +204,7 @@ return {
     redraw = draw;
     const off = api.on((e) => { if (e.type === "tick") { draw(); return; } if (e.type === "graphChanged" && !pending) { pending = true; (globalThis as unknown as { requestAnimationFrame(f: () => void): void }).requestAnimationFrame(() => { pending = false; draw(); }); } }, { tick: true });
     draw();
-    return () => { gw.removeEventListener?.("nodebase:workspace", onMode); off(); stopResize(); ctl.dispose(); gizmo?.dispose(); fs.dispose(); if (fsCtl === fs) fsCtl = null; if (redraw === draw) redraw = null; };
+    return () => { gw.removeEventListener?.("nodebase:workspace", onMode); off(); rv?.dispose(); (glCv as unknown as { remove(): void } | null)?.remove(); realNote && (realNote as unknown as { remove(): void }).remove(); stopResize(); ctl.dispose(); gizmo?.dispose(); fs.dispose(); if (fsCtl === fs) fsCtl = null; if (redraw === draw) redraw = null; };
   },
 };
 }

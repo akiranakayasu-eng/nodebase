@@ -29,7 +29,7 @@ const sameColourPlugin: Plugin = {
 // Show inputs: microphone / camera and depth / skeleton nodes, the link nodes that turn them into gains (wired in extend()), and the Inputs / Body panels, which only the Show mode offers (modes.ts `panels`).
 const showInputsPlugin: Plugin = { id: "app.show-inputs", version: "1.0.0", name: "Show inputs", description: "Inputs and Body input panels for the Show mode.", requires: ["sense", "sense-body"], register(host) { host.registerPanel(sensePanel()); host.registerPanel(bodyPanel()); } };
 // The base's DOM buttons and resize helper for the hand-drawn panels (the actuator package does not import the React ui itself).
-setDomWidgets({ domActionButton, domToggleButton, domNumberRow, domViewGizmo: (ctl: unknown, opt?: object) => domViewGizmo(ctl as never, opt as never), domPictureView: (host: unknown, o: object) => domPictureView(host as HTMLElement, o as never), onPanelResize: (el: unknown, cb: () => void) => onPanelResize(el as Element, cb) } as never);
+setDomWidgets({ domActionButton, domToggleButton, domNumberRow, domViewGizmo: (ctl: unknown, opt?: object) => domViewGizmo(ctl as never, opt as never), domPictureView: (host: unknown, o: object) => domPictureView(host as HTMLElement, o as never), onPanelResize: (el: unknown, cb: () => void) => onPanelResize(el as Element, cb), loadRodFieldView: async () => { const m = await import("@nodebase/stage3d"); return (o: Record<string, unknown>) => m.createRodFieldView3D(o as never); } } as never);
 export const plugins: Plugin[] = [stdPlugin, actuatorPlugin, testlabPlugin, sensePlugin, bodyPlugin, bodyFeaturesPlugin, linkPlugin, showInputsPlugin, ...showTimelinePlugins, sameColourPlugin];
 startShowClock();
 export const jobIds: string[] = Object.keys(actuatorJobs);

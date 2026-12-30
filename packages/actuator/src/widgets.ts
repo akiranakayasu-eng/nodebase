@@ -12,6 +12,8 @@ export interface DomWidgets {
   domViewGizmo?(ctl: unknown, opt?: { handles?: boolean; fit?: boolean; corner?: boolean }): { el: unknown; update(): void; dispose(): void };
   /** The base's zoom / pan / Fit picture view (Blender-like) for a flat SVG picture: draw into `world`. Optional: older hosts and tests get a plain, fixed svg. */
   domPictureView?(host: unknown, o: { bounds: { x0: number; y0: number; x1: number; y1: number }; leftButton?: "pan" | "select"; handles?: boolean }): { world: unknown; fit(): void; dispose(): void };
+  /** The base's rod-field view (stage3d, three.js) for the realistic Swarm 3D: the app hands over a loader so this package (also bundled into the worker) never imports three. Optional. */
+  loadRodFieldView?(): Promise<(o: Record<string, unknown>) => unknown>;
   domActionButton(o: ActionOpts): DomWidget<ActionOpts>;
   domToggleButton(o: ToggleOpts): DomWidget<ToggleOpts>;
   onPanelResize(el: unknown, cb: (w: number, h: number) => void): () => void;
