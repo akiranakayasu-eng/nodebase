@@ -1,4 +1,4 @@
-import { attachFullscreen, attachView3D, type FullscreenControl, type View3DControl, type ViewElement } from "@nodebase/ui-model";
+import { attachFullscreen, attachView3D, gizmoControlFor, mountViewGizmo, type FullscreenControl, type View3DControl, type ViewElement } from "@nodebase/ui-model";
 import type { PanelApi, PanelDef } from "../../core/src";
 import { beamState } from "./beam";
 import { fixtureModes, decodeSlots } from "./modes";
@@ -123,6 +123,8 @@ export function createStagePanel(o: StagePanelOptions = {}): PanelDef {
       if (o.orbit !== false) {
         ctl = attachView3D(canvas as unknown as ViewElement, { base: () => (cam ? { yawDeg: cam.yawDeg, pitchDeg: cam.pitchDeg, distance: cam.distance, target: [...(cam.target ?? [0, 0, 0])] as [number, number, number] } : null), size: () => (cam ? Math.min(cam.width, cam.height) : 300), onHome: () => { view = "home"; markAll(); }, cursor: !o.onSelect, fullscreen: fs ?? undefined });
       }
+      // Navigation gizmo (axis balls, zoom / pan handles, Fit = back to the framing of this view); redrawn only when the camera changed.
+      const gz = ctl ? mountViewGizmo(wrap, gizmoControlFor(ctl, { onChange: () => {}, size: () => (cam ? Math.min(cam.width, cam.height) : 300) }), { right: "calc(var(--nb-ctl-h, 1.5rem) + 0.5rem)" }) : null; let gzKey = "";
       const frame = () => {
         if (dead) return;
         try {
@@ -141,12 +143,13 @@ export function createStagePanel(o: StagePanelOptions = {}): PanelDef {
             cam = fit.cam;
             const user = ctl?.user(); if (user) cam = { ...cam, yawDeg: user.yawDeg, pitchDeg: user.pitchDeg, distance: user.distance, target: user.target };
             drawStageScene(ctx, scene, looks, cam);
+            const k = `${cam.yawDeg}|${cam.pitchDeg}|${cam.distance}|${(cam.target ?? []).join(",")}`; if (k !== gzKey) { gzKey = k; gz?.update(); }
           }
         } catch (e) { /* one bad frame (e.g. a scene callback that threw) must not stop the loop: report once and go on */ if (!warned) { warned = true; console.warn("stage frame failed", e); } }
         handle = g.requestAnimationFrame ? g.requestAnimationFrame(frame) : 0;
       };
       frame();
-      return () => { dead = true; ctl?.dispose(); fs?.dispose(); if (handle && g.cancelAnimationFrame) g.cancelAnimationFrame(handle); };
+      return () => { dead = true; gz?.dispose(); ctl?.dispose(); fs?.dispose(); if (handle && g.cancelAnimationFrame) g.cancelAnimationFrame(handle); };
     },
   };
 }

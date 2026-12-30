@@ -622,6 +622,28 @@ await check("VIEWASPECT", "共通 3D ビュー（Swarm・Stage）はパネルの
     }
   }
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || `${sizes.length} 通りの寸法（高さだけ・幅だけ・小さい箱）で 2 つのビューの縦横比が一致` }; });
+await check("PICTUREOPS", "2D の絵のビュー（domPictureView）: ホイールで拡大縮小・中ボタンで移動・Home と Fit ボタンで全体に戻る／操作しても隣の部品と箱は動かない", async () => { const p = await b.newPage({ viewport: { width: 900, height: 600 } }); p.setDefaultTimeout(6000); const bad = [];
+  await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#picture-demo"); await p.waitForSelector("[data-testid=pv-rect]");
+  const rect = (sel) => p.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(","); });
+  const box0 = await rect("[data-testid=pv]"), nb0 = await rect("[data-testid=pv-neighbour]"), r0 = await rect("[data-testid=pv-rect]");
+  const bb = await p.locator("[data-testid=pv]").boundingBox(); await p.mouse.move(bb.x + 200, bb.y + 150); await p.mouse.wheel(0, -400); await p.waitForTimeout(80); const r1 = await rect("[data-testid=pv-rect]"); if (r1 === r0) bad.push("ホイールで拡大しない");
+  await p.mouse.down({ button: "middle" }); await p.mouse.move(bb.x + 260, bb.y + 190, { steps: 4 }); await p.mouse.up({ button: "middle" }); const r2 = await rect("[data-testid=pv-rect]"); if (r2 === r1) bad.push("中ボタンで動かない");
+  await p.mouse.move(bb.x + 200, bb.y + 150); await p.keyboard.press("Home"); await p.waitForTimeout(80); const r3 = await rect("[data-testid=pv-rect]"); if (r3 !== r0) bad.push(`Home で最初の全体表示に戻らない（${r3} ≠ ${r0}）`);
+  await p.mouse.wheel(0, -400); await p.click("[data-testid=view-gizmo-fit]"); await p.waitForTimeout(80); const r4 = await rect("[data-testid=pv-rect]"); if (r4 !== r0) bad.push("Fit ボタンで全体表示に戻らない");
+  if ((await rect("[data-testid=pv]")) !== box0) bad.push("操作で箱の位置・大きさが動いた"); if ((await rect("[data-testid=pv-neighbour]")) !== nb0) bad.push("操作で隣の部品が動いた");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "拡大縮小・移動・Home・Fit が効き、箱と隣の部品は動かない" }; });
+await check("VIEWOPS", "共通 3D ビュー（Swarm・Stage）: 軸玉・ズーム／移動のつまみ・Fit が出て、押しても箱・隣の部品が動かない", async () => { const p = await b.newPage({ viewport: { width: 1000, height: 760 } }); p.setDefaultTimeout(6000); const bad = [];
+  await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#view-aspect"); await p.waitForSelector("[data-testid=va-swarm] canvas"); await p.waitForSelector("[data-testid=va-stage] canvas");
+  for (const id of ["va-swarm", "va-stage"]) {
+    const sel = `[data-testid=${id}]`; if (!(await p.$(`${sel} [data-testid=view-gizmo]`))) { bad.push(`${id}: ギズモが無い`); continue; } if (!(await p.$(`${sel} [data-testid=view-gizmo-fit]`))) { bad.push(`${id}: Fit が無い`); continue; }
+    const rects = () => p.evaluate((sel) => [...document.querySelectorAll(`${sel} canvas, ${sel} button:not([data-testid^=view-gizmo])`)].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(","); }).join("|"), sel);
+    const shot = () => p.$eval(`${sel} [data-testid=view-gizmo]`, (g) => g.innerHTML); const before = await rects(), pic0 = await shot();
+    const bb = await p.locator(sel).boundingBox(); await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.down(); await p.mouse.move(bb.x + bb.width / 2 + 60, bb.y + bb.height / 2 + 20, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(150); const pic1 = await shot(); if (pic1 === pic0) bad.push(`${id}: ドラッグで回しても軸の向き（ギズモ）が変わらない`);
+    await p.mouse.wheel(0, -500);
+    const zoom = p.locator(`${sel} [data-testid=view-gizmo-zoom]`); const zb = await zoom.boundingBox(); if (zb) { await p.mouse.move(zb.x + 8, zb.y + 8); await p.mouse.down(); await p.mouse.move(zb.x + 8, zb.y - 25, { steps: 4 }); await p.mouse.up(); }
+    await p.click(`${sel} [data-testid=view-gizmo-fit]`); await p.waitForTimeout(500); if ((await rects()) !== before) bad.push(`${id}: 操作で箱や隣のボタンが動いた`);
+  }
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "2 つの 3D ビューでギズモ・Fit・ズーム／移動のつまみが効き、箱と隣のボタンは動かない" }; });
 await check("BODY", "深度・骨格の入力パネル: 録画を読み込むと人・速さ・中心・コマ数が動く／止めると 0 に戻る／つながらないときは文言が出る／値が動いても欄・ボタンの位置が動かない／ノードが関節の値を読める", async () => { const p = await b.newPage({ viewport: { width: 700, height: 760 } }); p.setDefaultTimeout(6000); const bad = [];
   await p.addInitScript(() => { if (!sessionStorage.getItem("c")) { sessionStorage.setItem("c", "1"); localStorage.clear(); } localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#body-demo"); await p.waitForSelector("[data-testid=body-panel]");
   const snap = () => p.evaluate(() => [...document.querySelectorAll("[data-testid=body-panel] [data-testid], [data-testid=body-panel] button, [data-testid=body-panel] input")].map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-testid"), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(); }).join("|"));

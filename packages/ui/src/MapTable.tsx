@@ -2,6 +2,7 @@
 // (which source, on / off, offset, gain, the value now, put it back). Neutral: points, names and numbers only; the app says what they mean.
 // Nothing here changes size with its state: the figure keeps its box, the columns depend on the panel width only.
 import { useEffect, useRef, type KeyboardEvent } from "react";
+import { usePanZoom } from "./usePanZoom";
 import { cameraMapper, cameraView } from "./cameraOverlay";
 import { ChoiceButton, type ChoiceOption } from "./Controls";
 import { ResetIcon } from "./icons";
@@ -34,13 +35,13 @@ function Picture({ video, testId }: { video(): unknown; testId: string }) {
 }
 /** A figure of points and links in a box of fixed height, over a live picture when there is one. Pressable points take the pointer, Tab and Enter. */
 export function PointFigure({ points, links, names, selected = null, lit = [], warn = [], off = [], aspect = 1, picture, onPick, empty, rows = 9, maxHeight, testId = "point-figure", label }: PointFigureProps) {
-  useLang(); const S = 100, W = S * aspect, at = (i: number) => [points[i]![0] * W, points[i]![1] * S] as const, on = (i: number) => lit.includes(i) && !off.includes(i), seen = !!picture?.();
+  useLang(); const { host, layer } = usePanZoom(); const S = 100, W = S * aspect, at = (i: number) => [points[i]![0] * W, points[i]![1] * S] as const, on = (i: number) => lit.includes(i) && !off.includes(i), seen = !!picture?.();
   const drawn = links.filter(([a, b]) => points[a] && points[b]);
   // dots and lines shrink with a small figure (a hand far from the camera), so its points stay apart
   const lens = drawn.map(([a, b]) => Math.hypot(at(a)[0] - at(b)[0], at(a)[1] - at(b)[1])).sort((x, y) => x - y), size = lens.length ? Math.min(1, Math.max(0.4, lens[lens.length >> 1] / 7)) : 1;
-  return <div data-testid={testId} role="group" aria-label={bi(label)} style={{ position: "relative", height: maxHeight ? `min(calc(var(--nb-ctl-h) * ${rows}), ${maxHeight})` : `calc(var(--nb-ctl-h) * ${rows})`, background: "var(--nb-bg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", overflow: "hidden" }}>
-    {picture && <Picture video={picture} testId={`${testId}-picture`} />}
-    {points.length > 0 ? <svg viewBox={`0 0 ${W} ${S}`} preserveAspectRatio="xMidYMid meet" style={{ position: "relative", display: "block", width: "100%", height: "100%" }}>
+  return <div ref={host} data-testid={testId} role="group" aria-label={bi(label)} style={{ position: "relative", height: maxHeight ? `min(calc(var(--nb-ctl-h) * ${rows}), ${maxHeight})` : `calc(var(--nb-ctl-h) * ${rows})`, background: "var(--nb-bg)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", overflow: "hidden" }}>
+    <div ref={layer} style={{ position: "absolute", inset: 0 }}>{picture && <Picture video={picture} testId={`${testId}-picture`} />}
+    {points.length > 0 && <svg viewBox={`0 0 ${W} ${S}`} preserveAspectRatio="xMidYMid meet" style={{ position: "relative", display: "block", width: "100%", height: "100%" }}>
       {seen && drawn.map(([a, b]) => <line key={`h${a}-${b}`} x1={at(a)[0]} y1={at(a)[1]} x2={at(b)[0]} y2={at(b)[1]} strokeLinecap="round" strokeWidth={2.6 * size} style={{ stroke: "var(--nb-bg)", opacity: 0.6 }} />)}
       {drawn.map(([a, b]) => { const no = off.includes(a) || off.includes(b); return <line key={`${a}-${b}`} x1={at(a)[0]} y1={at(a)[1]} x2={at(b)[0]} y2={at(b)[1]} strokeLinecap="round" strokeWidth={(on(a) && on(b) ? 2 : no ? 0.5 : 1) * size} style={{ stroke: on(a) && on(b) ? "var(--nb-accent)" : seen && !no ? "var(--nb-fg)" : "var(--nb-line)" }} />; })}
       {points.map((q, i) => { if (!q) return null; const [x, y] = at(i), name = names[i], no = off.includes(i), fill = no ? "var(--nb-bg)" : warn.includes(i) ? "var(--nb-warn)" : i === selected ? "var(--nb-accent)" : name ? "var(--nb-fg)" : "var(--nb-muted)";
@@ -48,7 +49,8 @@ export function PointFigure({ points, links, names, selected = null, lit = [], w
         const pick = () => onPick(i);
         return <g key={i} role="button" tabIndex={0} aria-pressed={i === selected} aria-label={bi(name)} data-testid={`${testId}-${i}`} onClick={pick} onKeyDown={(e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } }} style={{ cursor: "pointer" }}>
           <title>{bi(name)}</title><circle cx={x} cy={y} r={4.5 * size} style={{ fill: "transparent" }} /><circle cx={x} cy={y} r={(i === selected ? 2.6 : 1.9) * size} strokeWidth={no ? 0.6 : 0} style={{ fill, stroke: "var(--nb-muted)" }} /></g>; })}
-    </svg> : <div data-testid={`${testId}-empty`} style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", textAlign: "center", padding: "var(--nb-space-3)", color: "var(--nb-muted)" }}>{bi(empty ?? "")}</div>}
+    </svg>}</div>
+    {points.length === 0 && <div data-testid={`${testId}-empty`} style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", textAlign: "center", padding: "var(--nb-space-3)", color: "var(--nb-muted)" }}>{bi(empty ?? "")}</div>}
   </div>;
 }
 

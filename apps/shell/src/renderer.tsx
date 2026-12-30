@@ -10,6 +10,7 @@ import { createDemoRunner, DEMO_SCHEMA } from "../../../packages/demo/src";
 import { CueListPlayer, Player, createPlayerClock, timelineValuePlugin, type Composition } from "../../../packages/timeline-core/src";
 import { TimelinePanel, registerValueSteps, type DocumentOptions } from "../../../packages/ui/src";
 import { HeatChart } from "../../../packages/ui/src/HeatChart";
+import { domPictureView } from "../../../packages/ui/src/domPicture";
 import { registerCommand, runCommand, notifyCommands, commandItems, showContextMenu } from "../../../packages/ui/src/commands";
 import { IconButton } from "../../../packages/ui/src/Controls";
 import { ChoiceButton, Section, ToggleButton } from "../../../packages/ui/src/Controls";
@@ -157,6 +158,14 @@ if (location.hash.startsWith("#hdr-keep=")) {
   const stubApi = { getGraph: () => ({ nodes: [], edges: [] }), getOutput: () => undefined, send: () => {}, on: () => () => {}, setParam: () => {}, select: () => {}, getSelection: () => [] } as never;
   const vaPanels = (appOpt("viewAspectPanels") as (() => { mount(el: unknown, api: unknown): void }[]) | undefined)?.() ?? [];
   vaPanels.forEach((pd, i) => pd.mount(document.getElementById(i === 0 ? "va-swarm" : "va-stage"), stubApi));
+} else if (location.hash === "#picture-demo") {
+  // Demo for the PICTUREOPS criterion: a 2D picture view (domPictureView) in a box next to a neighbour that must never move.
+  const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
+  document.getElementById("root")!.innerHTML = '<div class="nb-app" id="wrap" style="position:relative;width:700px;height:420px;background:var(--nb-bg);color:var(--nb-fg)"><div id="pv" data-testid="pv" style="position:absolute;left:0;top:0;width:420px;height:300px"></div><button data-testid="pv-neighbour" style="position:absolute;left:440px;top:10px;height:24px">Neighbour</button></div>';
+  const wrap = document.getElementById("wrap")!; Object.entries(tstyle).forEach(([k, v]) => wrap.style.setProperty(k, v));
+  const pic = domPictureView(document.getElementById("pv")!, { bounds: { x0: 0, y0: 0, x1: 200, y1: 220 } });
+  const ns = "http://www.w3.org/2000/svg"; const r = document.createElementNS(ns, "rect"); r.setAttribute("x", "20"); r.setAttribute("y", "20"); r.setAttribute("width", "160"); r.setAttribute("height", "180"); r.setAttribute("fill", "none"); r.setAttribute("stroke", "currentColor"); r.setAttribute("data-testid", "pv-rect"); pic.world.appendChild(r);
+  (window as unknown as Record<string, unknown>).__pic = pic;
 } else if (location.hash === "#body-demo") {
   // Demo for the BODY criterion: the Body input panel in a fixed box; window.__bodyNodes() reads what the nodes would output.
   const th = "dark"; const tstyle = Object.entries({ ...tokens, ...colourAliases, ...themes[th] }).reduce((a, [k, v]) => ({ ...a, [k]: v }), {} as Record<string, string>);
