@@ -27,7 +27,9 @@ await v.setHdri("/hdri/studio_small_03_1k.hdr");        // 省略可。省略す
 
 **やっていないこと（後の段）**: 影、被写界深度、反射、半透明の内部。
 
-**性能**: 1,500 本 × 8 節 = 12,000 円柱（各 12 角形）が **描画 1 回**（試験 RODS で確認）。クラウドのソフトウェア GL では 1 コマ約 0.45 秒（`apps/shell/demos` の `#rods-demo`、`window.__rods.bench(n)`）。**Pro（実機 GPU）の 60 fps 近くは未測定**: クラウドから Pro に届かない。測り方は、基盤の `npm run build:shell:demos` のあと `#rods-demo` を Pro の Chrome で開き、コンソールで `__rods.bench(60)`（ミリ秒/コマ）を読む。測ったらここに日付と機種つきで書く。
+**性能**: 1,500 本 × 8 節 = 12,000 円柱（各 12 角形）が **描画 1 回**（試験 RODS で確認）。クラウドのソフトウェア GL では 1 コマ約 0.45 秒（`apps/shell/demos` の `#rods-demo`、`window.__rods.bench(n)`）。**Pro での測定結果は下の「Pro の実測」**。測り方（自分で測り直すとき）は、基盤の `npm run build:shell:demos` のあと `#rods-demo` を Pro の Chrome で開き、コンソールで `__rods.bench(60)`（ミリ秒/コマ）を読む。測ったらここに日付と機種つきで書く。
+
+**Pro の実測（2026-12-30、nagi の Swarm 3D、Pro = nakaMBP2024）**: 1,500 本×4 節で、rAF の間隔は 10 秒で約 600 コマ、平均 16.67 ms（60 fps、最大 18.8 ms）。Realistic のオンとオフに差はなし。メインスレッドの 1 コマの処理はオフ 4.34 ms／オン 4.38 ms。60 fps は画面の同期の頭打ちで、GPU 時間そのものは未測定（8 節・影つきなどは別に測る）。
 
 ## English
 `createRodFieldView3D` in `@nodebase/stage3d`: thousands of thin bent rods drawn with PBR materials in ONE `InstancedMesh` (one draw call). App-neutral. First user: a swarm of tentacles (near-photoreal look); the study is in [swarm-realistic-render-study.md](swarm-realistic-render-study.md).
@@ -43,4 +45,6 @@ await v.setHdri("/hdri/studio_small_03_1k.hdr");        // 省略可。省略す
 
 **Not done (later stages)**: shadows, depth of field, reflections, translucent interiors.
 
-**Performance**: 1,500 rods × 8 segments = 12,000 cylinders (12-sided each) in **one draw call** (checked by criterion RODS). On the cloud's software GL one frame takes about 0.45 s (`#rods-demo` in `apps/shell/demos`, `window.__rods.bench(n)`). **Near-60-fps on the Pro (a real GPU) is not measured yet**: the cloud cannot reach the Pro. To measure: after `npm run build:shell:demos`, open `#rods-demo` in Chrome on the Pro and read `__rods.bench(60)` (ms per frame) in the console. Record the result here with date and machine.
+**Performance**: 1,500 rods × 8 segments = 12,000 cylinders (12-sided each) in **one draw call** (checked by criterion RODS). On the cloud's software GL one frame takes about 0.45 s (`#rods-demo` in `apps/shell/demos`, `window.__rods.bench(n)`). **The Pro result is below ("Pro measurement")**. To measure again yourself: after `npm run build:shell:demos`, open `#rods-demo` in Chrome on the Pro and read `__rods.bench(60)` (ms per frame) in the console. Record the result here with date and machine.
+
+**Pro measurement (2026-12-30, nagi's Swarm 3D, Pro = nakaMBP2024)**: 1,500 rods × 4 segments: about 600 frames in 10 s of rAF, mean interval 16.67 ms (60 fps, max 18.8 ms), no difference between Realistic on and off. Main-thread work per frame: 4.34 ms off / 4.38 ms on. 60 fps is the display-sync ceiling; the GPU time itself is not measured (8 segments, shadows etc. to be measured separately).
