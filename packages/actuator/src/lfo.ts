@@ -22,3 +22,9 @@ export function lfoDrive(t: number, P: LfoParams): Float32Array {
   for (let s = 0; s < segs; s++) for (let k = 0; k < 4; k++) out[s * 4 + k] = Math.max(0, Math.min(1, P.offset + P.amp * lfoWave(w, P.freq * tt + P.phase + P.wirePhase[k], P.bias)));
   return out;
 }
+/** Pattern slots: `sel` 0..3 picks a slot, a value between two slots mixes them (a cross-fade). Slots of different length are padded with 0. */
+export function pickPattern(slots: Float32Array[], sel: number): Float32Array {
+  const n = Math.max(1, ...slots.map((x) => x.length)), s = Math.max(0, Math.min(slots.length - 1, Number.isFinite(sel) ? sel : 0)), lo = Math.floor(s), hi = Math.min(slots.length - 1, lo + 1), f = s - lo, out = new Float32Array(n);
+  for (let i = 0; i < n; i++) out[i] = (slots[lo][i] ?? 0) * (1 - f) + (slots[hi][i] ?? 0) * f;
+  return out;
+}

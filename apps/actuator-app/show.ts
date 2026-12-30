@@ -11,7 +11,9 @@ export const showProject: Project = {
   compositions: [{
     id: SHOW_COMP, name: "Show", duration: 40, fps: 30, cues: [],
     // scene 0 = slow wide wave, scene 1 = fast narrow wave from another direction; 2 s cross-fades.
-    tracks: [{ id: "scene", kind: "value", name: "Scene", enabled: true, target: "scene", keys: [{ t: 0, v: 0 }, { t: 18, v: 0 }, { t: 20, v: 1 }, { t: 38, v: 1 }, { t: 40, v: 0 }] }],
+    tracks: [{ id: "scene", kind: "value", name: "Scene", enabled: true, target: "scene", keys: [{ t: 0, v: 0 }, { t: 18, v: 0 }, { t: 20, v: 1 }, { t: 38, v: 1 }, { t: 40, v: 0 }] },
+      // pattern: which voltage pattern slot (0 = slot 1 … 3 = slot 4) drives the single unit; a key between two slots cross-fades. Starts on slot 1 (the unit motion); add keys with an ease to switch.
+      { id: "pattern", kind: "value", name: "Pattern", enabled: true, target: "pattern", keys: [{ t: 0, v: 0 }] }],
   }],
 };
 export const showPlayer = new Player(showProject);

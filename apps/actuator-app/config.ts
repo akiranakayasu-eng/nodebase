@@ -55,7 +55,9 @@ export function extend(graph: Graph): void {
   graph.edges.push({ from: ["show.cam", "amount"], to: ["show.cam.smooth", "in"] }, { from: ["show.cam.smooth", "out"], to: ["show.cam.gain", "in"] }, { from: ["show.cam.gain", "out"], to: ["show.sum", "b"] });
   // Unit: ONE tentacle (starts as one joint; the number of segments is set in Structure and reaches the swarm) and a travelling circle (the motion design of this unit type). Feed its drive to a swarm to repeat it.
   n("unit.motion", "actuator.motion", [260, 1020], { kind: 2, segments: 1, periodS: 4, lagS: 0.5, angleDeg: 0 }); n("unit", "actuator.swarm", [520, 1020], { count: 1, cols: 1, segments: 1, surface: 0 });
-  graph.edges.push({ from: ["unit.motion", "drive"], to: ["unit", "drive"] });
+  // Voltage pattern slots of the single unit: slot 1 = the unit motion above, slots 2–4 = LFO patterns (a circle, an E–W back-and-forth, short pulses). The value track "pattern" of the Show timeline picks the slot (keys between two slots cross-fade).
+  n("pat.2", "actuator.lfo4", [1200, 100], {}); n("pat.3", "actuator.lfo4", [1200, 330], { phaseN: 0, phaseW: 0.5, phaseS: 0 }); n("pat.4", "actuator.lfo4", [1200, 560], { wave: 5, freq: 0.5, bias: 1 }); n("pat.track", "timeline.value", [1480, 100], { comp: "show", track: "pattern" }); n("unit.sel", "actuator.pattern4", [1480, 330]);
+  graph.edges.push({ from: ["unit.motion", "drive"], to: ["unit.sel", "a"] }, { from: ["pat.2", "drive"], to: ["unit.sel", "b"] }, { from: ["pat.3", "drive"], to: ["unit.sel", "c"] }, { from: ["pat.4", "drive"], to: ["unit.sel", "d"] }, { from: ["pat.track", "out"], to: ["unit.sel", "sel"] }, { from: ["unit.sel", "drive"], to: ["unit", "drive"] });
   graph.nodes.push({ id: "policy", type: "actuator.policy", pos: [740, 520], params: {} }); // kept last: a free node at the end of the list (the checks drop it onto a line)
   graph.edges.push({ from: ["bench.a", "out"], to: ["bench.sma", "drive"] }, { from: ["bench.b", "out"], to: ["bench.sma_b", "drive"] }, { from: ["bench.c", "out"], to: ["bench.sma_c", "drive"] }, { from: ["bench.d", "out"], to: ["bench.sma_d", "drive"] });
 }

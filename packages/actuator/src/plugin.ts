@@ -10,7 +10,7 @@ import { createSwarm, defaultUnitDef, type Swarm, type UnitDef } from "./unit";
 import { packChannels4 } from "./channels";
 import { driveGraphPanel } from "./drivegraph";
 import { maskDrive } from "./wiremask";
-import { lfoDrive } from "./lfo";
+import { lfoDrive, pickPattern } from "./lfo";
 import { packFrames, publishFrames, realizeDrive, requestZeroFrames, sessionArm, sessionGo, LIMITS } from "./dmx";
 import { legTip } from "./leg";
 import { gridPositions, rippleValue } from "./layout";
@@ -139,6 +139,16 @@ const lfo4Node: NodeTypeDef = {
   params: [{ name: "wave", default: 0, min: 0, max: 5 }, { name: "freq", default: 0.25, min: 0, unit: "Hz" }, { name: "amp", default: 0.5, min: 0, max: 1 }, { name: "offset", default: 0.5, min: 0, max: 1 }, { name: "bias", default: 0.5, min: 0, max: 1 }, { name: "phase", default: 0 }, { name: "phaseE", default: 0 }, { name: "phaseN", default: 0.25 }, { name: "phaseW", default: 0.5 }, { name: "phaseS", default: 0.75 }, { name: "segments", default: 1, min: 1, max: 3 }, { name: "play", default: 1, min: 0, max: 1 }],
   timeDependent: true,
   evaluate(c) { const P = c.params as Record<string, number>; c.outputs.drive = lfoDrive(c.time, { wave: P.wave, freq: P.freq, amp: P.amp, offset: P.offset, bias: P.bias, phase: P.phase, wirePhase: [P.phaseE, P.phaseN, P.phaseW, P.phaseS], segments: P.segments, play: P.play }); },
+};
+
+const pattern4Node: NodeTypeDef = {
+  type: "actuator.pattern4",
+  inputs: () => [bun("a", Float32Array.of(0)), bun("b", Float32Array.of(0)), bun("c", Float32Array.of(0)), bun("d", Float32Array.of(0)), bun("sel", Float32Array.of(0))],
+  outputs: () => [bun("drive")],
+  // Pattern slots 1–4 (a–d): `sel` 0..3 picks a slot; a value between two slots is a cross-fade between them (a value track of the Show timeline drives `sel`, so the keys' easing is the fade).
+  params: [],
+  timeDependent: true,
+  evaluate(c) { c.outputs.drive = pickPattern([asBundle(c.inputs.a), asBundle(c.inputs.b), asBundle(c.inputs.c), asBundle(c.inputs.d)], asBundle(c.inputs.sel)[0] ?? 0); },
 };
 
 const unitMotionNode: NodeTypeDef = {
@@ -335,5 +345,5 @@ export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
   name: "Soft actuator", description: "Actuator nodes, drivers and the bench / training panels.", requires: ["std"],
-  register(host: PluginHost) { [sma, joint, joint4, platformNode, swarmNode, wave4, motionNode, lfo4Node, unitMotionNode, trackNode, realizeNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns", "actuator.lfo4": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(swarm3dPanel); host.registerPanel(driveGraphPanel); host.registerPanel(unitDesignPanel); host.registerPanel(unitDesignViewPanel); host.registerPanel(tubeSimPanel); host.registerPanel(tubeViewPanel); host.registerPanel(tube3dPanel); host.registerPanel(posePanel); host.registerPanel(poseViewPanel); host.registerPanel(liveOutputPanel); host.registerPanel(arrayPanel); },
+  register(host: PluginHost) { [sma, joint, joint4, platformNode, swarmNode, wave4, motionNode, lfo4Node, pattern4Node, unitMotionNode, trackNode, realizeNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns", "actuator.lfo4": "Actuator/Patterns", "actuator.pattern4": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(swarm3dPanel); host.registerPanel(driveGraphPanel); host.registerPanel(unitDesignPanel); host.registerPanel(unitDesignViewPanel); host.registerPanel(tubeSimPanel); host.registerPanel(tubeViewPanel); host.registerPanel(tube3dPanel); host.registerPanel(posePanel); host.registerPanel(poseViewPanel); host.registerPanel(liveOutputPanel); host.registerPanel(arrayPanel); },
 };

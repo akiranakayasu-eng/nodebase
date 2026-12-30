@@ -2,6 +2,7 @@ import type { PanelApi, PanelDef } from "../../core/src";
 import { domWidgets } from "./widgets";
 import { tubeRows } from "./tubesim";
 import { realizeDrive, LIMITS } from "./dmx";
+import { attachChartViewport } from "@nodebase/ui-model";
 import { wireOn, maskDrive } from "./wiremask";
 
 // 駆動グラフ: 選んだ 1 ユニットの 4 線 (E/N/W/S) の駆動を時間で重ねて見る。横軸 = 秒（直近 12 秒）、縦軸 = 電圧 V（= 駆動 × 電源電圧）。
@@ -12,7 +13,7 @@ export const GRAPH_SECONDS = 12;
 const COLORS = ["#e5484d", "#30a46c", "#3e63dd", "#f5a524"], NAMES = ["E", "N", "W", "S"];
 const ORANGE = "#c26a00";
 interface El { style: Record<string, string>; appendChild(c: unknown): unknown; getBoundingClientRect(): { width: number; height: number }; ownerDocument: { createElement(tag: string): El }; width?: number; height?: number; textContent?: string | null; getContext?(k: string): unknown }
-type G = { fillStyle: string; strokeStyle: string; lineWidth: number; font: string; textAlign: string; fillRect(...a: number[]): void; fillText(t: string, x: number, y: number): void; beginPath(): void; moveTo(x: number, y: number): void; lineTo(x: number, y: number): void; stroke(): void; setLineDash?(a: number[]): void; clearRect(...a: number[]): void; strokeRect(...a: number[]): void; closePath(): void; fill(): void; globalAlpha: number };
+type G = { save?(): void; restore?(): void; rect?(x: number, y: number, w: number, h: number): void; clip?(): void; fillStyle: string; strokeStyle: string; lineWidth: number; font: string; textAlign: string; fillRect(...a: number[]): void; fillText(t: string, x: number, y: number): void; beginPath(): void; moveTo(x: number, y: number): void; lineTo(x: number, y: number): void; stroke(): void; setLineDash?(a: number[]): void; clearRect(...a: number[]): void; strokeRect(...a: number[]): void; closePath(): void; fill(): void; globalAlpha: number };
 
 /** Which node feeds the unit: the single-unit swarm "unit" if there is one, else "swarm". Follows the edge into its `drive` input back to the output it comes from. */
 export function driveSource(api: Pick<PanelApi, "getGraph">): { swarm: string; from: [string, string] } | null {
@@ -42,7 +43,7 @@ export const driveGraphPanel: PanelDef = {
     const mainCol = doc.createElement("div"); mainCol.style.flex = "1 1 0"; mainCol.style.minWidth = "0"; host.appendChild(mainCol);
     const bar = doc.createElement("div"); bar.style.display = "flex"; bar.style.flexWrap = "wrap"; bar.style.gap = "6px"; bar.style.alignItems = "center"; bar.style.minHeight = "28px"; bar.style.fontSize = "11px"; mainCol.appendChild(bar);
     const cv = doc.createElement("canvas"); cv.style.display = "block"; mainCol.appendChild(cv);
-    let unit = 0, seg = 0, real = false, pairs = false; const shown = [true, true, true, true]; const hist: { t: number; v: number[]; d: number[] }[] = []; let paused = false, frozen = 0, cursorT: number | null = null, dragging = false; let t0 = 0;
+    let unit = 0, seg = 0, real = false, pairs = false; let xr: [number, number] | null = null, yr: [number, number] | null = null, lastPlot = { l: 44, t: 22, w: 100, h: 100 }, lastVmax = 5, lastX: [number, number] = [-GRAPH_SECONDS, 0]; const shown = [true, true, true, true]; const hist: { t: number; v: number[]; d: number[] }[] = []; let paused = false, frozen = 0, cursorT: number | null = null, dragging = false; let t0 = 0;
     const W = domWidgets();
     const head = doc.createElement("div"); head.style.fontSize = "10px"; head.style.color = "#888"; head.textContent = "ON/OFF · 表示 / ON/OFF · show"; side.appendChild(head);
     NAMES.forEach((nm, k) => {
@@ -104,10 +105,12 @@ export const driveGraphPanel: PanelDef = {
       info.textContent = `電源 ${SUPPLY_V.value} V は仮（出典なし）/ supply ${SUPPLY_V.value} V provisional (no source)` + (real ? ` · 上限 cap ${LIMITS.mainMax}` : "");
       if (!paused) hist.push({ t: now, v: s.v.map((x) => x * SUPPLY_V.value), d: s.v }); while (hist.length && now - hist[0].t > GRAPH_SECONDS) hist.shift();
       if (pairs) { drawPairs(g, w, h, now, vmax); return; }
-      const L = 44, R = 8, T = 22, B = 28, pw = w - L - R, ph = h - T - B, X = (t: number) => L + ((t - (now - GRAPH_SECONDS)) / GRAPH_SECONDS) * pw, Y = (v: number) => T + ph - (Math.min(v, vmax) / vmax) * ph;
+      // Zoom / pan (attachChartViewport): x = seconds before now, y = volts. xr / yr null = the whole graph.
+      const L = 44, R = 8, T = 22, B = 28, pw = w - L - R, ph = h - T - B, [x0, x1] = xr ?? [-GRAPH_SECONDS, 0], [y0, y1] = yr ?? [0, vmax]; lastPlot = { l: L, t: T, w: pw, h: ph }; lastVmax = vmax; lastX = [x0, x1];
+      const X = (t: number) => L + (((t - now) - x0) / (x1 - x0)) * pw, Y = (v: number) => T + ph - ((v - y0) / (y1 - y0)) * ph;
       g.strokeStyle = "#8884"; g.lineWidth = 1; g.font = "10px sans-serif"; g.fillStyle = "#888"; g.textAlign = "right";
-      for (let k = 0; k <= 4; k++) { const v = (vmax * k) / 4, y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke(); g.fillText(v.toFixed(2), L - 4, y + 3); }
-      g.textAlign = "center"; for (let k = 0; k <= 4; k++) { const x = L + (pw * k) / 4; g.fillText(`${-GRAPH_SECONDS + (GRAPH_SECONDS * k) / 4} s`, x, T + ph + 12); }
+      for (let k = 0; k <= 4; k++) { const v = y0 + ((y1 - y0) * k) / 4, y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke(); g.fillText(v.toFixed(2), L - 4, y + 3); }
+      g.textAlign = "center"; for (let k = 0; k <= 4; k++) { const x = L + (pw * k) / 4, tv = x0 + ((x1 - x0) * k) / 4; g.fillText(`${Math.abs(x1 - x0) < 4 ? tv.toFixed(1) : Math.round(tv)} s`, x, T + ph + 12); }
       g.fillStyle = ORANGE; g.textAlign = "left"; g.fillText("V（仮 / provisional）", 4, 12);
       g.fillStyle = "#888"; g.textAlign = "center"; g.fillText("時間 / time (s)", L + pw / 2, h - 3);
       if (cursorT !== null && (cursorT < now - GRAPH_SECONDS || cursorT > now)) cursorT = null;
@@ -117,24 +120,28 @@ export const driveGraphPanel: PanelDef = {
         const ew = mm * (p.d[0] - p.d[2]), ns = mm * (p.d[1] - p.d[3]);
         info.style.color = "inherit"; info.textContent = `${(p.t - now).toFixed(1)} s: E ${p.v[0].toFixed(2)} N ${p.v[1].toFixed(2)} W ${p.v[2].toFixed(2)} S ${p.v[3].toFixed(2)} V → 曲がり E–W ${ew >= 0 ? "+" : ""}${ew.toFixed(1)} mm（+ = E 側）· N–S ${ns >= 0 ? "+" : ""}${ns.toFixed(1)} mm（+ = N 側） / bend E–W ${ew.toFixed(1)} mm (+ = E), N–S ${ns.toFixed(1)} mm (+ = N)`;
       } else info.style.color = ORANGE;
+      g.save?.(); g.beginPath(); g.rect?.(L, T, pw, ph); g.clip?.();
       for (let k = 0; k < 4; k++) {
         if (!shown[k]) continue;
         g.strokeStyle = COLORS[k]; g.lineWidth = 1.6; g.beginPath(); hist.forEach((p, i) => { const x = X(p.t), y = Y(p.v[k]); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
       }
+      g.restore?.();
     }
-    type Ev = { clientX: number; clientY: number };
+    type Ev = { clientX: number; clientY: number; button?: number };
     const cvx = cv as unknown as { addEventListener(t: string, f: (e: Ev) => void): void; getBoundingClientRect(): { left: number; top: number; width: number } };
-    const place = (e: Ev) => { const r = cvx.getBoundingClientRect(), x = e.clientX - r.left, now = paused ? frozen : Date.now() / 1000; cursorT = now - GRAPH_SECONDS + ((x - 44) / Math.max(1, r.width - 52)) * GRAPH_SECONDS; if (!paused) { paused = true; frozen = now; pz.update({ on: true }); } draw(); };
+    const place = (e: Ev) => { const r = cvx.getBoundingClientRect(), x = e.clientX - r.left, now = paused ? frozen : Date.now() / 1000; cursorT = now + lastX[0] + ((x - lastPlot.l) / Math.max(1, lastPlot.w)) * (lastX[1] - lastX[0]); if (!paused) { paused = true; frozen = now; pz.update({ on: true }); } draw(); };
     cvx.addEventListener("pointerdown", (e) => {
       const r = cvx.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let hit = false;
       void y;
-      if (!hit && x > 44) { dragging = true; place(e); }
+      if (!hit && (e.button ?? 0) === 0 && x > lastPlot.l) { dragging = true; place(e); }
     });
     cvx.addEventListener("pointermove", (e) => { if (dragging) place(e); });
     cvx.addEventListener("pointerup", () => { dragging = false; });
     (cv as unknown as { setAttribute(k: string, v: string): void }).setAttribute("data-testid", "dg-canvas"); (cv as unknown as { setAttribute(k: string, v: string): void }).setAttribute("title", "左の列で E/N/W/S の電圧 ON/OFF と曲線の表示/非表示 / use the left column for each wire's voltage ON/OFF and curve show/hide");
+    // Zoom and pan like Blender's graph editor (the base's attachChartViewport): wheel = zoom, Ctrl+wheel = pan time, Shift+wheel = pan volts, middle drag = pan, Home = whole graph.
+    const chart = attachChartViewport(cv as never, { get: () => ({ x: xr ?? [-GRAPH_SECONDS, 0], y: yr ?? [0, lastVmax] }), set: (r: { x: [number, number]; y: [number, number] } | null) => { xr = r ? r.x : null; yr = r ? r.y : null; draw(); }, plot: () => lastPlot, full: () => ({ x: [-GRAPH_SECONDS, 0], y: [0, lastVmax] }) });
     const off = api.on((e) => { if (e.type === "tick") draw(); }, { tick: true });
     draw();
-    return () => { off(); };
+    return () => { off(); chart.dispose(); };
   },
 };
