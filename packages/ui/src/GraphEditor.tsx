@@ -3,6 +3,8 @@
 // グラフエディター: 値トラックのカーブ、キーのドラッグ（時刻と値）、選んだキーの区間のベジェハンドル。ドラッグ中は表示だけ動き、離したときに 1 回の編集（取り消し 1 回）。
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { sampleValue, easeAt, EASE_PRESETS, type Ease, type Keyframe, type TimelineEdit, type ValueTrack } from "../../timeline-core/src";
+import { attachChartViewport, zoomRange, panRange } from "../../ui-model/src/chartview";
+export { zoomRange, panRange };
 import { seriesPalette } from "./theme";
 import { ActionButton, ChoiceButton } from "./Controls";
 import { tr } from "./i18n";
@@ -21,10 +23,6 @@ export function interpEdit(track: string, index: number, g: GraphInterp, keep?: 
 }
 
 const M = { l: 40, r: 8, t: 8, b: 18 };
-/** Zoom a range [a, b] by `f` (> 1 = closer) keeping the point at fraction `k` (0..1) fixed. */
-export function zoomRange(r: [number, number], f: number, k: number, minSpan: number): [number, number] { const span = r[1] - r[0], n = Math.max(minSpan, span / f), at = r[0] + span * k; return [at - n * k, at + n * (1 - k)]; }
-/** Move a range by a fraction of its own span. */
-export function panRange(r: [number, number], frac: number): [number, number] { const d = (r[1] - r[0]) * frac; return [r[0] + d, r[1] + d]; }
 type Drag = { kind: "key"; track: string; index: number; t: number; v: number } | { kind: "h"; track: string; index: number; which: 1 | 2; ease: Ease };
 export interface GraphEditorProps { tracks: ValueTrack[]; duration: number; time: number; selTrack: string; selKey: number; onSelect(track: string, index: number): void; onEdit(e: TimelineEdit): void; testId: string; height?: number }
 
@@ -44,12 +42,9 @@ export function GraphEditor({ tracks, duration, time, selTrack, selKey, onSelect
   const X = (t: number) => M.l + ((t - t0) / TS) * pw, Y = (v: number) => M.t + (1 - (v - lo) / (hi - lo)) * ph; const T = (x: number) => t0 + ((x - M.l) / pw) * TS, V = (y: number) => lo + (1 - (y - M.t) / ph) * (hi - lo);
   const clip = `ge-clip-${useId().replace(/:/g, "")}`;
   const fitView = () => { setVx(null); setVy(null); };
-  // Blender's Graph Editor: wheel = zoom both axes at the pointer, Ctrl+wheel = pan in time, Shift+wheel = pan in value, middle drag = pan, Ctrl+middle drag = zoom time and value separately, Home = view all.
+  // Blender's Graph Editor (attachChartViewport, ui-model): wheel = zoom both axes at the pointer, Ctrl+wheel = pan time, Shift+wheel = pan value, middle drag = pan, Ctrl+middle drag = zoom time and value separately, Home = view all.
   const nav = useRef({ t0, t1, lo, hi, pw, ph, D, lo0, hi0 }); nav.current = { t0, t1, lo, hi, pw, ph, D, lo0, hi0 };
-  const mid = useRef<{ x: number; y: number; zoom: boolean } | null>(null);
-  useEffect(() => { const el = svg.current; if (!el) return; const onWheel = (e: WheelEvent) => { e.preventDefault(); const n = nav.current, r = el.getBoundingClientRect(), kx = Math.min(1, Math.max(0, (e.clientX - r.left - M.l) / n.pw)), ky = Math.min(1, Math.max(0, 1 - (e.clientY - r.top - M.t) / n.ph)); const dy = e.deltaY || e.deltaX;
-      if (e.ctrlKey && !e.metaKey) setVx(panRange([n.t0, n.t1], dy / 500)); else if (e.shiftKey) setVy(panRange([n.lo, n.hi], -dy / 500)); else { const f = Math.exp(-dy * 0.0015); setVx(zoomRange([n.t0, n.t1], f, kx, n.D / 500)); setVy(zoomRange([n.lo, n.hi], f, ky, (n.hi0 - n.lo0) / 500)); } };
-    el.addEventListener("wheel", onWheel, { passive: false }); return () => el.removeEventListener("wheel", onWheel); }, []);
+  useEffect(() => { const el = svg.current; if (!el) return; const c = attachChartViewport(el as never, { get: () => ({ x: [nav.current.t0, nav.current.t1], y: [nav.current.lo, nav.current.hi] }), set: (r) => { setVx(r ? r.x : null); setVy(r ? r.y : null); }, plot: () => ({ l: M.l, t: M.t, w: nav.current.pw, h: nav.current.ph }), full: () => ({ x: [0, nav.current.D], y: [nav.current.lo0, nav.current.hi0] }) }); return () => c.dispose(); }, []);
 
   const color = (id: string) => seriesPalette[Math.max(0, tracks.findIndex((t) => t.id === id)) % seriesPalette.length];
   const pt = (e: React.PointerEvent) => { const r = svg.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -77,7 +72,7 @@ export function GraphEditor({ tracks, duration, time, selTrack, selKey, onSelect
       <span style={{ color: "var(--nb-muted)", fontSize: "var(--nb-font-1)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tr("ダブルクリックでキー追加、Shift で縦横固定。ホイール=拡大縮小、Ctrl/Shift+ホイール=横/縦に移動、中ボタン=移動", "Double-click adds a key; Shift locks an axis. Wheel zooms, Ctrl/Shift+wheel pans time/value, middle button pans")}</span>
     </div>
     <div ref={box} style={{ height, overflow: "hidden", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)" }}>
-      <svg ref={svg} tabIndex={0} onKeyDown={(e) => { if (e.key === "Home") { e.preventDefault(); fitView(); } }} data-testid={`${testId}-plot`} width={w} height={height} onPointerDown={(e) => { if (e.button === 1) { e.preventDefault(); (e.currentTarget as Element).setPointerCapture(e.pointerId); mid.current = { x: e.clientX, y: e.clientY, zoom: e.ctrlKey }; } }} onPointerMove={(e) => { const m = mid.current; if (m) { const dx = e.clientX - m.x, dy = e.clientY - m.y; m.x = e.clientX; m.y = e.clientY; const n = nav.current; if (m.zoom) { setVx(zoomRange([n.t0, n.t1], Math.exp(dx * 0.006), 0.5, n.D / 500)); setVy(zoomRange([n.lo, n.hi], Math.exp(-dy * 0.006), 0.5, (n.hi0 - n.lo0) / 500)); } else { setVx(panRange([n.t0, n.t1], -dx / n.pw)); setVy(panRange([n.lo, n.hi], dy / n.ph)); } return; } move(e); }} onPointerUp={(e) => { if (mid.current) { mid.current = null; return; } end(); }} onPointerCancel={() => setDrag(null)} onDoubleClick={dblAdd} style={{ display: "block", touchAction: "none", userSelect: "none" }}>
+      <svg ref={svg} tabIndex={0} onKeyDown={(e) => { if (e.key === "Home") { e.preventDefault(); fitView(); } }} data-testid={`${testId}-plot`} width={w} height={height} onPointerMove={move} onPointerUp={end} onPointerCancel={() => setDrag(null)} onDoubleClick={dblAdd} style={{ display: "block", touchAction: "none", userSelect: "none" }}>
         {[0, 0.25, 0.5, 0.75, 1].map((f) => <g key={f}><line x1={M.l} x2={w - M.r} y1={Y(lo + (hi - lo) * f)} y2={Y(lo + (hi - lo) * f)} stroke="var(--nb-line)" strokeWidth={0.5} /><text x={M.l - 4} y={Y(lo + (hi - lo) * f) + 3} textAnchor="end" fontSize={10} fill="var(--nb-muted)">{Number((lo + (hi - lo) * f).toFixed(2))}</text></g>)}
         {[0, 0.5, 1].map((f) => <text key={f} x={M.l + pw * f} y={height - 4} textAnchor={f === 0 ? "start" : f === 1 ? "end" : "middle"} fontSize={10} fill="var(--nb-muted)">{Number((t0 + TS * f).toFixed(2))} s</text>)}
         {time >= t0 && time <= t1 && <line x1={X(time)} x2={X(time)} y1={M.t} y2={M.t + ph} stroke="var(--nb-accent)" strokeWidth={1} />}

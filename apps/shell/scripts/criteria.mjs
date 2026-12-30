@@ -632,6 +632,16 @@ await check("PICTUREOPS", "2D の絵のビュー（domPictureView）: ホイー�
   await p.mouse.wheel(0, -400); await p.click("[data-testid=view-gizmo-fit]"); await p.waitForTimeout(80); const r4 = await rect("[data-testid=pv-rect]"); if (r4 !== r0) bad.push("Fit ボタンで全体表示に戻らない");
   if ((await rect("[data-testid=pv]")) !== box0) bad.push("操作で箱の位置・大きさが動いた"); if ((await rect("[data-testid=pv-neighbour]")) !== nb0) bad.push("操作で隣の部品が動いた");
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "拡大縮小・移動・Home・Fit が効き、箱と隣の部品は動かない" }; });
+await check("HEATZOOM", "ヒートマップ: ホイールで拡大・Ctrl+ホイールで時間を移動・Shift+ホイールでチャンネルを移動・Home で全体に戻る／拡大しても箱は動かない", async () => { const p = await b.newPage({ viewport: { width: 700, height: 400 } }); p.setDefaultTimeout(5000); const bad = [];
+  await p.addInitScript(() => localStorage.setItem("nodebase-lang", "en")); await p.goto(url + "#heat-demo"); await p.waitForSelector("[data-testid=heat]"); await p.waitForTimeout(200);
+  for (let i = 0; i < 60; i++) await p.evaluate((v) => window.__push(v), 1); await p.waitForTimeout(200);
+  const box = () => p.$eval("[data-testid=heat]", (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(","); }), tf = () => p.$eval("[data-testid=heat-canvas]", (c) => c.style.transform);
+  const bx = await box(), bb = await p.locator("[data-testid=heat]").boundingBox(); await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
+  if (await tf()) bad.push("最初から拡大されている"); await p.mouse.wheel(0, -600); await p.waitForTimeout(80); const t1 = await tf(); if (!t1) bad.push("ホイールで拡大しない");
+  await p.keyboard.down("Control"); await p.mouse.wheel(0, 150); await p.keyboard.up("Control"); await p.waitForTimeout(60); const t2 = await tf(); if (t2 === t1) bad.push("Ctrl+ホイールで時間方向に動かない");
+  await p.keyboard.down("Shift"); await p.mouse.wheel(0, 150); await p.keyboard.up("Shift"); await p.waitForTimeout(60); const t3 = await tf(); if (t3 === t2) bad.push("Shift+ホイールでチャンネル方向に動かない");
+  if ((await box()) !== bx) bad.push("拡大で箱が動いた"); await p.keyboard.press("Home"); await p.waitForTimeout(60); if (await tf()) bad.push("Home で全体表示に戻らない");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "拡大・時間移動・チャンネル移動・Home が効き、箱は動かない" }; });
 await check("GRAPHZOOM", "カーブ編集（GraphEditor）: ホイールで縦横を拡大縮小・Ctrl+ホイールで横移動・Shift+ホイールで縦移動・中ボタンで移動・Fit で全体に戻る／操作しても枠と隣の部品は動かない", async () => { const p = await b.newPage({ viewport: { width: 900, height: 600 } }); p.setDefaultTimeout(6000); const bad = [];
   await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#graph-demo"); await p.waitForSelector("[data-testid=ge-plot]");
   const labels = () => p.$$eval("[data-testid=ge-plot] text", (t) => t.map((x) => x.textContent).join("|")); const rect = (sel) => p.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(","); });

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { tr } from "./i18n";
 import { robustRange } from "../../analysis/src";
+import { attachChartViewport, type ChartRanges } from "../../ui-model/src/chartview";
 
 const TICK_HZ = 44;
 /** Colour ramp (dark → blue → green → yellow → white), t in 0..1 → [r, g, b] 0..255. */
@@ -21,6 +22,9 @@ export function holdRange(h: HeatRange, rr: [number, number], flat: boolean, lo:
 /** Heat map for signals with too many channels for lines (hundreds to thousands): x = time (0 = now), y = channel, colour = value. */
 export function HeatChart({ rows, span }: { rows: Float32Array[]; span: number }) {
   const cv = useRef<HTMLCanvasElement>(null); const box = useRef<HTMLDivElement>(null);
+  // Zoom / pan like Blender (attachChartViewport): the two ranges are fractions of the whole picture (x = time, 0 = oldest; y = channel, 0 = ch 0). null = all.
+  const [vw, setVw] = useState<ChartRanges | null>(null); const vwr = useRef<ChartRanges | null>(null); vwr.current = vw;
+  useEffect(() => { const el = box.current; if (!el) return; const c = attachChartViewport(el as never, { get: () => vwr.current ?? { x: [0, 1], y: [0, 1] }, set: setVw, plot: () => { const r = el.getBoundingClientRect(); return { l: 0, t: 0, w: r.width, h: r.height }; }, full: () => ({ x: [0, 1], y: [0, 1] }) }); return () => c.dispose(); }, []);
   const [hover, setHover] = useState<{ ch: number; t: number; v: number } | null>(null);
   const full = Math.max(2, span); const shown = rows.slice(-full); const R = shown.length, C = shown[0]?.length ?? 0; // the window is `full` rows long and fixed: rows that have not arrived yet are blank on the left (drawn right-aligned), so the picture never stretches while the buffer fills
   const rowCache = useRef<{ map: WeakMap<Float32Array, Uint8Array>; C: number; Hh: number }>({ map: new WeakMap(), C: -1, Hh: -1 });
@@ -48,14 +52,14 @@ export function HeatChart({ rows, span }: { rows: Float32Array[]; span: number }
         const o = ((Hh - 1 - y) * W + x) * 4; img.data[o] = n ? sr / n : 0; img.data[o + 1] = n ? sg / n : 0; img.data[o + 2] = n ? sb / n : 0; img.data[o + 3] = 255; } }
     g.putImageData(img, 0, 0);
   });
-  const move = (e: React.PointerEvent) => { const r = box.current!.getBoundingClientRect(); const fx = (e.clientX - r.left) / r.width, fy = 1 - (e.clientY - r.top) / r.height; if (fx < 0 || fx > 1 || fy < 0 || fy > 1 || !R) return setHover(null); const ri = Math.min(R - 1, Math.floor(fx * R)), ch = Math.min(C - 1, Math.floor(fy * C)); setHover({ ch, t: (ri - (R - 1)) / TICK_HZ, v: shown[ri][ch] }); };
+  const move = (e: React.PointerEvent) => { const r = box.current!.getBoundingClientRect(); const gx = (e.clientX - r.left) / r.width, gy = 1 - (e.clientY - r.top) / r.height; if (gx < 0 || gx > 1 || gy < 0 || gy > 1 || !R) return setHover(null); const vr = vwr.current ?? { x: [0, 1], y: [0, 1] }, fx = vr.x[0] + gx * (vr.x[1] - vr.x[0]), fy = vr.y[0] + gy * (vr.y[1] - vr.y[0]); if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return setHover(null); const ri = Math.min(R - 1, Math.floor(fx * R)), ch = Math.min(C - 1, Math.floor(fy * C)); setHover({ ch, t: (ri - (R - 1)) / TICK_HZ, v: shown[ri][ch] }); };
   const lab: React.CSSProperties = { position: "absolute", fontSize: "var(--nb-font-1)", color: "var(--nb-muted)", pointerEvents: "none", fontVariantNumeric: "tabular-nums" };
   return <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0, minHeight: 0 }}>
     <div ref={box} data-testid="heat" onPointerMove={move} onPointerLeave={() => setHover(null)} style={{ position: "relative", flex: 1, minHeight: 64, background: "var(--nb-bg)", borderRadius: "var(--nb-radius)", overflow: "hidden" }}>
-      <canvas ref={cv} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }} />
-      <span style={{ ...lab, left: "var(--nb-space-1)", top: "var(--nb-space-1)" }}>ch {C - 1}</span>
-      <span style={{ ...lab, left: "var(--nb-space-1)", bottom: "var(--nb-space-1)" }}>ch 0 · {(-(full - 1) / TICK_HZ).toFixed(1)} s</span>
-      <span style={{ ...lab, right: "var(--nb-space-1)", bottom: "var(--nb-space-1)" }}>0 s</span>
+      <canvas ref={cv} data-testid="heat-canvas" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block", transformOrigin: "0 0", imageRendering: vw ? "pixelated" : "auto", transform: vw ? `translate(${(-vw.x[0] / (vw.x[1] - vw.x[0])) * 100}%, ${(-(1 - vw.y[1]) / (vw.y[1] - vw.y[0])) * 100}%) scale(${1 / (vw.x[1] - vw.x[0])}, ${1 / (vw.y[1] - vw.y[0])})` : undefined }} />
+      <span style={{ ...lab, left: "var(--nb-space-1)", top: "var(--nb-space-1)" }}>ch {Math.round(((vw?.y[1] ?? 1)) * (C - 1))}</span>
+      <span style={{ ...lab, left: "var(--nb-space-1)", bottom: "var(--nb-space-1)" }}>ch {Math.round((vw?.y[0] ?? 0) * (C - 1))} · {(-(full - 1) * (1 - (vw?.x[0] ?? 0)) / TICK_HZ).toFixed(1)} s</span>
+      <span style={{ ...lab, right: "var(--nb-space-1)", bottom: "var(--nb-space-1)" }}>{(-(full - 1) * (1 - (vw?.x[1] ?? 1)) / TICK_HZ).toFixed(1)} s</span>
       {hover && <span data-testid="heat-readout" style={{ ...lab, left: "50%", top: "var(--nb-space-1)", color: "var(--nb-fg)", background: "var(--nb-panel)", border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius-sm)", padding: "0 var(--nb-space-2)" }}>ch {hover.ch} · {hover.t.toFixed(2)} s · {Number(hover.v.toPrecision(4))}</span>}
     </div>
     <div style={{ flex: "0 0 auto", color: "var(--nb-muted)", fontSize: "var(--nb-font-1)", marginTop: "var(--nb-space-1)" }} data-testid="heat-help">{tr(`ヒートマップ（${C} ch）：横 = 時間、縦 = チャンネル、色 = 値（暗 ${Number(info.current.lo.toPrecision(3))} → 明 ${Number(info.current.hi.toPrecision(3))}）。ポインタで値を読む`, `Heat map (${C} ch): x = time, y = channel, colour = value (dark ${Number(info.current.lo.toPrecision(3))} → light ${Number(info.current.hi.toPrecision(3))}). Point to read a value`)}</div>
