@@ -1,5 +1,9 @@
 # Changelog
 
+## stage3d 0.4.1 — A small CC0 HDRI is bundled (Poly Haven Studio Small 03, 1k); the default light stays the built-in studio
+- 日本語: `packages/stage3d/assets/hdri/studio_small_03_1k.hdr`（Poly Haven、Greg Zaal、CC0、約 1.6 MB）を同梱。出典・ライセンス・md5 は同じフォルダの README.md。既定の環境光は内蔵のスタジオ光のまま（使うときだけ `setHdri(url)`）。画面試験 RODS に同梱 HDRI への差し替えを追加。
+- English: Bundles `packages/stage3d/assets/hdri/studio_small_03_1k.hdr` (Poly Haven, Greg Zaal, CC0, about 1.6 MB). Source, licence and md5 are in the README.md of that folder. The default environment light stays the built-in studio room (`setHdri(url)` only when wanted). Criterion RODS now also swaps in the bundled HDRI.
+
 ## stage3d 0.4.0 — createRodFieldView3D: thousands of bent rods in one draw call (PBR + environment light)
 - 日本語: `@nodebase/stage3d` に `createRodFieldView3D`（`InstancedMesh` 1 つで曲がる棒を数千本、物理ベース材質、内蔵スタジオ光または `setHdri` の HDRI）。曲がりの計算は純粋な `rodplan.ts`。標準のビューポート（`attachViewport3D` の `perspectiveOnly`・Fit の `points`）と背景 `--nb-view-bg` に従い、背景は透明。材質は引数（既定の橙は出典なしの仮）。影・被写界深度・反射は後の段。Poly Haven の HDRI は同梱していない（クラウドから届かない）。Pro での実測は未了。docs/rod-field-view.md。試験 RODS と単体試験 rodplan。
 - English: `@nodebase/stage3d` gets `createRodFieldView3D` (thousands of bent rods in ONE `InstancedMesh`, PBR materials, built-in studio light or an HDRI via `setHdri`). The bend maths is the pure `rodplan.ts`. It follows the standard viewport (`perspectiveOnly`, `points` for Fit) and the `--nb-view-bg` background (transparent canvas). The material is an argument (the orange default is an unsourced placeholder). Shadows, depth of field and reflections are later stages. No Poly Haven HDRI is bundled (unreachable from the cloud). Pro measurement is still to do. docs/rod-field-view.md. Criterion RODS and the rodplan unit tests.

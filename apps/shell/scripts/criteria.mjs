@@ -1570,8 +1570,10 @@ await check("RODS", "棒の大群の 3D ビュー（基盤の部品）: 1,500 �
   await p.evaluate(() => window.__rods.v.setMaterial({ color: 0x2060e0 })); await p.evaluate(() => window.__rods.v.render()); const mc = await px(); if (!(mc.b > mc.r)) bad.push("材質（色）を変えても反映されない");
   await p.evaluate(() => { const c = window.__rods.ctl; c.toggleOrtho(); c.set({ ...c.state(), ortho: true }); }); const ortho = await p.evaluate(() => window.__rods.ctl.state().ortho); if (ortho) bad.push("透視のみなのに平行投影になった");
   await p.evaluate(() => { window.__rods.ctl.fit(); }); const f = await px(); const [fx0, fy0, fx1, fy1] = f.box; if (fx0 < 0 || fy0 < 0 || fx1 > 799 || fy1 > 499) bad.push("Fit のあとも絵が画面から切れる"); if (!(fx1 - fx0 > 800 * 0.4 || fy1 - fy0 > 500 * 0.4)) bad.push(`Fit で絵が小さすぎる（${fx1 - fx0}x${fy1 - fy0}）`);
+  const hd = await p.evaluate(async () => { const r = window.__rods; await r.v.setHdri(r.hdriUrl); r.v.render(); return r.v.info().envKind; }); if (hd !== "hdri") bad.push(`同梱の HDRI に差し替わらない（${hd}）`);
+  const hp = await px(); if (!(hp.drawn > a.total * 0.03)) bad.push("HDRI にすると絵が出ない");
   const ms = await p.evaluate(() => window.__rods.bench(30)); await p.close();
-  return { ok: bad.length === 0, detail: bad.length ? bad.join(" / ") : `円柱 ${info.cylinders}・描画 ${info.drawCalls} 回・橙・透明背景・回転・材質・透視のみ・Fit OK。ここ（ソフトウェア GL、クラウド）の 1 コマ ${ms.toFixed(0)} ms（Pro の実測は別）` }; });
+  return { ok: bad.length === 0, detail: bad.length ? bad.join(" / ") : `円柱 ${info.cylinders}・描画 ${info.drawCalls} 回・橙・透明背景・回転・材質・透視のみ・Fit・同梱 HDRI OK。ここ（ソフトウェア GL、クラウド）の 1 コマ ${ms.toFixed(0)} ms（Pro の実測は別）` }; });
 await check("STAGE3D1", "舞台 3D ビュー ①: 床に明かりの溜まりが出る（中心が周りより十分明るい）／灯体を消すと暗くなる／影で絵が変わる／物理は EV を上げると暗くなる／見やすさは自動露出で暗い場面でも読める", async () => {
   const p = await b.newPage({ viewport: { width: 700, height: 460 } }); p.setDefaultTimeout(20000); const bad = [];
   p.on("pageerror", (e) => bad.push("pageerror " + String(e).slice(0, 120)));
