@@ -5,6 +5,7 @@ import type { PanelApi, PanelDef } from "../../core/src";
 import { attachFullscreen, attachViewport3D, frameView, projectView, type FullscreenControl, type OrbitState, type SelectionBounds, type ViewState, type ViewportElement } from "@nodebase/ui-model";
 import { UnitDesignController } from "./unitdesign";
 import { tubeBend, tubePoints3D, chainBend, applyFrame } from "./tubebend";
+import { maskRows } from "./wiremask";
 import { tubeRows, onTubeDrive } from "./tubesim";
 import { driveSource, NODE_MAX } from "./drivegraph";
 import { domWidgets } from "./widgets";
@@ -69,7 +70,7 @@ export const tube3dPanel: PanelDef = {
       const g = cv.getContext("2d"); if (!g) return; g.clearRect(0, 0, w, h);
       if (!fitted) { fitted = true; cam.fit(); } // the first draw knows the real panel size: frame the whole tube (the Fit button does the same)
       const v = ctl.values(), c = cam.state(), L = v.segLenMm;
-      const nSeg = Math.max(1, Math.min(3, Math.round(v.segments))), base = { lengthMm: L, wireOffsetMm: v.wireOffsetMm, epsPct: v.epsPct }, sl = tubeRows(nSeg), liveRows = sl.every((d) => d.every((x) => x === 0)) ? unitRows(nSeg) : null, drives = liveRows ?? sl, chain = chainBend(base, drives);
+      const nSeg = Math.max(1, Math.min(3, Math.round(v.segments))), base = { lengthMm: L, wireOffsetMm: v.wireOffsetMm, epsPct: v.epsPct }, sl = tubeRows(nSeg), liveRows = sl.every((d) => d.every((x) => x === 0)) ? unitRows(nSeg) : null, drives = liveRows ? maskRows(liveRows) : sl, chain = chainBend(base, drives);
       const poly = (line: number[][], style: string, lw: number) => { g.strokeStyle = style; g.lineWidth = lw; g.beginPath(); line.forEach((p, i) => { const [x, y] = projectTubeView(p, L * nSeg, c, w, h); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); };
       // floor cross at the base, then for each segment its rings and wires (placed by the chain frames), then the centre line
       poly([[-L * 0.3, 0, 0], [L * 0.3, 0, 0]], "#666", 1); poly([[0, 0, -L * 0.3], [0, 0, L * 0.3]], "#666", 1);

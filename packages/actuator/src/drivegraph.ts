@@ -2,6 +2,7 @@ import type { PanelApi, PanelDef } from "../../core/src";
 import { domWidgets } from "./widgets";
 import { tubeRows } from "./tubesim";
 import { realizeDrive, LIMITS } from "./dmx";
+import { wireOn, maskDrive } from "./wiremask";
 
 // 駆動グラフ: 選んだ 1 ユニットの 4 線 (E/N/W/S) の駆動を時間で重ねて見る。横軸 = 秒（直近 12 秒）、縦軸 = 電圧 V（= 駆動 × 電源電圧）。
 // Drive graph: the four wires (E/N/W/S) of one unit over time. X = seconds (last 12 s), Y = volts (= drive × supply voltage).
@@ -35,10 +36,21 @@ export const driveGraphPanel: PanelDef = {
   maxInstances: 1,
   mount(container, api) {
     const host = container as unknown as El, doc = host.ownerDocument;
-    const bar = doc.createElement("div"); bar.style.display = "flex"; bar.style.flexWrap = "wrap"; bar.style.gap = "6px"; bar.style.alignItems = "center"; bar.style.minHeight = "28px"; bar.style.fontSize = "11px"; host.appendChild(bar);
-    const cv = doc.createElement("canvas"); cv.style.display = "block"; host.appendChild(cv);
-    let unit = 0, seg = 0, real = false, pairs = false; const shown = [true, true, true, true]; let legendBoxes: { x: number; y: number; w: number; h: number }[] = []; const hist: { t: number; v: number[]; d: number[] }[] = []; let paused = false, frozen = 0, cursorT: number | null = null, dragging = false; let t0 = 0;
+    host.style.display = "flex"; host.style.flexDirection = "row"; host.style.alignItems = "stretch";
+    // Left column (as the graph editor lists its tracks): one row per wire with ON/OFF (the voltage itself) and show/hide (the line only).
+    const side = doc.createElement("div"); side.style.flex = "0 0 104px"; side.style.width = "104px"; side.style.display = "flex"; side.style.flexDirection = "column"; side.style.gap = "6px"; side.style.padding = "6px 6px 0 4px"; side.style.boxSizing = "border-box"; host.appendChild(side);
+    const mainCol = doc.createElement("div"); mainCol.style.flex = "1 1 0"; mainCol.style.minWidth = "0"; host.appendChild(mainCol);
+    const bar = doc.createElement("div"); bar.style.display = "flex"; bar.style.flexWrap = "wrap"; bar.style.gap = "6px"; bar.style.alignItems = "center"; bar.style.minHeight = "28px"; bar.style.fontSize = "11px"; mainCol.appendChild(bar);
+    const cv = doc.createElement("canvas"); cv.style.display = "block"; mainCol.appendChild(cv);
+    let unit = 0, seg = 0, real = false, pairs = false; const shown = [true, true, true, true]; const hist: { t: number; v: number[]; d: number[] }[] = []; let paused = false, frozen = 0, cursorT: number | null = null, dragging = false; let t0 = 0;
     const W = domWidgets();
+    const head = doc.createElement("div"); head.style.fontSize = "10px"; head.style.color = "#888"; head.textContent = "ON/OFF · 表示 / show"; side.appendChild(head);
+    NAMES.forEach((nm, k) => {
+      const row = doc.createElement("div"); row.style.display = "flex"; row.style.gap = "4px"; row.style.alignItems = "center"; row.style.height = "26px"; row.style.borderLeft = `4px solid ${COLORS[k]}`; row.style.paddingLeft = "4px";
+      const on = W.domToggleButton({ label: `${nm} ON`, title: `${nm} 線の電圧を入り切り（OFF で 0 V になり、群・Tube 3D・出力の動きも止まる）/ switch the ${nm} wire's voltage on or off (OFF = 0 V; the swarm, Tube 3D and output stop moving that wire too)`, testId: `dg-wire-${nm}`, on: wireOn[k], onToggle: () => { wireOn[k] = !wireOn[k]; on.update({ on: wireOn[k] }); hist.length = 0; draw(); } });
+      const eye = W.domToggleButton({ label: "◉", title: `${nm} 線の曲線を表示/非表示（電圧は変えない）/ show or hide the ${nm} curve (the voltage is not changed)`, testId: `dg-show-${nm}`, on: shown[k], onToggle: () => { shown[k] = !shown[k]; eye.update({ on: shown[k] }); draw(); } });
+      row.appendChild(on.el); row.appendChild(eye.el); side.appendChild(row);
+    });
     const lab = doc.createElement("span"); const info = doc.createElement("span"); info.style.color = ORANGE; info.style.flexBasis = "100%"; info.style.fontSize = "10px";
     const btn = (label: string, title: string, testId: string, f: () => void) => { const b = W.domActionButton({ label, title, testId, onClick: f }); bar.appendChild(b.el); return b; };
     btn("◀ ユニット / Unit", "前のユニット / previous unit", "dg-prev", () => { unit = Math.max(0, unit - 1); hist.length = 0; draw(); });
@@ -57,7 +69,7 @@ export const driveGraphPanel: PanelDef = {
       const segs = Math.max(1, Math.round(((api.getGraph().nodes.find((n) => n.id === src.swarm)?.params as Record<string, number> | undefined)?.segments) ?? 1)), per = segs * 4, s = Math.min(seg, segs - 1);
       const u = Math.min(unit, Math.max(0, Math.floor(d.length / per) - 1)); unit = u;
       // Same rule as Tube 3D: while a pose is chosen or a Poses clip plays (the Tube × SMA sliders / Poses source is not all zero), that is the drive shown; otherwise the unit's own drive from the node.
-      const sl = tubeRows(segs), fromPoses = sl.length === segs && sl.some((r) => r.some((v) => v !== 0)), base = fromPoses ? Float32Array.from(sl.flat()) : d, bper = fromPoses ? segs * 4 : per;
+      const sl = tubeRows(segs), fromPoses = sl.length === segs && sl.some((r) => r.some((v) => v !== 0)), base = fromPoses ? Float32Array.from(sl.flat()) : maskDrive(d), bper = fromPoses ? segs * 4 : per;
       const uo = fromPoses ? 0 : u, one = Array.from(base.length === bper ? base : base.subarray(uo * bper, uo * bper + bper)), x = real ? realizeDrive(one) : one;
       return { v: wiresOf(x, per, 0, s), segs, s };
     };
@@ -81,7 +93,7 @@ export const driveGraphPanel: PanelDef = {
       if (cursorT !== null && hist.length) { const ct = cursorT, p = hist.reduce((a, b) => (Math.abs(b.t - ct) < Math.abs(a.t - ct) ? b : a)), cx = X(p.t); g.strokeStyle = "#888"; g.beginPath(); g.moveTo(cx, 16); g.lineTo(cx, h - 18); g.stroke(); }
     }
     function draw() {
-      const r = host.getBoundingClientRect(), w = Math.max(100, Math.floor(r.width)), h = Math.max(80, Math.floor(r.height - Math.max(28, bar.getBoundingClientRect().height) - 2));
+      const r = host.getBoundingClientRect(), w = Math.max(100, Math.floor(mainCol.getBoundingClientRect().width)), h = Math.max(80, Math.floor(r.height - Math.max(28, bar.getBoundingClientRect().height) - 2));
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = `${w}px`; cv.style.height = `${h}px`; }
       const g = cv.getContext?.("2d") as G | undefined; if (!g) return;
       g.clearRect(0, 0, w, h); g.fillStyle = "#888"; g.font = "11px sans-serif";
@@ -105,11 +117,7 @@ export const driveGraphPanel: PanelDef = {
         const ew = mm * (p.d[0] - p.d[2]), ns = mm * (p.d[1] - p.d[3]);
         info.style.color = "inherit"; info.textContent = `${(p.t - now).toFixed(1)} s: E ${p.v[0].toFixed(2)} N ${p.v[1].toFixed(2)} W ${p.v[2].toFixed(2)} S ${p.v[3].toFixed(2)} V → 曲がり E–W ${ew >= 0 ? "+" : ""}${ew.toFixed(1)} mm（+ = E 側）· N–S ${ns >= 0 ? "+" : ""}${ns.toFixed(1)} mm（+ = N 側） / bend E–W ${ew.toFixed(1)} mm (+ = E), N–S ${ns.toFixed(1)} mm (+ = N)`;
       } else info.style.color = ORANGE;
-      legendBoxes = [];
       for (let k = 0; k < 4; k++) {
-        const bx = w - R - 100 + k * 25, by = T - 18; legendBoxes.push({ x: bx, y: by, w: 22, h: 14 });
-        g.strokeStyle = COLORS[k]; g.lineWidth = 1; g.fillStyle = shown[k] ? COLORS[k] : "#8883"; g.fillRect(bx, by, 22, 14); g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + 22, by); g.lineTo(bx + 22, by + 14); g.lineTo(bx, by + 14); g.lineTo(bx, by); g.stroke();
-        g.fillStyle = shown[k] ? "#fff" : "#888"; g.textAlign = "center"; g.fillText(NAMES[k], bx + 11, by + 11);
         if (!shown[k]) continue;
         g.strokeStyle = COLORS[k]; g.lineWidth = 1.6; g.beginPath(); hist.forEach((p, i) => { const x = X(p.t), y = Y(p.v[k]); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
       }
@@ -119,12 +127,12 @@ export const driveGraphPanel: PanelDef = {
     const place = (e: Ev) => { const r = cvx.getBoundingClientRect(), x = e.clientX - r.left, now = paused ? frozen : Date.now() / 1000; cursorT = now - GRAPH_SECONDS + ((x - 44) / Math.max(1, r.width - 52)) * GRAPH_SECONDS; if (!paused) { paused = true; frozen = now; pz.update({ on: true }); } draw(); };
     cvx.addEventListener("pointerdown", (e) => {
       const r = cvx.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let hit = false;
-      legendBoxes.forEach((b, k) => { if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { shown[k] = !shown[k]; hit = true; draw(); } });
+      void y;
       if (!hit && x > 44) { dragging = true; place(e); }
     });
     cvx.addEventListener("pointermove", (e) => { if (dragging) place(e); });
     cvx.addEventListener("pointerup", () => { dragging = false; });
-    (cv as unknown as { setAttribute(k: string, v: string): void }).setAttribute("data-testid", "dg-canvas"); (cv as unknown as { setAttribute(k: string, v: string): void }).setAttribute("title", "E/N/W/S の色を押すと線を表示/非表示 / click an E/N/W/S colour to show or hide its line");
+    (cv as unknown as { setAttribute(k: string, v: string): void }).setAttribute("data-testid", "dg-canvas"); (cv as unknown as { setAttribute(k: string, v: string): void }).setAttribute("title", "左の列で E/N/W/S の電圧 ON/OFF と曲線の表示/非表示 / use the left column for each wire's voltage ON/OFF and curve show/hide");
     const off = api.on((e) => { if (e.type === "tick") draw(); }, { tick: true });
     draw();
     return () => { off(); };

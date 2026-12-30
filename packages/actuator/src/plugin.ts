@@ -9,6 +9,7 @@ import { motionDrive, motionKinds, parseKeys, sampleTrack, type MotionKind } fro
 import { createSwarm, defaultUnitDef, type Swarm, type UnitDef } from "./unit";
 import { packChannels4 } from "./channels";
 import { driveGraphPanel } from "./drivegraph";
+import { maskDrive } from "./wiremask";
 import { packFrames, publishFrames, realizeDrive, requestZeroFrames, sessionArm, sessionGo, LIMITS } from "./dmx";
 import { legTip } from "./leg";
 import { gridPositions, rippleValue } from "./layout";
@@ -86,7 +87,7 @@ const swarmNode: NodeTypeDef = {
       st.swarm = createSwarm(Array.from({ length: m }, (_, i) => ({ unit: def.id, x: pts.x[i], y: pts.y[i], z: pts.z[i] })), [def], { seed: P.seed, variation: P.variation }); st.key = key;
     }
     st.swarm.setDef(def); // a definition edit reaches every tentacle
-    let drv = asBundle(c.inputs.drive); const per = def.segments * 4;
+    let drv = maskDrive(asBundle(c.inputs.drive)); const per = def.segments * 4;
     if (drv.length === per && st.swarm.count > 1) { const t = new Float32Array(per * st.swarm.count); for (let i = 0; i < st.swarm.count; i++) t.set(drv, i * per); drv = t; } // one unit's drive is repeated for every tentacle
     const r = st.swarm.step(drv, c.dt);
     c.outputs.tipX = r.tipX; c.outputs.tipY = r.tipY; c.outputs.x = r.x; c.outputs.locked = r.locked; const q = st.pts!; c.outputs.posX = q.x; c.outputs.posY = q.y; c.outputs.posZ = q.z; c.outputs.nx = q.nx; c.outputs.ny = q.ny; c.outputs.nz = q.nz;
@@ -298,7 +299,7 @@ const realizeNode: NodeTypeDef = {
   inputs: () => [bun("drive", Float32Array.of(0))],
   outputs: () => [bun("drive")],
   params: [{ name: "real", default: 0, min: 0, max: 1 }, { name: "mainMax", default: LIMITS.mainMax, min: 0, max: 1 }],
-  evaluate(c) { const d = asBundle(c.inputs.drive); c.outputs.drive = (c.params.real as number) >= 0.5 ? realizeDrive(d, c.params.mainMax as number) : Float32Array.from(d, (v) => Math.max(0, Math.min(1, v))); },
+  evaluate(c) { const d = maskDrive(asBundle(c.inputs.drive)); c.outputs.drive = (c.params.real as number) >= 0.5 ? realizeDrive(d, c.params.mainMax as number) : Float32Array.from(d, (v) => Math.max(0, Math.min(1, v))); },
 };
 const dmxNode: NodeTypeDef = {
   type: "actuator.dmx",

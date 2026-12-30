@@ -4,6 +4,7 @@
 import type { PanelApi, PanelDef } from "../../core/src";
 import { domWidgets, numberRow } from "./widgets";
 import { UnitDesignController, designFields, provColor } from "./unitdesign";
+import { maskRows } from "./wiremask";
 import { tubeBend, approxBendMm, epsForBend, chainBend, type TubeBendOut } from "./tubebend";
 
 const WIRES = ["E", "N", "W", "S"], ANG = [0, 90, 180, 270];
@@ -21,7 +22,7 @@ let driveSource: ((nSeg: number) => [number, number, number, number][] | null) |
 /** Another panel (Poses, while it plays) may supply the drive that the pictures show instead of the Tube × SMA sliders. Return null to use the sliders. */
 export const setTubeDriveSource = (f: ((nSeg: number) => [number, number, number, number][] | null) | null): void => { driveSource = f; };
 /** The per-wire drive of the first nSeg segments as the pictures (Tube Viewer, Tube 3D) show it now: a playing clip of Poses, else the sliders. */
-export const tubeRows = (nSeg: number): [number, number, number, number][] => driveSource?.(nSeg) ?? tubeDrives.slice(0, nSeg);
+export const tubeRows = (nSeg: number): [number, number, number, number][] => maskRows(driveSource?.(nSeg) ?? tubeDrives.slice(0, nSeg));
 /** DOM-free: the B result for the current design values and per-wire drive. */
 export function tubeResult(values: Record<string, number>, drive: [number, number, number, number]): TubeBendOut {
   return tubeBend({ lengthMm: values.segLenMm, wireOffsetMm: values.wireOffsetMm, epsPct: values.epsPct, drive });
