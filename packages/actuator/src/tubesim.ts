@@ -2,7 +2,7 @@
 // 値は構造パネル（actuator.design）と同じノードから読む。値の出典の状態（橙）はそちらと同じ。
 // B simulation panel: cross-section (diameter, wire positions, strain) and side bend for per-wire drive 0..1. Values come from the same node as the Structure panel.
 import type { PanelApi, PanelDef } from "../../core/src";
-import { domWidgets, numberRow } from "./widgets";
+import { domWidgets, numberRow, pictureView } from "./widgets";
 import { UnitDesignController, designFields, provColor } from "./unitdesign";
 import { maskRows } from "./wiremask";
 import { tubeBend, approxBendMm, epsForBend, chainBend, type TubeBendOut } from "./tubebend";
@@ -89,9 +89,9 @@ export const tubeViewPanel: PanelDef = {
   slot: "own", maxInstances: 1, minSize: { w: 240, h: 200 },
   mount(container, api: PanelApi) {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";
-    const wrap = doc.createElement("div"); wrap.style.display = "flex"; wrap.style.gap = "12px"; wrap.style.flexWrap = "wrap"; wrap.style.alignItems = "flex-start"; wrap.style.padding = "6px"; host.appendChild(wrap);
-    const cs = doc.createElementNS(NS, "svg"); cs.setAttribute("viewBox", "0 0 200 160"); cs.style.width = "200px"; cs.style.height = "160px"; cs.style.flex = "0 0 auto"; wrap.appendChild(cs);
-    const sv = doc.createElementNS(NS, "svg"); sv.setAttribute("viewBox", "0 0 200 220"); sv.style.width = "200px"; sv.style.height = "210px"; sv.style.flex = "0 0 auto"; wrap.appendChild(sv);
+    // One picture holds both drawings side by side (the section at x 0–200, the side view at x 212–412), so one zoom / pan moves them together.
+    const pic = pictureView(host, { x0: 0, y0: 0, x1: 412, y1: 220 }), cs = doc.createElementNS(NS, "g"), sv = doc.createElementNS(NS, "g");
+    sv.setAttribute("transform", "translate(212 0)"); pic.world.appendChild(cs); pic.world.appendChild(sv);
     const el = (tag: string, a: Record<string, string>) => { const e = doc.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
     const refresh = () => {
       const v = ctl.values(), nSeg = Math.max(1, Math.min(3, Math.round(v.segments))), rows = tubeRows(nSeg), o = tubeResult(v, rows[Math.max(0, Math.min(nSeg - 1, tubeSel.i))]);
@@ -114,6 +114,6 @@ export const tubeViewPanel: PanelDef = {
     };
     refresh();
     const off = api.on(() => refresh()), offD = onTubeDrive(() => refresh());
-    return () => { off(); offD(); };
+    return () => { off(); offD(); pic.dispose(); };
   },
 };

@@ -162,8 +162,10 @@ function Gizmo({ ctl }: { ctl: Viewport3DControl }) {
 }
 
 /** The four handles under the axis ball (Blender's navigation gizmo): zoom and pan are dragged, projection and Fit are pressed. Fixed size and place (STAB1). */
-function Handles({ ctl, fit }: { ctl: Viewport3DControl; fit: boolean }) {
-  const lang = useLang(), drag = useRef<{ x: number; y: number; kind: "zoom" | "pan" } | null>(null), ortho = ctl.state().ortho;
+/** What the handles need of a view: 3D controls have `toggleOrtho` / `state` too (the projection button shows only then); 2D views have zoom, pan and fit. */
+export interface HandlesCtl { zoom(factor: number): void; pan(dx: number, dy: number): void; fit(): void; toggleOrtho?(): void; state?(): { ortho: boolean } }
+function Handles({ ctl, fit }: { ctl: HandlesCtl; fit: boolean }) {
+  const lang = useLang(), drag = useRef<{ x: number; y: number; kind: "zoom" | "pan" } | null>(null), ortho = ctl.state?.().ortho ?? false, projection = !!ctl.toggleOrtho;
   const L = (ja: string, en: string) => (lang === "ja" ? ja : en);
   const box: React.CSSProperties = { width: "var(--nb-ctl-h)", height: "var(--nb-ctl-h)", boxSizing: "border-box", padding: 0, display: "grid", placeItems: "center", cursor: "pointer", touchAction: "none", userSelect: "none",
     border: "var(--nb-border-w) solid var(--nb-line)", borderRadius: "var(--nb-radius)", background: "color-mix(in srgb, var(--nb-fg) 10%, var(--nb-panel))", color: "var(--nb-fg)", font: "inherit", fontSize: "var(--nb-font-small)", lineHeight: 1 };
@@ -176,8 +178,8 @@ function Handles({ ctl, fit }: { ctl: Viewport3DControl; fit: boolean }) {
   return <div role="toolbar" aria-label={L("視点の操作", "View controls")} data-testid="view-gizmo-handles" style={{ display: "flex", gap: "var(--nb-space-1)", justifyContent: "center", lineHeight: 1, marginTop: "var(--nb-space-1)" }}>
     <button type="button" data-testid="view-gizmo-zoom" data-kind="drag" title={L("ズーム（上下にドラッグ）", "Zoom (drag up / down)")} aria-label={L("ズーム", "Zoom")} style={{ ...box, cursor: "ns-resize" }} {...dragProps("zoom")}>{icon("M7 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM10 10l4 4M5.5 7h3")}</button>
     <button type="button" data-testid="view-gizmo-pan" data-kind="drag" title={L("移動（ドラッグ）", "Pan (drag)")} aria-label={L("移動", "Pan")} style={{ ...box, cursor: "move" }} {...dragProps("pan")}>{icon("M8 2v12M2 8h12M8 2 6.5 3.5M8 2l1.5 1.5M8 14l-1.5-1.5M8 14l1.5-1.5M2 8l1.5-1.5M2 8l1.5 1.5M14 8l-1.5-1.5M14 8l-1.5 1.5")}</button>
-    <button type="button" data-testid="view-gizmo-ortho" data-kind="action" aria-pressed={ortho} title={ortho ? L("平行投影（押すと透視）", "Orthographic (press for perspective)") : L("透視投影（押すと平行）", "Perspective (press for orthographic)")} aria-label={L("投影切替", "Projection")}
-      onPointerDown={(e) => e.stopPropagation()} onClick={() => ctl.toggleOrtho()} style={box}>{ortho ? icon("M3 4h10v8H3ZM3 4l2-2h8M13 4l-2-2M13 12l-2-2M11 2v8H3") : icon("M2 13 6 4h4l4 9ZM6 4l2-2 2 2")}</button>
+    {projection && <button type="button" data-testid="view-gizmo-ortho" data-kind="action" aria-pressed={ortho} title={ortho ? L("平行投影（押すと透視）", "Orthographic (press for perspective)") : L("透視投影（押すと平行）", "Perspective (press for orthographic)")} aria-label={L("投影切替", "Projection")}
+      onPointerDown={(e) => e.stopPropagation()} onClick={() => ctl.toggleOrtho?.()} style={box}>{ortho ? icon("M3 4h10v8H3ZM3 4l2-2h8M13 4l-2-2M13 12l-2-2M11 2v8H3") : icon("M2 13 6 4h4l4 9ZM6 4l2-2 2 2")}</button>}
     <button type="button" data-testid="view-gizmo-fit" data-kind="action" title={fit ? L("全体を表示（Home）", "Fit the whole scene (Home)") : L("初期の視点に戻す（Home）", "Back to the home view (Home)")} aria-label={L("全体表示", "Fit")}
       onPointerDown={(e) => e.stopPropagation()} onClick={() => ctl.fit()} style={box}>{icon("M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4M6 6h4v4H6Z")}</button>
   </div>;
@@ -196,4 +198,12 @@ export function domViewGizmo(ctl: Viewport3DControl, opt: DomViewGizmoOptions = 
   const el = document.createElement("div"); el.style.lineHeight = "0"; el.style.width = "fit-content"; if (opt.corner) { el.style.position = "absolute"; el.style.top = "var(--nb-space-2)"; el.style.right = "calc(var(--nb-space-2) + var(--nb-sidebar-w, 0rem))"; el.style.zIndex = "3"; } const root = createRoot(el);
   const draw = () => root.render(<><Gizmo ctl={ctl} />{opt.handles !== false && <Handles ctl={ctl} fit={!!opt.fit} />}</>); draw();
   return { el, update: draw, dispose() { queueMicrotask(() => root.unmount()); } };
+}
+
+/** The zoom / pan / Fit handles of a 2D picture view (`attachViewport2D`), as under the 3D gizmo. `corner` places them in the top right of the positioned host, left of an open sidebar. */
+export function domView2DHandles(ctl: Pick<HandlesCtl, "zoom" | "pan" | "fit">, opt: { corner?: boolean; fit?: boolean } = {}): { el: HTMLDivElement; dispose(): void } {
+  const el = document.createElement("div"); el.style.lineHeight = "0"; el.style.width = "fit-content";
+  if (opt.corner) { el.style.position = "absolute"; el.style.top = "var(--nb-space-2)"; el.style.right = "calc(var(--nb-space-2) + var(--nb-sidebar-w, 0rem))"; el.style.zIndex = "3"; }
+  const root = createRoot(el); root.render(<Handles ctl={ctl} fit={opt.fit !== false} />);
+  return { el, dispose() { queueMicrotask(() => root.unmount()); } };
 }

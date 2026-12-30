@@ -4,7 +4,7 @@
 import type { PanelApi, PanelDef } from "../../core/src";
 import { unitCenterline } from "./unitgeom";
 import { defaultUnitDef, type UnitDef } from "./unit";
-import { domWidgets, type DomWidget, type NumberRowOpts } from "./widgets";
+import { domWidgets, pictureView, type DomWidget, type NumberRowOpts } from "./widgets";
 
 /** Provenance of a value (reference-first rule): "sourced" = from a named source; "estimate" = rough estimate from a source with large error; "none" = no source (shown in orange). */
 export type Provenance = "sourced" | "estimate" | "none";
@@ -100,7 +100,7 @@ export const unitDesignViewPanel: PanelDef = {
   slot: "own", maxInstances: 1, minSize: { w: 200, h: 200 },
   mount(container, api) {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";
-    const svg = doc.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 200 252"); svg.style.width = "100%"; svg.style.height = "100%"; svg.style.minHeight = "200px"; host.appendChild(svg);
+    const pic = pictureView(host, { x0: 0, y0: 0, x1: 200, y1: 252 }), svg = pic.world;
     const el = (tag: string, a: Record<string, string>) => { const e = doc.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
     const text = (x: number, y: number, t: string, anchor = "start") => { const e = el("text", { x: String(x), y: String(y), "font-size": "9", fill: "currentColor", "text-anchor": anchor }); e.textContent = t; return e; };
     const refresh = () => {
@@ -120,6 +120,6 @@ export const unitDesignViewPanel: PanelDef = {
     };
     refresh();
     const off = api.on(() => refresh());
-    return () => off();
+    return () => { off(); pic.dispose(); };
   },
 };
