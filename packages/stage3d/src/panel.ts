@@ -31,7 +31,7 @@ export function stage3dPanel(o: Stage3DPanelOptions): PanelDef {
     id: o.id ?? "stage3d.view", title: o.title ?? "Stage 3D", icon: "◉", slot: "side", minSize: { w: 240, h: 200 },
     mount(container) {
       const host = container as unknown as HTMLElement, doc = host.ownerDocument;
-      const wrap = doc.createElement("div"); wrap.style.cssText = "position:relative;width:100%;height:100%;overflow:hidden;background:#0e1117"; wrap.setAttribute("data-testid", "stage3d");
+      const wrap = doc.createElement("div"); wrap.style.cssText = "position:relative;width:100%;height:100%;overflow:hidden;background:var(--nb-view-bg,var(--uw-field,#0b0d10))"; wrap.setAttribute("data-testid", "stage3d");
       const canvas = doc.createElement("canvas"); canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none"; canvas.setAttribute("data-testid", "stage-canvas"); wrap.appendChild(canvas);
       const labels = doc.createElement("div"); labels.style.cssText = "position:absolute;inset:0;pointer-events:none;overflow:hidden"; wrap.appendChild(labels);
       host.appendChild(wrap);

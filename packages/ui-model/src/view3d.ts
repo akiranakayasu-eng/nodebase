@@ -1,6 +1,7 @@
 // Standard operation of every 3D / plan view (Akira 12/19: "3D views can all be rotated and moved; this is common spec").
 // Drag = orbit, wheel / pinch = zoom, Shift-drag / middle / right button / two fingers = pan, double-click = back to Home.
 // Pure maths plus one DOM-agnostic controller, so a canvas, an SVG or a three.js view all behave the same.
+import { VIEW_SURFACE } from "./viewport3d";
 
 export interface OrbitState { yawDeg: number; pitchDeg: number; distance: number; target: [number, number, number] }
 export const PITCH_LIMIT = 89, DIST_MIN = 0.5, DIST_MAX = 400;
@@ -69,7 +70,7 @@ export function attachView3D(el: ViewElement, o: View3DOptions): View3DControl {
   add("wheel", (e) => { e.preventDefault?.(); const u = has(); if (u) user = zoomBy(u, e.deltaY ?? 0, dmin, dmax); }, { passive: false });
   add("dblclick", (e) => { if (e.shiftKey && o.fullscreen) { o.fullscreen.toggle(); return; } user = null; o.onHome?.(); });
   add("contextmenu", (e) => e.preventDefault?.());
-  if (el.style) { el.style.touchAction = "none"; if (o.cursor !== false) el.style.cursor = "grab"; }
+  if (el.style) { el.style.touchAction = "none"; if (o.cursor !== false) el.style.cursor = "grab"; if (!el.style.background) el.style.background = VIEW_SURFACE; }
   return { user: () => user, reset: () => { user = null; }, consumeMoved: () => { const m = moved; moved = false; return m; }, dispose: () => { for (const [t, f] of on) el.removeEventListener?.(t, f); } };
 }
 

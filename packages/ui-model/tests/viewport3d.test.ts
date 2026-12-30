@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { attachViewport3D, clickAxis, lerpView, OPPOSITE_AXIS, hingeDragAngle, frameView, pivotView, axisNameOf, isTrackpad, panView, toAxis, turnView, projectView, viewCamera, viewKey, viewTitle, type ViewState } from "../src/viewport3d";
+import { VIEW_SURFACE, attachViewport3D, clickAxis, lerpView, OPPOSITE_AXIS, hingeDragAngle, frameView, pivotView, axisNameOf, isTrackpad, panView, toAxis, turnView, projectView, viewCamera, viewKey, viewTitle, type ViewState } from "../src/viewport3d";
 
 const home: ViewState = { yawDeg: 40, pitchDeg: 20, distance: 100, target: [0, 0, 0], ortho: false };
 const key = (code: string, more: object = {}) => ({ key: code, code, ...more });
@@ -8,6 +8,13 @@ function fake() {
   const ls: Record<string, ((e: any) => void)[]> = {};
   return { clientHeight: 200, addEventListener: (t: string, f: (e: any) => void) => { (ls[t] ??= []).push(f); }, removeEventListener: (t: string, f: (e: any) => void) => { ls[t] = (ls[t] ?? []).filter((x) => x !== f); }, fire: (t: string, e: object = {}) => ls[t]?.forEach((f) => f({ preventDefault() {}, stopPropagation() {}, pointerId: 1, ...e })) };
 }
+
+describe("view background", () => {
+  it("a view gets the view surface colour, apart from the panel body, unless the host set one", () => {
+    const a = fake() as any; a.style = {}; attachViewport3D(a, { home, onChange: () => {} }); expect(a.style.background).toBe(VIEW_SURFACE); expect(VIEW_SURFACE).toContain("--nb-view-bg");
+    const b = fake() as any; b.style = { background: "red" }; attachViewport3D(b, { home, onChange: () => {} }); expect(b.style.background).toBe("red");
+  });
+});
 
 describe("Blender-like viewport", () => {
   it("axis keys look along the axis in orthographic; Ctrl gives the opposite side", () => {

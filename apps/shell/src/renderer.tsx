@@ -1,3 +1,4 @@
+import { attachViewport3D } from "@nodebase/ui-model";
 import { createRoot } from "react-dom/client";
 import { Registry, createWorkerRunner, type Graph } from "../../../packages/core/src";
 import { demoGraph } from "../../../packages/testlab/src";
@@ -291,6 +292,11 @@ if (location.search.includes("paramrow")) { // test hook (criterion PARAMROW): t
   const a = domParamRow({ label: "とても長い名前のつまみをここに置いた / A slider with a very long name put here", value: 10, min: -20, max: 90, unit: "°", testId: "trow-a", onInput: (v) => a.update({ value: v, edited: true }), onReset: () => a.update({ value: 10, edited: false }) });
   const b = domParamRow({ label: "B", value: 0.5, min: 0, max: 1, step: 0.01, digits: 2, testId: "trow-b", onInput: (v) => b.update({ value: v }) }); el.append(a.el, b.el);
   (window as unknown as { __rowDress: (on: boolean) => void }).__rowDress = (on) => a.update(on ? { ranges: [{ from: 0, to: 80, tone: "ok" }, { from: -10, to: 90, tone: "warn" }], tag: { text: "S", tone: "warn", title: "tag" }, edited: true } : { ranges: [], tag: null, edited: false });
+}
+if (location.search.includes("viewbg")) { // test hook (criterion VIEWBG): a 3D view drawn the usual way (attachViewport3D on a canvas) inside a panel body
+  const box = document.createElement("div"); box.style.cssText = "position:fixed;left:0;top:30%;width:24rem;height:10rem;z-index:5;background:var(--nb-panel)"; box.dataset.testid = "vb-panel";
+  const cv = document.createElement("canvas"); cv.style.cssText = "display:block;width:70%;height:70%;margin:1rem"; cv.dataset.testid = "vb-view"; box.append(cv);
+  const put = () => { const app = document.querySelector(".nb-app"); if (app) { app.append(box); attachViewport3D(cv as never, { home: { target: [0, 0, 0], distance: 10, yawDeg: 0, pitchDeg: 0, ortho: false }, onChange: () => {} }); } else setTimeout(put, 50); }; put();
 }
 if (location.search.includes("numrow")) { // test hook (criterion NUMROW): two number rows in a fixed box, with a switch for the tag and the unit
   const el = document.createElement("div"); el.style.cssText = "position:fixed;left:0;top:40%;width:26rem;z-index:5;background:var(--nb-panel)"; el.dataset.testid = "nrows"; const put = () => { const app = document.querySelector(".nb-app"); if (app) app.append(el); else setTimeout(put, 50); }; put();

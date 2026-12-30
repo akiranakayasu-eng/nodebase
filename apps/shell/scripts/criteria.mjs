@@ -1216,6 +1216,11 @@ await check("PARAMROW", "つまみの行: 印・札・手直しの点が出て�
   await p.evaluate(() => window.__rowDress(false)); await p.waitForTimeout(150);
   if (JSON.stringify(await rect(parts)) !== JSON.stringify(r0)) bad.push("moved when marks, tag and dot went away");
   await p.close(); return { ok: bad.length === 0, detail: bad.join("; ") }; });
+await check("VIEWBG", "2D / 3D ビューの背景は UI 本体（パネルの地）と別の色（ライト・ダークの両方で、明るさの差がはっきりある）", async () => { const bad = []; const out = [];
+  for (const th of ["dark", "light"]) { const p = await open(1400, 800, "?viewbg"); const cur = await p.evaluate(() => getComputedStyle(document.querySelector(".nb-app")).colorScheme); if (cur !== th) { await openPrefs(p); await p.getByTestId("prefs-cat-language").click(); await pickChoice(p, "pref-theme", th); await p.keyboard.press("Escape"); await p.waitForTimeout(200); }
+    const r = await p.evaluate(() => { const lum = (c) => { const m = c.match(/[\d.]+/g).map(Number); return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; }; const v = getComputedStyle(document.querySelector("[data-testid=vb-view]")).backgroundColor, pn = getComputedStyle(document.querySelector("[data-testid=vb-panel]")).backgroundColor; return { v, pn, d: Math.abs(lum(v) - lum(pn)) }; });
+    out.push(`${th}: 地 ${r.pn} / ビュー ${r.v} 差 ${r.d.toFixed(3)}`); if (r.d < 0.05 || r.v === r.pn || r.v === "rgba(0, 0, 0, 0)") bad.push(`${th} で背景が UI と区別できない`); await p.close(); }
+  return { ok: bad.length === 0, detail: bad.length ? bad.join(" / ") + "（" + out.join("、") + "）" : out.join("、") }; });
 await check("NUMROW", "数値の行: Inspector と同じ数値欄（ドラッグ・入力・既定値と ↺）。印と単位が出ても消えても、値が変わっても、行と隣の行の位置が動かない。長い名前は「…」で切る。↺ で既定値に戻る", async () => { const p = await open(1400, 800, "?numrow"); const bad = [];
   const rect = async (ids) => p.evaluate((q) => q.map((i) => { const e = document.querySelector(`[data-testid=${i}]`); if (!e) return "missing"; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(","); }), ids);
   const parts = ["nrow-a", "nrow-b", "nrow-a-label", "nrow-a-box", "nrow-a-unit", "nrow-a-tag", "nrow-b-box"];
