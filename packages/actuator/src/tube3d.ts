@@ -41,7 +41,7 @@ export const tube3dPanel: PanelDef = {
   actions() { return fsCtl?.supported() ? [{ id: "fullscreen", icon: "⛶", ja: "フルスクリーン（F、Esc で戻る）", en: "Full screen (F; Esc leaves)", pressed: fsCtl.on(), run() { fsCtl?.toggle(); } }] : []; },
   mount(container, api: PanelApi) {
     const host = container as unknown as Host, ctl = new UnitDesignController(api);
-    const hs = (host as unknown as { style?: Record<string, string> }).style; if (hs) { hs.position = "relative"; hs.overflow = "hidden"; }
+    const hs = (host as unknown as { style?: Record<string, string> }).style; if (hs) { hs.height = "100%"; hs.minHeight = "0"; hs.position = "relative"; hs.overflow = "hidden"; } // fill the panel (the canvas was only 150 px tall)
     const cv = host.ownerDocument.createElement("canvas") as CanvasEl; cv.style.display = "block"; host.appendChild(cv);
     const el = { style: cv.style as unknown as Record<string, string>, get clientHeight() { return cv.height; }, addEventListener: (t: string, f: (e: never) => void, o?: unknown) => cv.addEventListener(t, f as never, o), removeEventListener: (t: string, f: (e: never) => void) => (cv as unknown as { removeEventListener(t: string, f: unknown): void }).removeEventListener(t, f), setPointerCapture: () => {}, getBoundingClientRect: () => (cv as unknown as { getBoundingClientRect(): unknown }).getBoundingClientRect() } as unknown as ViewportElement;
     const fs = attachFullscreen(host as never, { onChange: () => draw() }); fsCtl = fs;
@@ -81,7 +81,7 @@ export const tube3dPanel: PanelDef = {
       });
       poly(chain.centre, "rgba(255,255,255,0.35)", 1);
       // same ruler as the Swarm 2D view: ± the Swarm unit's max bend (orange = provisional, no source), and the two tips side by side
-      const mmMax = NODE_MAX(api, driveSource(api)?.swarm), d0 = liveRows?.[0];
+      const mmMax = NODE_MAX(api, driveSource(api)?.swarm), d0 = liveRows ? drives[0] : undefined; // the masked drive (an OFF wire counts as 0)
       poly([[mmMax, 0, 0], [mmMax, L * nSeg, 0]], "rgba(194,106,0,0.7)", 1); poly([[-mmMax, 0, 0], [-mmMax, L * nSeg, 0]], "rgba(194,106,0,0.7)", 1);
       g.fillStyle = "#c26a00"; g.fillText(`ものさし ± ${mmMax.toFixed(0)} mm = Swarm の最大曲げ（仮・出典なし） / ruler ± ${mmMax.toFixed(0)} mm = Swarm max bend (provisional)`, 8, 60);
       if (d0) { const sw = mmMax * (d0[0] - d0[2]); g.fillText(`Swarm 先端 E–W ${sw.toFixed(1)} mm ↔ Tube 先端 ${chain.tipDistMm.toFixed(1)} mm（幾何・差あり） / Swarm tip vs Tube tip (geometry; they differ)`, 8, 74); }
