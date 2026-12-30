@@ -16,4 +16,8 @@ describe("lfo", () => {
     expect(Array.from(pickPattern([a, b, c, d], 0.25))).toEqual([0.75, 0.25]); expect(Array.from(pickPattern([a, b, c, d], 2))).toEqual([0.5, 0]); // padded
     expect(Array.from(pickPattern([a, b, c, d], 9))).toEqual([0, 0]); // clamped to the last slot
   });
+  it("a wire with gain 0 stays off", () => {
+    const P = { wave: 0, freq: 1, amp: 0.5, offset: 0.5, bias: 0.5, phase: 0, wirePhase: [0, 0, 0.5, 0] as [number, number, number, number], wireGain: [1, 0, 1, 0] as [number, number, number, number], segments: 1, play: 1 };
+    for (const t of [0, 0.1, 0.3, 0.7]) { const d = lfoDrive(t, P); expect(d[1]).toBe(0); expect(d[3]).toBe(0); }
+  });
 });

@@ -25,5 +25,5 @@
 Rule: nothing nagi-specific goes into the base (ui-core). The waveform node and the per-channel ON/OFF are kept on the nagi side (`app.actuator-lab`).
 
 ## Notes on `actuator.lfo4` / `actuator.lfo4` の注記
-- 日本語: TouchDesigner の資料に無い Gaussian の幅と Pulse の幅は、Bias から決める nagi 側の定義（Gaussian の幅 = 0.05 + 0.25×Bias 周期、Pulse の幅 = Bias×25 %）。出典なしの設計値。線ごとの位相（E 0・N 0.25・W 0.5・S 0.75）は円、N=S=0・W=0.5 は E–W の往復。
-- English: The Gaussian and Pulse widths are not in the TouchDesigner docs; they are nagi's own definitions from Bias (Gaussian width = 0.05 + 0.25×Bias cycles, Pulse width = Bias×25 %): design values without a source. Per-wire phases E 0 / N 0.25 / W 0.5 / S 0.75 give a circle; N = S = 0 with W = 0.5 gives an E–W back-and-forth.
+- 日本語: TouchDesigner の資料に無い Gaussian の幅と Pulse の幅は、Bias から決める nagi 側の定義（Gaussian の幅 = 0.05 + 0.25×Bias 周期、Pulse の幅 = Bias×25 %）。出典なしの設計値。線ごとの位相（E 0・N 0.75・W 0.5・S 0.25）は E→N→W→S の順に回る円（ユニットの動きと同じ向き）、W=0.5 で線ごとの大きさ gainN=gainS=0 は E–W の往復。
+- English: The Gaussian and Pulse widths are not in the TouchDesigner docs; they are nagi's own definitions from Bias (Gaussian width = 0.05 + 0.25×Bias cycles, Pulse width = Bias×25 %): design values without a source. Per-wire phases E 0 / N 0.75 / W 0.5 / S 0.25 give a circle in the order E→N→W→S (same direction as the unit motion); W = 0.5 with per-wire gains gainN = gainS = 0 (a per-wire level: the wire stays off) gives an E–W back-and-forth.

@@ -135,10 +135,10 @@ const lfo4Node: NodeTypeDef = {
   type: "actuator.lfo4",
   inputs: () => [],
   outputs: () => [bun("drive")],
-  // One unit's voltage pattern from an LFO (TouchDesigner LFO CHOP style): wave 0 sine / 1 gaussian / 2 triangle / 3 ramp / 4 square / 5 pulse. phaseE..S shift each wire in cycles (E 0, N .25, W .5, S .75 = a circle; N = S = 0 and W = .5 = a back-and-forth E–W). Feed `drive` to actuator.swarm; mix patterns with std.mix and a timeline value track.
-  params: [{ name: "wave", default: 0, min: 0, max: 5 }, { name: "freq", default: 0.25, min: 0, unit: "Hz" }, { name: "amp", default: 0.5, min: 0, max: 1 }, { name: "offset", default: 0.5, min: 0, max: 1 }, { name: "bias", default: 0.5, min: 0, max: 1 }, { name: "phase", default: 0 }, { name: "phaseE", default: 0 }, { name: "phaseN", default: 0.25 }, { name: "phaseW", default: 0.5 }, { name: "phaseS", default: 0.75 }, { name: "segments", default: 1, min: 1, max: 3 }, { name: "play", default: 1, min: 0, max: 1 }],
+  // One unit's voltage pattern from an LFO (TouchDesigner LFO CHOP style): wave 0 sine / 1 gaussian / 2 triangle / 3 ramp / 4 square / 5 pulse. phaseE..S shift each wire in cycles (E 0, N .75, W .5, S .25 = a circle in the order E→N→W→S like the unit motion; W = .5 with gainN = gainS = 0 = a back-and-forth E–W). Feed `drive` to actuator.swarm; mix patterns with std.mix and a timeline value track.
+  params: [{ name: "wave", default: 0, min: 0, max: 5 }, { name: "freq", default: 0.25, min: 0, unit: "Hz" }, { name: "amp", default: 0.5, min: 0, max: 1 }, { name: "offset", default: 0.5, min: 0, max: 1 }, { name: "bias", default: 0.5, min: 0, max: 1 }, { name: "phase", default: 0 }, { name: "phaseE", default: 0 }, { name: "phaseN", default: 0.75 }, { name: "phaseW", default: 0.5 }, { name: "phaseS", default: 0.25 }, { name: "gainE", default: 1, min: 0 }, { name: "gainN", default: 1, min: 0 }, { name: "gainW", default: 1, min: 0 }, { name: "gainS", default: 1, min: 0 }, { name: "segments", default: 1, min: 1, max: 3 }, { name: "play", default: 1, min: 0, max: 1 }],
   timeDependent: true,
-  evaluate(c) { const P = c.params as Record<string, number>; c.outputs.drive = lfoDrive(c.time, { wave: P.wave, freq: P.freq, amp: P.amp, offset: P.offset, bias: P.bias, phase: P.phase, wirePhase: [P.phaseE, P.phaseN, P.phaseW, P.phaseS], segments: P.segments, play: P.play }); },
+  evaluate(c) { const P = c.params as Record<string, number>; c.outputs.drive = lfoDrive(c.time, { wave: P.wave, freq: P.freq, amp: P.amp, offset: P.offset, bias: P.bias, phase: P.phase, wirePhase: [P.phaseE, P.phaseN, P.phaseW, P.phaseS], wireGain: [P.gainE ?? 1, P.gainN ?? 1, P.gainW ?? 1, P.gainS ?? 1], segments: P.segments, play: P.play }); },
 };
 
 const pattern4Node: NodeTypeDef = {

@@ -15,11 +15,11 @@ export function lfoWave(wave: LfoWave, phase: number, bias = 0.5): number {
     case "pulse": return p < Math.max(0.01, b * 0.25) ? 1 : -1;
   }
 }
-export interface LfoParams { wave: number; freq: number; amp: number; offset: number; bias: number; phase: number; wirePhase: [number, number, number, number]; segments: number; play: number }
+export interface LfoParams { wave: number; freq: number; amp: number; offset: number; bias: number; phase: number; wirePhase: [number, number, number, number]; /** per-wire level (default 1 each): the wire's drive is multiplied by it, so 0 keeps a wire off */ wireGain?: [number, number, number, number]; segments: number; play: number }
 /** The drive of one unit (segments × [E,N,W,S], 0..1) at time t seconds. With play = 0 the pattern stands still at t = 0. */
 export function lfoDrive(t: number, P: LfoParams): Float32Array {
   const segs = Math.max(1, Math.min(3, Math.round(P.segments))), out = new Float32Array(segs * 4), w = LFO_WAVES[Math.max(0, Math.min(5, Math.round(P.wave)))], tt = P.play >= 0.5 ? t : 0;
-  for (let s = 0; s < segs; s++) for (let k = 0; k < 4; k++) out[s * 4 + k] = Math.max(0, Math.min(1, P.offset + P.amp * lfoWave(w, P.freq * tt + P.phase + P.wirePhase[k], P.bias)));
+  for (let s = 0; s < segs; s++) for (let k = 0; k < 4; k++) out[s * 4 + k] = (P.wireGain?.[k] ?? 1) * Math.max(0, Math.min(1, P.offset + P.amp * lfoWave(w, P.freq * tt + P.phase + P.wirePhase[k], P.bias)));
   return out;
 }
 /** Pattern slots: `sel` 0..3 picks a slot, a value between two slots mixes them (a cross-fade). Slots of different length are padded with 0. */
