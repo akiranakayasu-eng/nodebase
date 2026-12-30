@@ -10,6 +10,8 @@ export interface DomWidgets {
   domNumberRow?(o: NumberRowOpts): DomWidget<NumberRowOpts>;
   /** The base's navigation gizmo (axis ball, zoom / pan / projection / Fit handles) for a viewport controller of ui-model. Optional: older hosts and tests have none. */
   domViewGizmo?(ctl: unknown, opt?: { handles?: boolean; fit?: boolean; corner?: boolean }): { el: unknown; update(): void; dispose(): void };
+  /** The base's zoom / pan / Fit picture view (Blender-like) for a flat SVG picture: draw into `world`. Optional: older hosts and tests get a plain, fixed svg. */
+  domPictureView?(host: unknown, o: { bounds: { x0: number; y0: number; x1: number; y1: number }; leftButton?: "pan" | "select"; handles?: boolean }): { world: unknown; fit(): void; dispose(): void };
   domActionButton(o: ActionOpts): DomWidget<ActionOpts>;
   domToggleButton(o: ToggleOpts): DomWidget<ToggleOpts>;
   onPanelResize(el: unknown, cb: (w: number, h: number) => void): () => void;
@@ -41,4 +43,14 @@ export const domWidgets = (): DomWidgets => (current ??= plain());
 export function numberRow(o: NumberRowOpts): { el: unknown; set(v: number): void } {
   const w = domWidgets(), r = (w.domNumberRow ?? plain().domNumberRow!)(o);
   return { el: r.el, set: (v) => r.update({ value: v }) };
+}
+
+interface SvgDoc { createElementNS(ns: string, tag: string): { setAttribute(k: string, v: string): void; style: Record<string, string>; appendChild(c: unknown): unknown } }
+/** A flat picture the user can zoom and pan (wheel, middle / right drag, Home = Fit, corner handles). `world` is what the panel draws into, in the units of `bounds`.
+ *  Hosts without the base's picture view get a fixed svg of the same box (the old behaviour). */
+export function pictureView(host: { ownerDocument: unknown; appendChild(c: unknown): unknown }, bounds: { x0: number; y0: number; x1: number; y1: number }): { world: { textContent: string | null; appendChild(c: unknown): unknown }; ownerDocument: SvgDoc; dispose(): void } {
+  const doc = host.ownerDocument as SvgDoc, w = domWidgets().domPictureView;
+  if (w) { const p = w(host, { bounds }); return { world: p.world as never, ownerDocument: doc, dispose: () => p.dispose() }; }
+  const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", `${bounds.x0} ${bounds.y0} ${bounds.x1 - bounds.x0} ${bounds.y1 - bounds.y0}`); svg.style.width = "100%"; svg.style.height = "100%"; svg.style.minHeight = "200px"; host.appendChild(svg);
+  return { world: svg as never, ownerDocument: doc, dispose() {} };
 }
