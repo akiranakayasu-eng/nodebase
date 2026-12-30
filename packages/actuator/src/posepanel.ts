@@ -1,7 +1,7 @@
 // 動きの型パネル: 形（ポーズ）を選んで線ごとの駆動を決め、形から形へ移る手順を一定時間で繰り返して見る。
 // Poses panel: pick a pose and set the wire drive of each segment, then play a clip that goes from pose to pose and loops. The drive layout equals motionDrive's.
 import type { PanelApi, PanelDef } from "../../core/src";
-import { domWidgets, numberRow } from "./widgets";
+import { domWidgets, numberRow, pictureView } from "./widgets";
 import { UnitDesignController } from "./unitdesign";
 import { chainBend } from "./tubebend";
 import { tubeDrives, setTubeDriveSource, notifyTubeDrive } from "./tubesim";
@@ -108,7 +108,7 @@ export const poseViewPanel: PanelDef = {
   slot: "own", maxInstances: 1, minSize: { w: 200, h: 200 },
   mount(container, api: PanelApi) {
     const host = container as unknown as Host, doc = host.ownerDocument, ctl = new UnitDesignController(api), NS = "http://www.w3.org/2000/svg";
-    const sv = doc.createElementNS(NS, "svg"); sv.setAttribute("viewBox", "0 0 200 220"); sv.style.width = "200px"; sv.style.height = "210px"; host.appendChild(sv);
+    const pic = pictureView(host, { x0: 0, y0: 0, x1: 200, y1: 220 }), sv = pic.world;
     const el = (tag: string, a: Record<string, string>) => { const e = doc.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
     const refresh = () => {
       const v = ctl.values(), nSeg = Math.max(1, Math.min(3, Math.round(v.segments))), rows = poseDriveNow(nSeg), chain = chainBend({ lengthMm: v.segLenMm, wireOffsetMm: v.wireOffsetMm, epsPct: v.epsPct }, rows);
@@ -119,6 +119,6 @@ export const poseViewPanel: PanelDef = {
     };
     refresh();
     const off = api.on(() => refresh()), offS = onPoseState(() => refresh());
-    return () => { off(); offS(); };
+    return () => { off(); offS(); pic.dispose(); };
   },
 };

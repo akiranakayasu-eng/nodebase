@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 0.124.0 — 2D picture views zoom and pan like Blender (attachViewport2D, domPictureView); Pose / Design / Tube views use it
+- 日本語: 絵のビュー（2D）を Blender と同じ操作に統一する共通部品を追加。`attachViewport2D`（ui-model: ホイール=カーソル位置で拡大縮小、中ボタン／Shift+左／右ドラッグ=移動、Shift+ホイール=縦移動、Ctrl+ホイール=横移動、Ctrl+中ドラッグ=拡大縮小、2 本指ピンチ、Home / . = Fit、+/−）、`domPictureView`（ui: SVG の世界座標を包み、角に Fit・ズーム・移動のつまみ）、`domView2DHandles`。nagi の Pose View・Design View・Tube View（断面図と側面図を 1 枚に）を載せ替え。パネルの大きさが変わっても他の部品は動かない（重ね表示）。
+- English: Common component so every 2D picture view works like Blender. `attachViewport2D` (ui-model: wheel zooms at the cursor, MMB / Shift+LMB / RMB drag pans, Shift+wheel vertical pan, Ctrl+wheel horizontal pan, Ctrl+MMB zoom, two-finger pinch, Home / . = Fit, +/−), `domPictureView` (ui: wraps an SVG world, corner Fit / zoom / pan handles) and `domView2DHandles`. The actuator's Pose View, Design View and Tube View (section + side view in one picture) now use it. Handles are overlaid, so nothing else moves.
+
 ## ui 0.123.0 — The background of a 2D / 3D view is a colour apart from the UI around it
 - 日本語: 2D / 3D ビューの背景を、パネルの地とはっきり別の色にした（ダーク #08090b・ライト #e3e7ed、トークン `--nb-view-bg`）。`attachViewport3D` / `attachView3D` が、ホストが背景を決めていなければ `VIEW_SURFACE` を付けるので、使っているアプリは版を上げるだけで変わる。stage3d の固定色（#0e1117）もトークンに置き換えた。ハイコントラスト系は `--uw-field` に落ちる。画面試験 VIEWBG。
 - English: The background of a 2D / 3D view is now clearly apart from the panel body (dark #08090b, light #e3e7ed; token `--nb-view-bg`). `attachViewport3D` / `attachView3D` set `VIEW_SURFACE` when the host did not choose a background, so apps change by taking the new version. stage3d's fixed colour (#0e1117) became the token. High-contrast themes fall back to `--uw-field`. Screen test VIEWBG.

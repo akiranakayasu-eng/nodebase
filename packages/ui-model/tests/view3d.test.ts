@@ -3,7 +3,7 @@ import { attachView3D, attachView2D, type PointerLike, type OrbitState } from ".
 
 function fakeEl() {
   const h = new Map<string, (e: PointerLike) => void>();
-  return { style: {} as Record<string, string>, addEventListener: (t: string, f: (e: PointerLike) => void) => { h.set(t, f); }, removeEventListener: (t: string) => { h.delete(t); }, fire: (t: string, e: Partial<PointerLike>) => h.get(t)?.({ pointerId: 1, clientX: 0, clientY: 0, ...e } as PointerLike), has: (t: string) => h.has(t), getBoundingClientRect: () => ({ left: 0, top: 0 }) };
+  return { style: {} as Record<string, string>, addEventListener: (t: string, f: (e: PointerLike) => void) => { h.set(t, f); }, removeEventListener: (t: string) => { h.delete(t); }, fire: (t: string, e: Partial<PointerLike> & Record<string, unknown>) => h.get(t)?.({ pointerId: 1, clientX: 0, clientY: 0, ...e } as PointerLike), has: (t: string) => h.has(t), getBoundingClientRect: () => ({ left: 0, top: 0 }) };
 }
 const base: OrbitState = { yawDeg: 20, pitchDeg: 30, distance: 10, target: [0, 1, 0] };
 
@@ -52,5 +52,37 @@ describe("createViewportSync: both axes and the pixel ratio refresh the buffer",
     const a = s(400, 600); expect(a.changed).toBe(true); expect(a.aspect).toBeCloseTo(400 / 600);
     const b = s(700, 600); expect(b.changed).toBe(true); expect(b.aspect).toBeCloseTo(700 / 600);
     expect(s(700, 600, 2).changed).toBe(true);
+  });
+});
+
+import { attachViewport2D, zoomView2D, fitView2D, panView2D } from "../src/view3d";
+describe("attachViewport2D (Blender-like 2D views)", () => {
+  const size = () => ({ w: 400, h: 200 });
+  it("zoomView2D keeps the point under the cursor; fitView2D frames the whole box centred", () => {
+    const v = zoomView2D({ x: 10, y: 20, zoom: 1 }, 2, 100, 50); expect((100 - v.x) / v.zoom).toBeCloseTo((100 - 10) / 1, 6); expect((50 - v.y) / v.zoom).toBeCloseTo(30, 6);
+    expect(zoomView2D({ x: 0, y: 0, zoom: 1 }, 1e9, 0, 0, 0.1, 5).zoom).toBe(5);
+    const f = fitView2D({ x0: 0, y0: 0, x1: 100, y1: 100 }, 400, 200, 0); expect(f.zoom).toBeCloseTo(2, 6); expect(100 * f.zoom + f.x - 200).toBeCloseTo(-(0 * f.zoom + f.x - 200), 6); expect(f.y).toBeCloseTo(0, 6);
+    expect(panView2D({ x: 1, y: 2, zoom: 3 }, 4, 5)).toEqual({ x: 5, y: 7, zoom: 3 });
+  });
+  it("wheel zooms, Shift / Ctrl wheel pan, middle drag pans, Home and double-click Fit, keys only while the pointer is over", () => {
+    const el = fakeEl(), keys = fakeEl(); let v = { x: 0, y: 0, zoom: 1 };
+    const c = attachViewport2D(el, { get: () => v, set: (n) => { v = n; }, size, bounds: () => ({ x0: 0, y0: 0, x1: 100, y1: 100 }), fitMargin: 0, keys: keys as never });
+    el.fire("wheel", { clientX: 50, clientY: 50, deltaY: -400 }); expect(v.zoom).toBeGreaterThan(1);
+    const y0 = v.y; el.fire("wheel", { clientX: 0, clientY: 0, deltaY: 100, shiftKey: true }); expect(v.y).toBeLessThan(y0);
+    const x0 = v.x; el.fire("wheel", { clientX: 0, clientY: 0, deltaY: 100, ctrlKey: true }); expect(v.x).toBeLessThan(x0);
+    const z = v.zoom, x1 = v.x; el.fire("pointerdown", { button: 1, clientX: 0, clientY: 0 }); el.fire("pointermove", { clientX: 30, clientY: 0 }); el.fire("pointerup", {}); expect(v.x - x1).toBeCloseTo(30, 6); expect(v.zoom).toBe(z); expect(c.consumeMoved()).toBe(true);
+    el.fire("dblclick", {}); expect(v.zoom).toBeCloseTo(2, 6);
+    v = { x: 5, y: 5, zoom: 7 }; el.fire("pointerleave", {}); keys.fire("keydown", { key: "Home", code: "Home" }); expect(v.zoom).toBe(7);
+    el.fire("pointerenter", {}); keys.fire("keydown", { key: "Home", code: "Home" }); expect(v.zoom).toBeCloseTo(2, 6);
+    keys.fire("keydown", { key: "+", code: "NumpadAdd" }); expect(v.zoom).toBeCloseTo(2.4, 6);
+    keys.fire("keydown", { key: "x", code: "KeyX", target: { tagName: "INPUT" } }); c.dispose(); keys.fire("keydown", { key: "+", code: "NumpadAdd" }); expect(v.zoom).toBeCloseTo(2.4, 6);
+  });
+  it("leftButton select: the left button is the app's, the middle one and Shift + left move the picture; the trackpad pans, pinch zooms", () => {
+    const el = fakeEl(); let v = { x: 0, y: 0, zoom: 1 }; attachViewport2D(el, { get: () => v, set: (n) => { v = n; }, size, leftButton: "select", keys: fakeEl() as never });
+    el.fire("pointerdown", { button: 0, clientX: 0, clientY: 0 }); el.fire("pointermove", { clientX: 30, clientY: 0 }); el.fire("pointerup", {}); expect(v.x).toBe(0);
+    el.fire("pointerdown", { button: 0, shiftKey: true, clientX: 0, clientY: 0 }); el.fire("pointermove", { clientX: 20, clientY: 0 }); el.fire("pointerup", {}); expect(v.x).toBe(20);
+    el.fire("dblclick", {}); expect(v.x).toBe(20);
+    el.fire("wheel", { clientX: 0, clientY: 0, deltaX: 3, deltaY: 4, wheelDeltaY: -12 }); expect(v.x).toBe(17); expect(v.y).toBe(-4);
+    const z = v.zoom; el.fire("wheel", { clientX: 0, clientY: 0, deltaX: 0, deltaY: -20, wheelDeltaY: 60, ctrlKey: true }); expect(v.zoom).toBeGreaterThan(z);
   });
 });
