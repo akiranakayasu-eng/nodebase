@@ -38,13 +38,13 @@ export const driveGraphPanel: PanelDef = {
     const host = container as unknown as El, doc = host.ownerDocument;
     host.style.display = "flex"; host.style.flexDirection = "row"; host.style.alignItems = "stretch";
     // Left column (as the graph editor lists its tracks): one row per wire with ON/OFF (the voltage itself) and show/hide (the line only).
-    const side = doc.createElement("div"); side.style.flex = "0 0 104px"; side.style.width = "104px"; side.style.display = "flex"; side.style.flexDirection = "column"; side.style.gap = "6px"; side.style.padding = "6px 6px 0 4px"; side.style.boxSizing = "border-box"; host.appendChild(side);
+    const side = doc.createElement("div"); side.style.flex = "0 0 138px"; side.style.width = "138px"; side.style.display = "flex"; side.style.flexDirection = "column"; side.style.gap = "6px"; side.style.padding = "6px 6px 0 4px"; side.style.boxSizing = "border-box"; host.appendChild(side);
     const mainCol = doc.createElement("div"); mainCol.style.flex = "1 1 0"; mainCol.style.minWidth = "0"; host.appendChild(mainCol);
     const bar = doc.createElement("div"); bar.style.display = "flex"; bar.style.flexWrap = "wrap"; bar.style.gap = "6px"; bar.style.alignItems = "center"; bar.style.minHeight = "28px"; bar.style.fontSize = "11px"; mainCol.appendChild(bar);
     const cv = doc.createElement("canvas"); cv.style.display = "block"; mainCol.appendChild(cv);
     let unit = 0, seg = 0, real = false, pairs = false; const shown = [true, true, true, true]; const hist: { t: number; v: number[]; d: number[] }[] = []; let paused = false, frozen = 0, cursorT: number | null = null, dragging = false; let t0 = 0;
     const W = domWidgets();
-    const head = doc.createElement("div"); head.style.fontSize = "10px"; head.style.color = "#888"; head.textContent = "ON/OFF · 表示 / show"; side.appendChild(head);
+    const head = doc.createElement("div"); head.style.fontSize = "10px"; head.style.color = "#888"; head.textContent = "ON/OFF · 表示 / ON/OFF · show"; side.appendChild(head);
     NAMES.forEach((nm, k) => {
       const row = doc.createElement("div"); row.style.display = "flex"; row.style.gap = "4px"; row.style.alignItems = "center"; row.style.height = "26px"; row.style.borderLeft = `4px solid ${COLORS[k]}`; row.style.paddingLeft = "4px";
       const on = W.domToggleButton({ label: `${nm} ON`, title: `${nm} 線の電圧を入り切り（OFF で 0 V になり、群・Tube 3D・出力の動きも止まる）/ switch the ${nm} wire's voltage on or off (OFF = 0 V; the swarm, Tube 3D and output stop moving that wire too)`, testId: `dg-wire-${nm}`, on: wireOn[k], onToggle: () => { wireOn[k] = !wireOn[k]; on.update({ on: wireOn[k] }); hist.length = 0; draw(); } });
