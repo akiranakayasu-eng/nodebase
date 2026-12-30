@@ -135,10 +135,10 @@ const lfo4Node: NodeTypeDef = {
   type: "actuator.lfo4",
   inputs: () => [],
   outputs: () => [bun("drive")],
-  // One unit's voltage pattern from an LFO (TouchDesigner LFO CHOP style): wave 0 sine / 1 gaussian / 2 triangle / 3 ramp / 4 square / 5 pulse. phaseE..S shift each wire in cycles (E 0, N .25, W .5, S .75 = a circle; N = S = 0 and W = .5 = a back-and-forth E–W). Feed `drive` to actuator.swarm; mix patterns with std.mix and a timeline value track.
-  params: [{ name: "wave", default: 0, min: 0, max: 5 }, { name: "freq", default: 0.25, min: 0, unit: "Hz" }, { name: "amp", default: 0.5, min: 0, max: 1 }, { name: "offset", default: 0.5, min: 0, max: 1 }, { name: "bias", default: 0.5, min: 0, max: 1 }, { name: "phase", default: 0 }, { name: "phaseE", default: 0 }, { name: "phaseN", default: 0.25 }, { name: "phaseW", default: 0.5 }, { name: "phaseS", default: 0.75 }, { name: "segments", default: 1, min: 1, max: 3 }, { name: "play", default: 1, min: 0, max: 1 }],
+  // One unit's voltage pattern from an LFO (TouchDesigner LFO CHOP style): wave 0 sine / 1 gaussian / 2 triangle / 3 ramp / 4 square / 5 pulse. phaseE..S shift each wire in cycles (E 0, N .75, W .5, S .25 = a circle in the order E→N→W→S like the unit motion; W = .5 with gainN = gainS = 0 = a back-and-forth E–W). Feed `drive` to actuator.swarm; mix patterns with std.mix and a timeline value track.
+  params: [{ name: "wave", default: 0, min: 0, max: 5 }, { name: "freq", default: 0.25, min: 0, unit: "Hz" }, { name: "amp", default: 0.5, min: 0, max: 1 }, { name: "offset", default: 0.5, min: 0, max: 1 }, { name: "bias", default: 0.5, min: 0, max: 1 }, { name: "phase", default: 0 }, { name: "phaseE", default: 0 }, { name: "phaseN", default: 0.75 }, { name: "phaseW", default: 0.5 }, { name: "phaseS", default: 0.25 }, { name: "gainE", default: 1, min: 0 }, { name: "gainN", default: 1, min: 0 }, { name: "gainW", default: 1, min: 0 }, { name: "gainS", default: 1, min: 0 }, { name: "segments", default: 1, min: 1, max: 3 }, { name: "play", default: 1, min: 0, max: 1 }],
   timeDependent: true,
-  evaluate(c) { const P = c.params as Record<string, number>; c.outputs.drive = lfoDrive(c.time, { wave: P.wave, freq: P.freq, amp: P.amp, offset: P.offset, bias: P.bias, phase: P.phase, wirePhase: [P.phaseE, P.phaseN, P.phaseW, P.phaseS], segments: P.segments, play: P.play }); },
+  evaluate(c) { const P = c.params as Record<string, number>; c.outputs.drive = lfoDrive(c.time, { wave: P.wave, freq: P.freq, amp: P.amp, offset: P.offset, bias: P.bias, phase: P.phase, wirePhase: [P.phaseE, P.phaseN, P.phaseW, P.phaseS], wireGain: [P.gainE ?? 1, P.gainN ?? 1, P.gainW ?? 1, P.gainS ?? 1], segments: P.segments, play: P.play }); },
 };
 
 const pattern4Node: NodeTypeDef = {
@@ -149,6 +149,15 @@ const pattern4Node: NodeTypeDef = {
   params: [],
   timeDependent: true,
   evaluate(c) { c.outputs.drive = pickPattern([asBundle(c.inputs.a), asBundle(c.inputs.b), asBundle(c.inputs.c), asBundle(c.inputs.d)], asBundle(c.inputs.sel)[0] ?? 0); },
+};
+
+const driveSwitchNode: NodeTypeDef = {
+  type: "actuator.driveswitch",
+  inputs: () => [bun("a", Float32Array.of(0)), bun("b", Float32Array.of(0))],
+  outputs: () => [bun("drive")],
+  // `sel` 0 passes input a (the show), 1 passes input b (one unit's motion from the Motion mode; the swarm repeats it for every tentacle). It never mixes the two.
+  params: [{ name: "sel", default: 0, min: 0, max: 1 }],
+  evaluate(c) { const a = asBundle(c.inputs.a), b = asBundle(c.inputs.b); c.outputs.drive = (Number(c.params.sel) >= 0.5 && b.length > 1) ? b : a; },
 };
 
 const unitMotionNode: NodeTypeDef = {
@@ -345,5 +354,5 @@ export const actuatorPlugin: Plugin = {
   id: "actuator",
   version: "0.1.0",
   name: "Soft actuator", description: "Actuator nodes, drivers and the bench / training panels.", requires: ["std"],
-  register(host: PluginHost) { [sma, joint, joint4, platformNode, swarmNode, wave4, motionNode, lfo4Node, pattern4Node, unitMotionNode, trackNode, realizeNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns", "actuator.lfo4": "Actuator/Patterns", "actuator.pattern4": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(swarm3dPanel); host.registerPanel(driveGraphPanel); host.registerPanel(unitDesignPanel); host.registerPanel(unitDesignViewPanel); host.registerPanel(tubeSimPanel); host.registerPanel(tubeViewPanel); host.registerPanel(tube3dPanel); host.registerPanel(posePanel); host.registerPanel(poseViewPanel); host.registerPanel(liveOutputPanel); host.registerPanel(arrayPanel); },
+  register(host: PluginHost) { [sma, joint, joint4, platformNode, swarmNode, wave4, motionNode, lfo4Node, pattern4Node, driveSwitchNode, unitMotionNode, trackNode, realizeNode, dmxNode, pack10, policy, leg2, spider8, grid, ripple].forEach((n) => host.registerNodeType({ ...n, category: ({ "actuator.policy": "Actuator/Control", "actuator.grid": "Actuator/Patterns", "actuator.ripple": "Actuator/Patterns", "actuator.lfo4": "Actuator/Patterns", "actuator.pattern4": "Actuator/Patterns" } as Record<string, string>)[n.type] ?? "Actuator/Devices" })); host.registerPanel(trainPanel); host.registerPanel(benchPanel); host.registerPanel(swarmViewPanel); host.registerPanel(swarm3dPanel); host.registerPanel(driveGraphPanel); host.registerPanel(unitDesignPanel); host.registerPanel(unitDesignViewPanel); host.registerPanel(tubeSimPanel); host.registerPanel(tubeViewPanel); host.registerPanel(tube3dPanel); host.registerPanel(posePanel); host.registerPanel(poseViewPanel); host.registerPanel(liveOutputPanel); host.registerPanel(arrayPanel); },
 };
