@@ -24,3 +24,6 @@ v.render();
 import { stage3dPanel } from "@nodebase/stage3d";
 registry.panels.set("stage", stage3dPanel({ scene: () => myScene, looks: () => myLooks, selected: () => sel, onSelect: (id) => select(id) }));
 ```
+
+## Rod field / 棒の大群
+`createRodFieldView3D` draws thousands of bent rods with one InstancedMesh (PBR + environment light, material as an argument). See [docs/rod-field-view.md](../../docs/rod-field-view.md). / 曲がる棒の大群を 1 回の描画で出す部品。
