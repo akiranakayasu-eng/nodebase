@@ -12,6 +12,7 @@ Source / 出典: `packages/ui/src/theme.ts` — these override ui-core's `--uw-*
 
 | Name / 名前 | Light | Dark |
 |---|---|---|
+| `--nb-view-bg` | `#e3e7ed` | `#08090b` |
 | `--uw-toolbar` | `#eef0f3` | `#0d0f11` |
 | `--uw-surface` | `#ffffff` | `#1a1d21` |
 | `--uw-text` | `#111418` | `#f2f4f8` |

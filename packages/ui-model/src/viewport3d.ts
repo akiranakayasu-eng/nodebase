@@ -111,6 +111,8 @@ export interface WheelLike { deltaX: number; deltaY: number; deltaMode?: number;
 /** A trackpad (smooth, two axes) or a mouse wheel (notches)? Chromium / WebKit report wheelDeltaY = -3 × deltaY for a trackpad. */
 export const isTrackpad = (e: WheelLike): boolean => !e.deltaMode && (e.deltaX !== 0 && !e.shiftKey ? true : !!e.wheelDeltaY && e.wheelDeltaY === -3 * e.deltaY);
 
+/** The background of a 2D/3D view: a colour apart from the UI around it (panel body), in both themes. `--nb-view-bg` is defined with the themes; the fallback is the field colour. */
+export const VIEW_SURFACE = "var(--nb-view-bg, var(--uw-field, #0b0d10))";
 export interface ViewportElement {
   addEventListener(t: string, f: (e: any) => void, o?: unknown): void; removeEventListener(t: string, f: (e: any) => void): void;
   setPointerCapture?(id: number): void; style?: Record<string, any>; clientHeight: number;
@@ -254,7 +256,7 @@ export function attachViewport3D(el: ViewportElement, o: Viewport3DOptions): Vie
     const n = viewKey(s, e, o.home, near0(), max, el.clientHeight, fov); if (!n) return;
     e.preventDefault?.(); e.stopPropagation?.(); set(n);
   }, true);
-  if (el.style) { el.style.touchAction = "none"; el.style.cursor = selectLeft ? "default" : "grab"; }
+  if (el.style) { el.style.touchAction = "none"; el.style.cursor = selectLeft ? "default" : "grab"; if (!el.style.background) el.style.background = VIEW_SURFACE; }
   return {
     state: () => s, fovDeg: fov, set,
     axis: (a) => goto(toAxis(s, a)),
