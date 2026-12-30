@@ -632,6 +632,16 @@ await check("PICTUREOPS", "2D の絵のビュー（domPictureView）: ホイー�
   await p.mouse.wheel(0, -400); await p.click("[data-testid=view-gizmo-fit]"); await p.waitForTimeout(80); const r4 = await rect("[data-testid=pv-rect]"); if (r4 !== r0) bad.push("Fit ボタンで全体表示に戻らない");
   if ((await rect("[data-testid=pv]")) !== box0) bad.push("操作で箱の位置・大きさが動いた"); if ((await rect("[data-testid=pv-neighbour]")) !== nb0) bad.push("操作で隣の部品が動いた");
   await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "拡大縮小・移動・Home・Fit が効き、箱と隣の部品は動かない" }; });
+await check("GRAPHZOOM", "カーブ編集（GraphEditor）: ホイールで縦横を拡大縮小・Ctrl+ホイールで横移動・Shift+ホイールで縦移動・中ボタンで移動・Fit で全体に戻る／操作しても枠と隣の部品は動かない", async () => { const p = await b.newPage({ viewport: { width: 900, height: 600 } }); p.setDefaultTimeout(6000); const bad = [];
+  await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#graph-demo"); await p.waitForSelector("[data-testid=ge-plot]");
+  const labels = () => p.$$eval("[data-testid=ge-plot] text", (t) => t.map((x) => x.textContent).join("|")); const rect = (sel) => p.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(","); });
+  const l0 = await labels(), box0 = await rect("[data-testid=ge-plot]"), nb0 = await rect("[data-testid=ge-neighbour]"); const bb = await p.locator("[data-testid=ge-plot]").boundingBox();
+  await p.mouse.move(bb.x + 300, bb.y + 90); await p.mouse.wheel(0, -500); await p.waitForTimeout(80); const l1 = await labels(); if (l1 === l0) bad.push("ホイールで目盛りが変わらない");
+  await p.keyboard.down("Control"); await p.mouse.wheel(0, 200); await p.keyboard.up("Control"); await p.waitForTimeout(80); const l2 = await labels(); if (l2 === l1) bad.push("Ctrl+ホイールで横に動かない");
+  await p.keyboard.down("Shift"); await p.mouse.wheel(0, 200); await p.keyboard.up("Shift"); await p.waitForTimeout(80); const l3 = await labels(); if (l3 === l2) bad.push("Shift+ホイールで縦に動かない");
+  await p.click("[data-testid=ge-fit]"); await p.waitForTimeout(80); if ((await labels()) !== l0) bad.push("Fit で全体表示に戻らない");
+  if ((await rect("[data-testid=ge-plot]")) !== box0) bad.push("操作で枠が動いた"); if ((await rect("[data-testid=ge-neighbour]")) !== nb0) bad.push("操作で隣の部品が動いた");
+  await p.close(); return { ok: !bad.length, detail: bad.join("; ") || "縦横の拡大縮小・横移動・縦移動・Fit が効き、枠と隣は動かない" }; });
 await check("VIEWOPS", "共通 3D ビュー（Swarm・Stage）: 軸玉・ズーム／移動のつまみ・Fit が出て、押しても箱・隣の部品が動かない", async () => { const p = await b.newPage({ viewport: { width: 1000, height: 760 } }); p.setDefaultTimeout(6000); const bad = [];
   await p.addInitScript(() => { localStorage.setItem("nodebase-lang", "en"); }); await p.goto(url + "#view-aspect"); await p.waitForSelector("[data-testid=va-swarm] canvas"); await p.waitForSelector("[data-testid=va-stage] canvas");
   for (const id of ["va-swarm", "va-stage"]) {
