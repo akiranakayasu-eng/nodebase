@@ -72,10 +72,27 @@ export function lerpView(a: ViewState, b: ViewState, t: number): ViewState {
 }
 
 /** A sphere around what is selected (the app computes it). */
-export interface SelectionBounds { center: [number, number, number]; radius: number }
+export interface SelectionBounds {
+  center: [number, number, number]; radius: number;
+  /** Optional: the points (e.g. the corners of a box) the scene really fills. With them Fit tightens the framing for the current direction and window shape instead of using one sphere, so a long scene is not drawn small. */
+  points?: readonly (readonly [number, number, number])[];
+}
 /** View Selected: the selection in the middle, the camera just far enough that its bounding sphere fits the height (direction kept). */
-export function frameView(s: ViewState, b: SelectionBounds, fovDeg: number, margin = 1.15): ViewState {
+export function frameView(s: ViewState, b: SelectionBounds, fovDeg: number, margin = 1.15, aspect?: number): ViewState {
+  if (b.points && b.points.length > 0 && aspect && aspect > 0 && !s.ortho) return fitPoints(s, b.points, fovDeg, aspect, margin);
   return { ...s, target: [...b.center] as [number, number, number], distance: (Math.max(b.radius, 1e-6) * margin) / Math.sin((fovDeg * D2R) / 2) };
+}
+/** Perspective framing that keeps every point inside the picture for the view direction of `s`: the target moves to the middle of what is seen, the distance is the smallest that fits (times `margin`). `aspect` = width / height. */
+export function fitPoints(s: ViewState, pts: readonly (readonly [number, number, number])[], fovDeg: number, aspect: number, margin = 1.15): ViewState {
+  const c = viewCamera(s, fovDeg), th = Math.tan((fovDeg * D2R) / 2), tw = th * aspect, dot = (a: readonly number[], v: readonly number[]) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2];
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of pts) { const x = dot(p, c.right), y = dot(p, c.up); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, tz = dot(c.target, c.back); // the new target: the middle of what is seen, at the old target's depth
+  const t0 = c.target, shift = [cx - dot(t0, c.right), cy - dot(t0, c.up)];
+  const target: [number, number, number] = [t0[0] + c.right[0] * shift[0] + c.up[0] * shift[1], t0[1] + c.right[1] * shift[0] + c.up[1] * shift[1], t0[2] + c.right[2] * shift[0] + c.up[2] * shift[1]];
+  let d = 1e-6;
+  for (const p of pts) { const zc = dot(p, c.back) - tz, x = Math.abs(dot(p, c.right) - cx), y = Math.abs(dot(p, c.up) - cy); d = Math.max(d, zc + x / tw, zc + y / th); }
+  return { ...s, target, distance: d * margin };
 }
 /** Orbit around a point: the camera stays where it is and turns to look at `center`, which becomes the point the view turns about. */
 export function pivotView(s: ViewState, center: [number, number, number], fovDeg: number): ViewState {
@@ -115,10 +132,12 @@ export const isTrackpad = (e: WheelLike): boolean => !e.deltaMode && (e.deltaX !
 export const VIEW_SURFACE = "var(--nb-view-bg, var(--uw-field, #0b0d10))";
 export interface ViewportElement {
   addEventListener(t: string, f: (e: any) => void, o?: unknown): void; removeEventListener(t: string, f: (e: any) => void): void;
-  setPointerCapture?(id: number): void; style?: Record<string, any>; clientHeight: number;
+  setPointerCapture?(id: number): void; style?: Record<string, any>; clientHeight: number; clientWidth?: number;
 }
 export interface Viewport3DOptions {
   home: ViewState;
+  /** For an app that draws in perspective only: the view is never orthographic (key 5, the gizmo's projection button and the axis balls keep the perspective view; the projection button is hidden). */
+  perspectiveOnly?: boolean;
   onChange(): void;
   fovDeg?: number; distanceMin?: number; distanceMax?: number;
   /** Where key presses are heard (default: the window, if there is one). */
@@ -151,7 +170,7 @@ export interface Viewport3DOptions {
 export interface GrabHandler { start(p: { x: number; y: number }): boolean; move(p: { x: number; y: number; dx: number; dy: number }): void; end(commit: boolean): void }
 
 export interface Viewport3DControl {
-  state(): ViewState; fovDeg: number;
+  state(): ViewState; fovDeg: number; perspectiveOnly: boolean;
   set(s: ViewState): void;
   axis(a: AxisView): void;
   toggleOrtho(): void;
@@ -176,25 +195,27 @@ const typing = (t: any) => !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELE
 export function attachViewport3D(el: ViewportElement, o: Viewport3DOptions): Viewport3DControl {
   const fov = o.fovDeg ?? 35, min = o.distanceMin ?? 0.5, max = o.distanceMax ?? 4000;
   const copy = (s: ViewState): ViewState => ({ ...s, target: [...s.target] as [number, number, number] });
-  let s = copy(o.home), over = false, orbitSel = !!o.orbitSelection, pivoted = false, wheelAt = 0;
-  const set = (n: ViewState) => { cancelGlide(); s = n; o.onChange(); };
+  const P = (n: ViewState): ViewState => (o.perspectiveOnly ? { ...n, ortho: false, auto: false } : n);
+  let s = P(copy(o.home)), over = false, orbitSel = !!o.orbitSelection, pivoted = false, wheelAt = 0;
+  const set = (n: ViewState) => { cancelGlide(); s = P(n); o.onChange(); };
   // Glide: from the current view to `n` in easeMs; any other change of the view (a drag, a key) stops it.
   let glide = 0;
   const cancelGlide = () => { glide++; };
   const reduced = () => { try { return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
-  const goto = (n: ViewState) => {
-    const ms = o.easeMs ?? 220, raf = o.raf ?? (typeof requestAnimationFrame === "function" ? (f: (t: number) => void) => requestAnimationFrame(f) : null);
+  const goto = (n0: ViewState) => {
+    const n = P(n0), ms = o.easeMs ?? 220, raf = o.raf ?? (typeof requestAnimationFrame === "function" ? (f: (t: number) => void) => requestAnimationFrame(f) : null);
     if (!(ms > 0) || !raf || reduced()) { set(n); return; }
     cancelGlide(); const id = glide, a = s; let t0 = -1;
     const step = (now: number) => { if (id !== glide) return; if (t0 < 0) t0 = now; const t = Math.min(1, (now - t0) / ms), e = t * t * (3 - 2 * t); s = lerpView(a, n, e); o.onChange(); if (t < 1) raf(step); };
     raf(step);
   };
-  const fitAll = () => { const b = o.bounds?.() ?? null; goto(b ? { ...frameView(s, b, fov), ortho: s.ortho } : copy(o.home)); };
+  const aspect = (): number | undefined => (el.clientWidth && el.clientHeight ? el.clientWidth / el.clientHeight : undefined);
+  const fitAll = () => { const b = o.bounds?.() ?? null; goto(b ? { ...frameView(s, b, fov, undefined, aspect()), ortho: s.ortho } : copy(o.home)); };
   const sel = () => (o.selection ? o.selection() : null);
   const near0 = () => minDistanceFor(sel(), min);
   /** At the start of a turn: make the selection the centre (once per gesture). */
   const turn = (n: () => ViewState) => { if (orbitSel && !pivoted) { pivoted = true; const b = sel(); if (b) s = pivotView(s, b.center, fov); } set(n()); };
-  const frame = () => { const b = sel(); if (!b) return false; set(frameView(s, b, fov)); return true; };
+  const frame = () => { const b = sel(); if (!b) return false; set(frameView(s, b, fov, undefined, aspect())); return true; };
   const pts = new Map<number, { x: number; y: number; button: number }>(); let pinch = 0;
   const off: Array<() => void> = [];
   const add = (target: any, t: string, f: (e: any) => void, opt?: unknown) => { target.addEventListener(t, f, opt); off.push(() => target.removeEventListener(t, f, opt)); };
@@ -258,7 +279,7 @@ export function attachViewport3D(el: ViewportElement, o: Viewport3DOptions): Vie
   }, true);
   if (el.style) { el.style.touchAction = "none"; el.style.cursor = selectLeft ? "default" : "grab"; if (!el.style.background) el.style.background = VIEW_SURFACE; }
   return {
-    state: () => s, fovDeg: fov, set,
+    state: () => s, fovDeg: fov, perspectiveOnly: !!o.perspectiveOnly, set,
     axis: (a) => goto(toAxis(s, a)),
     clickAxis: (a) => goto(clickAxis(s, a)),
     fit: fitAll,

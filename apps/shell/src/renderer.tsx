@@ -1,4 +1,4 @@
-import { attachViewport3D } from "@nodebase/ui-model";
+import { attachViewport3D } from "../../../packages/ui-model/src";
 import { createRoot } from "react-dom/client";
 import { Registry, createWorkerRunner, type Graph } from "../../../packages/core/src";
 import { demoGraph } from "../../../packages/testlab/src";

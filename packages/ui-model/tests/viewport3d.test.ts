@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { VIEW_SURFACE, attachViewport3D, clickAxis, lerpView, OPPOSITE_AXIS, hingeDragAngle, frameView, pivotView, axisNameOf, isTrackpad, panView, toAxis, turnView, projectView, viewCamera, viewKey, viewTitle, type ViewState } from "../src/viewport3d";
+import { VIEW_SURFACE, fitPoints, attachViewport3D, clickAxis, lerpView, OPPOSITE_AXIS, hingeDragAngle, frameView, pivotView, axisNameOf, isTrackpad, panView, toAxis, turnView, projectView, viewCamera, viewKey, viewTitle, type ViewState } from "../src/viewport3d";
 
 const home: ViewState = { yawDeg: 40, pitchDeg: 20, distance: 100, target: [0, 0, 0], ortho: false };
 const key = (code: string, more: object = {}) => ({ key: code, code, ...more });
@@ -8,6 +8,32 @@ function fake() {
   const ls: Record<string, ((e: any) => void)[]> = {};
   return { clientHeight: 200, addEventListener: (t: string, f: (e: any) => void) => { (ls[t] ??= []).push(f); }, removeEventListener: (t: string, f: (e: any) => void) => { ls[t] = (ls[t] ?? []).filter((x) => x !== f); }, fire: (t: string, e: object = {}) => ls[t]?.forEach((f) => f({ preventDefault() {}, stopPropagation() {}, pointerId: 1, ...e })) };
 }
+
+describe("perspective-only views and tight Fit", () => {
+  const raf = (f: (t: number) => void) => f(1e9);
+  it("perspectiveOnly: key 5, the axis balls and toggleOrtho never make the view orthographic", () => {
+    const el = fake(), keys = fake(); const c = attachViewport3D(el, { home, keys, perspectiveOnly: true, easeMs: 0, onChange: () => {} });
+    expect(c.perspectiveOnly).toBe(true); expect(c.state().ortho).toBe(false);
+    c.toggleOrtho(); expect(c.state().ortho).toBe(false); c.axis("front" as never); expect(c.state().ortho).toBe(false); c.set({ ...home, ortho: true }); expect(c.state().ortho).toBe(false);
+    const free = attachViewport3D(fake(), { home, easeMs: 0, onChange: () => {} }); expect(free.perspectiveOnly).toBe(false); free.toggleOrtho(); expect(free.state().ortho).toBe(true);
+  });
+  it("fitPoints: a long scene is framed closer than its bounding sphere, and every point stays inside the picture", () => {
+    const pts: [number, number, number][] = []; for (const x of [-100, 100]) for (const y of [-5, 5]) for (const z of [-5, 5]) pts.push([x, y, z]);
+    const s: ViewState = { ...home, yawDeg: 0, pitchDeg: 0 }, aspect = 16 / 9, fov = 35;
+    const sphere = frameView(s, { center: [0, 0, 0], radius: Math.hypot(100, 5, 5) }, fov);
+    const tight = fitPoints(s, pts, fov, aspect, 1);
+    expect(tight.distance).toBeLessThan(sphere.distance);
+    for (const p of pts) { const q = projectView(tight, fov, 1600, 900, p)!; expect(q).not.toBeNull(); expect(q.x).toBeGreaterThanOrEqual(-1); expect(q.x).toBeLessThanOrEqual(1601); expect(q.y).toBeGreaterThanOrEqual(-1); expect(q.y).toBeLessThanOrEqual(901); }
+    const wide = frameView(s, { center: [0, 0, 0], radius: 1, points: pts }, fov, 1, aspect); expect(wide.distance).toBeCloseTo(tight.distance, 6);
+    const sq = fitPoints(s, pts, fov, 1, 1); expect(sq.distance).toBeGreaterThan(tight.distance);
+  });
+  it("Fit uses the points the app gives (and the window shape)", () => {
+    const el = fake() as any; el.clientWidth = 1600; el.clientHeight = 900; let got: any = null;
+    const pts: [number, number, number][] = [[-100, 0, 0], [100, 0, 0]];
+    const c = attachViewport3D(el, { home: { ...home, yawDeg: 0, pitchDeg: 0 }, bounds: () => ({ center: [0, 0, 0], radius: 100, points: pts }), easeMs: 0, raf, onChange: () => { got = 1; } });
+    c.fit(); const d = c.state().distance; expect(d).toBeLessThan(100 * 1.15 / Math.sin((35 * Math.PI / 180) / 2)); expect(got).toBe(1);
+  });
+});
 
 describe("view background", () => {
   it("a view gets the view surface colour, apart from the panel body, unless the host set one", () => {
