@@ -21,7 +21,7 @@ await v.setHdri("/hdri/studio_small_03_1k.hdr");        // 省略可。省略す
 
 **環境光（HDRI）**
 - 既定は three.js の `RoomEnvironment`（MIT、数式で作る室内光。ファイルなし）。
-- `setHdri(url | texture)` で等距円筒の `.hdr` に差し替える（`HDRLoader` + `PMREMGenerator`）。素材の候補は Poly Haven（CC0）の小さいもの（例 1k の studio 系）。**この版には同梱していない**: クラウドの環境から polyhaven.com に届かない（ネットワーク許可が無い）ため。ファイルを置く場所はアプリ側（例 `public/hdri/`）で、出典（ファイル名・URL・CC0）はそのアプリの docs に書く。許可が出たら、基盤の既定に 1 つ同梱して出典をここに書く。
+- `setHdri(url | texture)` で等距円筒の `.hdr` に差し替える（`HDRLoader` + `PMREMGenerator`）。素材の候補は Poly Haven（CC0）の小さいもの（例 1k の studio 系）。小さい 1 つを同梱した: `packages/stage3d/assets/hdri/studio_small_03_1k.hdr`（Poly Haven の Studio Small 03、Greg Zaal、**CC0**、1k・約 1.6 MB、出典と md5 は同じフォルダの README.md）。**既定は内蔵のスタジオ光のまま**で、使うときだけ `setHdri(url)` に渡す（Vite なら `import url from "@nodebase/stage3d/assets/hdri/studio_small_03_1k.hdr?url"`）。ほかの HDRI を使うアプリは、自分のフォルダに置いて出典をそのアプリの docs に書く。
 
 **材質の既定値は仮**: 橙 `0xe8741c`、粗さ 0.45、金属度 0、不透明度 1。**出典なし**（見やすさの仮）。実物（シリコン・SMA）の値はアプリが引数で渡す。
 
@@ -39,7 +39,7 @@ await v.setHdri("/hdri/studio_small_03_1k.hdr");        // 省略可。省略す
 - **Background** is transparent; the standard viewport (`attachViewport3D`) puts `--nb-view-bg` behind it, so the view is apart from the UI colour. Nothing moves (the canvas size is fixed).
 - **Fit**: `bounds()` returns points (base, middle, tip), so Fit tightens to the view direction and the window's aspect.
 
-**Environment light (HDRI)**: default is three.js `RoomEnvironment` (MIT, procedural, no file). `setHdri(url | texture)` swaps in an equirectangular `.hdr` (`HDRLoader` + `PMREMGenerator`). Candidate: a small Poly Haven (CC0) studio HDRI (1k). **Not bundled in this version**: the cloud environment cannot reach polyhaven.com (no network permission). The app places the file (e.g. `public/hdri/`) and records its source (file name, URL, CC0) in its own docs. Once the host is allowed, one file is bundled as the base default and its source is written here.
+**Environment light (HDRI)**: default is three.js `RoomEnvironment` (MIT, procedural, no file). `setHdri(url | texture)` swaps in an equirectangular `.hdr` (`HDRLoader` + `PMREMGenerator`). Candidate: a small Poly Haven (CC0) studio HDRI (1k). One small file is bundled: `packages/stage3d/assets/hdri/studio_small_03_1k.hdr` (Poly Haven "Studio Small 03", Greg Zaal, **CC0**, 1k, about 1.6 MB; source and md5 in the README.md of that folder). **The default stays the built-in studio light**; pass the file to `setHdri(url)` only when wanted (Vite: `import url from "@nodebase/stage3d/assets/hdri/studio_small_03_1k.hdr?url"`). Apps that use another HDRI keep it in their own folder and record its source in their own docs.
 
 **Default material values are placeholders**: orange `0xe8741c`, roughness 0.45, metalness 0, opacity 1. **No source** (just for visibility). The app passes measured values of the real material (silicone, SMA).
 

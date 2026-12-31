@@ -2,6 +2,7 @@
 // Built by `npm run build:shell:demos` into dist/demos; the normal app build never reads this folder.
 import { createStageView3D, stage3dPanel, createRodFieldView3D } from "../../../packages/stage3d/src";
 import { attachViewport3D } from "../../../packages/ui-model/src";
+import bundledHdri from "../../../packages/stage3d/assets/hdri/studio_small_03_1k.hdr?url";
 
 const hash = location.hash;
 if (hash === "#stage3d-demo") {
@@ -24,7 +25,7 @@ if (hash === "#stage3d-demo") {
     const ctl = attachViewport3D(canvas as never, { home: { yawDeg: 30, pitchDeg: 25, distance: 700, target: [0, 55, 0], ortho: false }, perspectiveOnly: true, easeMs: 0, bounds: () => v.bounds(), onChange: () => { v.setView(ctl.state()); v.render(); } });
     v.setView(ctl.state()); v.render();
     const bench = (n: number) => { const t0 = performance.now(); for (let k = 0; k < n; k++) { ctl.orbit(2, 0); } const gl = (canvas.getContext("webgl2") ?? canvas.getContext("webgl")) as WebGL2RenderingContext | null; if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); /* forces the queued frames to finish */ return (performance.now() - t0) / n; };
-    (window as unknown as { __rods: unknown }).__rods = { v, ctl, bench }; (window as unknown as { __ready: boolean }).__ready = true;
+    (window as unknown as { __rods: unknown }).__rods = { v, ctl, bench, hdriUrl: bundledHdri }; (window as unknown as { __ready: boolean }).__ready = true;
   }
 } else if (hash === "#stage3d-panel-demo") {
   // Demo for the STAGE3DP criterion: the stage3dPanel (canvas, view buttons, labels, orbit, click-to-select, display switch) in a 640x400 box.
